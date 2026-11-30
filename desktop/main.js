@@ -45,8 +45,13 @@ let alertStatus = null;   // last { critical, warning, ..., color } from the ser
 
 // Settings of the app itself (not of the OpenVP server), kept in userData/desktop.json.
 const prefsPath = () => path.join(app.getPath('userData'), 'desktop.json');
-const prefs = { notifications: true, closeToTray: false };
-function loadPrefs() { try { Object.assign(prefs, JSON.parse(fs.readFileSync(prefsPath(), 'utf8'))); } catch { } }
+// Windows (desktop) notifications for alerts are off until the person turns them on in Settings. They used to be on by default under the key
+// `notifications`, which every existing desktop.json has saved as true, so the setting now lives under a new key and the old one is ignored.
+const prefs = { desktopNotifications: false, closeToTray: false };
+function loadPrefs() {
+  try { const p = JSON.parse(fs.readFileSync(prefsPath(), 'utf8')); delete p.notifications; Object.assign(prefs, p); } catch { }
+}
+function setPref(key, value) { prefs[key] = value; savePrefs(); updateTray(); setMenu(); }
 function savePrefs() { try { fs.mkdirSync(path.dirname(prefsPath()), { recursive: true }); fs.writeFileSync(prefsPath(), JSON.stringify(prefs, null, 2)); } catch { } }
 
 if (!app.requestSingleInstanceLock()) {
@@ -295,8 +300,8 @@ function updateTray() {
     { label: 'Alerts…', click: () => openPopup(BASE + 'alerts.html', 'openvp-alerts') },
     { label: 'Metrics…', click: () => openPopup(BASE + 'metrics.html', 'openvp-metrics') },
     { type: 'separator' },
-    { label: 'Show desktop notifications', type: 'checkbox', checked: prefs.notifications, click: i => { prefs.notifications = i.checked; savePrefs(); } },
-    { label: 'Keep running in the tray when the window is closed', type: 'checkbox', checked: prefs.closeToTray, click: i => { prefs.closeToTray = i.checked; savePrefs(); } },
+    { label: 'Show Windows notifications for alerts', type: 'checkbox', checked: prefs.desktopNotifications, click: i => setPref('desktopNotifications', i.checked) },
+    { label: 'Keep running in the tray when the window is closed', type: 'checkbox', checked: prefs.closeToTray, click: i => setPref('closeToTray', i.checked) },
     { type: 'separator' },
     { label: 'Quit OpenVP', click: () => { quitting = true; app.quit(); } },
   ]));
@@ -313,7 +318,7 @@ function createTray() {
 
 /** One native notification for an alert the server streamed. Critical ones stay until dismissed where the OS allows. */
 function notify(a) {
-  if (!prefs.notifications || !Notification.isSupported()) return;
+  if (!prefs.desktopNotifications || !Notification.isSupported()) return;
   const mark = a.event === 'resolved' ? 'Resolved: ' : a.event === 'test' ? 'Test: ' : '';
   const n = new Notification({
     title: `OpenVP · ${mark}${a.title}`,
@@ -402,6 +407,16 @@ function setMenu() {
       page('Metrics', '#nav-metrics', 'metrics.html'),
       page(alerts ? `Alerts (${alertStatus.critical} critical, ${alertStatus.warning} warning)` : 'Alerts', '#alerts-link', 'alerts.html'),
       page('Compatibility', '#nav-compat', 'compat.html'),
+    ] },
+    { label: 'Settings', submenu: [
+      { label: 'Show Windows notifications for alerts', type: 'checkbox', checked: prefs.desktopNotifications,
+        toolTip: 'Pop up a notification when an alert is raised or resolved. Off by default; alerts still show on the tray icon and the Alerts page.',
+        click: i => setPref('desktopNotifications', i.checked) },
+      { label: 'Keep running in the tray when the window is closed', type: 'checkbox', checked: prefs.closeToTray,
+        click: i => setPref('closeToTray', i.checked) },
+      { type: 'separator' },
+      { label: 'Send a test notification', enabled: prefs.desktopNotifications && Notification.isSupported(),
+        click: () => notify({ event: 'test', title: 'Notifications are on', message: 'OpenVP will show alerts like this one.', severity: 'info' }) },
     ] },
     { label: 'Admin', submenu: [
       page('Security', '#security-link', 'security.html'),

@@ -88,6 +88,14 @@ cost when no debugger is open stays the same as before.
 - `paths.html`: "maze" view. Pick a start signal, see everything reachable from it (forward
   through the graph), and watch live changes light up the route taken, with fading trails and
   loop/oscillation markers.
+  Its default "last cycle" mode draws only the signals that changed after the last external change,
+  grouping every burst (`chain`) that follows within 400 ms into one cycle. That covers the known limit
+  in section 2: feedback produced by deferred work arrives as a new chain at depth 0, and is still shown
+  with the press that caused it, ending at the device (panel) that reads it.
+- Excluded signals: both pages keep a per-slot list in `localStorage` under `openvp.dbg.excl.<slot>`
+  (a JSON array of names). The debugger hides them from the trace and waveform, Paths from the map,
+  the animation and the cycle list. A change in one page is picked up by the other through the
+  `storage` event.
 - `debugger-wave.js`: logic-analyzer waveform panel used by `debugger.html`:
 
 ```js
