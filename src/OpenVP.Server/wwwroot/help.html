@@ -454,6 +454,7 @@
     <dt><span class="b">✓ all</span> <span class="b">✗ all</span></dt><dd>Tick or untick the <b>T</b> box of every signal currently shown.</dd>
     <dt><span class="b">⊟</span> <span class="b">⊞</span></dt><dd>Collapse or expand every folder (tree view only).</dd>
     <dt><b>T</b> column</dt><dd>Tick to trace this signal. It's used by "checked signals only" and by the waveform.</dd>
+    <dt><b>Excl</b> column <kbd>X</kbd></dt><dd>Tick to exclude a signal: its changes are hidden from the trace, the waveform and the Paths page (handy for heartbeats and clocks that flood the trace). Untick it to include it again; right-click a signal for the same choice. <b>⊘ excluded</b> above the list shows only excluded signals; the count next to <b>↳ caused</b> has a <span class="b">clear</span> button that brings them all back. Exclusions are kept per slot in this browser.</dd>
     <dt><b>⏸</b> column <kbd>F9</kbd></dt><dd>Tick to pause the program when this signal changes (when Break on is set to marked signals).</dd>
     <dt>Click a signal</dt><dd>Selects it and puts its name in the Force bar.</dd>
     <dt>Double-click a signal</dt><dd>A digital signal toggles between 0 and 1. For an analog or serial signal, the cursor jumps to the Force value box.</dd>
@@ -474,7 +475,7 @@
     <dt><b>Filter trace</b> box</dt><dd>Shows only trace rows that match. Same search syntax as Find signal.</dd>
     <dt><b>follow</b> list</dt><dd>Limits the trace to the signal selected on the left (<b>only selected</b>) or to it and the signals wired to it (<b>selected + neighbours</b>).</dd>
     <dt><b>this burst only</b></dt><dd>Click a trace row, then tick this to see only the changes from the same chain reaction (burst).</dd>
-    <dt><b>↳ caused</b></dt><dd>Shows changes made by program logic in reaction to another change. Untick it to see only outside events: panel presses, device inputs and timers.</dd>
+    <dt><b>↳ caused</b></dt><dd>Shows changes made by program logic in reaction to another change. It starts unticked each time the debugger opens, so you see only outside events (panel presses, device inputs and timers); tick it to see what they caused.</dd>
   </dl>
 
   <h3 id="dbg-watches">Watches</h3>
@@ -539,15 +540,17 @@
 
   <h3 id="paths-toolbar">Toolbar</h3>
   <dl>
-    <dt><b>start signal</b> box</dt><dd>Type part of a signal name and pick one. The map is drawn outwards from this signal.</dd>
+    <dt><b>Show</b> list</dt><dd><b>last cycle</b> (the default) draws exactly what happened after the last press: the panel, the button's signal, every signal the logic changed, and the panel feedback at the end. Feedback that the logic sends a wave or a timer later (an interlock, a one-shot, serial text) counts as part of the same cycle, as long as it follows within 0.4 s. The map redraws when you press something different and the cycle is replayed once. <b>wiring from start signal</b> draws everything the start signal could reach, whether it changed or not.</dd>
+    <dt><b>start signal</b> box</dt><dd>Type part of a signal name and pick one. In wiring mode the map is drawn outwards from this signal.</dd>
     <dt>Direction list</dt><dd><b>What does it drive? →</b> follows the wiring forwards from the start signal. <b>← What drives it?</b> follows it backwards to find the cause.</dd>
-    <dt><b>Depth</b> slider</dt><dd>How many steps away from the start signal to draw. Lower it if the map is too crowded.</dd>
+    <dt><b>Depth</b> slider</dt><dd>How many steps away from the start signal to draw (wiring mode, up to 60). Lower it if the map is too crowded.</dd>
     <dt><b>whole program</b></dt><dd>Draws all of the program's wiring instead of only the part around the start signal.</dd>
+    <dt><b>⊘ excluded</b></dt><dd>Shown when signals are excluded. Excluded signals are left out of the map, the animation and the cycle list; <span class="b">clear</span> brings them back. It is the same list as the Debugger's ⊘ column.</dd>
     <dt><b>follow live changes</b></dt><dd>When something changes outside the part you're looking at, the map moves there automatically.</dd>
     <dt><span class="b">Fit</span></dt><dd>Zooms and centres so the whole map fits the window.</dd>
     <dt><span class="b">Pulse start</span></dt><dd>Pulses the start signal (like pressing a button) so you can watch the effect travel through the map.</dd>
     <dt><b>Speed</b> <span class="b">1×</span> <span class="b">0.25×</span> <span class="b">0.1×</span></dt><dd>Slow motion. At 0.25× or 0.1×, changes are queued and played back slower so you can follow them.</dd>
-    <dt><span class="b">↻ Replay last burst</span></dt><dd>Plays the most recent chain of changes again.</dd>
+    <dt><span class="b">↻ Replay last burst</span></dt><dd>Plays the most recent cycle again, every burst of it in order.</dd>
     <dt><span class="b">Skip queue</span></dt><dd>Drops the changes waiting to be played in slow motion and jumps to what's happening now. Shown only while changes are queued.</dd>
     <dt><span class="b">Retry</span></dt><dd>Appears if the wiring could not be loaded. Tries again.</dd>
   </dl>
@@ -556,7 +559,8 @@
   <dl>
     <dt>Drag / mouse wheel</dt><dd>Drag to move the map; the wheel (or a two-finger pinch) zooms.</dd>
     <dt>Hover a box</dt><dd>Shows its full name and current value.</dd>
-    <dt>Click a signal</dt><dd>Makes it the new start signal.</dd>
+    <dt>Click a signal</dt><dd>Makes it the new start signal (in last-cycle mode this switches to wiring mode).</dd>
+    <dt>Right-click a signal</dt><dd>Exclude it (or include it again), show its wiring, or pulse it.</dd>
     <dt>Double-click a digital signal</dt><dd>Pulses it.</dd>
     <dt>Click <b>+N more</b></dt><dd>Opens the connections that were folded away to keep the map readable.</dd>
     <dt>Line colours</dt><dd>Grey is a wire, cyan is a signal travelling along it, pink is a loop.</dd>
@@ -565,7 +569,7 @@
   <h3 id="paths-lists">Side lists</h3>
   <dl>
     <dt><b>Loops &amp; oscillations</b></dt><dd>Signals that changed more than once in the same chain reaction. Red means it's changing so often it's probably stuck in a loop. Click one to centre the map on it.</dd>
-    <dt><b>Last burst</b></dt><dd>Every change in the most recent chain reaction, in order. Click one to centre the map on it.</dd>
+    <dt><b>Last cycle</b></dt><dd>Every change since the last press, in order and indented by how many steps it is from the press, including later bursts (marked with a dashed line) and the panel feedback (marked <b>◂ panel</b>). Click one to centre the map on it; hover and click <b>⊘</b> to exclude it. <span class="b">Show on map</span> draws this cycle.</dd>
   </dl>
 </section>
 
@@ -732,7 +736,7 @@
 
   <h3 id="alerts-tab">Alerts tab</h3>
   <dl>
-    <dt>Notifications on this computer</dt><dd>In the desktop app, notifications and the tray icon are built in. In a browser, tick the box and allow notifications when the browser asks; they show only while an OpenVP page is open in that browser.</dd>
+    <dt>Notifications on this computer</dt><dd>In the desktop app the tray icon is built in; Windows notifications are off until you turn them on in <b>Settings › Show Windows notifications for alerts</b> (or the tray icon's menu). In a browser, tick the box and allow notifications when the browser asks; they show only while an OpenVP page is open in that browser.</dd>
     <dt>Happening now</dt><dd>Alerts that are still going on, worst first, with when they started and what was sent where.</dd>
     <dt>History</dt><dd>The last 500 alerts. Each channel shows <b>sent</b>, <b>failed</b> (hover for the reason and tries), <b>queued</b> or <b>suppressed</b>. Suppressed means held back on purpose: the same alert was sent recently, it is quiet hours, the alert is muted or it was acknowledged. <b>only problems with delivery</b> shows alerts a channel failed to get.</dd>
     <dt><span class="b">Acknowledge</span></dt><dd>Says you are looking at it. It stops repeat messages while it goes on; the message when it clears is still sent.</dd>
