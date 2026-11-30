@@ -73,13 +73,23 @@
              background:var(--head); border-bottom:1px solid var(--line); position:sticky; top:0; display:flex; gap:8px; align-items:center; }
   .side h2 .grow { flex:1; }
   .list { font-size:12px; }
-  .list .row { display:grid; grid-template-columns: 28px 1fr auto; gap:6px; padding:3px 8px; border-bottom:1px solid var(--line); cursor:pointer; align-items:baseline; }
+  .list .row { display:grid; grid-template-columns: 28px 1fr auto auto; gap:6px; padding:3px 8px; border-bottom:1px solid var(--line); cursor:pointer; align-items:baseline; }
   .list .row:hover { background:var(--sel); }
   .list .row .d { color:var(--muted); text-align:right; }
   .list .row .s { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .list .row .s small { color:var(--muted); display:block; font-size:10.5px; overflow:hidden; text-overflow:ellipsis; }
   .list .row.osc { background:var(--err-bg); } .list .row.osc .v { color:var(--err-fg); }
   .v.hi { color:var(--neon); }
+  .list .row .x { color:var(--lo); cursor:pointer; padding:0 2px; user-select:none; visibility:hidden; } .list .row:hover .x { visibility:visible; } .list .row .x:hover { color:var(--err); }
+  .list .row .s .ind { color:var(--lo); }
+  .list .row.seg { border-top:1px dashed var(--line); }
+  .list .row.ext .s { font-weight:600; }
+  .list .row.fb .s::after { content:" ◂ panel"; color:var(--neon); font-size:10.5px; font-weight:400; }
+  #burst h2 button { font-size:10.5px; padding:1px 6px; text-transform:none; letter-spacing:0; }
+  #xchip { color:var(--muted); font-size:12px; } #xchip[hidden] { display:none; }
+  #xchip button { padding:1px 6px; font-size:11px; }
+  #xmenu { position:absolute; z-index:8; display:none; background:var(--head); border:1px solid var(--line); border-radius:6px; padding:4px 0; box-shadow:0 6px 18px #0009; font-size:12px; }
+  #xmenu div { padding:5px 14px; cursor:pointer; white-space:nowrap; } #xmenu div:hover { background:var(--sel); } #xmenu .hd { color:var(--muted); cursor:default; } #xmenu .hd:hover { background:none; }
   .none { padding:10px 8px; color:var(--muted); font-size:12px; }
   #loops { max-height:34%; overflow:auto; flex:none; } #burst { flex:1; min-height:120px; overflow:auto; }
 
@@ -112,14 +122,19 @@
       <input id="start" class="mono" placeholder="start signal (search)…" title="Type part of a signal name and pick one. The map is drawn outwards from it." autocomplete="off" spellcheck="false">
       <div id="sugg"></div>
     </span>
+    <select id="mode" title="What to draw. Last cycle: exactly the signals that changed after the last press (including feedback that the logic sent back later), ending at the panel. Wiring: everything the start signal could reach.">
+      <option value="path">Show: last cycle (what actually happened)</option>
+      <option value="cone">Show: wiring from start signal</option>
+    </select>
     <select id="dir" title="Direction of the search">
       <option value="fwd">What does it drive? &rarr;</option>
       <option value="back">&larr; What drives it?</option>
     </select>
     <label title="How many signal-to-signal hops to follow from the start signal">Depth
-      <input id="depth" type="range" min="1" max="30" value="8"><b id="depthv" class="mono" style="color:var(--text);min-width:18px">8</b></label>
+      <input id="depth" type="range" min="1" max="60" value="20"><b id="depthv" class="mono" style="color:var(--text);min-width:18px">20</b></label>
     <label title="Draw the whole program instead of just the cone around the start signal"><input id="whole" type="checkbox"> whole program</label>
     <label title="When a new burst starts on a signal that is not in view, re-centre the maze on it"><input id="follow" type="checkbox"> follow live changes</label>
+    <span id="xchip" hidden title="Signals you excluded are left out of the map, the animation and the cycle list. Shared with the debugger's ⊘ column."><span id="xcount"></span> <button id="xclear" title="Show every excluded signal again">clear</button></span>
   </div>
   <span class="sep"></span>
   <div class="group">
@@ -143,6 +158,7 @@
     <div id="legend"><i style="border-color:#4a5360"></i>wire<i style="border-color:#19e6ff"></i>signal path<i style="border-color:#ff3dcb"></i>loop</div>
     <div id="hud"></div>
     <div id="tip"></div>
+    <div id="xmenu"></div>
   </div>
   <aside class="side">
     <div id="loops">
@@ -150,7 +166,7 @@
       <div class="list" id="loopsList"></div>
     </div>
     <div id="burst">
-      <h2><span class="grow">Last burst</span><span id="burstInfo" class="muted" style="text-transform:none;letter-spacing:0"></span></h2>
+      <h2><span class="grow">Last cycle</span><span id="burstInfo" class="muted" style="text-transform:none;letter-spacing:0"></span><button id="showCycle" title="Draw exactly this cycle on the map">Show on map</button></h2>
       <div class="list" id="burstList"></div>
     </div>
   </aside>
@@ -171,6 +187,9 @@ const COL_W = 190, ROW_H = 40;
 const OSC_CHAIN = 6;         // changes of one signal inside one burst that count as oscillation
 const OSC_RATE = 20;         // changes per second that count as oscillation
 const OSC_HOLD = 6000;       // how long an oscillation stays flagged after the last change
+const CYCLE_GAP = 400;       // ms of quiet that ends a cycle. A cycle joins every burst in it, so feedback the logic sends a wave or a timer later still belongs to the press
+const CYCLE_MAX_MS = 4000;   // a cycle never spans more than this (keeps a busy program from making one endless cycle)
+const CYCLE_MAX_EV = 2000;
 const QMAX = 30000;          // received trace events waiting for playback; older ones are dropped beyond this
 const SCHED_MAX = 6000;      // events waiting for their hop time
 const LIT_N_FULL = 700, LIT_E_FULL = 1500;   // lit nodes / wires that get the full glow treatment per frame
@@ -190,7 +209,7 @@ let V = null;                       // current view (the drawn sub-graph), typed
 let expanded = new Set();           // "+K more" codes that were opened (signal id, or nSig + symbol id)
 let vals = new Map();               // signal name -> current value (from /signals and trace events)
 let ws = null;
-const cfg = { dir: "fwd", depth: 8, whole: false, follow: false, speed: 1 };
+const cfg = { mode: "path", dir: "fwd", depth: 20, whole: false, follow: false, speed: 1 };
 const T = { x: 0, y: 0, k: 1 };     // pan / zoom (screen = world * k + xy)
 const timing = { t0: T0 };
 
@@ -207,7 +226,31 @@ const chainCnt = new Map();         // chain|signal -> number of changes in this
 const rate = new Map();             // signal -> { t0, c }: changes in the current one-second window
 const osc = new Map();              // signal -> { t, n, reason }
 const bursts = new Map();           // chain -> [events] (recent chains only)
-let lastBurst = null, lastFollow = 0, playClock = 0, lastFrame = 0, flash = null, replaySeq = 0;
+let cycle = null, shownCycleKey = "", lastBurst = null, lastFollow = 0, playClock = 0, lastFrame = 0, flash = null, replaySeq = 0;
+
+// Excluded signals: the debugger's ⊘ list for this slot (same localStorage key), so excluding in either page hides it in both.
+let excluded = new Set();
+const exclKey = () => "openvp.dbg.excl." + slot;
+function loadExcluded() { try { excluded = new Set(JSON.parse(localStorage.getItem(exclKey()) || "[]") || []); } catch { excluded = new Set(); } updateExclChip(); }
+function saveExcluded() { try { localStorage.setItem(exclKey(), JSON.stringify([...excluded])); } catch { } updateExclChip(); }
+function updateExclChip() {
+  const c = document.getElementById("xchip"); if (!c) return;
+  c.hidden = excluded.size === 0;
+  document.getElementById("xcount").textContent = `⊘ ${excluded.size} excluded`;
+  c.title = "Left out of the map, the animation and the cycle list (shared with the debugger's ⊘ column):\n" + [...excluded].slice(0, 40).join("\n") + (excluded.size > 40 ? "\n…" : "");
+}
+function setExcluded(name, on) {
+  if (on) excluded.add(name); else excluded.delete(name);
+  saveExcluded(); exclChanged();
+}
+function exclChanged() {
+  if (cycle) cycle.ev = cycle.ev.filter(e => !excluded.has(e.signal));
+  if (lastBurst && lastBurst !== (cycle && cycle.ev)) lastBurst = lastBurst.filter(e => !excluded.has(e.signal));
+  else if (cycle) lastBurst = cycle.ev;
+  shownCycleKey = ""; burstDirty = true;
+  if (G || pendingG) rebuild(false);
+}
+addEventListener("storage", e => { if (e.key === exclKey()) { loadExcluded(); exclChanged(); } });
 
 const store = {
   get(k, d) { try { const v = localStorage.getItem("openvp.paths." + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
@@ -352,6 +395,8 @@ function workerMain(S) {
       const { nSig, nSym } = g;
       const back = m.dir === "back", whole = !!m.whole, limit = whole ? Infinity : m.depth, cap = m.maxNodes, fan = m.fan;
       const expanded = new Set(m.expanded);
+      const excl = new Uint8Array(nSig); if (m.excl) for (const s of m.excl) if (s >= 0 && s < nSig) excl[s] = 1;
+      const onlyMode = Array.isArray(m.only);
       const sigNode = new Int32Array(nSig).fill(-1), symNode = new Int32Array(nSym).fill(-1), symDone = new Uint8Array(nSym);
       const nType = [], nRef = [], nK = [], nCode = [], nBey = [], eA = [], eB = [];
       let truncated = false, hidden = 0;
@@ -359,8 +404,8 @@ function workerMain(S) {
         if (nType.length >= cap) { truncated = true; return -1; }
         nType.push(type); nRef.push(ref); nK.push(k); nCode.push(code); nBey.push(0); return nType.length - 1;
       };
-      const q = [], qd = [];
-      const pushSig = (s, d) => { if (sigNode[s] >= 0) return; const n = addNode(0, s, 0, 0); if (n < 0) return; sigNode[s] = n; q.push(s); qd.push(d); };
+      const q = [], qd = [], srcDev = [];
+      const pushSig = (s, d) => { if (sigNode[s] >= 0 || (excl[s] && s !== m.startId)) return; const n = addNode(0, s, 0, 0); if (n < 0) return; sigNode[s] = n; q.push(s); qd.push(d); };
       const symN = y => { let n = symNode[y]; if (n >= 0) return n; n = addNode(1, y, 0, 0); if (n >= 0) symNode[y] = n; return n; };
       const addEdge = (a, b) => { eA.push(a); eB.push(b); };
       const moreEdge = (parent, k, code) => { const mn = addNode(2, parent, k, code); if (mn >= 0) { if (back) addEdge(mn, parent); else addEdge(parent, mn); } };
@@ -371,7 +416,33 @@ function workerMain(S) {
       for (let y = 0; y < nSym; y++) if (g.symInS[y + 1] > g.symInS[y] || g.symOutS[y + 1] > g.symOutS[y]) total++;
 
       let seedNode = -1;
-      if (!whole) {
+      if (onlyMode) {
+        // ---- path: exactly the signals that changed in one cycle (press -> logic -> ... -> feedback), the symbols that drove them,
+        // and the devices (panels) that read any of them, so the trip ends visibly at the panel feedback.
+        for (const s of m.only) if (s >= 0 && s < nSig) pushSig(s, 0);
+        if (m.startId >= 0 && sigNode[m.startId] >= 0) seedNode = sigNode[m.startId];
+        if (m.onlySyms) for (const y of m.onlySyms) if (y >= 0 && y < nSym) symN(y);
+        // bridges: symbols wired from one changed signal to another. Work deferred to a later wave arrives with no symbol on it, so without
+        // these the drawing would break exactly where the feedback starts.
+        for (const s of m.only) {
+          if (!(s >= 0 && s < nSig) || sigNode[s] < 0) continue;
+          for (let p = g.sigRdS[s]; p < g.sigRdS[s + 1]; p++) {
+            const y = g.sigRd[p]; if (g.symDev[y] || symNode[y] >= 0) continue;
+            for (let p2 = g.symOutS[y]; p2 < g.symOutS[y + 1]; p2++) if (sigNode[g.symOut[p2]] >= 0) { symN(y); break; }
+          }
+        }
+        for (const s of m.only) {
+          if (!(s >= 0 && s < nSig) || sigNode[s] < 0) continue;
+          for (let p = g.sigRdS[s]; p < g.sigRdS[s + 1]; p++) { const y = g.sigRd[p]; if (g.symDev[y]) symN(y); }
+        }
+        // the panel the press came from gets its own node on the left, so a press whose feedback returns to the same panel
+        // reads as a round trip (panel -> press -> logic -> feedback -> panel) instead of a loop
+        if (m.startId >= 0 && sigNode[m.startId] >= 0)
+          for (let p = g.sigDrS[m.startId]; p < g.sigDrS[m.startId + 1]; p++) {
+            const y = g.sigDr[p]; if (!g.symDev[y]) continue;
+            const n = addNode(1, y, 0, 0); if (n >= 0) srcDev.push(n);
+          }
+      } else if (!whole) {
         // ---- cone: breadth-first from the start signal, `depth` signal hops, children capped to `fan`
         if (m.startId >= 0) {
           pushSig(m.startId, 0); seedNode = 0;
@@ -433,6 +504,12 @@ function workerMain(S) {
       for (let n = 0; n < N; n++) {
         if (nType[n] !== 1) continue;
         const y = nRef[n], dev = g.symDev[y] && !whole;
+        if (onlyMode && dev) {
+          // devices: the source copy (left) only drives the start signal, the feedback copy (right) only reads what changed
+          if (srcDev.includes(n)) { const s = sigNode[m.startId]; if (s >= 0) addEdge(n, s); }
+          else for (let p = g.symInS[y]; p < g.symInS[y + 1]; p++) { const s = sigNode[g.symIn[p]]; if (s >= 0) addEdge(s, n); }
+          continue;
+        }
         if (!(dev && back)) for (let p = g.symInS[y]; p < g.symInS[y + 1]; p++) { const s = sigNode[g.symIn[p]]; if (s >= 0) addEdge(s, n); }
         if (!(dev && !back)) for (let p = g.symOutS[y]; p < g.symOutS[y + 1]; p++) { const s = sigNode[g.symOut[p]]; if (s >= 0) addEdge(n, s); }
         if ((n & 4095) === 0) await sl();
@@ -746,8 +823,25 @@ function rebuild(refit, then, fromGraph) {
   const id = ++reqSeq; curView = id; viewPending = true;
   viewReq = { refit: refit !== false, then, id };
   busy("Building maze…");
-  const sid = g.sigIdx.get(startSig);
-  worker.postMessage({ t: "view", id, gid: g.id, dir: cfg.dir, whole: cfg.whole, depth: cfg.depth, startId: sid === undefined ? -1 : sid, expanded: [...expanded], maxNodes: MAX_NODES, fan: FAN, colW: COL_W, rowH: ROW_H });
+  const xs = []; for (const n of excluded) { const i = g.sigIdx.get(n); if (i !== undefined) xs.push(i); }
+  const msg = { t: "view", id, gid: g.id, dir: cfg.dir, whole: cfg.whole, depth: cfg.depth, expanded: [...expanded], excl: xs, maxNodes: MAX_NODES, fan: FAN, colW: COL_W, rowH: ROW_H };
+  const cyc = cfg.mode === "path" ? cycleSets(g) : null;
+  if (cyc) { msg.only = cyc.sigs; msg.onlySyms = cyc.syms; msg.startId = cyc.start; msg.whole = false; viewReq.path = cyc; }
+  else { const sid = g.sigIdx.get(startSig); msg.startId = sid === undefined ? -1 : sid; }
+  worker.postMessage(msg);
+}
+// The signals / symbols of the cycle to draw in "last cycle" mode, as graph ids (null: nothing pressed yet, draw the wiring instead).
+function cycleSets(g) {
+  const ev = cycle && cycle.ev; if (!ev || !ev.length) return null;
+  const sigs = [], syms = [], seenS = new Set(), seenY = new Set();
+  for (const e of ev) {
+    const i = g.sigIdx.get(e.signal); if (i !== undefined && !seenS.has(i)) { seenS.add(i); sigs.push(i); }
+    if (e.cause) { const c = g.sigIdx.get(e.cause); if (c !== undefined && !seenS.has(c) && !excluded.has(e.cause)) { seenS.add(c); sigs.push(c); } }
+    if (e.symbol) { const y = g.symIdx.get(e.symbol); if (y !== undefined && !seenY.has(y)) { seenY.add(y); syms.push(y); } }
+  }
+  if (!sigs.length) return null;
+  const st = g.sigIdx.get(ev[0].signal);
+  return { sigs, syms, start: st === undefined ? sigs[0] : st, root: ev[0].signal, n: ev.length };
 }
 function installView(m) {
   viewPending = false;
@@ -769,7 +863,8 @@ function installView(m) {
   recomputeHigh();
   hideStatus();
   $("#empty").style.display = "none";
-  if (!V.N) showEmpty(cfg.whole ? "The program has no connected signals." : g.sigIdx.has(startSig) ? "Nothing is connected to this signal." : "Pick a start signal.");
+  V.path = req.path || null;
+  if (!V.N) showEmpty(cfg.whole && !V.path ? "The program has no connected signals." : g.sigIdx.has(startSig) ? "Nothing is connected to this signal." : "Pick a start signal.");
   updateHud();
   invalidateStatic(true);
   if (req.refit) fit(); else draw();
@@ -787,7 +882,8 @@ function recomputeHigh() {
 }
 function updateHud() {
   if (!V) return;
-  let h = `${nf(V.nSigs)} signals · ${nf(V.nSyms)} symbols · ${nf(V.loops)} loop edge${V.loops === 1 ? "" : "s"}`;
+  let h = (V.path ? `Last cycle from <b>${esc(V.path.root)}</b> · ${nf(V.path.n)} change${V.path.n === 1 ? "" : "s"} · ` : cfg.mode === "path" ? `<span class="warn">No press seen yet: showing the wiring from the start signal. Press a button (or double-click a digital signal) to draw its cycle.</span> · ` : "") +
+    `${nf(V.nSigs)} signals · ${nf(V.nSyms)} symbols · ${nf(V.loops)} loop edge${V.loops === 1 ? "" : "s"}`;
   const shown = V.nSigs + V.nSyms;
   if (V.truncated) h += cfg.whole ? ` · <span class="warn">showing ${nf(shown)} of ${nf(V.total)} nodes (${Math.round(100 * shown / Math.max(1, V.total))}%) — breadth-first from the program inputs, the rest is left out</span>`
                                   : ` · <span class="warn">capped at ${nf(MAX_NODES)} nodes (breadth-first) — lower the depth</span>`;
@@ -827,7 +923,7 @@ function fit(force) {
   if (!V || !V.N) { draw(); return; }
   const [x0, y0, x1, y1] = V.bbox;
   const pw = 30, bw = Math.max(1, x1 - x0), bh = Math.max(1, y1 - y0);
-  const fitK = Math.min((cw - pw * 2) / bw, (ch - pw * 2 - 20) / bh), minK = force === true ? 0.002 : cfg.whole ? 0.002 : cw < 600 ? 0.5 : 0.75;
+  const fitK = Math.min((cw - pw * 2) / bw, (ch - pw * 2 - 20) / bh), minK = force === true ? 0.002 : cfg.whole && !V.path ? 0.002 : V.path ? 0.3 : cw < 600 ? 0.5 : 0.75;   // a cycle is drawn whole: the point is to see all of it
   T.k = Math.min(1.6, Math.max(fitK, minK));
   if (fitK >= minK) { T.x = cw / 2 - (x0 + bw / 2) * T.k; T.y = ch / 2 - (y0 + bh / 2) * T.k - 6; }
   else { // too big to read when fitted: keep text legible, anchor on the start of the maze (use zoom out / Fit again to see all)
@@ -875,6 +971,24 @@ cv.addEventListener("dblclick", e => {
   if (n >= 0 && V.nType[n] === 0 && G.sigKind[V.nRef[n]] === 0) pulse(G.sigNames[V.nRef[n]]);
 });
 
+// right-click a signal: exclude it (or start from it)
+const xmenu = $("#xmenu");
+cv.addEventListener("contextmenu", e => {
+  e.preventDefault();
+  const n = hit(e.offsetX, e.offsetY);
+  if (n < 0 || V.nType[n] !== 0) { xmenu.style.display = "none"; return; }
+  const name = G.sigNames[V.nRef[n]];
+  const items = [[name, null], [excluded.has(name) ? "Include again" : "⊘ Exclude this signal", () => setExcluded(name, !excluded.has(name))],
+                 ["Show its wiring from here", () => { setMode("cone"); setStart(name, false); }]];
+  if (G.sigKind[V.nRef[n]] === 0) items.push(["Pulse it", () => pulse(name)]);
+  xmenu.replaceChildren(...items.map(([t, fn]) => { const d = document.createElement("div"); d.textContent = t; if (!fn) d.className = "hd"; else d.onclick = () => { xmenu.style.display = "none"; fn(); }; return d; }));
+  xmenu.style.display = "block";
+  xmenu.style.left = Math.min(e.offsetX, cw - xmenu.offsetWidth - 4) + "px"; xmenu.style.top = Math.min(e.offsetY, ch - xmenu.offsetHeight - 4) + "px";
+  hideTip();
+});
+addEventListener("pointerdown", e => { if (!xmenu.contains(e.target)) xmenu.style.display = "none"; }, true);
+addEventListener("keydown", e => { if (e.key === "Escape") xmenu.style.display = "none"; });
+
 // topmost node under a screen point, via the spatial grid
 function hit(sx, sy) {
   if (!V || !V.N) return -1;
@@ -901,7 +1015,7 @@ function clicked(sx, sy) {
     if (V !== view) return;
     const t = V.nType[n];
     if (t === 2) { expanded.add(V.nCode[n]); rebuild(false); }
-    else if (t === 0) setStart(G.sigNames[V.nRef[n]], false);
+    else if (t === 0) { if (cfg.mode === "path") setMode("cone"); setStart(G.sigNames[V.nRef[n]], false); }
   }, 260);
 }
 
@@ -921,7 +1035,7 @@ function hover(sx, sy) {
     h = `<b>${esc(name)}</b><br><span class="k">${kind} ·</span> <span class="mono">${esc(fmt(kind, v))}</span>`;
     h += `<br><span class="k">driven by</span> ${db > da ? drv.join(", ") + (db - da > 4 ? "…" : "") : "—"}`;
     h += `<br><span class="k">read by</span> ${nr} symbol${nr === 1 ? "" : "s"}`;
-    h += `<br><span class="k">click: start here${kind === "Digital" ? " · double-click: pulse" : ""}</span>`;
+    h += `<br><span class="k">click: ${cfg.mode === "path" ? "show its wiring" : "start here"}${kind === "Digital" ? " · double-click: pulse" : ""} · right-click: ${excluded.has(name) ? "include again" : "exclude"}</span>`;
   } else if (t === 1) {
     const list = (S, L) => { const a = S[r], b = S[r + 1]; if (b <= a) return "—"; const o = []; for (let p = a; p < Math.min(b, a + 10); p++) o.push(esc(G.sigNames[L[p]])); return o.join(", ") + (b - a > 10 ? ` … (+${b - a - 10})` : ""); };
     h = `<b>${esc(G.symNames[r])}</b>${G.symDev[r] ? ' <span class="k">(device)</span>' : ""}<br><span class="k">path</span> <span class="mono">${esc(G.symPaths[r])}</span>`;
@@ -1299,7 +1413,47 @@ function onTrace(m, now) {
   if (Q.length - qh > QMAX) { const drop = (Q.length - qh) - Math.floor(QMAX * 0.75); qh += drop; droppedEv += drop; }
 }
 
-function play(e, now, isReplay) {
+// Cycles: one press and everything it led to. Caused changes join the cycle of their burst (chain). A new burst that starts outside the logic
+// (a later wave, a delay, a timer) joins the current cycle only if it comes within CYCLE_GAP and the wiring shows it is fed by a signal that
+// already changed in the cycle; so feedback that arrives a wave later stays with its press, while an unrelated heartbeat does not.
+const chainCyc = new Map();         // chain -> cycle (recent chains)
+let recentCyc = [];                 // cycles still open to later bursts, newest last
+function feeds(c, e) {
+  if (e.cause && c.sigs.has(e.cause)) return true;
+  const g = G, i = g ? g.sigIdx.get(e.signal) : undefined; if (i === undefined) return false;
+  for (let p = g.sigDrS[i]; p < g.sigDrS[i + 1]; p++) {
+    const y = g.sigDr[p]; if (g.symDev[y]) continue;   // a panel's feedback does not press its buttons
+    for (let q = g.symInS[y]; q < g.symInS[y + 1]; q++) if (c.sigs.has(g.sigNames[g.symIn[q]])) return true;
+  }
+  return false;
+}
+function noteCycle(e) {
+  const t = e._r || performance.now();
+  const ext = e.depth === 0 && !e.symbol, ch = e.chain == null ? null : String(e.chain);
+  let c = ch != null ? chainCyc.get(ch) : undefined, newChain = false;
+  if (!c) {
+    newChain = true;
+    recentCyc = recentCyc.filter(x => t - x.lastR <= CYCLE_GAP && t - x.t0 <= CYCLE_MAX_MS);
+    for (let i = recentCyc.length - 1; i >= 0 && !c; i--) if (feeds(recentCyc[i], e)) c = recentCyc[i];
+    if (!c) { c = { ev: [], t0: t, lastR: t, lastArr: 0, sigs: new Set() }; recentCyc.push(c); if (recentCyc.length > 8) recentCyc.shift(); }
+    if (ch != null) { chainCyc.set(ch, c); trimMap(chainCyc, 400); }
+  }
+  if (c.ev.length < CYCLE_MAX_EV) {
+    e._seg = newChain && c.ev.length > 0;   // a later burst of the same cycle
+    e._ext = ext;
+    c.ev.push(e);
+  }
+  c.sigs.add(e.signal); c.lastR = t;
+  // what the side list and "last cycle" show: the newest cycle that did something (2+ changes). A lone change (a heartbeat tick, a button
+  // release) doesn't replace a real cycle, and a cycle still in progress isn't replaced by another one.
+  if (c === cycle || !cycle || (cycle.ev.length < 2 && (c.ev.length >= 2 || t - cycle.lastR > CYCLE_GAP)) || (c.ev.length >= 2 && t - cycle.lastR > CYCLE_GAP)) {
+    cycle = c; lastBurst = c.ev; burstDirty = true;
+  }
+  return c;
+}
+function play(e, now, isReplay, rcyc) {
+  if (excluded.has(e.signal)) return;
+  const cyc = isReplay ? rcyc : noteCycle(e);
   const chain = e.chain == null ? null : String(e.chain);
   const sym = e.symbol || null, cause = e.cause || null;
   // --- loop / oscillation bookkeeping (skipped for replays so they don't double-count)
@@ -1320,13 +1474,6 @@ function play(e, now, isReplay) {
       const ls = loopSeen.get(e.signal); if (ls) { ls.t = now; ls.n = n; ls.chain = chain; } else loopSeen.set(e.signal, { t: now, n, chain });
     }
   }
-  // --- remember the burst for the "Last burst" panel
-  if (chain != null && !isReplay) {
-    let b = bursts.get(chain); if (!b) { bursts.set(chain, b = []); trimMap(bursts, 60); }
-    if (b.length < 500) b.push(e);
-    if (b.length >= 2 || !lastBurst) { if (lastBurst !== b) { lastBurst = b; } burstDirty = true; }
-    else if (lastBurst && lastBurst.length < 2) { lastBurst = b; burstDirty = true; }
-  } else if (!isReplay && !lastBurst) { lastBurst = [e]; burstDirty = true; }
   // --- is this signal / symbol in the picture at all?
   const id = G ? G.sigIdx.get(e.signal) : undefined;
   const sn = V && id !== undefined ? V.sigNode[id] : -1;
@@ -1340,7 +1487,10 @@ function play(e, now, isReplay) {
     let base = chainBase.get(chain); if (base == null) { chainBase.set(chain, now); trimMap(chainBase, 400); }
     if (cause) { const ca = chainArr.get(chain + "|" + cause); if (ca != null) at = Math.max(now, ca); }
   }
+  // a later burst of the same cycle starts after the light of the earlier ones has arrived, so feedback lights last
+  if (cyc && cyc.lastArr && e.depth === 0 && cyc.ev && cyc.ev[0] !== e) at = Math.max(at, cyc.lastArr + hop);
   const arr = at + ((sym && cause) ? hop : 0);
+  if (cyc) cyc.lastArr = Math.max(cyc.lastArr || 0, arr);
   if (chain != null) { chainArr.set(chain + "|" + e.signal, arr); trimMap(chainArr, 4000); }
   if (sn < 0 && yn < 0) return;                  // not in view: nothing to light
   if (at <= now || sched.length > SCHED_MAX) fire(e, at, arr, n, hop, sn, yn); else sched.push({ at, arr, e, n, hop, sn, yn });
@@ -1388,23 +1538,49 @@ function renderPanels(now) {
   }
   if (burstDirty) {
     burstDirty = false;
-    const b = lastBurst || [], box = $("#burstList");
-    $("#burstInfo").textContent = b.length ? `${b.length} event${b.length === 1 ? "" : "s"}` : "";
-    $("#replay").disabled = b.length === 0;
-    box.innerHTML = b.length ? "" : `<div class="none">Waiting for a signal change…</div>`;
+    const b = (lastBurst || []).filter(e => !excluded.has(e.signal)), box = $("#burstList");
+    const segs = b.filter(e => e._seg).length;
+    $("#burstInfo").textContent = b.length ? `${b.length} change${b.length === 1 ? "" : "s"}${segs ? ` · ${segs + 1} bursts` : ""}` : "";
+    $("#burstInfo").title = segs ? "The logic finished this press in more than one burst (a later wave, a delay or a timer). They are shown together because they happened right after each other." : "";
+    $("#replay").disabled = b.length === 0; $("#showCycle").disabled = b.length === 0;
+    box.innerHTML = b.length ? "" : `<div class="none">Waiting for a signal change… Press a button on a panel (or double-click a digital signal on the map) and everything it changed shows up here, up to the feedback sent back to the panel.</div>`;
     const frag = document.createDocumentFragment();
-    b.slice(0, 250).forEach(e => {
-      const d = document.createElement("div"); d.className = "row";
-      const via = e.cause ? `via ${esc(e.symbol ? symName(e.symbol) : "?")} ← ${esc(e.cause)}` : e.symbol ? `via ${esc(symName(e.symbol))}` : "external";
+    const fb = feedbackSet();
+    b.slice(0, 400).forEach(e => {
+      const d = document.createElement("div");
+      d.className = "row" + (e._seg ? " seg" : "") + (e._ext ? " ext" : "") + (fb.has(e.signal) ? " fb" : "");
+      const via = e.cause ? `via ${esc(e.symbol ? symName(e.symbol) : "?")} ← ${esc(e.cause)}` : e.symbol ? `via ${esc(symName(e.symbol))}` : e._ext && e !== b[0] ? "later burst (wave, delay or timer)" : (e.source ? esc(e.source) : "external");
       const hi = e.kind === "Digital" && isHigh(e.value);
-      d.innerHTML = `<span class="d">${e.depth ?? ""}</span><span class="s">${esc(e.signal)}<small>${via}</small></span><span class="v mono ${hi ? "hi" : ""}">${esc(fmt(e.kind, e.value))}</span>`;
-      d.onclick = () => focusSignal(e.signal);
+      const ind = e.depth > 0 ? `<span class="ind">${"·".repeat(Math.min(e.depth, 12))}</span> ` : "";
+      d.innerHTML = `<span class="d">${e.depth ?? ""}</span><span class="s">${ind}${esc(e.signal)}<small>${via}</small></span><span class="v mono ${hi ? "hi" : ""}">${esc(fmt(e.kind, e.value))}</span><span class="x" title="Exclude ${esc(e.signal)}: leave it out of the map, the animation and this list (the debugger's trace too)">⊘</span>`;
+      d.onclick = ev => { if (ev.target.classList.contains("x")) { setExcluded(e.signal, true); return; } focusSignal(e.signal); };
       frag.appendChild(d);
     });
     box.appendChild(frag);
-    if (b.length > 250) box.insertAdjacentHTML("beforeend", `<div class="none">… ${b.length - 250} more</div>`);
+    if (b.length > 400) box.insertAdjacentHTML("beforeend", `<div class="none">… ${b.length - 400} more</div>`);
   }
 }
+// Signals in the cycle that a device (a panel) reads: the feedback that closes the round trip.
+function feedbackSet() {
+  const out = new Set(), g = G; if (!g || !lastBurst) return out;
+  for (const e of lastBurst) {
+    const i = g.sigIdx.get(e.signal); if (i === undefined || e.depth === 0 && !e._seg && e === lastBurst[0]) continue;
+    for (let p = g.sigRdS[i]; p < g.sigRdS[i + 1]; p++) if (g.symDev[g.sigRd[p]]) { out.add(e.signal); break; }
+  }
+  return out;
+}
+// "last cycle" mode: once a new cycle has gone quiet, draw it (only if it touched different signals than the one on screen)
+function checkCycle() {
+  if (cfg.mode !== "path" || !cycle || !cycle.ev.length || viewPending || !(G || pendingG)) return;
+  if (performance.now() - cycle.lastR <= CYCLE_GAP || Q.length > qh) return;
+  const key = cycleKey(cycle);
+  if (key === shownCycleKey) return;
+  shownCycleKey = key;
+  const evs = cycle.ev.slice();
+  rebuild(true, () => replayCycle(evs));
+}
+setInterval(checkCycle, 200);
+function cycleKey(c) { const a = [...new Set(c.ev.filter(e => !excluded.has(e.signal)).map(e => e.signal))].sort(); return a.length + ":" + a.join("\u0001"); }
 function focusSignal(name) {
   if (!V || !G) return;
   const id = G.sigIdx.get(name), n = id === undefined ? -1 : V.sigNode[id];
@@ -1412,7 +1588,7 @@ function focusSignal(name) {
   panTo(n); flash = { n, t: performance.now() }; draw();
 }
 // Signals outside the view offer a one-click jump.
-function setStartPrompt(name) { $("#hud").style.pointerEvents = "auto"; $("#hud").innerHTML += ` <a href="#" id="jump">Start from ${esc(name)}</a>`; $("#jump").onclick = ev => { ev.preventDefault(); $("#hud").style.pointerEvents = "none"; setStart(name, false); }; }
+function setStartPrompt(name) { $("#hud").style.pointerEvents = "auto"; $("#hud").innerHTML += ` <a href="#" id="jump">Start from ${esc(name)}</a>`; $("#jump").onclick = ev => { ev.preventDefault(); $("#hud").style.pointerEvents = "none"; if (cfg.mode === "path") setMode("cone"); setStart(name, false); }; }
 
 // ---------------------------------------------------------------- controls
 function setStart(name, keepZoom) {
@@ -1430,6 +1606,13 @@ async function pulse(name) {
 }
 $("#pulse").onclick = () => { if (startSig) pulse(startSig); };
 $("#fit").onclick = () => fit(true);
+function setMode(m) {
+  cfg.mode = m === "cone" ? "cone" : "path"; $("#mode").value = cfg.mode; store.set("mode", cfg.mode);
+  for (const id of ["dir", "depth", "whole"]) { const el = $("#" + id); el.disabled = cfg.mode === "path"; (el.closest("label") || el).style.opacity = cfg.mode === "path" ? .5 : ""; }
+}
+$("#mode").onchange = e => { setMode(e.target.value); shownCycleKey = cycle && cfg.mode === "path" ? cycleKey(cycle) : ""; rebuild(true); };
+$("#showCycle").onclick = () => { if (!lastBurst || !lastBurst.length) return; setMode("path"); shownCycleKey = cycleKey(cycle); const evs = lastBurst.slice(); rebuild(true, () => replayCycle(evs)); };
+$("#xclear").onclick = () => { excluded.clear(); saveExcluded(); exclChanged(); };
 $("#dir").onchange = e => { cfg.dir = e.target.value; store.set("dir", cfg.dir); rebuild(true); };
 $("#depth").oninput = e => { cfg.depth = Number(e.target.value); $("#depthv").textContent = cfg.depth; store.set("depth", cfg.depth); };
 $("#depth").onchange = () => rebuild(true);
@@ -1442,11 +1625,16 @@ document.querySelectorAll(".spd").forEach(b => b.onclick = () => {
 $("#skip").onclick = () => { Q.length = 0; qh = 0; playClock = 0; sched.length = 0; updateHud(); };
 $("#replay").onclick = () => {
   if (!lastBurst || !lastBurst.length) return;
-  const id = "replay" + (++replaySeq), now = performance.now();
-  // The whole burst is re-injected at once; the hop scheduler spaces it out by cause -> effect.
-  for (const e of lastBurst) play(Object.assign({}, e, { chain: id }), now, true);
-  draw();
+  replayCycle(lastBurst);
 };
+function replayCycle(evs) {
+  const id = "replay" + (++replaySeq), now = performance.now(), rc = { lastArr: 0, ev: null };
+  // The whole cycle is re-injected at once; the hop scheduler spaces it out by cause -> effect, and each later burst after the one before.
+  const copies = evs.map(e => Object.assign({}, e, { chain: id + "|" + (e.chain ?? "") }));
+  rc.ev = copies;
+  for (const e of copies) play(e, now, true, rc);
+  draw();
+}
 $("#slot").onchange = e => switchSlot(Number(e.target.value));
 
 // start-signal autocomplete (scans a pre-lowercased name list; never copies the 44k-entry map)
@@ -1522,7 +1710,7 @@ async function loadSlots() {
 }
 function switchSlot(n) {
   slot = n; startSig = ""; expanded.clear(); vals = new Map(); Q.length = 0; qh = 0; sched.length = 0; droppedEv = 0;
-  bursts.clear(); lastBurst = null; osc.clear(); loopSeen.clear(); burstDirty = loopsDirty = true;
+  bursts.clear(); lastBurst = null; cycle = null; recentCyc = []; chainCyc.clear(); shownCycleKey = ""; loadExcluded(); osc.clear(); loopSeen.clear(); burstDirty = loopsDirty = true;
   G = null; pendingG = null; V = null; litN.clear(); litE.clear(); hiSet.clear(); invalidateStatic(true); hideTip(); setHud("");
   try { history.replaceState(null, "", `?slot=${n}`); } catch { }
   loadSlots(); loadGraph({ force: true }); connect(); draw();
@@ -1531,13 +1719,15 @@ function switchSlot(n) {
 // restore saved settings
 (() => {
   cfg.dir = store.get("dir", "fwd") === "back" ? "back" : "fwd"; $("#dir").value = cfg.dir;
-  cfg.depth = Math.min(30, Math.max(1, Number(store.get("depth", 8)) || 8)); $("#depth").value = cfg.depth; $("#depthv").textContent = cfg.depth;
+  setMode(store.get("mode", "path"));
+  cfg.depth = Math.min(60, Math.max(1, Number(store.get("depth", 20)) || 20)); $("#depth").value = cfg.depth; $("#depthv").textContent = cfg.depth;
   cfg.whole = !!store.get("whole", false); $("#whole").checked = cfg.whole;
   cfg.follow = !!store.get("follow", false); $("#follow").checked = cfg.follow;
   const sp = store.get("speed", 1); cfg.speed = [1, 0.25, 0.1].includes(sp) ? sp : 1;
   document.querySelectorAll(".spd").forEach(x => x.classList.toggle("on", Number(x.dataset.s) === cfg.speed));
 })();
 $("#dbglink").href = `debugger.html?slot=${slot}`;
+loadExcluded();
 startWorker(); loadGraph({});
 resize(); loopsDirty = burstDirty = true; renderPanels(performance.now() + 1000); panelAt = 0;
 loadSlots(); connect();
