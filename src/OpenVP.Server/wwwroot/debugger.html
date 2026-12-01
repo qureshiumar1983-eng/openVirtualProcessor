@@ -622,7 +622,7 @@
   <p class="muted" style="margin:0">The debugger shows what a running program is doing: every signal and its value, and every change as it happens. Rest the mouse on any button for a description.</p>
   <ol class="guide">
     <li><b>Signals (left).</b> Every signal in the program with its current value. Type in <b>Find signal</b> to narrow the list. The small columns: <b>T</b> = draw it in the waveform (and trace it when "checked signals only" is on), <b>⏸</b> = pause on it in step mode, <b>★</b> = keep it in the Starred tab, <b>Excl</b> = hide its changes from the trace (for clocks and heartbeats that flood it), <b>Chg</b> = how many times it changed.</li>
-    <li><b>Trace (right).</b> A running list of changes, newest at the bottom. <b>↳ caused</b> rows are changes the program made in reaction to another change; they are hidden at first so you see only the presses and inputs.</li>
+    <li><b>Trace (right).</b> A running list of changes, newest at the bottom. Tick <b>↳ hierarchy</b> to indent each change the program made under the change that caused it, so you can see everything one press set off.</li>
     <li><b>Force (bottom).</b> Click a signal, type a value and press Enter to set it by hand, as if a button were pressed. Double-click a digital signal to toggle it.</li>
     <li><b>Step mode (Debug menu).</b> Freezes the program at each change. Press Next (F10) to let one change through at a time and see cause and effect.</li>
     <li><b>The View menu</b> opens the extra panels: the <b>Waveform</b> chart, <b>Watches</b>, <b>Alerts</b>, <b>Never changed</b> and saved <b>Traces</b>.</li>
@@ -2640,7 +2640,7 @@ const TIPS = {
   "#unfold": ["Expand folders", "Opens every folder in the folder view."],
   "#follow": ["Follow", "Limit the trace to the signal selected on the left, or to it and the signals wired to it."],
   "#burst": ["This burst only", "Click a trace row, then tick this to see only the changes from the same chain reaction (one press and everything it caused)."],
-  "#caused": ["Caused changes", "Show the changes the program made in reaction to another change (the ↳ rows). Unticked, you see only outside events: panel presses, device inputs and timers."],
+  "#caused": ["Hierarchy", "Indents each change the program made under the change that caused it (↳), so you can see what a press set off. Unticked, every change is still shown, as a flat list in time order."],
   "#fname": ["Signal to force", "The signal to set by hand. Click a signal in the list to fill this in, or start typing a name."],
   "#fval": ["Value", "Digital: 1 or 0. Analog: 500, 1F4h (hex) or 50%. Serial: text, with \\x0D style escapes for control characters. Press Enter to set it."],
   "#fset": ["Set", "Sets the signal to the value in the box, as if a device or panel had sent it. With no value, a digital signal is set to 1.", "Enter"],
