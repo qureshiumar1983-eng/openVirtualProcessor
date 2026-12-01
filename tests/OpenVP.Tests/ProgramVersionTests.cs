@@ -22,7 +22,7 @@ public static class ProgramVersionTests
         var v = new ProgramVersions(data);
         var a = v.Record(1, Files("Room.smw", "one", "sig1"), "upload", "this computer", "SIMPL Windows");
         Assert.True(a.Id.Length == 12 && a.Loads == 1 && a.How == "upload" && a.File == "Room.smw" && a.Name == "Room" && a.Files.Length == 2, "first load: " + a);
-        var b = v.Record(1, Files("Room.smw", "one", "sig1").Reverse().ToArray(), "auto-reload", "auto");
+        var b = v.Record(1, Enumerable.Reverse(Files("Room.smw", "one", "sig1")).ToArray(), "auto-reload", "auto");
         Assert.Equal(a.Id, b.Id, "same files, same id, whatever the order");
         Assert.Equal(1, v.List(1).Count, "one version, not two");
         Assert.True(b.Loads == 2 && b.How == "upload" && b.LastHow == "auto-reload" && b.LastWho == "auto" && b.LoadedAt >= a.LoadedAt, "load count and last load updated, first kept");
