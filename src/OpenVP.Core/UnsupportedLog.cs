@@ -103,7 +103,8 @@ public sealed class UnsupportedLog : IDisposable
             {
                 var updated = old with
                 {
-                    Detail = detail.Length > 0 ? detail : old.Detail,
+                    // A program without its source says only "unidentified": keep what another program's source told us.
+                    Detail = detail.Length > 0 && !(detail == "unidentified" && old.Detail.Length > 0) ? detail : old.Detail,
                     Seen = old.Seen + count,
                     LastSeen = today > old.LastSeen ? today : old.LastSeen
                 };

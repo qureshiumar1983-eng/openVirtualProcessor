@@ -124,6 +124,58 @@ public static class ReadinessTests
         Assert.True(r.Verdict.Problems.Any(p => p.Kind == "Compiled primitive" && p.Name == "type 9999"), "lists the unknown type: " + string.Join("; ", r.Verdict.Problems.Select(p => p.Name)));
     }
 
+    static byte[] Sig(params (int Index, string Name)[] entries)
+    {
+        var data = new List<byte>(Encoding.ASCII.GetBytes("[LOGOSSIG001.000]"));
+        foreach (var (index, name) in entries)
+        {
+            var n = Encoding.Unicode.GetBytes(name);
+            data.AddRange(BitConverter.GetBytes((ushort)(n.Length + 8)));
+            data.AddRange(n);
+            data.AddRange(BitConverter.GetBytes(index));
+            data.Add(0);
+            data.Add(0);
+        }
+        return data.ToArray();
+    }
+
+    const string NamingSmw =
+        "[\r\nObjTp=Sg\r\nH=5\r\nNm=//__digital_reserved__\r\n]\r\n" +
+        "[\r\nObjTp=Sg\r\nH=7\r\nNm=refresh\r\n]\r\n" +
+        "[\r\nObjTp=Sg\r\nH=8\r\nNm=ip_address$\r\nSgTp=4\r\n]\r\n" +
+        "[\r\nObjTp=Sm\r\nH=40\r\nSmC=4104\r\nNm=Ethernet Device Information\r\nI1=7\r\nI2=5\r\nO3=5\r\nO26=8\r\n]\r\n";
+
+    [Test]
+    public static void An_unknown_compiled_type_is_named_from_the_source_next_to_the_program()
+    {
+        var dir = Temp();
+        var f = BuildLpz(Path.Combine(dir, "named.lpz"), new[] { Record(9999, "S-1", [20], [21], Int(15, 1)) });
+        File.WriteAllText(Path.Combine(dir, "named.smw"), NamingSmw);
+        File.WriteAllBytes(Path.Combine(dir, "named.sig"), Sig((20, "refresh"), (21, "ip_address$")));
+
+        var p = Checker().Check(f).Verdict.Problems.Single(x => x.Name == "type 9999");
+        Assert.Equal("Ethernet Device Information (SmC 4104), named from the program's source; pins wired: in 1 digital; out 26 serial", p.Detail, "detail");
+        Assert.True(!p.Detail.Contains("ip_address"), "no signal names in the shared text");
+
+        var report = OpenVP.Lpz.LpzInspect.Report(f);
+        Assert.True(report.Contains("type 9999 at S-1: Ethernet Device Information (SmC 4104)"), "the local report names it: " + report);
+        Assert.True(report.Contains("ip_address$") && report.Contains("refresh"), "and lists the signals on its pins: " + report);
+        Assert.True(!report.Contains("reserved"), "but not the unwired pins");
+    }
+
+    [Test]
+    public static void An_unknown_compiled_type_without_source_stays_unidentified_and_keeps_an_earlier_name()
+    {
+        var f = BuildLpz(Path.Combine(Temp(), "bare.lpz"), new[] { Record(9999, "S-1", [20], [21], Int(15, 1)) });
+        Assert.Equal("unidentified", Checker().Check(f).Verdict.Problems.Single(x => x.Name == "type 9999").Detail, "no source");
+        Assert.True(OpenVP.Lpz.LpzInspect.Report(f).Contains("put the program's .smw"), "the report says how to get a name");
+
+        using var log = new UnsupportedLog();
+        log.Report("Compiled primitive", "type 9999", "Some Symbol (SmC 1), named from the program's source", "a");
+        log.Report("Compiled primitive", "type 9999", "unidentified", "b");
+        Assert.Equal("Some Symbol (SmC 1), named from the program's source", log.Items.Single().Detail, "a later program without source doesn't erase the name");
+    }
+
     [Test]
     public static void A_compiled_program_that_is_fully_supported_will_run()
     {

@@ -41,6 +41,20 @@ public sealed class LpzPackage
     public List<string> Files { get; } = new();
     public BinProgram Logic { get; private set; } = new();
     public string? SourceArchive { get; private set; }
+    /// <summary>The program's source (.smw text): archived inside the package, or given by <see cref="UseSource"/>.
+    /// Used to name the symbols behind compiled types OpenVP doesn't know (see <see cref="SourceSymbols"/>).</summary>
+    public string? SourceText { get; private set; }
+
+    /// <summary>Use a .smw from outside the package (the one next to the .lpz is from the same compile).</summary>
+    public void UseSource(string? smwText) => SourceText = smwText;
+
+    /// <summary>Use the .smw next to the program (same name), if there is one.</summary>
+    public void UseSourceNextTo(string lpzPath)
+    {
+        var smw = System.IO.Path.ChangeExtension(lpzPath, ".smw");
+        try { if (File.Exists(smw)) SourceText = Encoding.Latin1.GetString(File.ReadAllBytes(smw)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* naming symbols is optional */ }
+    }
 
     /// <summary>The program's name: the .smw file it was compiled from, without extension.</summary>
     public string ProgramName => System.IO.Path.GetFileNameWithoutExtension(Boot.GetValueOrDefault("SMWFileName") ?? Path);
@@ -109,8 +123,11 @@ public sealed class LpzPackage
                     var sig = inner.Entries.FirstOrDefault(x => x.Name.EndsWith(".sig", StringComparison.OrdinalIgnoreCase));
                     if (sig != null) pkg.Signals = SigTable.Parse(ReadAll(sig));
                     var smw = inner.Entries.FirstOrDefault(x => x.Name.EndsWith(".smw", StringComparison.OrdinalIgnoreCase));
-                    if (smw != null && pkg.HeaderProgramIdTag == null)
-                        pkg.HeaderProgramIdTag = FindHeaderName(Encoding.Latin1.GetString(ReadAll(smw)), @"^PIT=(.+?)\r?$");
+                    if (smw != null)
+                    {
+                        pkg.SourceText = Encoding.Latin1.GetString(ReadAll(smw));
+                        pkg.HeaderProgramIdTag ??= FindHeaderName(pkg.SourceText, @"^PIT=(.+?)\r?$");
+                    }
                 }
                 catch (InvalidDataException) { /* archive unreadable: names are optional */ }
             }
