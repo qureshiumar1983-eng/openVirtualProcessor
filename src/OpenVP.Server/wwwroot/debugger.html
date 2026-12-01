@@ -82,7 +82,6 @@
   #sigs { --cols:28px 28px 24px 34px minmax(0,1fr) 62px 40px 34%; }
   #sigs .c.x, #sigs .th.x { text-align:center; padding:0; }
   #sigs .row.excl .nm, #sigs .row.excl .val { opacity:.45; text-decoration:line-through; }
-  #chidden { color:var(--warn, #e0a030); font-size:11px; }
   #xinfo { color:var(--muted); font-size:11px; white-space:nowrap; } #xinfo[hidden] { display:none; }
   #sigs .th:first-child, #sigs .row > .c:first-child { text-align:center; padding:0; }
   #sigs input[type=checkbox] { margin:0; vertical-align:middle; }
@@ -393,7 +392,7 @@
         <option value="off">follow: off</option><option value="one">only selected</option><option value="near">selected + neighbours</option>
       </select>
       <label title="Show only the rows of the same burst (chain) as the clicked trace row"><input type="checkbox" id="burst"> this burst only</label>
-      <label title="Show changes made by program logic in reaction to another change (the ↳ rows). Uncheck to see only external changes (panel presses, inputs, timers)"><input type="checkbox" id="caused"> ↳ caused<span id="chidden"></span></label>
+      <label title="Indent each change made by program logic under the change that caused it (↳). Unticked, every change is still shown, as a flat list in time order"><input type="checkbox" id="caused"> ↳ hierarchy</label>
       <span id="xinfo" hidden><span id="xcount"></span> <button id="xclear" class="minibtn" title="Show every excluded signal in the trace again">clear</button></span>
     </div>
     <div class="scroll" id="tracescroll">
@@ -1333,14 +1332,14 @@ setInterval(() => {
 // ---------------------------------------------------------------- trace
 
 let followMode = store.get("follow", "off"), selChain = null, selTraceE = null, hasCause = false, lastChain = undefined, band = 0, bandFlip = false;
-let tfilter = { q: null, fset: null, burst: null, caused: false };
+let tfilter = { q: null, fset: null, burst: null, tree: false };
 let pausedE = null, histE = null, fresh = [], newCount = 0, traceDirty = false, shownTraceCount = -1;
 $("#follow").value = followMode;
-$("#caused").checked = false;   // always starts off: show external changes first, tick to see what they caused
+$("#caused").checked = store.get("tree", false);   // shows caused changes indented under their cause; off = flat list, nothing hidden
 
 // Δ column: time since the previous row that is shown (so it follows the filter).
 function fmtDelta(e, prev) { return prev ? "+" + ((e.time - prev.time) / 1000).toFixed(3) + "s" : ""; }
-// Every trace filter except "↳ caused".
+// Every trace filter.
 function traceMatches(e, f) {
   if (f.q && !f.q.test(e)) return false;
   if (f.fset && !f.fset.has(e.signal)) return false;
@@ -1348,24 +1347,17 @@ function traceMatches(e, f) {
   if (f.burst != null && e.chain !== f.burst) return false;
   return true;
 }
-// Rows that match the filters but are hidden only because "↳ caused" is unticked: counted and shown next to the
-// checkbox, so a signal that changes in the list but has no trace rows is explained.
-let causedHidden = 0, shownCausedHidden = -1;
-function causedOnly(e, f) { return !f.caused && e.depth > 0 && traceMatches(e, f); }
-function showTrace(e) {
-  if (!traceMatches(e, tfilter)) return;
-  if (!tfilter.caused && e.depth > 0) causedHidden++; else tview.push(e);
-}
+function showTrace(e) { if (traceMatches(e, tfilter)) tview.push(e); }
 function traceFilterState() {
   const q = compileQuery($("#tsearch").value);
   let fset = null;
   if (followMode !== "off") fset = selected ? (followMode === "near" && graphReady && nearSet && nearFor === selected ? nearSet : new Set([selected])) : new Set();
   const burst = $("#burst").checked && selChain != null ? selChain : null;
-  return { q, fset, burst, caused: $("#caused").checked };
+  return { q, fset, burst, tree: $("#caused").checked };
 }
 function applyTraceFilter() {
   tfilter = traceFilterState();
-  tview.clear(); causedHidden = 0;
+  tview.clear();
   for (let i = 0, n = trace.length; i < n; i++) showTrace(trace.get(i));
   traceDirty = true; requestFrame();
 }
@@ -1395,7 +1387,6 @@ function onTrace(m) {
   showTrace(e);
   if (trace.length > MAX_TRACE) {
     const o = trace.shift(); o.fresh = false;
-    if (causedOnly(o, tfilter)) causedHidden--;
     if (tview.length && tview.get(0) === o) tview.shift();
     if (o === selTraceE) selTraceE = null;
     if (o === pausedE) pausedE = null; if (o === histE) histE = null;
@@ -1415,8 +1406,9 @@ function bindTrace(el, e, i) {
   if (e.fresh) { e.fresh = false; el._cls = null; }   // a flash is shown once
   if (el._cls !== cls) { el.className = cls; el._cls = cls; }
   put(el, "_n", k[0], String(e.n)); put(el, "_t", k[1], fmtTime(e)); put(el, "_d", k[2], fmtDelta(e, prev));
-  put(el, "_s", k[3], (e.depth > 0 ? "↳ " : "") + e.signal);
-  const pl = e.depth > 0 ? (6 + Math.min(e.depth, 8) * 10) + "px" : ""; if (el._pl !== pl) { k[3].style.paddingLeft = pl; el._pl = pl; }
+  const d = tfilter.tree ? e.depth : 0;
+  put(el, "_s", k[3], (d > 0 ? "↳ " : "") + e.signal);
+  const pl = d > 0 ? (6 + Math.min(d, 8) * 10) + "px" : ""; if (el._pl !== pl) { k[3].style.paddingLeft = pl; el._pl = pl; }
   const t3 = e.signal + (e.chain != null ? `\nburst ${e.chain} · depth ${e.depth}` : ""); if (el._t3 !== t3) { k[3].title = t3; el._t3 = t3; }
   put(el, "_v", k[4], e.symbol || "");
   const t4 = e.symbol ? (e.cause ? `${e.symbol}\ntriggered by ${e.cause}` : e.symbol) : ""; if (el._t4 !== t4) { k[4].title = t4; el._t4 = t4; }
@@ -1440,10 +1432,6 @@ function flushTraceModel() {
   if (!traceDirty) return;
   traceDirty = false;
   traceList.setCount(tview.length);
-  if (shownCausedHidden !== causedHidden) {
-    shownCausedHidden = causedHidden;
-    $("#chidden").textContent = causedHidden ? ` (${causedHidden} hidden)` : "";
-  }
   $("#traceempty").hidden = trace.length > 0;
   updateTraceCount();
   if ($("#autoscroll").checked) { const m = traceList.maxScroll(); traceList.scroll.scrollTop = m; traceList.st = m; }
@@ -1460,7 +1448,7 @@ function rerenderValues() { if (curQuery?.usesValue) applyFilter(); repaintAll()
 
 function clearTrace() {
   if (viewing) endViewing(false);
-  trace.clear(); tview.clear(); causedHidden = 0; seq = 0; firstTime = null; selTraceE = null; selChain = null; lastChain = undefined; pausedE = histE = null; fresh = [];
+  trace.clear(); tview.clear(); seq = 0; firstTime = null; selTraceE = null; selChain = null; lastChain = undefined; pausedE = histE = null; fresh = [];
   traceDirty = true; shownTraceCount = -1; newCount = 0; flushTraceModel(); traceList.invalidate(); requestFrame();
   wave?.clear(); waveBuf = [];
 }
@@ -1976,7 +1964,7 @@ $("#save").onclick = saveTrace;
 $("#search").oninput = applyFilter; $("#kfilter").onchange = applyFilter; $("#onlychecked").onchange = applyFilter; $("#activeonly").onchange = applyFilter;
 $("#tsearch").oninput = applyTraceFilter;
 $("#burst").onchange = applyTraceFilter;
-$("#caused").onchange = applyTraceFilter;
+$("#caused").onchange = () => { store.set("tree", $("#caused").checked); applyTraceFilter(); };
 $("#onlyexcl").onchange = applyFilter;
 $("#xclear").onclick = clearExcluded;
 $("#follow").onchange = e => { followMode = e.target.value; store.set("follow", followMode); nearSet = null; applyTraceFilter(); refreshNear(); };
@@ -2314,7 +2302,7 @@ async function viewSaved(t) {
 }
 function startViewing(events, name) {
   streaming = false; $("#stream").classList.remove("on"); $("#stream").textContent = "○ Stream";
-  trace.clear(); tview.clear(); causedHidden = 0; seq = 0; firstTime = null; selTraceE = null; selChain = null; pausedE = histE = null; fresh = []; band = 0; bandFlip = false; lastChain = undefined;
+  trace.clear(); tview.clear(); seq = 0; firstTime = null; selTraceE = null; selChain = null; pausedE = histE = null; fresh = []; band = 0; bandFlip = false; lastChain = undefined;
   viewing = true;
   for (const m of events) {
     const time = Date.parse(m.time), s = signals.get(m.signal), chain = m.chain || null;
