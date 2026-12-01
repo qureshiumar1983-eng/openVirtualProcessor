@@ -364,6 +364,8 @@
       <button id="resetact" class="minibtn" title="Forget which signals changed and how often">reset activity</button>
       <button id="checkall" title="Check every visible signal">✓ all</button>
       <button id="checknone" title="Uncheck every visible signal">✗ all</button>
+      <button id="exclall" title="Exclude every signal listed here now from the trace, the waveform and the Paths page. Filter the list first: type !ui.1 to list everything except UI.1, then click this to keep only UI.1 in the trace">⊘ exclude listed</button>
+      <button id="exclnone" title="Include every signal listed here now in the trace again">⊘ include listed</button>
       <span id="foldbtns" hidden><button id="fold" class="minibtn" title="Collapse every folder">⊟</button> <button id="unfold" class="minibtn" title="Expand every folder">⊞</button></span>
     </div>
     <div id="nonames" hidden>This compiled program has no signal names, so signals show as numbers (#123). Its names are in the <b>.sig</b> file the compiler writes next to the .smw: in the console, select the .lpz and its .sig together and click Load &amp; start.</div>
@@ -629,7 +631,7 @@ const SEARCH_HELP = "Search syntax (all terms must match, case-insensitive):\n" 
   "  d: a: s:       type: Digital / Analog / Serial (d:vol = digital with 'vol' in the name)\n" +
   "  =1  =500  =on  current value equals (value as shown, or number)\n" +
   "  >100  <50%  >=1Fh  numeric value tests (digital is 0/1)\n" +
-  "  -term          exclude: -tp01  -d:  -/regex/";
+  "  -term  !term   everything except: !ui.1  -tp01  -d:  -/regex/";
 $("#shelp").title = $("#thelp").title = SEARCH_HELP;
 
 const escRe = s => s.replace(/[.+?^${}()|[\]\\]/g, "\\$&");
@@ -650,11 +652,11 @@ function parseNum(t) {
 function compileQuery(text) {
   text = (text || "").trim();
   if (!text) return null;
-  const toks = text.match(/-?\/(?:\\.|[^\/\\])+\/i?|\S+/g) || [];
+  const toks = text.match(/[-!]?\/(?:\\.|[^\/\\])+\/i?|\S+/g) || [];
   const terms = []; let usesValue = false;
   for (let t of toks) {
     let neg = false, test = null, m;
-    if (t.length > 1 && t[0] === "-") { neg = true; t = t.slice(1); }
+    if (t.length > 1 && (t[0] === "-" || t[0] === "!")) { neg = true; t = t.slice(1); }
     if ((m = /^\/((?:\\.|[^\/\\])+)\/i?$/.exec(t))) {
       try { const re = new RegExp(m[1], "i"); test = o => re.test(o.name); } catch { continue; }
     } else if ((m = /^([das]):(.*)$/i.exec(t))) {
@@ -1032,6 +1034,14 @@ function toggleExclude(name) {
   exclChanged();
 }
 function clearExcluded() { excluded.clear(); exclChanged(); }
+// Exclude (or include again) every signal the list shows now, so a filter can be turned into an exclusion in one click.
+function excludeListed(on) {
+  const names = rows.filter(it => !it.isFolder && excluded.has(it.name) !== on).map(it => it.name);
+  if (!names.length) return;
+  if (on && names.length > 500 && !confirm(`Exclude all ${names.length} listed signals from the trace?`)) return;
+  for (const n of names) { if (on) excluded.add(n); else excluded.delete(n); }
+  exclChanged();
+}
 addEventListener("storage", e => { if (e.key === "openvp.dbg." + exclKey()) { loadExcluded(); sigList.invalidate(); applyTraceFilter(); } });
 const litFolders = new Set();
 
@@ -1974,6 +1984,7 @@ $("#resetact").onclick = resetActivity;
 $("#fold").onclick = () => setAllFolders(true); $("#unfold").onclick = () => setAllFolders(false);
 document.querySelectorAll("#viewseg button").forEach(b => b.onclick = () => setViewMode(b.dataset.v));
 function checkVisible(v) { for (const it of rows) if (!it.isFolder) setWatch(it, v); watchChanged(); }
+$("#exclall").onclick = () => excludeListed(true); $("#exclnone").onclick = () => excludeListed(false);
 $("#checkall").onclick = () => checkVisible(true); $("#checknone").onclick = () => checkVisible(false);
 function setSort(by) {
   if (sortBy === by && (by === "name" || by === "kind")) sortDir = -sortDir;
