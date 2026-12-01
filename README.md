@@ -280,7 +280,7 @@ Each slot has a **Room ID**, like the Virtual Control Room ID of a VC-4 program.
 - **Recent.** The last 10 programs loaded (`data/recent/`). A path load is remembered by its path; an upload by name, with its files kept (up to 100 MB each, 400 MB in all). **Recent ▾** loads one into the selected slot.
 - **Search and shortcuts.** `Ctrl+K` / `Cmd+K` opens a fuzzy search over every action, and signal names from every loaded slot. Keys (never while typing in a box): `1`–`9`, `0` select a slot, `S` start, `X` stop, `R` restart, `U` unload, `D` debugger, `P` paths, `M` metrics, `N` snapshot, `L` log filter, `F` find a signal in all slots, `T` theme, `?` lists them. The debugger lists its F-keys and star, note, why and watches keys with `?`. See [Log](#log).
 - **Settings save themselves.** Slot settings save as you change them (a "Saved" mark shows). Only the Room ID is edited in a dialog.
-- **Theme.** Auto, light or dark on every page, remembered per browser. The debugger waveform and the Paths map stay dark.
+- **Theme.** Pick one from the theme menu on every page (iOS, Android, Rack, Control room, Scope, the original light and dark, and two fun ones, **Princess** and **Anime**), remembered per browser. The debugger waveform and the Paths map stay dark.
 - **Slot name and colour.** Saved in the slot's `slot.json`; shown on the board, the slot table, page titles and the debugger and metrics headers.
 - **Bulk actions.** Tick slots on the board or table, then Start, Stop, Restart or Unload them together (`POST /api/slots/bulk`). Stop, Restart and Unload ask once.
 - **Phone.** Sections collapse, a slot picker stays at the top, touch targets are bigger and tables become cards; no sideways scroll at 390 px.

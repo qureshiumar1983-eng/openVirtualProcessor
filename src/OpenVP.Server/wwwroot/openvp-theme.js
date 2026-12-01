@@ -21,7 +21,9 @@
     { id: "control-room", name: "Control room", group: "Other", mode: "light", sw: ["#00658A", "#E4E4E1"] },
     { id: "scope", name: "Scope", group: "Other", mode: "dark", sw: ["#39FF88", "#090D0B"] },
     { id: "original", name: "Original dark", group: "Other", mode: "dark", sw: ["#4c8dff", "#0f1216"] },
-    { id: "original-light", name: "Original light", group: "Other", mode: "light", sw: ["#1d5fd6", "#f3f5f8"] }
+    { id: "original-light", name: "Original light", group: "Other", mode: "light", sw: ["#1d5fd6", "#f3f5f8"] },
+    { id: "princess", name: "Princess", group: "Fun", mode: "light", sw: ["#C2185B", "#FFE4EF"] },
+    { id: "anime", name: "Anime", group: "Fun", mode: "dark", sw: ["#FF4FA3", "#1A1240"] }
   ];
   const BY_ID = Object.fromEntries(SKINS.map(s => [s.id, s]));
   const SHOWN = SKINS.filter(s => !s.hidden);
