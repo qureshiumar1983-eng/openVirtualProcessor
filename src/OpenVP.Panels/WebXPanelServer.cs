@@ -216,12 +216,12 @@ public sealed class WebXPanelServer : IDisposable
 internal sealed class WebSocketCipTransport : ICipTransport
 {
     private readonly WebSocket _ws;
-    private readonly TcpClient _client;
+    private readonly TcpClient? _client;   // null when the web server owns the connection
     private readonly Queue<(byte, byte[])> _pending = new();
     private readonly byte[] _chunk = new byte[16 * 1024];
     private const int MaxMessageBytes = 1024 * 1024;
 
-    public WebSocketCipTransport(WebSocket ws, TcpClient client, IPEndPoint? remote, int localPort, string carrier)
+    public WebSocketCipTransport(WebSocket ws, TcpClient? client, IPEndPoint? remote, int localPort, string carrier)
     {
         _ws = ws;
         _client = client;
@@ -274,7 +274,7 @@ internal sealed class WebSocketCipTransport : ICipTransport
     public void Close()
     {
         try { _ws.Abort(); } catch { }
-        try { _client.Close(); } catch { }
+        try { _client?.Close(); } catch { }
     }
 
     public void Dispose()

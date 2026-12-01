@@ -41,6 +41,32 @@ public sealed class Ch5Panels
         return new Ch5Info(slot, ipId, "", DateTimeOffset.MinValue, 0, 0);
     }
 
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTime stamp, bool uses)> _webXPanel = new();
+
+    /// <summary>
+    /// True if the project carries Crestron's WebXPanel library, which makes its own connection to the processor
+    /// (it asks for /cws/websocket/getWebSocketToken, and that name is in its script). Such a project runs on its
+    /// own copy of CrComLib, so OpenVP bridges its connection instead of replacing the library. Found by reading
+    /// the project's scripts once per upload.
+    /// </summary>
+    public bool UsesWebXPanel(int slot, uint ipId)
+    {
+        var dir = DirFor(slot, ipId);
+        if (!File.Exists(Path.Combine(dir, "index.html"))) return false;
+        try
+        {
+            var stamp = File.Exists(MetaFor(slot, ipId)) ? File.GetLastWriteTimeUtc(MetaFor(slot, ipId)) : Directory.GetCreationTimeUtc(dir);
+            if (_webXPanel.TryGetValue(dir, out var known) && known.stamp == stamp) return known.uses;
+            var uses = Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories)
+                .Where(f => Path.GetExtension(f).ToLowerInvariant() is ".js" or ".mjs" or ".html" or ".htm")
+                .Where(f => new FileInfo(f).Length <= 64L * 1024 * 1024)
+                .Any(f => File.ReadAllText(f).Contains("getWebSocketToken", StringComparison.Ordinal));
+            _webXPanel[dir] = (stamp, uses);
+            return uses;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+    }
+
     public IReadOnlyList<Ch5Info> List()
     {
         var res = new List<Ch5Info>();
