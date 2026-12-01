@@ -259,6 +259,54 @@
   #keys dl { display:grid; grid-template-columns:auto 1fr; gap:5px 14px; margin:0; } #keys dt { text-align:right; white-space:nowrap; } #keys dd { margin:0; }
   #keys kbd { font:12px ui-monospace, Menlo, Consolas, monospace; background:var(--input); border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; padding:0 5px; }
   #keys .foot { margin-top:10px; color:var(--muted); font-size:12px; }
+
+  /* menu bar (File, View, Debug, Tools, Help), like the console's */
+  #topmenus { display:flex; gap:2px; align-items:center; }
+  .dd { position:relative; display:inline-block; }
+  .dd-btn { border-color:transparent; background:transparent; padding:2px 9px; }
+  .dd-btn:hover, .dd-btn[aria-expanded="true"] { background:var(--selrow); border-color:var(--line); }
+  .dd-menu { position:absolute; left:0; top:calc(100% + 4px); z-index:80; min-width:280px; max-width:min(380px, calc(100vw - 24px)); background:var(--menu); border:1px solid var(--line); border-radius:8px; box-shadow:0 8px 28px #0006; padding:4px 0; }
+  .dd-menu.dd-right { left:auto; right:0; }
+  .dd-menu a, .dd-menu button { display:block; width:100%; text-align:left; border:0; border-radius:0; background:transparent; color:var(--text); text-decoration:none; padding:6px 12px 6px 30px; font:inherit; cursor:pointer; position:relative; }
+  .dd-menu a:hover, .dd-menu button:hover, .dd-menu a:focus-visible, .dd-menu button:focus-visible { background:var(--selrow); outline:none; }
+  .dd-menu button:disabled { opacity:.45; cursor:default; } .dd-menu button:disabled:hover { background:transparent; }
+  .dd-menu b { font-weight:600; font-size:13px; display:flex; align-items:center; gap:6px; }
+  .dd-menu b kbd { margin-left:auto; font:11px ui-monospace, Menlo, Consolas, monospace; color:var(--muted); font-weight:400; }
+  .dd-menu small { display:block; color:var(--muted); font-size:12px; margin-top:1px; }
+  .dd-menu hr { border:0; border-top:1px solid var(--line); margin:4px 0; }
+  .dd-menu .ck { position:absolute; left:11px; width:12px; color:var(--hi); }
+  .dd-menu .ck.on::before { content:"✓"; }
+  /* the theme skins give every button a filled pill; menu items stay flat rows (the id makes these win) */
+  #topmenus .dd-btn { background:transparent; border-color:transparent; }
+  #topmenus .dd-btn:hover, #topmenus .dd-btn[aria-expanded="true"] { background:var(--selrow); border-color:var(--line); }
+  #topmenus .dd-menu :is(a, button) { background:transparent; border:0; border-radius:0; box-shadow:none; }
+  #topmenus .dd-menu :is(a, button):is(:hover, :focus-visible):not(:disabled) { background:var(--selrow); outline:none; }
+
+  /* hover descriptions: a styled card that replaces the browser's plain tooltip */
+  #tip { position:fixed; z-index:200; max-width:min(360px, calc(100vw - 16px)); padding:7px 10px; background:var(--menu); color:var(--text); border:1px solid var(--line); border-radius:7px;
+         box-shadow:0 8px 24px #0007; font-size:12.5px; line-height:1.4; white-space:pre-line; overflow-wrap:anywhere; pointer-events:none; }
+  #tip b { display:block; margin-bottom:2px; }
+  #tip .k { display:block; margin-top:4px; color:var(--muted); font-size:11.5px; }
+
+  /* resizable columns: a grip on the right edge of each heading */
+  .vhead .th { position:relative; }
+  .vhead .rz { position:absolute; top:0; right:-1px; width:7px; height:100%; cursor:col-resize; z-index:3; touch-action:none; }
+  .vhead .rz:hover, .vhead .rz.drag { background:var(--accent); opacity:.7; }
+  body.colresize, body.colresize * { cursor:col-resize !important; user-select:none; }
+
+  /* plain-language intros and empty states */
+  .dintro { margin:0 0 8px; color:var(--muted); font-size:12px; max-width:110ch; }
+  .dintro b { color:var(--text); }
+  #wavewrap { position:relative; }
+  #wavehint { position:absolute; left:50%; top:50%; transform:translate(-50%,-40%); width:min(560px, calc(100% - 24px)); padding:12px 14px; background:var(--menu); border:1px solid var(--line); border-radius:8px; color:var(--muted); font-size:12.5px; }
+  #wavehint b { color:var(--text); }
+  #guide-dlg { width:min(640px, calc(100vw - 24px)); max-height:88vh; overflow:auto; }
+  ol.guide { margin:0; padding-left:20px; display:flex; flex-direction:column; gap:7px; }
+  ol.guide li { color:var(--muted); } ol.guide li b { color:var(--text); }
+  @media (max-width: 760px) {
+    .title { position:relative; } #topmenus .dd { position:static; }
+    #topmenus .dd-menu, #topmenus .dd-menu.dd-right { left:8px; right:8px; top:calc(100% - 4px); max-width:none; min-width:0; max-height:75vh; overflow:auto; }
+  }
 </style>
 </head>
 <body>
@@ -283,19 +331,61 @@
 </div></div>
 <div class="title">
   <b>Debugger</b>
-  <select id="slot" title="Program slot"></select>
+  <nav id="topmenus" aria-label="Debugger menus">
+    <span class="dd"><button class="dd-btn" aria-haspopup="menu" aria-expanded="false">File</button><div class="dd-menu" role="menu" hidden>
+      <button type="button" role="menuitem" data-act="save"><b>Save trace as text…</b><small>Download the changes in the Trace pane as a plain text file</small></button>
+      <button type="button" role="menuitem" data-act="csv"><b>Export trace as CSV</b><small>For Excel: time, signal, type, value, source and cause</small></button>
+      <button type="button" role="menuitem" data-act="json"><b>Export trace as JSON</b><small>Every field, to import again or compare later</small></button>
+      <button type="button" role="menuitem" data-act="import"><b>Import a trace…</b><small>Open a CSV or JSON trace exported earlier, to view or compare</small></button>
+      <button type="button" role="menuitem" data-act="traces"><b>Saved traces and compare…</b><small>Keep traces on the server and compare a before with an after</small></button>
+      <hr>
+      <button type="button" role="menuitem" data-act="clear"><b>Clear the trace</b><small>Empty the Trace pane. Signal values don't change</small></button>
+      <hr>
+      <a role="menuitem" href="/"><b>Back to the Console</b><small>The main OpenVP page</small></a>
+    </div></span>
+    <span class="dd"><button class="dd-btn" aria-haspopup="menu" aria-expanded="false">View</button><div class="dd-menu" role="menu" hidden>
+      <button type="button" role="menuitem" data-act="wave"><b><span class="ck" data-ck="wave"></span>Waveform</b><small>A chart of the ticked signals over time, like a logic analyzer</small></button>
+      <button type="button" role="menuitem" data-act="tree"><b><span class="ck" data-ck="tree"></span>Signals as folders</b><small>Group the signal list by program structure instead of one long list</small></button>
+      <hr>
+      <button type="button" role="menuitem" data-act="dock:watches"><b><span class="ck" data-ck="dock:watches"></span>Watches</b><small>Get told when a condition such as Room_On=1 &amp;&amp; Proj_Power=0 becomes true</small></button>
+      <button type="button" role="menuitem" data-act="dock:alerts"><b><span class="ck" data-ck="dock:alerts"></span>Alerts</b><small>Signals that race or flicker on and off too fast</small></button>
+      <button type="button" role="menuitem" data-act="dock:dead"><b><span class="ck" data-ck="dock:dead"></span>Never changed</b><small>Signals that never moved while you used the room: possibly unused logic</small></button>
+      <button type="button" role="menuitem" data-act="dock:traces"><b><span class="ck" data-ck="dock:traces"></span>Traces</b><small>Save, export, import and compare traces</small></button>
+      <hr>
+      <button type="button" role="menuitem" data-act="tips"><b><span class="ck" data-ck="tips"></span>Descriptions on hover</b><small>Explain each button when the mouse rests on it</small></button>
+      <button type="button" role="menuitem" data-act="resetcols"><b>Reset column widths</b><small>Put the columns of both lists back to their normal size</small></button>
+      <button type="button" role="menuitem" data-act="resetlayout"><b>Reset layout</b><small>Columns, pane sizes, waveform and bottom panel back to normal</small></button>
+    </div></span>
+    <span class="dd"><button class="dd-btn" aria-haspopup="menu" aria-expanded="false">Debug</button><div class="dd-menu" role="menu" hidden>
+      <button type="button" role="menuitem" data-act="stream"><b><span class="ck" data-ck="stream"></span>Record changes <kbd>F5</kbd></b><small>Add every signal change to the Trace pane as it happens</small></button>
+      <hr>
+      <button type="button" role="menuitem" data-act="step"><b><span class="ck" data-ck="step"></span>Step mode <kbd>Ctrl F5</kbd></b><small>Freeze the program at each change so you can follow it one step at a time</small></button>
+      <button type="button" role="menuitem" data-act="next"><b>Next step <kbd>F10</kbd></b><small>Let the paused change through and stop at the next one</small></button>
+      <button type="button" role="menuitem" data-act="back"><b>Look one step back <kbd>F7</kbd></b><small>See values as they were a step earlier. The program stays put</small></button>
+      <button type="button" role="menuitem" data-act="run"><b>Run <kbd>F8</kbd></b><small>Leave step mode and let the program run normally</small></button>
+      <button type="button" role="menuitem" data-act="conds"><b>Conditional breakpoints…</b><small>Pause only when something is true, such as Vol &gt; 500</small></button>
+      <hr>
+      <button type="button" role="menuitem" data-act="force"><b>Force a signal…</b><small>Set a signal to a value by hand, as if a button were pressed</small></button>
+    </div></span>
+    <span class="dd"><button class="dd-btn" aria-haspopup="menu" aria-expanded="false">Tools</button><div class="dd-menu" role="menu" hidden>
+      <a role="menuitem" id="pathslink" href="paths.html" target="_blank" rel="noopener"><b>Signal paths</b><small>A diagram of what drives the selected signal and what it drives</small></a>
+      <a role="menuitem" id="loglink" href="log.html" target="_blank" rel="noopener"><b>Slot log</b><small>Messages, warnings and errors from this program</small></a>
+      <a role="menuitem" id="splusl" href="splus.html" target="_blank" rel="noopener"><b>SIMPL+ source</b><small>Read the SIMPL+ modules in this program</small></a>
+    </div></span>
+    <span class="dd"><button class="dd-btn" aria-haspopup="menu" aria-expanded="false">Help</button><div class="dd-menu" role="menu" hidden>
+      <button type="button" role="menuitem" data-act="guide"><b>Getting started</b><small>A one-page tour of this window for first-time users</small></button>
+      <button type="button" role="menuitem" id="keys-open"><b>Keyboard shortcuts</b><small>Or press ?</small></button>
+      <a role="menuitem" href="help.html#debugger" target="openvp-help"><b>Help for every button</b><small>The full reference, on its own page</small></a>
+    </div></span>
+  </nav>
+  <select id="slot" title="Program slot: which running program this window debugs. OpenVP can run several programs at once, one per slot."></select>
   <span id="prog" class="muted mono"></span>
   <span id="pres" aria-label="Who has this slot open"></span><span id="lockb" hidden></span>
   <span style="flex:1"></span>
   <span id="who-chip"></span>
   <button id="alertchip" class="alertchip" hidden title="A signal in this program is racing or oscillating. Click for the list."></button>
+  <button id="guide-open" class="minibtn" title="New here? A one-page tour of this window">Getting started</button>
   <button class="theme-btn" data-theme-toggle></button>
-  <button id="keys-open" title="Keyboard shortcuts (?)" style="padding:1px 8px">?</button>
-  <a id="splusl" href="splus.html" target="_blank" rel="noopener" title="Show the SIMPL+ source of this slot's program">SIMPL+ source</a>
-  <a id="loglink" href="log.html" target="_blank" rel="noopener" title="Open this slot's log on its own page">Log</a>
-  <a id="pathslink" href="paths.html" target="_blank" rel="noopener" title="Open the signal paths view (follows the selected signal)">Paths</a>
-  <a href="/" title="Back to the main page">Console</a>
-  <a href="help.html#debugger" target="openvp-help" title="What every button on this page does">Help</a>
 </div>
 
 <div class="toolbar">
@@ -414,6 +504,7 @@
     <button id="dockclose" class="minibtn" title="Close this panel">×</button>
   </div>
   <div class="dpane" id="dp-watches" hidden>
+    <p class="dintro"><b>Watches</b> tell you when something becomes true. Type a condition over signal names, for example <span class="mono">Room_On=1 &amp;&amp; Proj_Power=0</span> ("the room is on but the projector is off"), and press Enter. The server checks it on every change, so it keeps working after you close this window. Hits are listed below and written to the slot log.</p>
     <div class="dform">
       <input id="w-expr" class="mono" placeholder="Room_On=1 && Proj_Power=0    Vol>50000    Src_Name contains &quot;HDMI&quot;    add  for 2s  to wait" autocomplete="off" spellcheck="false">
       <input id="w-name" class="nm" placeholder="name (optional)" autocomplete="off">
@@ -428,6 +519,7 @@
     <div class="hits mono" id="w-hits"></div>
   </div>
   <div class="dpane" id="dp-alerts" hidden>
+    <p class="dintro"><b>Alerts</b> catch signals that change far too often: a <i>race</i> (logic that fights itself and flips many times from one press) or <i>oscillation</i> (a signal flickering on and off). Tick the box to start looking; the numbers set how much is too much.</p>
     <div class="dform">
       <label title="Look for signals that change too often. It needs every change traced, so it costs the slot a little while it is on."><input type="checkbox" id="a-on"> Detect races and oscillation</label>
       <label>more than <input type="number" id="a-burst" min="2" style="width:5em"> changes in one burst</label>
@@ -438,6 +530,7 @@
     <div class="hits mono" id="a-list"></div>
   </div>
   <div class="dpane" id="dp-dead" hidden>
+    <p class="dintro"><b>Never changed</b> finds logic nothing uses. Click <b>Start tracking</b>, then use the room through every mode (power on and off, every source, every page). Signals that are still listed below never moved, so they may be leftovers that can be removed, or a part of the program you haven't tested yet. Click a name to find it in the signal list.</p>
     <div class="dform">
       <span id="d-state"></span>
       <button id="d-track" title="Start remembering which signals change (and keep doing so on every program start)">Start tracking</button>
@@ -448,6 +541,7 @@
     <table class="dt" id="d-table"><thead><tr><th>Signal</th><th>Type</th><th>Value</th></tr></thead><tbody></tbody></table>
   </div>
   <div class="dpane" id="dp-traces" hidden>
+    <p class="dintro"><b>Traces</b> are recordings of the Trace pane. Save one before you change the program and one after, tick both and click <b>Compare ticked</b> to see exactly what behaves differently. Export to CSV to open a trace in Excel.</p>
     <div class="dform">
       <button id="t-save" title="Keep the trace shown in the Trace pane on the server, under a name, so it can be compared later">Save current trace…</button>
       <button id="t-csv" title="Download the trace shown as a CSV file: time, signal, kind, value, source, symbol, cause, depth, chain">Export CSV</button>
@@ -501,6 +595,7 @@
 <div id="wavewrap" hidden>
   <div id="wsplit" title="Drag to resize"></div>
   <div id="wavebody"></div>
+  <div id="wavehint" hidden><b>The waveform is empty.</b> It draws a lane for each signal ticked in the <b>T</b> column of the signal list, showing how its value changed over time, like a logic analyzer: digital signals as high/low lines, analog levels as a stepped graph, serial text as labelled markers. Tick a few signals on the left to start, or right-click a signal and choose <b>Check for trace</b>.</div>
 </div>
 
 <div class="force">
@@ -521,6 +616,22 @@
 </div>
 
 <div id="menu"></div>
+<div id="tip" role="tooltip" hidden></div>
+
+<dialog id="guide-dlg" class="dlg"><form method="dialog">
+  <h3>Getting started with the Debugger</h3>
+  <p class="muted" style="margin:0">The debugger shows what a running program is doing: every signal and its value, and every change as it happens. Rest the mouse on any button for a description.</p>
+  <ol class="guide">
+    <li><b>Signals (left).</b> Every signal in the program with its current value. Type in <b>Find signal</b> to narrow the list. The small columns: <b>T</b> = draw it in the waveform (and trace it when "checked signals only" is on), <b>⏸</b> = pause on it in step mode, <b>★</b> = keep it in the Starred tab, <b>Excl</b> = hide its changes from the trace (for clocks and heartbeats that flood it), <b>Chg</b> = how many times it changed.</li>
+    <li><b>Trace (right).</b> A running list of changes, newest at the bottom. <b>↳ caused</b> rows are changes the program made in reaction to another change; they are hidden at first so you see only the presses and inputs.</li>
+    <li><b>Force (bottom).</b> Click a signal, type a value and press Enter to set it by hand, as if a button were pressed. Double-click a digital signal to toggle it.</li>
+    <li><b>Step mode (Debug menu).</b> Freezes the program at each change. Press Next (F10) to let one change through at a time and see cause and effect.</li>
+    <li><b>The View menu</b> opens the extra panels: the <b>Waveform</b> chart, <b>Watches</b>, <b>Alerts</b>, <b>Never changed</b> and saved <b>Traces</b>.</li>
+    <li><b>Make it fit.</b> Drag the edge of a column heading to resize the column (double-click the edge to reset it), drag the bar between the two lists to share the width, and drag the top edge of the waveform or bottom panel to make it taller. View ▸ Reset layout puts everything back.</li>
+    <li><b>Right-click a signal</b> for everything else: set, pulse, star, add a note, <i>Why is it this value?</i> and the paths diagram.</li>
+  </ol>
+  <div class="drow"><label style="margin-right:auto"><input type="checkbox" id="guide-auto"> Show this when the debugger opens</label><button value="close">Got it</button></div>
+</form></dialog>
 
 <script src="openvp-auth.js"></script>
 <script src="debugger-wave.js"></script>
@@ -1260,6 +1371,7 @@ $("#sigbody").addEventListener("contextmenu", e => {
 function syncSortUi() {
   document.querySelectorAll("#sigs .th.sortable").forEach(th =>
     th.textContent = th.textContent.replace(/ [▲▼]$/, "") + (th.dataset.sort === sortBy ? (sortDir > 0 ? " ▲" : " ▼") : ""));
+  ensureGrips();   // setting textContent drops the column-resize grip
   $("#sortsel").value = sortBy;
 }
 
@@ -1655,7 +1767,8 @@ let wave = null, waveBuf = [], laneTimer = null;
 addEventListener("openvp-theme", () => { try { wave?.resize(); } catch { } });
 const waveOk = !!(window.WaveView && typeof window.WaveView.create === "function");
 function waveLanes() { return [...watched].sort((a, b) => a.idx - b.idx).map(s => ({ name: s.name, kind: s.kind, value: s.value })); }
-function scheduleLanes() { if (!wave) return; clearTimeout(laneTimer); laneTimer = setTimeout(() => wave && wave.setSignals(waveLanes()), 30); }
+function updateWaveHint() { $("#wavehint").hidden = !waveOk || $("#wavewrap").hidden || watched.size > 0; }
+function scheduleLanes() { updateWaveHint(); if (!wave) return; clearTimeout(laneTimer); laneTimer = setTimeout(() => wave && wave.setSignals(waveLanes()), 30); }
 function waveFeed(ev, s) {
   if (!waveOk) return;
   if (wave) wave.push(ev);
@@ -1673,6 +1786,7 @@ function setWaveOpen(on) {
     for (const ev of waveBuf) wave.push(ev); waveBuf = [];
     updateWaveCursor();
   }
+  updateWaveHint();
 }
 function updateWaveCursor() {
   if (!wave) return;
@@ -2425,6 +2539,253 @@ addEventListener("keydown", e => {
   else if (k === "w") { e.preventDefault(); openDock("watches"); }
 });
 paintDock();
+
+// ---------------------------------------------------------------- menu bar
+// Same behaviour as the console's menus: click or Enter/ArrowDown opens, arrows move, Esc or a click outside closes,
+// and moving the pointer to a neighbouring menu while one is open switches to it.
+const ddMenus = [...document.querySelectorAll("#topmenus .dd")];
+function closeDropdowns(except) {
+  for (const d of ddMenus) if (d !== except) { d.querySelector(".dd-menu").hidden = true; d.querySelector(".dd-btn").setAttribute("aria-expanded", "false"); }
+}
+const ddItems = d => [...d.querySelectorAll(".dd-menu [role=menuitem]")].filter(x => !x.hidden && !x.disabled);
+function openDropdown(d, focusFirst) {
+  closeDropdowns(d); hideTip(); syncMenuState();
+  const m = d.querySelector(".dd-menu");
+  m.hidden = false; d.querySelector(".dd-btn").setAttribute("aria-expanded", "true");
+  m.classList.remove("dd-right"); if (m.getBoundingClientRect().right > innerWidth - 8) m.classList.add("dd-right");
+  if (focusFirst) ddItems(d)[0]?.focus();
+}
+for (const d of ddMenus) {
+  const btn = d.querySelector(".dd-btn"), menu = d.querySelector(".dd-menu");
+  let hoverOpenedAt = 0;
+  btn.addEventListener("click", e => { e.stopPropagation(); if (menu.hidden) openDropdown(d, false); else if (performance.now() - hoverOpenedAt > 500) closeDropdowns(); });
+  btn.addEventListener("keydown", e => { if (e.key === "ArrowDown") { e.preventDefault(); openDropdown(d, true); } });
+  btn.addEventListener("mouseenter", () => { if (ddMenus.some(x => x !== d && !x.querySelector(".dd-menu").hidden)) { openDropdown(d, false); hoverOpenedAt = performance.now(); } });
+  menu.addEventListener("click", e => { const it = e.target.closest("[role=menuitem]"); if (!it || it.disabled) return; closeDropdowns(); if (it.dataset.act) menuAction(it.dataset.act); });
+  menu.addEventListener("keydown", e => {
+    const items = ddItems(d), at = items.indexOf(document.activeElement);
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); items[(at + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus(); }
+    else if (e.key === "Home") { e.preventDefault(); items[0]?.focus(); }
+    else if (e.key === "End") { e.preventDefault(); items[items.length - 1]?.focus(); }
+    else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeDropdowns(); btn.focus(); }
+    else if (e.key === "Tab") closeDropdowns();
+  });
+}
+document.addEventListener("click", e => { if (!e.target.closest("#topmenus .dd")) closeDropdowns(); });
+addEventListener("keydown", e => { if (e.key === "Escape") closeDropdowns(); });
+
+function menuAction(act) {
+  if (act.startsWith("dock:")) return openDock(act.slice(5));
+  switch (act) {
+    case "save": return saveTrace();
+    case "csv": return exportTrace("csv");
+    case "json": return exportTrace("json");
+    case "import": return $("#t-file").click();
+    case "traces": return (dock.open && dock.tab === "traces") ? null : openDock("traces");
+    case "clear": return clearTrace();
+    case "wave": return setWaveOpen($("#wavewrap").hidden);
+    case "tree": return setViewMode(viewMode === "tree" ? "flat" : "tree");
+    case "tips": tipsOn = !tipsOn; store.set("tips", tipsOn); return;
+    case "resetcols": return resetCols();
+    case "resetlayout": return resetLayout();
+    case "stream": return $("#stream").click();
+    case "step": return toggleStepMode();
+    case "next": return stepNext();
+    case "back": return stepBack();
+    case "run": return step.enabled && stepPost("/run");
+    case "conds": return $("#condbtn").click();
+    case "force": { const f = $("#fname"); f.focus(); f.select(); return; }
+    case "guide": return openGuide();
+  }
+}
+// Ticks and greyed-out items, worked out each time a menu opens.
+function syncMenuState() {
+  const on = {
+    wave: !$("#wavewrap").hidden, tree: viewMode === "tree", tips: tipsOn, stream: streaming, step: step.enabled,
+    "dock:watches": dock.open && dock.tab === "watches", "dock:alerts": dock.open && dock.tab === "alerts",
+    "dock:dead": dock.open && dock.tab === "dead", "dock:traces": dock.open && dock.tab === "traces"
+  };
+  for (const c of document.querySelectorAll("#topmenus .ck")) c.classList.toggle("on", !!on[c.dataset.ck]);
+  const dis = { next: $("#stepnext").disabled, back: $("#stepback").disabled, run: $("#steprun").disabled, wave: !waveOk, force: $("#fset").disabled };
+  for (const b of document.querySelectorAll("#topmenus [data-act]")) if (b.dataset.act in dis) b.disabled = dis[b.dataset.act];
+}
+
+// ---------------------------------------------------------------- hover descriptions
+// Every control gets a plain-language description: a heading, what it does, and its shortcut. They show in a styled
+// card when the pointer rests on the control (the browser's own tooltip is slow and plain). Elements that only have a
+// title attribute (rows, values, chips) use the same card, so set .title as before and it shows here.
+const TIPS = {
+  "#slot": ["Program slot", "Which running program this window debugs. OpenVP can run several programs at once, one per slot."],
+  "#stream": ["Record changes", "When green, every signal change is added to the Trace pane as it happens. Click to pause the recording; the program keeps running either way.", "F5"],
+  "#clear": ["Clear trace", "Empties the Trace pane. Signal values and the program are not affected."],
+  "#save": ["Save trace as text", "Downloads the changes in the Trace pane as a plain text file. File ▸ Export gives CSV (for Excel) or JSON."],
+  "#stepmode": ["Step mode", "Freezes the program at each signal change, so you can see cause and effect one step at a time. Use Next to let one change through.", "Ctrl+F5"],
+  "#stepback": ["Look one step back", "Shows values as they were one step earlier. It only looks back: the program stays where it is.", "F7"],
+  "#stepnext": ["Next step", "Lets the paused change through and stops at the next one.", "F10"],
+  "#steprun": ["Run", "Turns step mode off and lets the program run normally.", "F8"],
+  "#bmode": ["Break on", "What pauses the program in step mode: every change, or only changes to signals ticked in the ⏸ column (plus any conditional breakpoints)."],
+  "#condbtn": ["Conditional breakpoints", "Pause only when something is true, for example Vol > 500 or Err contains \"ERR\". Step mode has to be on."],
+  "#tmode": ["What to record", "All signals, or only the ones ticked in the T column of the signal list. Recording fewer signals keeps a busy trace readable."],
+  "#wavebtn": ["Waveform", "Opens a chart under the lists with one lane per signal ticked in the T column, showing how each value changed over time, like a logic analyzer: digital signals as high/low lines, analog as a stepped graph, serial text as markers. Useful for timing: what happened first, and how long apart."],
+  "#dockbtns [data-dock=watches]": ["Watches", "Get told when a condition becomes true, e.g. Room_On=1 && Proj_Power=0 (\"room on but projector off\"). Checked by the server, so it works even with this window closed.", "W"],
+  "#dockbtns [data-dock=alerts]": ["Alerts", "Finds signals that change far too often: a race (logic fighting itself) or oscillation (a signal flickering on and off)."],
+  "#dockbtns [data-dock=dead]": ["Never changed", "Finds logic nothing uses. Start tracking, use the room through every mode, then look here: signals that never moved may be leftovers, or parts of the program you haven't tested yet."],
+  "#dockbtns [data-dock=traces]": ["Traces", "Save the trace on the server, export it, import one, or compare a trace from before a program change with one from after."],
+  "#tfmt": ["Time format", "Absolute shows the clock time of each change; relative shows the time since the first row, handy for measuring delays."],
+  "#afmt": ["Analog format", "How analog values are shown: decimal (0 to 65535), hex, or percent of full scale."],
+  "#sfmt": ["Serial format", "Show serial strings as text, or as hex bytes to see hidden characters such as \\r and \\n."],
+  "#autoscroll": ["Auto-scroll", "Keeps the trace scrolled to the newest change. Untick it to read older rows while new ones arrive."],
+  "#viewseg [data-v=flat]": ["Flat list", "Every signal in one list, sorted by the order you choose."],
+  "#viewseg [data-v=tree]": ["Folders", "Groups signals into folders by program structure or name prefix. Click a folder to open or close it."],
+  "#kfilter": ["Signal type", "Show only digital (on/off), analog (a level from 0 to 65535) or serial (text) signals."],
+  "#sortsel": ["Sort order", "Sort by name, type, the most recently changed or the most changes. Clicking a column heading sorts too."],
+  "#onlychecked": ["Only checked", "Show only signals ticked in the T column."],
+  "#onlybreak": ["Only marked to break", "Show only signals ticked in the ⏸ column."],
+  "#onlyexcl": ["Only excluded", "Show only signals you excluded from the trace, to find and include them again."],
+  "#activeonly": ["Active only", "Show only signals that changed since the page opened (or since reset activity). A quick way to find what a button press touches."],
+  "#resetact": ["Reset activity", "Forgets which signals changed and how often, so Active only and the Chg counts start again from zero."],
+  "#checkall": ["Tick all shown", "Ticks the T box of every signal the list shows now (filter the list first)."],
+  "#checknone": ["Untick all shown", "Unticks the T box of every signal the list shows now."],
+  "#exclall": ["Exclude all shown", "Hides every signal the list shows now from the trace, the waveform and Paths. Tip: type !ui.1 in Find signal to list everything except UI.1, then click this to trace only UI.1."],
+  "#exclnone": ["Include all shown", "Shows every signal the list shows now in the trace again."],
+  "#fold": ["Collapse folders", "Closes every folder in the folder view."],
+  "#unfold": ["Expand folders", "Opens every folder in the folder view."],
+  "#follow": ["Follow", "Limit the trace to the signal selected on the left, or to it and the signals wired to it."],
+  "#burst": ["This burst only", "Click a trace row, then tick this to see only the changes from the same chain reaction (one press and everything it caused)."],
+  "#caused": ["Caused changes", "Show the changes the program made in reaction to another change (the ↳ rows). Unticked, you see only outside events: panel presses, device inputs and timers."],
+  "#fname": ["Signal to force", "The signal to set by hand. Click a signal in the list to fill this in, or start typing a name."],
+  "#fval": ["Value", "Digital: 1 or 0. Analog: 500, 1F4h (hex) or 50%. Serial: text, with \\x0D style escapes for control characters. Press Enter to set it."],
+  "#fset": ["Set", "Sets the signal to the value in the box, as if a device or panel had sent it. With no value, a digital signal is set to 1.", "Enter"],
+  "#fclear": ["Clear", "Sets the signal to 0, or a serial signal to empty text."],
+  "#fpulse": ["Pulse", "Digital only: sets the signal high for a moment and then low again, like a quick button press."],
+  "#guide-open": ["Getting started", "A one-page tour of this window for first-time users."],
+  "#sigs .vhead .th:nth-child(1)": ["T: trace", "Tick to draw this signal in the waveform, and to record it when What to record is set to checked signals only."],
+  "#sigs .vhead .th:nth-child(2)": ["⏸: break", "Tick to pause the program when this signal changes, in step mode with Break on set to marked signals.", "F9"],
+  "#sigs .vhead .th:nth-child(3)": ["★: star", "Starred signals are collected in the ★ Starred tab, saved on the server for this program.", "S"],
+  "#sigs .vhead .th:nth-child(4)": ["Excl: exclude", "Tick to hide this signal's changes from the trace, the waveform and Paths: handy for clocks and heartbeats that flood the trace.", "X"],
+  "#sigs .vhead .th:nth-child(5)": ["Signal name", "The name from the program. Click to sort by name. Drag the right edge of any heading to resize its column."],
+  "#sigs .vhead .th:nth-child(6)": ["Type", "Digital (on/off), Analog (0 to 65535) or Serial (text)."],
+  "#sigs .vhead .th:nth-child(7)": ["Chg: changes", "How many times the signal changed since the page opened or activity was reset."],
+  "#sigs .vhead .th:nth-child(8)": ["Value", "The signal's value now. Green digital values are high (1)."],
+  "#trace .vhead .th:nth-child(1)": ["#", "Row number in the trace."],
+  "#trace .vhead .th:nth-child(2)": ["Time", "When the change happened. View it as clock time or relative time with the Time list in the toolbar."],
+  "#trace .vhead .th:nth-child(3)": ["Δ: gap", "Time since the row above (among the rows shown), to measure delays between changes."],
+  "#trace .vhead .th:nth-child(4)": ["Signal name", "The signal that changed. ↳ marks a change the program made in reaction to another one."],
+  "#trace .vhead .th:nth-child(5)": ["via", "The logic symbol whose output made this change. Hover a row to see what triggered it."],
+  "#trace .vhead .th:nth-child(6)": ["Value", "The new value."],
+  "#trace .vhead .th:nth-child(7)": ["Source", "Where the change came from: a panel or device, a force from this window, a timer, or the program."]
+};
+// The dock's tab strip shows the same panels as the toolbar buttons.
+for (const t of ["watches", "alerts", "dead", "traces"]) TIPS[`#dtabs [data-t=${t}]`] = TIPS[`#dockbtns [data-dock=${t}]`];
+let tipsOn = store.get("tips", true);
+for (const [sel, [h, text, key]] of Object.entries(TIPS)) {
+  for (const el0 of document.querySelectorAll(sel)) {
+    const el = el0.closest("label") || el0;   // a checkbox or list inside a label: the whole label shows it
+    el.removeAttribute("title"); if (el !== el0) el0.removeAttribute("title");
+    el.dataset.tipH = h; el.dataset.tipBase = el.dataset.tip = text; if (key) el.dataset.tipK = key;
+  }
+}
+const tipEl = $("#tip"); let tipFor = null, tipTimer = 0;
+function hideTip() { clearTimeout(tipTimer); tipFor = null; tipEl.hidden = true; }
+function showTip(el) {
+  if (!el.isConnected || !el.dataset.tip) return;
+  tipEl.replaceChildren();
+  if (el.dataset.tipH) { const b = document.createElement("b"); b.textContent = el.dataset.tipH; tipEl.append(b); }
+  tipEl.append(document.createTextNode(el.dataset.tip));
+  if (el.dataset.tipK) { const k = document.createElement("span"); k.className = "k"; k.textContent = "Shortcut: " + el.dataset.tipK; tipEl.append(k); }
+  tipEl.hidden = false;
+  const r = el.getBoundingClientRect(), tw = tipEl.offsetWidth, th = tipEl.offsetHeight;
+  let x = Math.min(Math.max(8, r.left), innerWidth - tw - 8), y = r.bottom + 6;
+  if (y + th > innerHeight - 8) y = Math.max(8, r.top - th - 6);
+  tipEl.style.left = x + "px"; tipEl.style.top = y + "px";
+}
+document.addEventListener("pointerover", e => {
+  if (e.pointerType === "touch") return;
+  const el = e.target.closest?.("[title], [data-tip]");
+  if (el === tipFor) return;
+  hideTip();
+  if (!el || el.closest(".dd-menu")) return;
+  if (el.hasAttribute("title")) { const t = el.getAttribute("title"); el.removeAttribute("title"); el.dataset.tip = t || el.dataset.tipBase || ""; }
+  if (!el.dataset.tip) return;
+  // Explained controls follow the "Descriptions on hover" setting; data such as a long value or a row's cause always shows.
+  if (!tipsOn && el.dataset.tipH) return;
+  tipFor = el; tipTimer = setTimeout(() => showTip(el), el.closest(".row") ? 600 : 350);
+});
+for (const ev of ["pointerdown", "keydown", "wheel"]) addEventListener(ev, hideTip, { capture: true, passive: true });
+addEventListener("scroll", hideTip, { capture: true, passive: true });
+addEventListener("blur", hideTip);
+
+// ---------------------------------------------------------------- resizable columns
+// Drag the right edge of a column heading to resize that column; double-click the edge to put it back. The name
+// column takes whatever width is left, so dragging its edge resizes the column after it instead. Widths are kept
+// per browser (like the pane splitter) and ignored on a phone-width window, which has its own layout.
+const COLS = {
+  sigs: { flex: 4, tokens: ["28px", "28px", "24px", "34px", "minmax(0,1fr)", "62px", "40px", "34%"] },
+  trace: { flex: 3, tokens: ["52px", "104px", "76px", "minmax(0,1fr)", "84px", "24%", "64px"] }
+};
+const narrowMq = matchMedia("(max-width: 760px)");
+const colWidths = k => { const v = store.get("cols." + k, null); return Array.isArray(v) && v.length === COLS[k].tokens.length ? v : COLS[k].tokens.map(() => null); };
+function applyCols(k) {
+  const el = $("#" + k), w = colWidths(k);
+  if (narrowMq.matches || w.every(x => x == null)) { el.style.removeProperty("--cols"); return; }
+  const skipVia = k === "trace" && el.classList.contains("nocause");
+  el.style.setProperty("--cols", COLS[k].tokens.map((t, i) => (skipVia && i === 4) ? null : (i === COLS[k].flex || w[i] == null ? t : w[i] + "px")).filter(Boolean).join(" "));
+}
+function applyAllCols() { applyCols("sigs"); applyCols("trace"); sigList?.invalidate?.(); traceList?.invalidate?.(); requestFrame(); }
+function resetCols() { store.set("cols.sigs", null); store.set("cols.trace", null); applyAllCols(); }
+function resetLayout() {
+  resetCols();
+  store.set("split", null); $("#panes").style.removeProperty("--left");
+  store.set("dockh", 240); $("#dock").style.setProperty("--dh", "240px");
+  store.set("waveh", 220); $("#wavewrap").style.setProperty("--wh", "220px");
+  requestFrame();
+}
+function ensureGrips() {
+  for (const k of Object.keys(COLS)) $("#" + k).querySelectorAll(".vhead .th").forEach((th, i) => {
+    if (th.querySelector(".rz") || i === COLS[k].tokens.length - 1) return;   // the last column's edge is the list's edge
+    const g = document.createElement("span"); g.className = "rz"; g.dataset.k = k; g.dataset.i = i;
+    g.dataset.tipH = "Resize column"; g.dataset.tip = "Drag to make this column wider or narrower. Double-click to put it back.";
+    th.append(g);
+  });
+}
+document.addEventListener("pointerdown", e => {
+  const g = e.target.closest?.(".vhead .rz"); if (!g || e.button !== 0) return;
+  e.preventDefault(); e.stopPropagation();
+  const k = g.dataset.k, cfg = COLS[k], list = $("#" + k), ths = [...list.querySelectorAll(".vhead .th")];
+  let i = +g.dataset.i;
+  // The flexible column's edge moves the next visible column (the trace's "via" is hidden until a program reports causes).
+  let target = i, sign = 1;
+  if (i === cfg.flex) { target = i + 1; while (target < ths.length && !ths[target].offsetWidth) target++; sign = -1; }
+  if (target >= ths.length) return;
+  const w0 = ths[target].getBoundingClientRect().width, flex0 = ths[cfg.flex].getBoundingClientRect().width, x0 = e.clientX;
+  const w = colWidths(k);
+  g.setPointerCapture(e.pointerId); g.classList.add("drag"); document.body.classList.add("colresize"); hideTip();
+  g.onpointermove = ev => {
+    const nw = Math.round(Math.max(22, Math.min(w0 + flex0 - 60, w0 + sign * (ev.clientX - x0))));
+    w[target] = nw; store.set("cols." + k, w); applyCols(k); requestFrame();
+  };
+  g.onpointerup = g.onpointercancel = () => { g.classList.remove("drag"); document.body.classList.remove("colresize"); g.onpointermove = g.onpointerup = g.onpointercancel = null; };
+}, true);
+document.addEventListener("click", e => { if (e.target.closest?.(".vhead .rz")) { e.preventDefault(); e.stopPropagation(); } }, true);
+document.addEventListener("dblclick", e => {
+  const g = e.target.closest?.(".vhead .rz"); if (!g) return;
+  e.preventDefault(); e.stopPropagation();
+  const k = g.dataset.k, i = +g.dataset.i, w = colWidths(k);
+  w[i === COLS[k].flex ? i + 1 : i] = null; store.set("cols." + k, w); applyAllCols();
+}, true);
+narrowMq.addEventListener?.("change", applyAllCols);
+// The trace gains its "via" column once the program reports causes: rebuild its widths then.
+new MutationObserver(() => applyCols("trace")).observe($("#trace"), { attributes: true, attributeFilter: ["class"] });
+ensureGrips(); applyAllCols();
+
+// ---------------------------------------------------------------- getting started
+function openGuide() { hideTip(); $("#guide-auto").checked = store.get("guide", true); $("#guide-dlg").showModal(); }
+$("#guide-open").onclick = openGuide;
+$("#guide-auto").onchange = e => store.set("guide", e.target.checked);
+$("#guide-dlg").addEventListener("close", () => store.set("guide", $("#guide-auto").checked));
+// First visit: show the tour once; after that only if "Show this when the debugger opens" stays ticked.
+if (!store.get("guideSeen", false)) { store.set("guideSeen", true); store.set("guide", false); setTimeout(openGuide, 400); }
+else if (store.get("guide", false)) setTimeout(openGuide, 400);
 
 document.querySelectorAll("#viewseg button").forEach(b => b.classList.toggle("on", b.dataset.v === viewMode));
 $("#foldbtns").hidden = viewMode !== "tree";
