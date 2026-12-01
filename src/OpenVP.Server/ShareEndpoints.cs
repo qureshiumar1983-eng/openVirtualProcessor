@@ -36,7 +36,7 @@ internal static class ShareEndpoints
     }
 
     public static void Map(WebApplication app, Processor processor, ShareStore shares, Ch5Panels ch5, TunnelManager? tunnel, TunnelGate gate, string? tunnelUnavailable,
-        ActivityLog activity, Func<HttpContext, string> actor)
+        ActivityLog activity, Func<HttpContext, string> actor, Func<OpenVP.Panels.CipServer> cip)
     {
         var web = app.Environment.WebRootFileProvider;
 
@@ -358,7 +358,10 @@ internal static class ShareEndpoints
                 shares.Touch(link.Id);
                 var html = await File.ReadAllTextAsync(file);
                 // The shim goes first so it is there before the project's own scripts.
-                var snippet = ConfigScript(link) + $"<script src=\"/s/{link.Token}/openvp-crcomlib.js\"></script>";
+                // A project with Crestron's own WebXPanel library keeps its libraries and gets its connection bridged instead.
+                var snippet = ch5.UsesWebXPanel(link.Slot, link.IpId)
+                    ? Ch5Bridge.Snippet($"/s/{link.Token}/ws?cip=1")
+                    : ConfigScript(link) + $"<script src=\"/s/{link.Token}/openvp-crcomlib.js\"></script>";
                 ctx.Response.ContentType = "text/html; charset=utf-8";
                 await ctx.Response.WriteAsync(Inject(html, snippet));
                 return Results.Empty;
@@ -415,7 +418,13 @@ internal static class ShareEndpoints
                 }
                 catch (OperationCanceledException) { }
             });
-            try { await new WebPanelSession(ws, processor, link.IpId, link.Slot, client).RunAsync(cts.Token); }
+            try
+            {
+                // ?cip=1: the project's own WebXPanel library, speaking CIP (see Ch5Bridge). Still only this link's slot and IP ID.
+                if (ctx.Request.Query["cip"] == "1")
+                    await cip().RunWebSocket(ws, remote == null ? null : new System.Net.IPEndPoint(remote, ctx.Connection.RemotePort), ctx.Connection.LocalPort, link.Slot, link.IpId, cts.Token);
+                else await new WebPanelSession(ws, processor, link.IpId, link.Slot, client).RunAsync(cts.Token);
+            }
             finally { cts.Cancel(); try { await watcher; } catch { } }
         });
     }

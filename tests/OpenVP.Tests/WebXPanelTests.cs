@@ -76,6 +76,37 @@ public static class WebXPanelTests
     }
 
     [Test]
+    public static void A_project_with_its_own_WebXPanel_library_is_bridged_to_the_console_address()
+    {
+        using var s = new OpsTestServer(false);
+        string Project(string name, string script)
+        {
+            var zip = Path.Combine(s.Dir, name);
+            using var z = System.IO.Compression.ZipFile.Open(zip, System.IO.Compression.ZipArchiveMode.Create);
+            using (var w = new StreamWriter(z.CreateEntry("index.html").Open())) w.Write("<html><head><title>x</title></head><body>hi</body></html>");
+            using (var w = new StreamWriter(z.CreateEntry("main.js").Open())) w.Write(script);
+            return zip;
+        }
+        Assert.Equal(200, s.Upload("/api/slots/1/panels/05/ch5", Project("wxp.ch5z", "var u='/cws/websocket/getWebSocketToken';")).Status, "upload");
+        Assert.Equal(200, s.Upload("/api/slots/1/panels/06/ch5", Project("plain.ch5z", "CrComLib.publishEvent('b','1',true);")).Status, "upload");
+
+        var page = s.Get("/emulate/1/05/as/1/0A/").Text;
+        Assert.True(page.Contains("ipid=0A") && page.Contains("cip=1") && page.Contains("getWebSocketToken"), "the bridge is in the page, aimed at the target IP ID");
+        Assert.True(!page.Contains("/openvp-crcomlib.js"), "its own CrComLib is not replaced");
+        Assert.True(s.Get("/emulate/1/06/as/1/0A/").Text.Contains("/openvp-crcomlib.js"), "a project without the library still gets OpenVP's CrComLib");
+
+        // What the library then does, on the console's own address. The IP ID it signs on with (06) is not the one it gets.
+        using var ws = new ClientWebSocket();
+        using (var cts = new CancellationTokenSource(5000))
+            ws.ConnectAsync(new Uri($"ws://127.0.0.1:{s.Port}/ws/panel?ipid=0A&slot=1&cip=1"), cts.Token).GetAwaiter().GetResult();
+        Assert.Equal(Cip.WhoAreYou, Read(ws).type, "the server speaks first");
+        Write(ws, SignOn(0x06, token: "abc.def.ghi"));
+        Assert.Equal(Cip.RoomConnectResponse, ReadSignOnAnswer(ws).type, "signed on the CH5 way");
+        Assert.Eventually(() => s.P.Slot(1).FindDevice(0x0A) is { } d && d.Connections.Count > 0, "connected as the IP ID the page was opened for");
+        Assert.True(s.P.Slot(1).FindDevice(0x06) == null, "not as the one written in the project");
+    }
+
+    [Test]
     public static void A_ch5_client_connects_over_a_secure_websocket_presses_and_gets_feedback()
     {
         var (p, cip, web) = Start(sample: true);

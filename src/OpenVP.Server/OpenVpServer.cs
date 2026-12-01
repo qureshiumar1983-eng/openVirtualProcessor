@@ -1713,6 +1713,9 @@ public static class OpenVpServer
         });
 
         // Browser panels: /ws/panel?ipid=03[&slot=1 | &room=ROOMID]
+        // CH5 projects opened from this address speak CIP over /ws/panel?cip=1 and /s/{token}/ws?cip=1. That needs a
+        // CIP server but not its TCP listener, so it works with CipEnabled=false too.
+        var bridgeCip = cip ?? new CipServer(processor, 0);
         app.Map("/ws/panel", async (HttpContext ctx) =>
         {
             if (!ctx.WebSockets.IsWebSocketRequest) { ctx.Response.StatusCode = 400; return; }
@@ -1750,6 +1753,13 @@ public static class OpenVpServer
             client.SetDetail("Forwarded for", ctx.Request.Headers["X-Forwarded-For"].ToString());
             client.SetDetail("Origin", ctx.Request.Headers.Origin.ToString());
             using var ws = await ctx.WebSockets.AcceptWebSocketAsync();
+            // ?cip=1: a CH5 project's own WebXPanel library, speaking CIP on this address (see Ch5Bridge).
+            if (ctx.Request.Query["cip"] == "1")
+            {
+                if (slot is int cs && !processor.IsValidSlot(cs)) { ws.Abort(); return; }
+                await bridgeCip.RunWebSocket(ws, remote == null ? null : new System.Net.IPEndPoint(remote, ctx.Connection.RemotePort), ctx.Connection.LocalPort, slot, ipid, ctx.RequestAborted);
+                return;
+            }
             await new WebPanelSession(ws, processor, ipid, slot, client).RunAsync(ctx.RequestAborted);
         });
 
@@ -1768,7 +1778,7 @@ public static class OpenVpServer
                 _ = tunnel.StartAsync(allowDownload: false);
             }
         }
-        ShareEndpoints.Map(app, processor, shares, ch5Panels, tunnel, gate, tunnelUnavailable, activity, Who);
+        ShareEndpoints.Map(app, processor, shares, ch5Panels, tunnel, gate, tunnelUnavailable, activity, Who, () => bridgeCip);
         // Generated panel and layouts, the emulator, smart graphics and the rack view. None of it is served on the tunnel port (TunnelGate).
         PanelEndpoints.Map(app, slotApi, processor, ch5Panels, new SmartGraphicsStore(processor.DataDirectory), new PanelLayouts(processor.DataDirectory), () => cip, activity, Who, Visible, () => CommunityEndpoints.RackLinks(community, Visible));
         if (tunnel != null && alerts != null) tunnel.Changed += () => { var st = tunnel.Status(); alerts.Monitor.OnTunnel(st.State, st.State == TunnelState.Error ? st.Message : null); };
