@@ -219,7 +219,7 @@ public static class SshClientTests
             using var rsa = RSA.Create(2048);
             var p = rsa.ExportParameters(false);
             // The public key as the SSH wire blob: string "ssh-rsa", mpint e, mpint n.
-            byte[] Str(byte[] v) => BitConverter.GetBytes(v.Length).Reverse().Concat(v).ToArray();
+            byte[] Str(byte[] v) => Enumerable.Reverse(BitConverter.GetBytes(v.Length)).Concat(v).ToArray();
             byte[] Mp(byte[] v) { var l = v.SkipWhile(b => b == 0).ToArray(); if (l.Length > 0 && (l[0] & 0x80) != 0) l = new byte[] { 0 }.Concat(l).ToArray(); return Str(l); }
             s.AllowedKey = Str(Encoding.ASCII.GetBytes("ssh-rsa")).Concat(Mp(p.Exponent!)).Concat(Mp(p.Modulus!)).ToArray();
 
@@ -243,7 +243,7 @@ public static class SshClientTests
             // An unencrypted OpenSSH-format file (what ssh-keygen writes) with the same RSA key.
             {
                 var full = rsa.ExportParameters(true);
-                byte[] U32(int v) => BitConverter.GetBytes(v).Reverse().ToArray();
+                byte[] U32(int v) => Enumerable.Reverse(BitConverter.GetBytes(v)).ToArray();
                 byte[] S(byte[] v) => U32(v.Length).Concat(v).ToArray();
                 byte[] S1(string v) => S(Encoding.ASCII.GetBytes(v));
                 var priv = new List<byte>();
