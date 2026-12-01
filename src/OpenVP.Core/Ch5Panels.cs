@@ -82,7 +82,22 @@ public sealed class Ch5Panels
         {
             Directory.CreateDirectory(scratch);
             var (files, bytes) = Extract(archive, scratch);
-            var indexDir = FindIndexDir(scratch) ?? throw new Ch5Exception("The archive has no index.html. A CH5 project's start page is index.html.");
+            var indexDir = FindIndexDir(scratch);
+            if (indexDir == null)
+            {
+                // Crestron's archiver wraps the project: the .ch5z holds NAME.ch5 (a zip with the pages) and a manifest.
+                var inner = Directory.EnumerateFiles(scratch, "*.ch5", SearchOption.AllDirectories)
+                    .OrderByDescending(f => new FileInfo(f).Length).FirstOrDefault();
+                if (inner != null)
+                {
+                    var innerDir = Path.Combine(scratch, ".inner");
+                    Directory.CreateDirectory(innerDir);
+                    using (var fs = new FileStream(inner, FileMode.Open, FileAccess.Read, FileShare.Read))
+                        (files, bytes) = Extract(fs, innerDir);
+                    indexDir = FindIndexDir(innerDir);
+                }
+            }
+            if (indexDir == null) throw new Ch5Exception("The archive has no index.html. A CH5 project's start page is index.html.");
             var final = DirFor(slot, ipId);
             if (Directory.Exists(final)) Directory.Delete(final, true);
             // If the project sits inside one folder in the zip, serve from that folder.

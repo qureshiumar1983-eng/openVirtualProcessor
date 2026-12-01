@@ -51,6 +51,26 @@ public static class Ch5PanelsTests
     }
 
     [Test]
+    public static void InstallsAProjectWrappedInACh5File()
+    {
+        // What Crestron's archiver makes: NAME.ch5 (a zip with the pages) and a manifest, inside the .ch5z.
+        var (p, _) = Make();
+        var inner = Zip(("index.html", "wrapped"), ("assets/app.js", "1"));
+        var outer = new MemoryStream();
+        using (var z = new ZipArchive(outer, ZipArchiveMode.Create, true))
+        {
+            using (var w = z.CreateEntry("room.ch5").Open()) inner.CopyTo(w);
+            using (var w = new StreamWriter(z.CreateEntry("room_manifest.json").Open())) w.Write("{}");
+        }
+        outer.Position = 0;
+        var info = p.Install(1, 3, outer, "room.ch5z");
+        Assert.Equal(2, info.Files, "the project's own files are counted");
+        Assert.Equal("wrapped", File.ReadAllText(p.ResolveFile(1, 3, "")!), "index.html from inside the .ch5");
+        Assert.True(p.ResolveFile(1, 3, "assets/app.js") != null, "nested file");
+        Assert.True(p.ResolveFile(1, 3, "room.ch5") == null, "the wrapper is not served");
+    }
+
+    [Test]
     public static void ReplacingAProjectLeavesNoOldFiles()
     {
         var (p, _) = Make();
