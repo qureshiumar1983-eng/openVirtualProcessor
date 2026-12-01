@@ -83,21 +83,32 @@ public sealed class Ch5Panels
             Directory.CreateDirectory(scratch);
             var (files, bytes) = Extract(archive, scratch);
             var indexDir = FindIndexDir(scratch);
-            if (indexDir == null)
+            // Crestron's archiver wraps the project: the .ch5z holds NAME.ch5 (a zip with the pages) and a manifest.
+            // Open zips found inside, biggest first, a few levels down, until one has the start page.
+            var searched = scratch;
+            for (var depth = 0; indexDir == null && depth < 3; depth++)
             {
-                // Crestron's archiver wraps the project: the .ch5z holds NAME.ch5 (a zip with the pages) and a manifest.
-                var inner = Directory.EnumerateFiles(scratch, "*.ch5", SearchOption.AllDirectories)
-                    .OrderByDescending(f => new FileInfo(f).Length).FirstOrDefault();
-                if (inner != null)
+                string? next = null;
+                foreach (var inner in Directory.EnumerateFiles(searched, "*", SearchOption.AllDirectories)
+                             .Where(IsZip).OrderByDescending(f => new FileInfo(f).Length).Take(3))
                 {
-                    var innerDir = Path.Combine(scratch, ".inner");
+                    var innerDir = Path.Combine(scratch, $".inner{depth}-{Guid.NewGuid():N}");
                     Directory.CreateDirectory(innerDir);
-                    using (var fs = new FileStream(inner, FileMode.Open, FileAccess.Read, FileShare.Read))
-                        (files, bytes) = Extract(fs, innerDir);
+                    (int files, long bytes) got;
+                    try
+                    {
+                        using var fs = new FileStream(inner, FileMode.Open, FileAccess.Read, FileShare.Read);
+                        got = Extract(fs, innerDir);
+                    }
+                    catch (Exception e) when (e is Ch5Exception or InvalidDataException or IOException) { continue; }
+                    next ??= innerDir;
                     indexDir = FindIndexDir(innerDir);
+                    if (indexDir != null) { (files, bytes) = got; break; }
                 }
+                if (next == null) break;
+                searched = next;
             }
-            if (indexDir == null) throw new Ch5Exception("The archive has no index.html. A CH5 project's start page is index.html.");
+            if (indexDir == null) throw new Ch5Exception("The archive has no index.html. A CH5 project's start page is index.html. " + Describe(scratch));
             var final = DirFor(slot, ipId);
             if (Directory.Exists(final)) Directory.Delete(final, true);
             // If the project sits inside one folder in the zip, serve from that folder.
@@ -112,14 +123,36 @@ public sealed class Ch5Panels
         }
     }
 
+    private static bool IsZip(string file)
+    {
+        try
+        {
+            using var fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
+            return fs.ReadByte() == 'P' && fs.ReadByte() == 'K' && fs.ReadByte() == 3 && fs.ReadByte() == 4;
+        }
+        catch (IOException) { return false; }
+    }
+
+    /// <summary>What was in a refused archive, so the message says what to look at.</summary>
+    private static string Describe(string scratch)
+    {
+        var all = Directory.EnumerateFiles(scratch, "*", SearchOption.AllDirectories)
+            .Select(f => Path.GetRelativePath(scratch, f).Replace('\\', '/'))
+            .Where(f => !f.StartsWith(".inner", StringComparison.Ordinal))
+            .OrderBy(f => f.Count(c => c == '/')).ThenBy(f => f, StringComparer.OrdinalIgnoreCase).ToList();
+        if (all.Count == 0) return "It is empty.";
+        var shown = string.Join(", ", all.Take(12).Select(Printable));
+        return $"It holds {all.Count} file{(all.Count == 1 ? "" : "s")}: {shown}{(all.Count > 12 ? ", …" : "")}.";
+    }
+
     private static string? FindIndexDir(string root)
     {
         if (File.Exists(Path.Combine(root, "index.html"))) return root;
-        // Shallowest index.html (fewest folders), at most 3 levels down.
+        // Shallowest index.html (fewest folders).
         return Directory.EnumerateFiles(root, "index.html", SearchOption.AllDirectories)
+            .Where(f => !Path.GetRelativePath(root, f).StartsWith(".inner", StringComparison.Ordinal))
             .Select(f => Path.GetDirectoryName(f)!)
-            .Where(d => Path.GetRelativePath(root, d).Split(Path.DirectorySeparatorChar).Length <= 3)
-            .OrderBy(d => d.Length)
+            .OrderBy(d => Path.GetRelativePath(root, d).Split(Path.DirectorySeparatorChar).Length).ThenBy(d => d.Length)
             .FirstOrDefault();
     }
 

@@ -71,6 +71,36 @@ public static class Ch5PanelsTests
     }
 
     [Test]
+    public static void FindsAProjectInAZipOfAnyNameAndAStartPageDeepDown()
+    {
+        var (p, _) = Make();
+        var inner = Zip(("a/b/c/d/index.html", "deep"), ("a/b/c/d/app.js", "1"));
+        var outer = new MemoryStream();
+        using (var z = new ZipArchive(outer, ZipArchiveMode.Create, true))
+        {
+            using (var w = new StreamWriter(z.CreateEntry("notes.txt").Open())) w.Write("x");
+            using (var w = z.CreateEntry("payload/project.bin").Open()) inner.CopyTo(w);
+        }
+        outer.Position = 0;
+        p.Install(1, 3, outer);
+        Assert.Equal("deep", File.ReadAllText(p.ResolveFile(1, 3, "")!), "index.html from the zip inside");
+        Assert.True(p.ResolveFile(1, 3, "app.js") != null, "its neighbour");
+    }
+
+    [Test]
+    public static void ARefusalSaysWhatTheArchiveHolds()
+    {
+        var (p, _) = Make();
+        try { p.Install(1, 3, Zip(("main.html", "x"), ("room_manifest.json", "{}"))); }
+        catch (Ch5Exception e)
+        {
+            Assert.True(e.Message.Contains("main.html") && e.Message.Contains("room_manifest.json") && e.Message.Contains("2 files"), e.Message);
+            return;
+        }
+        throw new AssertException("should have been refused");
+    }
+
+    [Test]
     public static void ReplacingAProjectLeavesNoOldFiles()
     {
         var (p, _) = Make();
