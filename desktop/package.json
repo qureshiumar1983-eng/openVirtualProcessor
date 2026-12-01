@@ -1,7 +1,7 @@
 {
   "name": "openvp-desktop",
   "productName": "OpenVP",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "OpenVP open-source virtual control processor, as a desktop app",
   "main": "main.js",
   "private": true,
