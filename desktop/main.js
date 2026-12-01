@@ -110,7 +110,10 @@ function startServer() {
       windowsHide: true,
       stdio: ['ignore', 'inherit', 'inherit'],
       detached: process.platform !== 'win32',   // own process group, so the whole tree can be stopped
-      env: { ...process.env, DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER: '1', DOTNET_WATCH_RESTART_ON_RUDE_EDIT: '1' },
+      // No browser refresh: this app reloads its own windows (below), and the refresh add-on that dotnet watch puts
+      // into the server stops it from starting on a PC with only the .NET 10 SDK (10.0.4xx): "Could not load
+      // ... Microsoft.Extensions.Configuration.Abstractions, Version=10.0.0.0".
+      env: { ...process.env, DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER: '1', DOTNET_WATCH_RESTART_ON_RUDE_EDIT: '1', DOTNET_WATCH_SUPPRESS_BROWSER_REFRESH: '1' },
     });
   } else {
     const exe = serverExe();
