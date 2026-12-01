@@ -402,10 +402,14 @@
 
   <h3 id="debugger-title">Title bar</h3>
   <dl>
+    <dt><b>File</b> menu</dt><dd>Save the trace as text, export it as CSV (for Excel) or JSON, import a trace exported earlier, open the saved traces to compare them, clear the trace, and go back to the Console.</dd>
+    <dt><b>View</b> menu</dt><dd>Show or hide the waveform, the folder view of the signal list and the Watches, Alerts, Never changed and Traces panels (a tick shows which are open). <b>Descriptions on hover</b> switches the button descriptions on or off. <b>Reset column widths</b> and <b>Reset layout</b> put the columns, the pane sizes, the waveform and the bottom panel back to normal.</dd>
+    <dt><b>Debug</b> menu</dt><dd>Record changes, step mode, Next, Back, Run, conditional breakpoints, and jump to the Force box. Items that can't be used right now are greyed out.</dd>
+    <dt><b>Tools</b> menu</dt><dd>Opens the <a href="#paths">Paths</a> view (starting from the selected signal), this slot's <a href="#log">log</a> and the SIMPL+ source, each on its own page.</dd>
+    <dt><b>Help</b> menu, <span class="b">Getting started</span></dt><dd>A one-page tour of the window for first-time users (it shows once, the first time the debugger opens), the keyboard shortcuts and this page.</dd>
     <dt>Slot list</dt><dd>Switches the debugger to another program slot.</dd>
-    <dt><span class="b">Paths</span></dt><dd>Opens the <a href="#paths">Paths</a> view, starting from the signal you have selected.</dd>
-    <dt><span class="b">Log</span></dt><dd>Opens this slot's <a href="#log">log</a> on its own page.</dd>
-    <dt><span class="b">Console</span></dt><dd>Goes back to the main page.</dd>
+    <dt>Descriptions on hover</dt><dd>Rest the mouse on any button, box or column heading for a short description of what it does and its keyboard shortcut.</dd>
+    <dt>Resizing columns</dt><dd>Drag the right edge of a column heading in either list to make that column wider or narrower; double-click the edge to put it back. The signal name column takes the width that is left, so dragging its edge resizes the column after it. Widths are remembered in this browser.</dd>
     <dt>⚠ n oscillating</dt><dd>Appears when a signal in the program raced or oscillated lately. Click it for the list (see <a href="#dbg-alerts">Alerts</a>).</dd>
   </dl>
 
