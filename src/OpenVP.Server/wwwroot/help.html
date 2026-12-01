@@ -475,7 +475,7 @@
     <dt><b>Filter trace</b> box</dt><dd>Shows only trace rows that match. Same search syntax as Find signal.</dd>
     <dt><b>follow</b> list</dt><dd>Limits the trace to the signal selected on the left (<b>only selected</b>) or to it and the signals wired to it (<b>selected + neighbours</b>).</dd>
     <dt><b>this burst only</b></dt><dd>Click a trace row, then tick this to see only the changes from the same chain reaction (burst).</dd>
-    <dt><b>↳ caused</b></dt><dd>Shows changes made by program logic in reaction to another change. It starts unticked each time the debugger opens, so you see only outside events (panel presses, device inputs and timers); tick it to see what they caused.</dd>
+    <dt><b>↳ caused</b></dt><dd>Shows changes made by program logic in reaction to another change. It starts unticked each time the debugger opens, so you see only outside events (panel presses, device inputs and timers); tick it to see what they caused. While it is unticked, <b>(N hidden)</b> next to it counts the rows it is hiding, so if a signal changes in the list but has no rows in the trace (a feedback signal, for example), tick it.</dd>
   </dl>
 
   <h3 id="dbg-watches">Watches</h3>

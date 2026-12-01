@@ -82,6 +82,7 @@
   #sigs { --cols:28px 28px 24px 34px minmax(0,1fr) 62px 40px 34%; }
   #sigs .c.x, #sigs .th.x { text-align:center; padding:0; }
   #sigs .row.excl .nm, #sigs .row.excl .val { opacity:.45; text-decoration:line-through; }
+  #chidden { color:var(--warn, #e0a030); font-size:11px; }
   #xinfo { color:var(--muted); font-size:11px; white-space:nowrap; } #xinfo[hidden] { display:none; }
   #sigs .th:first-child, #sigs .row > .c:first-child { text-align:center; padding:0; }
   #sigs input[type=checkbox] { margin:0; vertical-align:middle; }
@@ -390,7 +391,7 @@
         <option value="off">follow: off</option><option value="one">only selected</option><option value="near">selected + neighbours</option>
       </select>
       <label title="Show only the rows of the same burst (chain) as the clicked trace row"><input type="checkbox" id="burst"> this burst only</label>
-      <label title="Show changes made by program logic in reaction to another change (the ↳ rows). Uncheck to see only external changes (panel presses, inputs, timers)"><input type="checkbox" id="caused"> ↳ caused</label>
+      <label title="Show changes made by program logic in reaction to another change (the ↳ rows). Uncheck to see only external changes (panel presses, inputs, timers)"><input type="checkbox" id="caused"> ↳ caused<span id="chidden"></span></label>
       <span id="xinfo" hidden><span id="xcount"></span> <button id="xclear" class="minibtn" title="Show every excluded signal in the trace again">clear</button></span>
     </div>
     <div class="scroll" id="tracescroll">
@@ -1329,13 +1330,21 @@ $("#caused").checked = false;   // always starts off: show external changes firs
 
 // Δ column: time since the previous row that is shown (so it follows the filter).
 function fmtDelta(e, prev) { return prev ? "+" + ((e.time - prev.time) / 1000).toFixed(3) + "s" : ""; }
-function traceVisible(e, f) {
+// Every trace filter except "↳ caused".
+function traceMatches(e, f) {
   if (f.q && !f.q.test(e)) return false;
   if (f.fset && !f.fset.has(e.signal)) return false;
   if (excluded.has(e.signal)) return false;
   if (f.burst != null && e.chain !== f.burst) return false;
-  if (!f.caused && e.depth > 0) return false;
   return true;
+}
+// Rows that match the filters but are hidden only because "↳ caused" is unticked: counted and shown next to the
+// checkbox, so a signal that changes in the list but has no trace rows is explained.
+let causedHidden = 0, shownCausedHidden = -1;
+function causedOnly(e, f) { return !f.caused && e.depth > 0 && traceMatches(e, f); }
+function showTrace(e) {
+  if (!traceMatches(e, tfilter)) return;
+  if (!tfilter.caused && e.depth > 0) causedHidden++; else tview.push(e);
 }
 function traceFilterState() {
   const q = compileQuery($("#tsearch").value);
@@ -1346,8 +1355,8 @@ function traceFilterState() {
 }
 function applyTraceFilter() {
   tfilter = traceFilterState();
-  tview.clear();
-  for (let i = 0, n = trace.length; i < n; i++) { const e = trace.get(i); if (traceVisible(e, tfilter)) tview.push(e); }
+  tview.clear(); causedHidden = 0;
+  for (let i = 0, n = trace.length; i < n; i++) showTrace(trace.get(i));
   traceDirty = true; requestFrame();
 }
 
@@ -1373,9 +1382,10 @@ function onTrace(m) {
   if (firstTime == null) firstTime = e.time;
   newCount++; if (fresh.length < 20) { e.fresh = true; fresh.push(e); }
   trace.push(e);
-  if (traceVisible(e, tfilter)) tview.push(e);
+  showTrace(e);
   if (trace.length > MAX_TRACE) {
     const o = trace.shift(); o.fresh = false;
+    if (causedOnly(o, tfilter)) causedHidden--;
     if (tview.length && tview.get(0) === o) tview.shift();
     if (o === selTraceE) selTraceE = null;
     if (o === pausedE) pausedE = null; if (o === histE) histE = null;
@@ -1420,6 +1430,10 @@ function flushTraceModel() {
   if (!traceDirty) return;
   traceDirty = false;
   traceList.setCount(tview.length);
+  if (shownCausedHidden !== causedHidden) {
+    shownCausedHidden = causedHidden;
+    $("#chidden").textContent = causedHidden ? ` (${causedHidden} hidden)` : "";
+  }
   $("#traceempty").hidden = trace.length > 0;
   updateTraceCount();
   if ($("#autoscroll").checked) { const m = traceList.maxScroll(); traceList.scroll.scrollTop = m; traceList.st = m; }
@@ -1436,7 +1450,7 @@ function rerenderValues() { if (curQuery?.usesValue) applyFilter(); repaintAll()
 
 function clearTrace() {
   if (viewing) endViewing(false);
-  trace.clear(); tview.clear(); seq = 0; firstTime = null; selTraceE = null; selChain = null; lastChain = undefined; pausedE = histE = null; fresh = [];
+  trace.clear(); tview.clear(); causedHidden = 0; seq = 0; firstTime = null; selTraceE = null; selChain = null; lastChain = undefined; pausedE = histE = null; fresh = [];
   traceDirty = true; shownTraceCount = -1; newCount = 0; flushTraceModel(); traceList.invalidate(); requestFrame();
   wave?.clear(); waveBuf = [];
 }
@@ -2289,7 +2303,7 @@ async function viewSaved(t) {
 }
 function startViewing(events, name) {
   streaming = false; $("#stream").classList.remove("on"); $("#stream").textContent = "○ Stream";
-  trace.clear(); tview.clear(); seq = 0; firstTime = null; selTraceE = null; selChain = null; pausedE = histE = null; fresh = []; band = 0; bandFlip = false; lastChain = undefined;
+  trace.clear(); tview.clear(); causedHidden = 0; seq = 0; firstTime = null; selTraceE = null; selChain = null; pausedE = histE = null; fresh = []; band = 0; bandFlip = false; lastChain = undefined;
   viewing = true;
   for (const m of events) {
     const time = Date.parse(m.time), s = signals.get(m.signal), chain = m.chain || null;
@@ -2299,7 +2313,7 @@ function startViewing(events, name) {
                 depth: m.depth | 0, chain, band, fresh: false, _el: null };
     if (!hasCause && (m.symbol != null || chain)) { hasCause = true; $("#trace").classList.remove("nocause"); }
     if (firstTime == null) firstTime = time;
-    trace.push(e); if (traceVisible(e, tfilter)) tview.push(e);
+    trace.push(e); showTrace(e);
   }
   $("#viewtext").textContent = `Viewing the saved trace “${name}”: ${events.length} changes. Live changes are not being added.`;
   $("#viewbanner").hidden = false;
