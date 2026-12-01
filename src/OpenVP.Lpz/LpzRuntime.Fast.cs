@@ -88,7 +88,8 @@ public sealed partial class LpzRuntime
         {
             if (o || !n) return;
             var selected = pin == Symbol.Inputs.Length ? 0 : pin; // the last input clears
-            for (int k = 1; k <= Symbol.Outputs.Length; k++) Set(k, k == selected);
+            for (int k = 1; k <= Symbol.Outputs.Length; k++) if (k != selected) Set(k, false); // break before make
+            if (selected != 0) Set(selected, true);
         }
         public override void OnAnalog(int pin, ushort o, ushort n) { }
         public override void OnSerial(int pin, string o, string n) { }

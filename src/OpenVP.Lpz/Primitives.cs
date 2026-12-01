@@ -319,7 +319,10 @@ public sealed class InterlockPrim : EdgePrim
     protected override void OnEdge(IPrimitiveContext c, int p)
     {
         var selected = p == c.InputCount ? 0 : p; // 0 = clear
-        for (int k = 1; k <= c.OutputCount; k++) c.Set(k, k == selected);
+        // Break before make: the others go low before the selected one goes high, so logic enabled by the
+        // old output (a Buffer sharing its outputs with the next one's) lets go before the new one drives.
+        for (int k = 1; k <= c.OutputCount; k++) if (k != selected) c.Set(k, false);
+        if (selected != 0) c.Set(selected, true);
     }
 }
 

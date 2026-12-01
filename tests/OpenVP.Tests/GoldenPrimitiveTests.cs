@@ -358,4 +358,32 @@ public static partial class GoldenTests
         Assert.Equal("hi", (string)panel.GetFeedback(soS), "smart object serial feedback");
         Check("crosspoints_smartobjects", rec.Render());
     }
+
+    /// <summary>Interlock is break before make: the old output drops before the new one rises. Two Buffers
+    /// enabled by an interlock and wired to the same output rely on it: the one being disabled drives low
+    /// first, then the one being enabled drives its input, whichever way the selection moves.</summary>
+    [Test]
+    public static void Interlock_breaks_before_it_makes_so_shared_buffer_outputs_stay_high()
+    {
+        foreach (var type in new[] { 11, 207 })
+        {
+            var r = new Rig();
+            int sel1 = r.PressD(), sel2 = r.PressD(), x = r.PressD();   // d1 d2 d3
+            int en1 = r.Sig(), en2 = r.Sig(), show = r.OutD();
+            r.Add(Record(type, "S-1 Interlock", [sel1, sel2, 0], [en1, en2]));
+            r.Add(Record(18, "S-2 Buffer 1", [en1, x], [show]));
+            r.Add(Record(18, "S-3 Buffer 2", [en2, x], [show]));
+            var (p, slots, panel, rec) = Start(r.Build("interlock_bbm_" + type));
+            using var _ = p;
+            Step(rec, slots, panel, "x on", (D(3), true));
+            Step(rec, slots, panel, "select 2", (D(2), true));
+            Step(rec, slots, panel, "release", (D(2), false));
+            Assert.Equal(true, (bool)panel.GetFeedback(D(1)), $"type {type}: shown through buffer 2");
+            Step(rec, slots, panel, "select 1", (D(1), true));
+            Step(rec, slots, panel, "release", (D(1), false));
+            Assert.Equal(true, (bool)panel.GetFeedback(D(1)), $"type {type}: still shown after moving up to buffer 1");
+            Step(rec, slots, panel, "select 2", (D(2), true));
+            Assert.Equal(true, (bool)panel.GetFeedback(D(1)), $"type {type}: still shown after moving down to buffer 2");
+        }
+    }
 }

@@ -29,8 +29,8 @@ slot1 #19 D=1 <- S-1
 slot1 #14 D=0 <- IPID03
 -- press d2 and d4 together
 slot1 #11 D=1 <- IPID03
-slot1 #16 D=1 <- S-1
 slot1 #19 D=0 <- S-1
+slot1 #16 D=1 <- S-1
 slot1 #13 D=1 <- IPID03
 slot1 #16 D=0 <- S-1
 slot1 #18 D=1 <- S-1
@@ -39,5 +39,5 @@ slot1 #11 D=0 <- IPID03
 slot1 #13 D=0 <- IPID03
 -- press d2 again
 slot1 #11 D=1 <- IPID03
-slot1 #16 D=1 <- S-1
 slot1 #18 D=0 <- S-1
+slot1 #16 D=1 <- S-1
