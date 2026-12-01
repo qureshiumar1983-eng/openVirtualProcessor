@@ -93,6 +93,35 @@
   --r-btn:3px; --r-card:6px; --r-card2:4px; --r-sm:3px;
 }
 
+:root[data-skin="princess"] {
+  color-scheme:light;
+  --bg:#FFF0F6; --card:#FFFFFF; --pane:#FFFFFF; --head:#FFE4EF; --line:#F3C4D8; --text:#3B1530; --text2:#5A2348; --muted:#7A4466; --accent:#B0306E;
+  --accent-fill:#C2185B; --accent-fg:#FFFFFF; --accent-soft:#FCE1EE; --accent-soft-fg:#8A1450; --accent-line:#E58AB5; --ok:#1E7A52; --on:#2EA36E;
+  --warn:#8A5A00; --err:#B4232F; --sel:#FCE1EE; --input:#FFFFFF; --well:#FFF8FB; --tile:#FFFFFF; --soft:#FFEAF3; --hover:#FDDCEB; --selrow:#FBE0EE;
+  --active:#F8D2E6; --chip:#F9E3EF; --chip2:#F3DDF4; --dim:#D9A9C2; --ok-bg:#DDF3E6; --ok-fg:#14633F; --err-bg:#FDE1E4; --err-fg:#9A1B27;
+  --warn-bg:#FFF1CC; --warn-fg:#6E4A00; --info-bg:#EFE3FB; --info-fg:#5B2A93; --warn-line:#E0B54A; --warn-box:#FFF6DC; --overlay:rgba(59,21,48,0.35);
+  --ok-glow:#2EA36E33; --menu:#FFFFFF; --inv:#3B1530; --btn:#FFFFFF; --btn-line:#EFB5CF; --err-line:#EBA1AA;
+  --font:'Nunito', 'Quicksand', 'Segoe UI Rounded', 'Segoe UI', system-ui, sans-serif; --r-btn:999px; --r-card:22px; --r-card2:18px; --r-sm:14px;
+  --gold:#C9971C;
+  --wall:radial-gradient(620px 420px at 6% 0%, #FFD3E6 0%, rgba(255,211,230,0) 70%), radial-gradient(560px 420px at 96% 6%, #E9D7FF 0%, rgba(233,215,255,0) 70%),
+    radial-gradient(700px 520px at 80% 100%, #FFE3C7 0%, rgba(255,227,199,0) 70%), linear-gradient(180deg, #FFF4F9 0%, #FDEAF4 100%);
+  --sparkle:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cg fill='%23E9A8C6' fill-opacity='.38'%3E%3Cpath d='M30 18l3 9 9 3-9 3-3 9-3-9-9-3 9-3z'/%3E%3Cpath d='M128 96l2 6 6 2-6 2-2 6-2-6-6-2 6-2z'/%3E%3Ccircle cx='150' cy='30' r='2'/%3E%3Ccircle cx='70' cy='140' r='2.5'/%3E%3C/g%3E%3Cg fill='%23D9B44A' fill-opacity='.35'%3E%3Cpath d='M92 46l2 5 5 2-5 2-2 5-2-5-5-2 5-2z'/%3E%3Ccircle cx='20' cy='120' r='1.8'/%3E%3C/g%3E%3C/svg%3E");
+}
+:root[data-skin="anime"] {
+  color-scheme:dark;
+  --bg:#120E2A; --card:#1C1640; --pane:#1C1640; --head:#181236; --line:#3A2F6E; --text:#F4F1FF; --text2:#DCD5FF; --muted:#B3A9E0; --accent:#FF8AC6;
+  --accent-fill:#FF4FA3; --accent-fg:#1A0614; --accent-soft:#3A1A47; --accent-soft-fg:#FFC2E1; --accent-line:#C2408A; --ok:#5CF2C8; --on:#5CF2C8;
+  --warn:#FFD166; --err:#FF6B8B; --sel:#2B2160; --input:#150F33; --well:#0C0920; --tile:#1C1640; --soft:#251D52; --hover:#2E2463; --selrow:#2B2160;
+  --active:#3A1A47; --chip:#2A2258; --chip2:#2F2560; --dim:#5D5394; --ok-bg:#0E3330; --ok-fg:#9DF7DD; --err-bg:#3D1425; --err-fg:#FFB3C4;
+  --warn-bg:#3A2E10; --warn-fg:#FFE19A; --info-bg:#132A4A; --info-fg:#9FD8FF; --warn-line:#A07A1E; --warn-box:#2A2210; --overlay:rgba(6,4,18,0.6);
+  --ok-glow:#5CF2C833; --menu:#1C1640; --inv:#FFFFFF; --btn:#251D52; --btn-line:#4A3D8C; --err-line:#8A2E4C;
+  --font:'M PLUS Rounded 1c', 'Nunito', 'Segoe UI', system-ui, sans-serif; --r-btn:12px; --r-card:16px; --r-card2:12px; --r-sm:10px;
+  --cyan:#5CD6FF;
+  --wall:radial-gradient(700px 480px at 85% -5%, rgba(255,79,163,0.35) 0%, rgba(255,79,163,0) 70%), radial-gradient(640px 480px at 0% 20%, rgba(92,214,255,0.22) 0%, rgba(92,214,255,0) 70%),
+    radial-gradient(800px 560px at 50% 110%, rgba(140,90,255,0.35) 0%, rgba(140,90,255,0) 70%), linear-gradient(180deg, #0F0B26 0%, #1A1240 55%, #241650 100%);
+  --sparkle:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cg fill='%23FFFFFF'%3E%3Ccircle cx='20' cy='30' r='1' fill-opacity='.7'/%3E%3Ccircle cx='140' cy='18' r='1.4' fill-opacity='.8'/%3E%3Ccircle cx='200' cy='90' r='.9' fill-opacity='.6'/%3E%3Ccircle cx='60' cy='170' r='1.2' fill-opacity='.7'/%3E%3Ccircle cx='170' cy='200' r='1' fill-opacity='.5'/%3E%3C/g%3E%3Cg fill='%23FF8AC6' fill-opacity='.45'%3E%3Cpath d='M100 60c3-6 11-6 12 0 1 4-4 8-6 12-2-4-7-8-6-12z' transform='rotate(25 106 66)'/%3E%3Cpath d='M30 110c2-4 8-4 9 0 1 3-3 6-4.5 9-1.5-3-5.5-6-4.5-9z' transform='rotate(-30 35 114)'/%3E%3Cpath d='M180 150c2.5-5 9.5-5 10.5 0 .8 3.5-3.5 7-5.2 10.5-1.8-3.5-6-7-5.3-10.5z' transform='rotate(60 185 155)'/%3E%3C/g%3E%3Cpath d='M75 120l1.6 4.4 4.4 1.6-4.4 1.6-1.6 4.4-1.6-4.4-4.4-1.6 4.4-1.6z' fill='%235CD6FF' fill-opacity='.6'/%3E%3C/svg%3E");
+}
+
 /* ---- Shapes and type shared by the new themes ---- */
 :root[data-skin]:not([data-skin^="original"]) body { font-family:var(--font); }
 /* The wallpaper is one fixed layer under the page, drawn once, instead of a fixed background that repaints on every scroll. */
@@ -159,3 +188,31 @@
 :root.os-glass[data-skin="ios-glass"] body { background:rgba(14,12,34,0.38); }
 :root.os-glass[data-skin="ios-glass"] body::before { display:none; }
 :root.os-glass[data-skin="ios-glass"] :is(header, #cmd-bar, .title) { background:rgba(20,18,44,0.5); }
+
+
+/* ---- Princess and Anime: a painted wallpaper with sparkles (stars and petals in Anime) under the page ---- */
+:root:is([data-skin="princess"], [data-skin="anime"]) body { background:var(--bg); }
+:root:is([data-skin="princess"], [data-skin="anime"]) body::before { content:""; position:fixed; inset:0; z-index:-1; pointer-events:none; background:var(--sparkle), var(--wall); }
+/* The data-heavy windows keep a plain background, so long lists stay easy to read. */
+:root:is([data-skin="princess"], [data-skin="anime"]):is([data-page="debugger"], [data-page="paths"], [data-page="log"]) body::before { background:var(--wall); }
+
+/* Princess: soft pink cards with a gold edge, a crown on the main action. */
+:root[data-skin="princess"] :is(section, .card, dialog) { box-shadow:0 6px 24px rgba(194,24,91,0.10), inset 0 0 0 1px rgba(201,151,28,0.18); }
+:root[data-skin="princess"] :is(header, #cmd-bar, .title) { background:linear-gradient(90deg, #FFE4EF, #F6E6FF); border-bottom:1px solid #EFB5CF; }
+:root[data-skin="princess"] :is(button.primary, button.cta, #open-debugger, .cmd-debug) { background:linear-gradient(135deg, #D81B60, #AD1457); box-shadow:0 4px 14px rgba(194,24,91,0.35), inset 0 0 0 1px rgba(255,215,120,0.55); }
+:root[data-skin="princess"] :is(button.primary, button.cta)::before { content:"♛ "; color:#FFE08A; }
+:root[data-skin="princess"] :is(h1, h2) { color:#8A1450; }
+:root[data-skin="princess"] ::selection { background:#F8BBD9; color:#3B1530; }
+
+/* Anime: deep night sky, neon pink and cyan edges, a sparkle on the main action. */
+:root[data-skin="anime"] :is(section, .card, dialog) { box-shadow:0 0 0 1px rgba(92,214,255,0.12), 0 10px 30px rgba(0,0,0,0.35); }
+:root[data-skin="anime"] :is(header, #cmd-bar, .title) { background:linear-gradient(90deg, rgba(255,79,163,0.18), rgba(92,214,255,0.12)), #160F36; border-bottom:1px solid #4A3D8C; }
+:root[data-skin="anime"] :is(button.primary, button.cta, #open-debugger, .cmd-debug) { background:linear-gradient(135deg, #FF4FA3, #FF8A5C); box-shadow:0 0 16px rgba(255,79,163,0.55); }
+:root[data-skin="anime"] :is(button.primary, button.cta)::before { content:"✦ "; }
+:root[data-skin="anime"] button:hover:not(:disabled) { box-shadow:0 0 10px rgba(92,214,255,0.35); }
+:root[data-skin="anime"] :is(h1, h2) { color:#FFC2E1; text-shadow:0 0 12px rgba(255,79,163,0.45); }
+:root[data-skin="anime"] ::selection { background:#FF4FA3; color:#1A0614; }
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-skin="anime"] body::before { animation:ovp-drift 90s linear infinite; }
+  @keyframes ovp-drift { from { background-position:0 0, 0 0; } to { background-position:220px 440px, 0 0; } }
+}

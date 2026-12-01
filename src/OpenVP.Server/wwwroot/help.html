@@ -115,7 +115,7 @@
     <dt><span class="b">Help</span></dt><dd>Opens this page.</dd>
     <dt><span class="b">Search ⌘K</span></dt><dd>Opens the command palette, see <a href="#palette">Search, shortcuts and undo</a>.</dd>
     <dt><span class="b">?</span></dt><dd>Lists the keyboard shortcuts.</dd>
-    <dt><span class="b">Auto / Light / Dark</span></dt><dd>Changes the colours of every page: Auto follows your system, Light and Dark stay as you set them. It is remembered per browser. The debugger's waveform and the Paths map keep a dark background in both themes.</dd>
+    <dt><span class="b">Theme ▾</span></dt><dd>Changes the look of every page. Match system follows your system's light or dark setting; the others (iOS, Android, Rack, Control room, Scope, Original, and the fun ones, Princess and Anime) stay as you set them. It is remembered per browser. The debugger's waveform and the Paths map keep a dark background in both themes.</dd>
     <dt>✓ Saved</dt><dd>Appears for a moment each time a setting is saved. Settings save as you change them; there is no Save button.</dd>
   </dl>
 
@@ -459,7 +459,7 @@
     <dt><span class="b">⊘ exclude listed</span> <span class="b">⊘ include listed</span></dt><dd>Exclude every signal the list shows now (or include them all again), so a filter becomes an exclusion in one click. In the filter, a leading <kbd>!</kbd> or <kbd>-</kbd> means "everything except": type <code>!ui.1</code> to list every signal without UI.1 in its name, click <b>⊘ exclude listed</b>, and the trace shows only UI.1 signals. Hover the <b>?</b> next to the filter for the full search syntax.</dd>
     <dt><span class="b">⊟</span> <span class="b">⊞</span></dt><dd>Collapse or expand every folder (tree view only).</dd>
     <dt><b>T</b> column</dt><dd>Tick to trace this signal. It's used by "checked signals only" and by the waveform.</dd>
-    <dt><b>Excl</b> column <kbd>X</kbd></dt><dd>Tick to exclude a signal: its changes are hidden from the trace, the waveform and the Paths page (handy for heartbeats and clocks that flood the trace). Untick it to include it again; right-click a signal for the same choice. <b>⊘ excluded</b> above the list shows only excluded signals; the count next to <b>↳ caused</b> has a <span class="b">clear</span> button that brings them all back. Exclusions are kept per slot in this browser.</dd>
+    <dt><b>Excl</b> column <kbd>X</kbd></dt><dd>Tick to exclude a signal: its changes are hidden from the trace, the waveform and the Paths page (handy for heartbeats and clocks that flood the trace). Untick it to include it again; right-click a signal for the same choice. <b>⊘ excluded</b> above the list shows only excluded signals; the count next to <b>↳ hierarchy</b> has a <span class="b">clear</span> button that brings them all back. Exclusions are kept per slot in this browser.</dd>
     <dt><b>⏸</b> column <kbd>F9</kbd></dt><dd>Tick to pause the program when this signal changes (when Break on is set to marked signals).</dd>
     <dt>Click a signal</dt><dd>Selects it and puts its name in the Force bar.</dd>
     <dt>Double-click a signal</dt><dd>A digital signal toggles between 0 and 1. For an analog or serial signal, the cursor jumps to the Force value box.</dd>
@@ -480,7 +480,7 @@
     <dt><b>Filter trace</b> box</dt><dd>Shows only trace rows that match. Same search syntax as Find signal.</dd>
     <dt><b>follow</b> list</dt><dd>Limits the trace to the signal selected on the left (<b>only selected</b>) or to it and the signals wired to it (<b>selected + neighbours</b>).</dd>
     <dt><b>this burst only</b></dt><dd>Click a trace row, then tick this to see only the changes from the same chain reaction (burst).</dd>
-    <dt><b>↳ caused</b></dt><dd>Shows changes made by program logic in reaction to another change. It starts unticked each time the debugger opens, so you see only outside events (panel presses, device inputs and timers); tick it to see what they caused. While it is unticked, <b>(N hidden)</b> next to it counts the rows it is hiding, so if a signal changes in the list but has no rows in the trace (a feedback signal, for example), tick it.</dd>
+    <dt><b>↳ hierarchy</b></dt><dd>Every change is always in the trace, whether a panel press, a device input, a timer or a change the program logic made in reaction to another. Unticked, they are a flat list in time order. Ticked, each change the logic made is indented under the change that caused it, marked <b>↳</b>, so you can see a press and everything it led to. The choice is kept in this browser.</dd>
   </dl>
 
   <h3 id="dbg-watches">Watches</h3>
