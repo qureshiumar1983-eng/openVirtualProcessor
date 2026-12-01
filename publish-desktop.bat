@@ -25,6 +25,11 @@ if not exist node_modules (
 rem The last build's unpacked app is replaced by this one. If OpenVP is still running from it, Windows won't let go of its files.
 if exist dist\win-unpacked rmdir /s /q dist\win-unpacked 2>nul
 if exist dist\win-unpacked goto :locked
+rem Start the server folder from scratch. dotnet publish only overwrites a file with an older one, so a file left
+rem by an earlier build can stay in place of the version this build needs, and the server then fails to start
+rem ("Could not load file or assembly ...").
+if exist server rmdir /s /q server 2>nul
+if exist server goto :locked
 call npm run build:server || goto :failed
 call npm run dist -- "-c.extraMetadata.version=%VER%" || goto :failed
 echo.
@@ -39,7 +44,7 @@ exit /b 1
 
 :locked
 echo.
-echo Can't replace desktop\dist\win-unpacked: something is still using it.
+echo Can't replace desktop\dist\win-unpacked or desktop\server: something is still using it.
 echo Close OpenVP (check the system tray, and Task Manager for OpenVP.exe and OpenVP.Server.exe), then run this again.
 pause
 exit /b 1
