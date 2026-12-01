@@ -12,6 +12,7 @@ public static class LpzInspect
     public static string Report(string path, string? sigPath = null)
     {
         var pkg = LpzPackage.Open(path);
+        pkg.UseSourceNextTo(path);
         sigPath ??= Path.ChangeExtension(path, ".sig");
         var sig = File.Exists(sigPath) ? SigTable.Parse(File.ReadAllBytes(sigPath)) : null;
         return LpzReport.Build(pkg, sig);

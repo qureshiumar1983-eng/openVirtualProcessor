@@ -28,6 +28,7 @@ public sealed class LpzLoader : IProgramLoader
         }
         else if (pkg.Signals == null)
             slot.Log("Warning", $"No signal names: the debugger will show signal numbers (#123). Signal names are in {Path.GetFileName(sigPath)}, which the compiler writes next to the .smw. Load it together with the .lpz.");
+        pkg.UseSourceNextTo(path);
         var problems = new List<string>();
         var overrides = _primitiveMapPath != null ? LogicSymbolCatalog.LoadMap(_primitiveMapPath, problems) : new();
         foreach (var (k, v) in LogicSymbolCatalog.LoadMap(Path.ChangeExtension(path, ".primitives.json"), problems)) overrides[k] = v;
@@ -597,9 +598,14 @@ public sealed partial class LpzRuntime : IProgramRuntime, IProgramGraphSource, I
     }
 
     /// <summary>Compiled record types in the program that OpenVP can't run yet, as the unsupported list names them.</summary>
-    private IEnumerable<ReadinessProblem> PrimitiveProblems() =>
-        Unsupported.Keys.Where(t => t != -48).Select(t => new ReadinessProblem("Compiled primitive", $"type {t}",
-            PrimitiveCatalog.Known.TryGetValue(t, out var info) ? $"{info.Name} {info.Notes}".Trim() : "unidentified"));
+    private IEnumerable<ReadinessProblem> PrimitiveProblems()
+    {
+        // Types the catalog has no name for: the program's own source may name the symbol behind them.
+        _named ??= SourceSymbols.Identify(_pkg, _pkg.Signals, t => Unsupported.ContainsKey(t) && !PrimitiveCatalog.Known.ContainsKey(t)).ToLookup(u => u.Type);
+        return Unsupported.Keys.Where(t => t != -48).Select(t => new ReadinessProblem("Compiled primitive", $"type {t}",
+            PrimitiveCatalog.Known.TryGetValue(t, out var info) ? $"{info.Name} {info.Notes}".Trim() : SourceSymbols.Describe(_named[t]) ?? "unidentified"));
+    }
+    private ILookup<int, SourceSymbolUse>? _named;
 
     string? IProgramAnalysis.Blocker => null;
     IReadOnlyList<ReadinessProblem> IProgramAnalysis.Problems() => PrimitiveProblems().ToList();
