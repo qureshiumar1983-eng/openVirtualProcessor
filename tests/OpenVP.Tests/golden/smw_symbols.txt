@@ -119,8 +119,8 @@ slot1 #57 S="x" <- Serial Send
 -- interlock d3
 slot1 d3_press D=1 <- IPID03
 slot1 #42 D=1 <- XOR
-slot1 #45 D=1 <- Interlock
 slot1 #47 D=0 <- Interlock
+slot1 #45 D=1 <- Interlock
 slot1 abuf_fb A=10 <- Analog Buffer
 slot1 sbuf_fb S="y" <- Serial Buffer
 -- interlock off
@@ -164,8 +164,8 @@ slot1 #57 S="x" <- Serial Send
 slot1 d5_press D=0 <- IPID03
 -- d4 on (analog init)
 slot1 d4_press D=1 <- IPID03
-slot1 #46 D=1 <- Interlock
 slot1 #47 D=0 <- Interlock
+slot1 #46 D=1 <- Interlock
 -- d4 off
 slot1 d4_press D=0 <- IPID03
 -- s2 = z (nobody reads it)

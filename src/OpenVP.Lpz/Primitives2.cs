@@ -571,7 +571,8 @@ public sealed class InterlockTogglePrim : EdgePrim
     {
         var count = c.OutputCount;
         var turnOn = p <= count && c.Output(p) is not true;
-        for (int k = 1; k <= count; k++) c.Set(k, turnOn && k == p);
+        for (int k = 1; k <= count; k++) if (k != p) c.Set(k, false); // break before make, as Interlock
+        if (p <= count) c.Set(p, turnOn);
     }
 }
 
