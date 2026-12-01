@@ -160,7 +160,10 @@ internal static class PanelEndpoints
             {
                 var html = await File.ReadAllTextAsync(file);
                 // The shim goes first so it is there before the project's own scripts.
-                var snippet = ConfigScript(ts, targetIp) + "<script src=\"/openvp-crcomlib.js\"></script>";
+                // A project with Crestron's own WebXPanel library keeps its libraries and gets its connection bridged instead.
+                var snippet = ch5.UsesWebXPanel(ps, projectIp)
+                    ? Ch5Bridge.Snippet($"/ws/panel?ipid={targetIp:X2}&slot={ts}&cip=1")
+                    : ConfigScript(ts, targetIp) + "<script src=\"/openvp-crcomlib.js\"></script>";
                 ctx.Response.ContentType = "text/html; charset=utf-8";
                 await ctx.Response.WriteAsync(Inject(html, snippet));
                 return Results.Empty;

@@ -63,11 +63,24 @@ public sealed class CipServer : IDisposable
     /// Serve one client over a transport that is already open. The TCP listener calls this for each connection;
     /// <see cref="WebXPanelServer"/> calls it for each WebSocket, so both kinds of client are the same session.
     /// </summary>
-    internal Task Run(ICipTransport transport)
+    internal Task Run(ICipTransport transport, (int? slot, uint ipId)? target = null)
     {
-        var session = new CipSession(transport, _processor, this);
+        var session = new CipSession(transport, _processor, this, target);
         lock (_sessions) _sessions.Add(session);
         return session.RunAsync(_cts.Token).ContinueWith(_ => { lock (_sessions) _sessions.Remove(session); });
+    }
+
+    /// <summary>
+    /// Serve a CH5 client whose WebSocket the web server accepted on its own address (a project opened from the
+    /// console or a shared link, see the bridge in OpenVP.Server). The slot and IP ID are fixed by the caller:
+    /// whatever IP ID and Room ID the client signs on with are ignored. Ends when the client goes or
+    /// <paramref name="stop"/> is cancelled. Works on a server whose TCP listener was never started.
+    /// </summary>
+    public async Task RunWebSocket(System.Net.WebSockets.WebSocket ws, IPEndPoint? remote, int localPort, int? slot, uint ipId, CancellationToken stop)
+    {
+        var transport = new WebSocketCipTransport(ws, null, remote, localPort, "WebSocket (console address)");
+        using var reg = stop.Register(transport.Close);
+        await Run(transport, (slot, ipId));
     }
 
     internal void Log(string message)
@@ -485,11 +498,14 @@ internal sealed class CipSession
     private int _traced;         // packets of this connection kept for the trace (a diagnostic; races only miscount it)
     private const int MaxStraysLogged = 4;
 
-    public CipSession(ICipTransport client, Processor processor, CipServer server)
+    private readonly (int? slot, uint ipId)? _target;   // set: the slot and IP ID are the caller's, not the client's
+
+    public CipSession(ICipTransport client, Processor processor, CipServer server, (int? slot, uint ipId)? target = null)
     {
         _client = client;
         _processor = processor;
         _server = server;
+        _target = target;
     }
 
     public async Task RunAsync(CancellationToken ct)
@@ -632,7 +648,9 @@ internal sealed class CipSession
         var routerAnswer = type == Cip.RoomConnectRequest && _client.Carrier != null;
         var who = _conn.Hostname ?? _conn.Model;
         var from = who != null ? $" from {who}" : "";
-        var device = DeviceDirectory.Resolve(_processor, ipId, null, roomId);
+        var asked = ipId;
+        if (_target is { } fixedTarget) { ipId = fixedTarget.ipId; roomId = null; }
+        var device = DeviceDirectory.Resolve(_processor, ipId, _target?.slot, roomId);
         if (device == null)
         {
             var rooms = string.Join(", ", _processor.Slots.Select(x => x.RoomId));
@@ -647,7 +665,7 @@ internal sealed class CipSession
             + (known ? $" (slot {device.Slot}, {device.Type})" : $" — the program in slot {device.Slot} has not registered this IP ID; check the panel's IP ID" + (roomId != null ? " and Room ID" : "")));
         // The connect request is the only thing a CIP client says about itself; keep it for identifying client types.
         _conn.SetDetail("Connect request", $"{type:X2} {Convert.ToHexString(payload)}");
-        _conn.SetDetail("IP ID requested", ipId.ToString("X2"));
+        _conn.SetDetail("IP ID requested", asked.ToString("X2"));
         if (roomId != null) _conn.SetDetail("Room ID requested", roomId);
         device.FeedbackChanged += OnFeedback;
         device.AttachConnection(_conn);
