@@ -85,9 +85,10 @@ cost when no debugger is open stays the same as before.
 ## 3. Pages
 
 - `debugger.html`: signal list + trace + step mode. Links to `paths.html?slot=N&signal=NAME`.
-- `paths.html`: "maze" view. Pick a start signal, see everything reachable from it (forward
-  through the graph), and watch live changes light up the route taken, with fading trails and
-  loop/oscillation markers.
+- `paths.html`: "maze" view. Pick a signal, see its wiring (backward: what drives it, forward: what
+  it drives, or both, the default, with the drivers on the left and what it drives on the right), and watch
+  live changes light up the route taken, with fading trails and loop/oscillation markers. Opening it with
+  `?signal=NAME`, or picking a signal in the search box, shows that signal's wiring.
   Its default "last cycle" mode draws only the signals that changed after the last external change,
   grouping every burst (`chain`) that follows within 400 ms into one cycle. That covers the known limit
   in section 2: feedback produced by deferred work arrives as a new chain at depth 0, and is still shown

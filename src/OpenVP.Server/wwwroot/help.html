@@ -546,8 +546,8 @@
   <h3 id="paths-toolbar">Toolbar</h3>
   <dl>
     <dt><b>Show</b> list</dt><dd><b>last cycle</b> (the default) draws exactly what happened after the last press: the panel, the button's signal, every signal the logic changed, and the panel feedback at the end. Feedback that the logic sends a wave or a timer later (an interlock, a one-shot, serial text) counts as part of the same cycle, as long as it follows within 0.4 s. The map redraws when you press something different and the cycle is replayed once. <b>wiring from start signal</b> draws everything the start signal could reach, whether it changed or not.</dd>
-    <dt><b>start signal</b> box</dt><dd>Type part of a signal name and pick one. In wiring mode the map is drawn outwards from this signal.</dd>
-    <dt>Direction list</dt><dd><b>What does it drive? →</b> follows the wiring forwards from the start signal. <b>← What drives it?</b> follows it backwards to find the cause.</dd>
+    <dt><b>signal</b> box</dt><dd>Type part of a signal name and pick one. The map switches to its wiring and is drawn outwards from it; live changes on any of those wires light up, so you can watch everything that affects the signal and everything it affects.</dd>
+    <dt>Direction list</dt><dd><b>← Both</b> (the default) draws everything that drives the signal to its left and everything it drives to its right. <b>What does it drive? →</b> follows the wiring forwards only. <b>← What drives it?</b> follows it backwards only, to find the cause. A panel that presses the signal and also shows its feedback appears at both ends.</dd>
     <dt><b>Depth</b> slider</dt><dd>How many steps away from the start signal to draw (wiring mode, up to 60). Lower it if the map is too crowded.</dd>
     <dt><b>whole program</b></dt><dd>Draws all of the program's wiring instead of only the part around the start signal.</dd>
     <dt><b>⊘ excluded</b></dt><dd>Shown when signals are excluded. Excluded signals are left out of the map, the animation and the cycle list; <span class="b">clear</span> brings them back. It is the same list as the Debugger's ⊘ column.</dd>
