@@ -12,7 +12,7 @@
   },
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win portable --x64 --publish never",
+    "dist": "electron-builder --win nsis portable --x64 --publish never",
     "build:server": "dotnet publish ../src/OpenVP.Server -c Release -r win-x64 --self-contained true -o server",
     "build": "npm run build:server && npm run dist",
     "dist:linux": "electron-builder --linux AppImage deb --x64 --publish never",
@@ -49,10 +49,31 @@
     ],
     "win": {
       "icon": "build/icon.ico",
-      "target": "portable"
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "publish": {
+        "provider": "github",
+        "owner": "qureshiumar1983-eng",
+        "repo": "openVirtualProcessor"
+      }
     },
     "portable": {
       "artifactName": "OpenVP.exe"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "OpenVP",
+      "artifactName": "OpenVP-Setup-${version}.exe",
+      "deleteAppDataOnUninstall": false,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "include": "build/installer.nsh"
     },
     "linux": {
       "icon": "build/icon.png",

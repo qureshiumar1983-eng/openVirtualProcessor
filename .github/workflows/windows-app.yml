@@ -1,6 +1,8 @@
 name: Windows app
-# Builds OpenVP.exe, the Electron desktop app (portable: one file, no install, no .NET needed), starts it to
-# check the console loads, and publishes it as a GitHub release.
+# Builds the Electron desktop app (no .NET needed on the PC) as OpenVP-Setup-<version>.exe, the installer, and
+# OpenVP.exe, the old single-file portable build (kept for now, so portable copies can switch to the installer).
+# Tests both: starts the portable one, then installs, updates silently (as the app updates itself) and uninstalls
+# the installed one, checking the console loads each time. Then publishes both as a GitHub release.
 # It runs by itself on every push to the production branch (merge main into production to ship), and can also be
 # started by hand (Actions > Windows app > Run workflow). It does not run on pushes to main or other branches,
 # because Windows runners bill minutes at twice the Linux rate.
@@ -46,13 +48,13 @@ jobs:
           "Version: $tag"
       - name: Publish the server (self-contained, so no .NET install is needed)
         run: dotnet publish src/OpenVP.Server -c Release -r win-x64 --self-contained true -o desktop/server
-      - name: Build OpenVP.exe (Electron, portable)
+      - name: Build the installer and OpenVP.exe (Electron)
         working-directory: desktop
         run: |
           npm ci --no-audit --no-fund
           npm pkg set version=$('${{ steps.ver.outputs.tag }}'.TrimStart('v'))
           npm run dist
-      - name: Smoke test (start the app, check the console answers, close it)
+      - name: Smoke test the portable OpenVP.exe (start it, check the console answers, close it)
         shell: pwsh
         run: |
           Start-Process desktop\dist\OpenVP.exe
@@ -72,10 +74,60 @@ jobs:
           if (Test-Path $log) { Get-Content $log }
           if (-not $ok) { throw 'OpenVP.exe did not serve the console' }
           "OpenVP.exe size: {0:N0} MB" -f ((Get-Item desktop\dist\OpenVP.exe).Length / 1MB)
+      - name: Test the installer (install, start, update silently while running, uninstall)
+        shell: pwsh
+        run: |
+          $ver = '${{ steps.ver.outputs.tag }}'.TrimStart('v')
+          $setup = (Resolve-Path "desktop\dist\OpenVP-Setup-$ver.exe").Path
+          "Installer size: {0:N0} MB" -f ((Get-Item $setup).Length / 1MB)
+          $dir = "$env:LOCALAPPDATA\Programs\OpenVP"
+          $exe = "$dir\OpenVP.exe"
+          $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+          function Wait-Console {
+            for ($i = 0; $i -lt 90; $i++) {
+              try { if ((Invoke-RestMethod http://localhost:8080/api/info).name -eq 'OpenVP') { return $true } } catch { }
+              Start-Sleep 1
+            }
+            return $false
+          }
+          function Show-Log { $log = "$env:APPDATA\OpenVP\openvp.log"; if (Test-Path $log) { Get-Content $log } }
+
+          # 1. Install (per user, silently) and start it.
+          $p = Start-Process $setup -ArgumentList '/S' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "The installer failed (exit code $($p.ExitCode))" }
+          if (-not (Test-Path $exe)) { throw "Nothing installed at $exe" }
+          if (-not (Test-Path "$dir\Uninstall OpenVP.exe")) { throw 'No uninstaller' }
+          if (Get-ItemProperty $run -Name OpenVP -ErrorAction SilentlyContinue) { throw 'A silent install turned on Start with Windows' }
+          Start-Process $exe
+          if (-not (Wait-Console)) { Show-Log; throw 'The installed app did not serve the console' }
+          $null = Invoke-WebRequest http://localhost:8080/panel.html -UseBasicParsing
+
+          # 2. Update the way the app does it: the installer, silently, over the running app. It must close the app
+          #    (and its server), install, and start it again. Start with Windows stays as it was.
+          Set-ItemProperty $run -Name OpenVP -Value "`"$exe`""
+          $old = @(Get-Process OpenVP -ErrorAction SilentlyContinue | ForEach-Object Id)
+          $p = Start-Process $setup -ArgumentList '/S', '--updated', '--force-run' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "The silent update failed (exit code $($p.ExitCode))" }
+          if (-not (Wait-Console)) { Show-Log; throw 'The app did not come back after the silent update' }
+          $still = @(Get-Process -Id $old -ErrorAction SilentlyContinue)
+          if ($still.Count) { throw "Processes from before the update are still running: $($still.Id -join ', ')" }
+          if (-not (Get-Process OpenVP -ErrorAction SilentlyContinue | Where-Object Path -eq $exe)) { throw 'The installed app is not running after the update' }
+          if (-not (Get-ItemProperty $run -Name OpenVP -ErrorAction SilentlyContinue)) { throw 'The update removed Start with Windows' }
+
+          # 3. Uninstall: closes the app, removes the files and the Start with Windows entry, keeps the data.
+          $p = Start-Process "$dir\Uninstall OpenVP.exe" -ArgumentList '/S' -Wait -PassThru
+          for ($i = 0; $i -lt 30 -and (Test-Path $exe); $i++) { Start-Sleep 1 }   # the uninstaller finishes from a copy of itself
+          Get-Process OpenVP -ErrorAction SilentlyContinue | Stop-Process -Force
+          if (Test-Path $exe) { throw 'The uninstaller left OpenVP.exe behind' }
+          if (Get-ItemProperty $run -Name OpenVP -ErrorAction SilentlyContinue) { throw 'The uninstaller left Start with Windows on' }
+          if (-not (Test-Path "$env:APPDATA\OpenVP")) { throw 'The uninstaller deleted the settings and programs' }
+          'Install, silent update and uninstall all worked.'
       - uses: actions/upload-artifact@v4
         with:
           name: OpenVP-windows
-          path: desktop/dist/OpenVP.exe
+          path: |
+            desktop/dist/OpenVP-Setup-*.exe
+            desktop/dist/OpenVP.exe
       - name: Release (on production, or a version was given)
         if: github.ref == 'refs/heads/production' || inputs.release != ''
         shell: pwsh
@@ -84,10 +136,11 @@ jobs:
           TAG: ${{ steps.ver.outputs.tag }}
         run: |
           $subject = (git log -1 --format=%s $env:GITHUB_SHA)
-          $notes = "Download **OpenVP.exe** below and run it. No install needed (Windows 10/11, 64-bit).`n`nBuilt from $($env:GITHUB_SHA.Substring(0,7)): $subject"
+          $ver = $env:TAG.TrimStart('v')
+          $notes = "Download **OpenVP-Setup-$ver.exe** below and run it to install OpenVP (Windows 10/11, 64-bit; no admin rights needed). An installed OpenVP updates itself.`n`n**OpenVP.exe** is the old single-file portable version, kept for now: it offers to switch to the installer.`n`nBuilt from $($env:GITHUB_SHA.Substring(0,7)): $subject"
           gh release view $env:TAG 2>$null
           if ($LASTEXITCODE -ne 0) {
             gh release create $env:TAG --target $env:GITHUB_SHA --title "OpenVP $env:TAG" --notes $notes --latest
             if ($LASTEXITCODE -ne 0) { exit 1 }
           }
-          gh release upload $env:TAG desktop/dist/OpenVP.exe --clobber
+          gh release upload $env:TAG "desktop/dist/OpenVP-Setup-$ver.exe" desktop/dist/OpenVP.exe --clobber

@@ -1,6 +1,7 @@
 @echo off
-rem Builds desktop\dist\OpenVP.exe on this PC: the OpenVP Electron app in one file.
-rem Needs the .NET 8 SDK and Node.js to build; the exe itself runs without either.
+rem Builds the OpenVP Electron app on this PC: desktop\dist\OpenVP-Setup-<version>.exe (the installer) and
+rem desktop\dist\OpenVP.exe (the single-file portable version). Needs the .NET 8 SDK and Node.js to build; the app
+rem itself runs without either.
 rem
 rem Version: by default the exe is stamped with the latest GitHub release plus "-local" (e.g. 0.1.108-local), so
 rem "Check for updates" treats it as current and only offers a newer release. To choose the version yourself:
@@ -28,7 +29,9 @@ if exist dist\win-unpacked goto :locked
 call npm run build:server || goto :failed
 call npm run dist -- "-c.extraMetadata.version=%VER%" || goto :failed
 echo.
-echo Done: desktop\dist\OpenVP.exe, version %VER%
+echo Done, version %VER%:
+echo   desktop\dist\OpenVP-Setup-%VER%.exe  (installer)
+echo   desktop\dist\OpenVP.exe  (portable)
 exit /b 0
 
 :noversion

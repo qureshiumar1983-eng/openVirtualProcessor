@@ -1,28 +1,25 @@
-// Update check for the packaged desktop app (OpenVP.exe).
+// Update check for the Windows desktop app.
 //
-// Every push to the production branch publishes a GitHub release with a new OpenVP.exe (see
-// .github/workflows/windows-app.yml). This asks GitHub's public API for the latest release, a few seconds after
-// start and then every few hours. If it's newer than this app, a banner at the bottom of the console window says
-// so; pressing it (or Help > Check for updates) opens a pop-up that offers to update. "Download and install" downloads the new OpenVP.exe, checks its
-// size (and SHA-256, when GitHub lists one), puts it in place of the current file and restarts the app.
+// Every push to the production branch publishes a GitHub release (see .github/workflows/windows-app.yml) with
+// OpenVP-Setup-<version>.exe, the installer, and OpenVP.exe, the old single-file portable build, kept for a while
+// so portable copies can find their way to the installer. This asks GitHub's public API for the latest release, a
+// few seconds after start and then every few hours. If it's newer than this app, a banner at the bottom of the
+// console window says so; pressing it (or Help > Check for updates) opens a pop-up that offers to update.
+//
+// How it updates depends on how this copy runs:
+//   - Installed (by OpenVP-Setup): "Download and install" downloads the new installer, checks its size and SHA-256,
+//     stops the server, quits, and runs the installer silently (/S --updated --force-run). The installer replaces
+//     the files once the app has closed (it closes it if needed) and starts the new version.
+//   - Portable OpenVP.exe, or an unpacked build (dist\win-unpacked): "Install" downloads the installer, quits and
+//     runs it with its normal pages, so the person chooses the options (Start with Windows) once. Settings and
+//     programs live in %APPDATA%\OpenVP either way, so the installed app carries on where this one stopped.
+//   - macOS, Linux, or a release without an installer: the pop-up opens the release page.
 //
 // Free: the releases API needs no account or token (GitHub allows 60 unauthenticated requests an hour per IP;
 // this makes a few a day). Nothing runs in dev mode (`npm start`).
-//
-// Swapping the file: the portable OpenVP.exe is a launcher that keeps its own file open for as long as the app
-// runs, so Windows refuses to overwrite it and to rename it (EBUSY). The download is therefore saved next to it
-// as OpenVP.exe.download, and a small helper script, started just before the app quits, waits for the file to be
-// released, moves the download into place and starts it. If the file stays locked, it starts the download under
-// its own name instead, so the new version runs either way; the next start says what happened (update.log).
-//
-// When there's no portable OpenVP.exe to swap (the app was started from an unpacked folder such as
-// dist\win-unpacked) or its folder can't be written (say, it sits in Program Files), the new OpenVP.exe is saved
-// to Downloads and the app restarts into that copy instead, so "Download and install" still needs one click.
-// Only on macOS and Linux, or when a release has no OpenVP.exe, does the pop-up just open the download page.
 const { app, dialog, ipcMain, net, shell } = require('electron');
 const crypto = require('crypto');
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
 const { Readable } = require('stream');
 const { pipeline } = require('stream/promises');
@@ -31,17 +28,18 @@ const { spawn } = require('child_process');
 const REPO = 'qureshiumar1983-eng/openVirtualProcessor';
 const LATEST_API = `https://api.github.com/repos/${REPO}/releases/latest`;
 const RELEASES_PAGE = `https://github.com/${REPO}/releases/latest`;
-const ASSET_NAME = 'OpenVP.exe';
+const SETUP_ASSET = /^OpenVP-Setup-.*\.exe$/i;
 const FIRST_CHECK_MS = 15 * 1000;
 const CHECK_EVERY_MS = 6 * 60 * 60 * 1000;
 
-let opts = null;          // { getWindow, beforeRestart }
+let opts = null;          // { getWindow, isConsoleUrl, beforeRestart }
 let busy = false;         // a check, prompt or download is in progress
 let timer = null;
 let pending = null;       // { latest, current }: a newer release the banner is offering
 let hiddenTag = null;     // the release whose banner was closed (until the app restarts)
 
 const settingsPath = () => path.join(app.getPath('userData'), 'update.json');
+const updatesDir = () => path.join(app.getPath('userData'), 'updates');
 function loadSettings() {
   try { return JSON.parse(fs.readFileSync(settingsPath(), 'utf8')); } catch { return {}; }
 }
@@ -61,8 +59,18 @@ function isNewer(latest, current) {
   return false;
 }
 
-/** The portable OpenVP.exe the user launched (electron-builder's portable launcher sets this). */
-const portableExe = () => process.env.PORTABLE_EXECUTABLE_FILE || null;
+/**
+ * How this copy runs: 'installed' (by OpenVP-Setup, which leaves its uninstaller next to the exe), 'portable'
+ * (electron-builder's portable launcher sets PORTABLE_EXECUTABLE_FILE), 'unpacked' (any other Windows build) or
+ * 'other' (macOS, Linux).
+ */
+function installKind() {
+  if (process.platform !== 'win32') return 'other';
+  if (process.env.PORTABLE_EXECUTABLE_FILE) return 'portable';
+  const dir = path.dirname(process.execPath);
+  return fs.existsSync(path.join(dir, `Uninstall ${app.getName()}.exe`)) || fs.existsSync(path.join(dir, 'Uninstall OpenVP.exe'))
+    ? 'installed' : 'unpacked';
+}
 
 async function fetchLatest() {
   const res = await net.fetch(LATEST_API, {
@@ -70,8 +78,8 @@ async function fetchLatest() {
   });
   if (!res.ok) throw new Error(`GitHub answered ${res.status}`);
   const rel = await res.json();
-  const asset = (rel.assets || []).find(a => a.name === ASSET_NAME);
-  return { tag: rel.tag_name, name: rel.name || rel.tag_name, notes: rel.body || '', url: rel.html_url, asset };
+  const setup = (rel.assets || []).find(a => SETUP_ASSET.test(a.name));
+  return { tag: rel.tag_name, name: rel.name || rel.tag_name, notes: rel.body || '', url: rel.html_url, setup };
 }
 
 /**
@@ -80,7 +88,7 @@ async function fetchLatest() {
  */
 async function check(manual = false) {
   if (!app.isPackaged) {
-    if (manual) dialog.showMessageBox(win(), { type: 'info', title: 'OpenVP', message: 'Updates are checked only in the packaged OpenVP.exe, not in dev mode.' });
+    if (manual) dialog.showMessageBox(win(), { type: 'info', title: 'OpenVP', message: 'Updates are checked only in the packaged app, not in dev mode.' });
     return;
   }
   if (busy) return;
@@ -113,28 +121,30 @@ function win() {
   return w && !w.isDestroyed() ? w : undefined;
 }
 
-/** Whether this app can install `latest` itself: replace its own file, or run a downloaded copy (Windows only). */
-const canInstall = latest => process.platform === 'win32' && !!latest.asset;
-
 async function prompt(latest, current, settings) {
-  const canSwap = canInstall(latest);
+  const kind = installKind();
+  const how = !latest.setup || kind === 'other' ? 'page' : kind === 'installed' ? 'update' : 'switch';
   const notes = latest.notes.replace(/\*\*/g, '').trim();
+  const detail = {
+    update: 'Download and install downloads it, closes OpenVP and installs it, which stops the programs that are running for a few seconds. OpenVP starts again by itself.',
+    switch: 'OpenVP now installs like other Windows apps (Start menu, uninstaller, updates in one click). Install downloads the installer, closes OpenVP and opens the installer. Your settings and programs carry over.' +
+      (kind === 'portable' ? `\n\nAfterwards you can delete this copy (${process.env.PORTABLE_EXECUTABLE_FILE}).` : ''),
+    page: 'This opens the download page.',
+  }[how];
   const { response } = await dialog.showMessageBox(win(), {
     type: 'info',
     title: 'OpenVP update',
     message: `A new version of OpenVP is available: ${latest.tag}`,
-    detail: `You have v${current}.\n\n${notes}\n\n` +
-      (canSwap ? 'Download and install downloads it and restarts OpenVP, which stops the programs that are running for a few seconds.'
-               : 'This opens the download page.'),
-    buttons: [canSwap ? 'Download and install' : 'Download', 'Later', 'Skip this version'],
+    detail: `You have v${current}.\n\n${notes}\n\n${detail}`,
+    buttons: [{ update: 'Download and install', switch: 'Install', page: 'Download' }[how], 'Later', 'Skip this version'],
     defaultId: 0,
     cancelId: 1,
     noLink: true,
   });
   if (response === 2) { saveSettings({ ...settings, skipVersion: latest.tag }); pending = null; hideBanner(); return; }
   if (response !== 0) return;
-  if (!canSwap) { shell.openExternal(latest.url || RELEASES_PAGE); return; }
-  await downloadAndInstall(latest);
+  if (how === 'page') { shell.openExternal(latest.url || RELEASES_PAGE); return; }
+  await downloadAndInstall(latest, how === 'update');
 }
 
 const BANNER_ID = 'openvp-update-banner';
@@ -213,18 +223,18 @@ async function download(asset, dest, onProgress) {
   if (digest && hash.digest('hex') !== digest.toLowerCase()) throw new Error("The download doesn't match the release (SHA-256 differs).");
 }
 
-async function downloadAndInstall(latest) {
-  const exe = portableExe();
-  const dir = exe ? path.dirname(exe) : null;
+/**
+ * Downloads the installer and restarts into it: silently for an installed copy (the installer starts the new
+ * version when it's done), with its pages for a portable or unpacked copy that is switching to the installer.
+ */
+async function downloadAndInstall(latest, silent) {
   const w = win();
   const progress = p => { if (w && !w.isDestroyed()) w.setProgressBar(p); };
-  const tmp = dir ? path.join(dir, `${ASSET_NAME}.download`) : null;
-  let dest = tmp, inPlace = !!exe;
+  const dest = path.join(updatesDir(), latest.setup.name);
   try {
-    if (inPlace) { try { fs.accessSync(dir, fs.constants.W_OK); } catch { inPlace = false; } }
-    if (!inPlace) dest = path.join(app.getPath('downloads'), `OpenVP-${latest.tag}.exe`);
+    fs.mkdirSync(updatesDir(), { recursive: true });
     progress(0.01);
-    await download(latest.asset, dest, progress);
+    await download(latest.setup, dest, progress);
   } catch (e) {
     try { fs.rmSync(dest, { force: true }); } catch { }
     progress(-1);
@@ -232,125 +242,55 @@ async function downloadAndInstall(latest) {
     return;
   }
   progress(-1);
-
-  // The swap happens after this app has quit (see the top of this file). Without one, the downloaded copy is
-  // started once this app has quit, and the old file is left where it is.
-  let launch;
-  try { launch = inPlace ? swapHelper(exe, tmp, latest.tag) : runHelper(dest); }
-  catch (e) {
-    try { fs.rmSync(tmp, { force: true }); } catch { }
-    dialog.showMessageBox(win(), { type: 'error', title: 'OpenVP update', message: "The update couldn't be installed.", detail: e.message });
-    return;
-  }
-  saveSettings({ ...loadSettings(), installing: { tag: latest.tag, exe: inPlace ? exe : dest, at: Date.now() } });
-  await opts.beforeRestart(launch);
+  saveSettings({ ...loadSettings(), installing: { tag: latest.tag, at: Date.now() } });
+  await opts.beforeRestart(() => runInstaller(dest, silent));
 }
 
-const logPath = () => path.join(app.getPath('userData'), 'update.log');
-
 /**
- * Writes the helper script and returns a function that starts it. The script:
- *  1. waits (up to 3 minutes) for the portable launcher, this app's parent process, to exit. The launcher holds
- *     OpenVP.exe open until it has deleted the files it unpacked, which can take a while;
- *  2. tries for a minute to move `download` over `exe`, and starts `exe` if that worked;
- *  3. otherwise renames the download to OpenVP-<tag>.exe next to it and starts that, so the new version runs
- *     even when the old file stays locked (say, by antivirus).
- * Each step is written to update.log, which the next start reads (see `reportLastInstall`). The paths go in
- * through the environment, so odd characters in a folder name can't break the script.
+ * Starts the installer once this app has gone. A portable copy's launcher (this app's parent process) stays
+ * open for a while after the app quits, cleaning up the files it unpacked; the installer would see it as a
+ * running OpenVP and ask to close it, so PowerShell waits for it first. The path goes in through the
+ * environment, so odd characters in it can't break the command.
  */
-function swapHelper(exe, download, tag) {
-  const script = path.join(os.tmpdir(), `openvp-update-${process.pid}.cmd`);
-  const fallback = path.join(path.dirname(exe), `OpenVP-${tag}.exe`);
-  fs.writeFileSync(script, [
-    '@echo off',
-    'echo %date% %time% waiting for OpenVP (process %OPENVP_UPDATE_PID%) to close>"%OPENVP_UPDATE_LOG%"',
-    'for /l %%i in (1,1,180) do (',
-    '  tasklist /fi "PID eq %OPENVP_UPDATE_PID%" /nh 2>nul | find " %OPENVP_UPDATE_PID% " >nul || goto closed',
-    '  ping -n 2 127.0.0.1 >nul',
-    ')',
-    'echo %date% %time% OpenVP still running after 3 minutes>>"%OPENVP_UPDATE_LOG%"',
-    ':closed',
-    'for /l %%i in (1,1,60) do (',
-    '  move /y "%OPENVP_UPDATE_NEW%" "%OPENVP_UPDATE_EXE%" >>"%OPENVP_UPDATE_LOG%" 2>&1 && goto replaced',
-    '  ping -n 2 127.0.0.1 >nul',
-    ')',
-    'echo %date% %time% FAILED to replace "%OPENVP_UPDATE_EXE%">>"%OPENVP_UPDATE_LOG%"',
-    'move /y "%OPENVP_UPDATE_NEW%" "%OPENVP_UPDATE_FALLBACK%" >>"%OPENVP_UPDATE_LOG%" 2>&1 || goto old',
-    'echo %date% %time% started "%OPENVP_UPDATE_FALLBACK%" instead>>"%OPENVP_UPDATE_LOG%"',
-    'start "" "%OPENVP_UPDATE_FALLBACK%"',
-    'goto end',
-    ':old',
-    'echo %date% %time% FAILED to rename the download, started the old version>>"%OPENVP_UPDATE_LOG%"',
-    'start "" "%OPENVP_UPDATE_EXE%"',
-    'goto end',
-    ':replaced',
-    'echo %date% %time% replaced "%OPENVP_UPDATE_EXE%">>"%OPENVP_UPDATE_LOG%"',
-    'start "" "%OPENVP_UPDATE_EXE%"',
-    ':end',
-    '(goto) 2>nul & del "%~f0"',
-    '',
-  ].join('\r\n'));
-  return () => spawn(process.env.ComSpec || 'cmd.exe', ['/d', '/c', script], {
-    detached: true, stdio: 'ignore', windowsHide: true, cwd: path.dirname(exe),
-    env: { ...process.env, OPENVP_UPDATE_EXE: exe, OPENVP_UPDATE_NEW: download, OPENVP_UPDATE_FALLBACK: fallback,
-           OPENVP_UPDATE_PID: String(process.ppid), OPENVP_UPDATE_LOG: logPath() },
+function runInstaller(setup, silent) {
+  const args = silent ? ['/S', '--updated', '--force-run'] : [];
+  if (installKind() !== 'portable') { spawn(setup, args, { detached: true, stdio: 'ignore' }).unref(); return; }
+  const cmd = `Wait-Process -Id ${Number(process.ppid)} -Timeout 120 -ErrorAction SilentlyContinue; Start-Process -FilePath $env:OPENVP_SETUP`;
+  spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', cmd], {
+    detached: true, stdio: 'ignore', windowsHide: true, env: { ...process.env, OPENVP_SETUP: setup },
   }).unref();
 }
 
-/**
- * After an update restarted the app: if this isn't the version it installed, says so and shows update.log;
- * if it is, but runs from another file than before (the old one stayed locked), says where the new one is.
- */
+/** After an update restarted the app: if it's still the old version, says so (the installer failed or was cancelled). */
 function reportLastInstall() {
   const settings = loadSettings();
   const last = settings.installing;
   if (!last) return;
   delete settings.installing;
   saveSettings(settings);
-  if (Date.now() - (last.at || 0) > 24 * 60 * 60 * 1000) return;
-  let log = '';
-  try { log = fs.readFileSync(logPath(), 'utf8').trim(); } catch { }
-  const now = portableExe();
-  setTimeout(() => {
-    if (isNewer(last.tag, app.getVersion())) {
-      dialog.showMessageBox(win(), { type: 'warning', title: 'OpenVP update',
-        message: `OpenVP ${last.tag} wasn't installed: this is still v${app.getVersion()}.`,
-        detail: (log || 'No log was written, so the helper that swaps the file may not have run.') +
-          `\n\nYou can download ${last.tag} from GitHub and run it instead.` });
-    } else if (last.exe && now && path.resolve(last.exe) !== path.resolve(now)) {
-      dialog.showMessageBox(win(), { type: 'info', title: 'OpenVP update',
-        message: `OpenVP ${last.tag} is running from ${now}.`,
-        detail: `${last.exe} couldn't be replaced (it was still in use), so the new version was saved next to it. ` +
-          'You can delete the old file and use the new one from now on.' });
-    }
-  }, 3000);
+  if (Date.now() - (last.at || 0) > 24 * 60 * 60 * 1000 || !isNewer(last.tag, app.getVersion())) return;
+  setTimeout(() => dialog.showMessageBox(win(), { type: 'warning', title: 'OpenVP update',
+    message: `OpenVP ${last.tag} wasn't installed: this is still v${app.getVersion()}.`,
+    detail: 'The installer was closed or failed. Try Help > Check for updates again, or download the installer from the releases page.' }), 3000);
 }
 
-/** Returns a function that starts the downloaded OpenVP.exe at `file`, detached so it outlives this app. */
-function runHelper(file) {
-  if (!fs.existsSync(file)) throw new Error(`${file} is missing.`);
-  return () => spawn(file, [], { detached: true, stdio: 'ignore', cwd: path.dirname(file) }).unref();
-}
-
-/** Deletes what an earlier update left behind: a download that was never moved into place, or an old .old file. */
+/** Deletes downloaded installers once they've been used, and what the old portable updater left behind. */
 function cleanUp() {
-  const exe = portableExe();
-  if (!exe) return;
-  for (const f of [exe + '.old', path.join(path.dirname(exe), `${ASSET_NAME}.download`)]) {
-    try { fs.rmSync(f, { force: true }); } catch { }
-  }
+  if (!loadSettings().installing) { try { fs.rmSync(updatesDir(), { recursive: true, force: true }); } catch { } }
+  const exe = process.env.PORTABLE_EXECUTABLE_FILE;
+  if (exe) for (const f of [exe + '.old', path.join(path.dirname(exe), 'OpenVP.exe.download')]) { try { fs.rmSync(f, { force: true }); } catch { } }
 }
 
 /**
  * Starts checking. `getWindow` returns the window to attach pop-ups and the banner to; `isConsoleUrl(url)` says
  * whether a page is OpenVP's console (the banner is shown only there); `beforeRestart(launch)` stops the
- * server, calls `launch()` (which starts the helper that swaps the file and starts the new version) and quits.
+ * server, calls `launch()` (which starts the installer) and quits.
  */
 function start(options) {
   if (!app.isPackaged || timer) return;
   opts = options;
-  cleanUp();
   reportLastInstall();
+  cleanUp();
   // Only the main window's own page may ask; the banner is redrawn after each page change.
   const fromWindow = e => { const w = win(); return !!w && e.sender === w.webContents; };
   ipcMain.on('openvp:update-now', e => { if (fromWindow(e)) bannerPressed(); });
@@ -361,4 +301,4 @@ function start(options) {
   timer = setInterval(() => check(false), CHECK_EVERY_MS);
 }
 
-module.exports = { start, check, isNewer, parseVersion, bannerScript };
+module.exports = { start, check, isNewer, parseVersion, bannerScript, installKind };
