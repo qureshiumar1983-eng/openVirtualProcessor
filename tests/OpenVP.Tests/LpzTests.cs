@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Text;
 using OpenVP.Lpz;
+using OpenVP.Core;
 
 namespace OpenVP.Tests;
 
@@ -110,5 +111,32 @@ public static class LpzTests
         Assert.Equal(1, pkg.SplusModules.Count, "SIMPL+ modules (runtime excluded)");
         var report = LpzReport.Build(pkg);
         Assert.True(report.Contains("3 compiled symbols"), "report: " + report);
+    }
+
+    [Test]
+    public static void Program_code_finds_boot_bt_where_a_VC4_keeps_it()
+    {
+        // Crestron's FusionSystemInfo reads the compile date and program file name from
+        // GetApplicationRootDirectory() + "/App/boot.bt". "New or old program" modules (NewOld) compare those with
+        // NVRAM to load their defaults after a new compile; with no file they always saw the old program, so a
+        // Password module never stored its default password and every compare failed.
+        var path = Path.Combine(Paths.TempData(), "boot.lpz");
+        const string bootText = "[LG_BOOT_DATA]\r\nBinFileName=boot.bin\r\nSMWFileName=Room.smw\r\nCompileDateTime=11/3/2026 11:16 AM\r\nRackType=VC-4\r\n";
+        using (var zip = ZipFile.Open(path, ZipArchiveMode.Create))
+        {
+            void Put(string name, byte[] content) { using var s = zip.CreateEntry(name).Open(); s.Write(content); }
+            Put("boot.bt", Encoding.ASCII.GetBytes(bootText));
+            Put("boot.bin", SampleBin());
+            Put("My_Module.dll", new byte[10]);
+        }
+        using var p = new Processor(Paths.TempData());
+        var slot = p.Slot(1);
+        Directory.CreateDirectory(slot.Directory);
+        using (var factory = new SplusModuleFactory(slot, LpzPackage.Open(path)))
+            factory.Create("My_Module.dll", "S-1", out _); // not a real module: setting up the program's code is enough
+
+        var written = SlotFiles.Map(slot.Directory, Path.Combine(slot.Directory, "App", "boot.bt"));
+        Assert.True(File.Exists(written), "boot.bt under the program's App folder");
+        Assert.Equal(bootText, File.ReadAllText(written), "the program's own boot.bt");
     }
 }

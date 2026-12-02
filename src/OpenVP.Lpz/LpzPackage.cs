@@ -161,6 +161,16 @@ public sealed class LpzPackage
         }
     }
 
+    /// <summary>Writes the package's boot.bt to <paramref name="target"/>, creating its folder.</summary>
+    public void ExtractBootFile(string target)
+    {
+        using var zip = ZipFile.OpenRead(Path);
+        var boot = zip.Entries.FirstOrDefault(e => e.Name.Equals("boot.bt", StringComparison.OrdinalIgnoreCase))
+            ?? throw new InvalidDataException("boot.bt is missing.");
+        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(target)!);
+        boot.ExtractToFile(target, overwrite: true);
+    }
+
     private static byte[] ReadAll(ZipArchiveEntry e)
     {
         using var s = e.Open();

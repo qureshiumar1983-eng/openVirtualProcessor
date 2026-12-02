@@ -331,6 +331,9 @@ Programs see the folders under their usual processor paths:
 | `\NVRAM\settings.json`, `/nvram/settings.json` | `data/program01/nvram/settings.json` |
 | `\USER\config\rooms.json`, `/user/config/rooms.json` | `data/program01/user/config/rooms.json` |
 | `Path.Combine(Directory.GetApplicationRootDirectory(), "user", "x.json")` | `data/program01/user/x.json` |
+| `\App\boot.bt` (a compiled program's own `boot.bt`, written by OpenVP on every load) | `data/program01/app/boot.bt` |
+
+**The program's `boot.bt`.** On a VC-4 a compiled program's `boot.bt` sits in `\App\` under its root folder, and Crestron's `FusionSystemInfo` library reads the compile date and `.smw` file name from it. Modules that tell a new program from a reload (such as the NewOld "new or old program" module, which Password v1.1 uses to load its default password) compare those with NVRAM. OpenVP writes the `.lpz`'s `boot.bt` there each time it loads a program with SIMPL+ modules, so a recompiled program reads its new date and those modules load their defaults as they do on a processor.
 
 **Program folders.** On a processor, SIMPL+ `MakeProgramFilename("\NVRAM\config.txt")` gives each program its own folder: `\NVRAM\{Program ID Tag}\config.txt`, using the Program ID Tag from the SIMPL Windows program header. OpenVP does the same, and SIMPL# `InitialParametersClass.ProgramIDTag` returns the same tag. For a `.smw` the tag is the header's `PIT`; for a `.lpz` it is `FriendlyName` in `boot.bt` (or `PIT` in the archived `.smw`). A program without a tag falls back to its `.smw` file name. (The header's `PgmNm` is the Programmer field, so it isn't used.) When a program is loaded, the Files section shows that folder's name with a button to create or open it, so your config file goes in the right place.
 

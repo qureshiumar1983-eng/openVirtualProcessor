@@ -64,7 +64,7 @@ public sealed partial class SimplRuntime
     /// after <paramref name="max"/>. Runs before the signal arrays exist.</summary>
     private void PlanBorrowing(LpzPackage pkg, ref int max)
     {
-        if (pkg.Signals is not { } sig) { _slot.Log("Warning", "The compiled program has no signal names (.sig), so its macros and SIMPL+ modules can't be matched to the .smw."); return; }
+        if (pkg.Signals is not { } sig) { _slot.Log("Warning", "Without signal names (.sig) from the same compile, the compiled program's macros and SIMPL+ modules can't be matched to the .smw."); return; }
         if (CompiledPairing.LogicRoot(_file) == null) return;
 
         var paths = CompiledPairing.SymbolPaths(_file);

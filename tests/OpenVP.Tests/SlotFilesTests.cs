@@ -17,6 +17,9 @@ public static class SlotFilesTests
         Assert.Equal(user, SlotFiles.Map(root, "User/config/rooms.json"), "no leading separator, mixed case");
         Assert.Equal(Path.Combine(root, "nvram", "a.txt"), SlotFiles.Map(root, @"\NVRAM\a.txt"), "NVRAM");
         Assert.Equal(Path.Combine(root, "nvram"), SlotFiles.Map(root, @"\NVRAM"), "bare NVRAM");
+        // A VC-4 program's own folder: Crestron's FusionSystemInfo reads root + "/App/boot.bt".
+        Assert.Equal(Path.Combine(root, "app", "boot.bt"), SlotFiles.Map(root, "/App/boot.bt"), "App");
+        Assert.Equal(Path.Combine(root, "app", "boot.bt"), SlotFiles.Map(root, Path.Combine(root, "App", "boot.bt")), "App from the root");
         // A path built from GetApplicationRootDirectory() is already inside the slot.
         Assert.Equal(user, SlotFiles.Map(root, Path.Combine(root, "USER", "config", "rooms.json")), "already mapped");
     }
