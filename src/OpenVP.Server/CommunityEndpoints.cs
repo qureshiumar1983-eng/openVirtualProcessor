@@ -347,6 +347,23 @@ public static class CommunityEndpoints
             return Results.Ok(new { title = d.Title, body = d.Body, itemCount = d.ItemCount, included = d.Included, truncated = d.Truncated, url, urlLength = url.Length, repo = IssueReport.Repo });
         });
 
+        // The text of a bug report from what the person typed, plus the setup filled in here. Nothing is sent: the page shows it and opens the link in the person's browser.
+        // Body: {"what", "expected", "steps", "includeSlots": bool}. With includeSlots, each loaded slot the person may see adds its program type, state and last error (redacted).
+        app.MapPost("/api/report/bug", (JsonElement body) =>
+        {
+            if (body.ValueKind != JsonValueKind.Object) return Error(400, "Send {\"what\", \"expected\", \"steps\"}.");
+            string? Str(string name) => body.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+            var what = Str("what");
+            if (string.IsNullOrWhiteSpace(what)) return Error(400, "Say what went wrong.");
+            List<IssueReport.BugSlot>? slots = null;
+            if (body.TryGetProperty("includeSlots", out var inc) && inc.ValueKind == JsonValueKind.True)
+                slots = s.Processor.Slots.Where(x => x.Runtime != null && s.Visible(x.Number))
+                    .Select(x => new IssueReport.BugSlot(x.Number, x.Runtime?.Kind, x.State.ToString(), x.State == SlotState.Error ? x.LastError : null)).ToList();
+            var (title, text) = IssueReport.BugDraft(version, IssueReport.OsName(), HostKind(), what, Str("expected"), Str("steps"), slots);
+            var url = IssueReport.Fit(title, text, out var fitted, out var truncated);
+            return Results.Ok(new { title, body = fitted, url, urlLength = url.Length, truncated, warnings = Redactor.Findings(string.Join("\n", what, Str("expected"), Str("steps"))), repo = IssueReport.Repo, version, os = IssueReport.OsName(), host = HostKind() });
+        });
+
         // Turns the (possibly edited) title and text into the link, cutting the text if the link would be too long, and says what looks private in it.
         app.MapPost("/api/report/url", (JsonElement body) =>
         {
@@ -357,6 +374,15 @@ public static class CommunityEndpoints
             var url = IssueReport.Fit(title, text, out var fitted, out var truncated);
             return Results.Ok(new { url, urlLength = url.Length, body = fitted, truncated, warnings = Redactor.Findings(title + "\n" + text), repo = IssueReport.Repo });
         });
+    }
+
+    /// <summary>How this copy of OpenVP runs, for bug reports: the desktop app sets OPENVP_HOST; systemd sets INVOCATION_ID.</summary>
+    private static string HostKind()
+    {
+        if (Environment.GetEnvironmentVariable("OPENVP_HOST") is { Length: > 0 } h) return h == "desktop" ? "Desktop app" : h;
+        if (Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER") == "true" || File.Exists("/.dockerenv")) return "Docker";
+        if (Environment.GetEnvironmentVariable("INVOCATION_ID") is { Length: > 0 }) return "Service (systemd)";
+        return "Server";
     }
 
     // =================================================================== Example library

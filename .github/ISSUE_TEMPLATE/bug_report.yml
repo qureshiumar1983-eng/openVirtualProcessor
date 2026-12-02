@@ -1,0 +1,55 @@
+name: Bug report
+description: Something doesn't work the way it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Quickest way: in OpenVP, **Help → Report a bug** fills in the version and setup for you.
+        Please don't attach programs from real jobs: they can contain building details and passwords.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      placeholder: Slot 2 stops responding after a few minutes when a panel is connected
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to reproduce
+      description: Steps, and a small program you wrote yourself if possible.
+  - type: input
+    id: version
+    attributes:
+      label: OpenVP version
+      description: Shown in the console and at `/api/info`.
+  - type: dropdown
+    id: host
+    attributes:
+      label: Running as
+      options:
+        - Desktop app
+        - Server (dotnet run or tar.gz)
+        - Service (.deb / .rpm)
+        - Docker
+        - Other
+  - type: dropdown
+    id: os
+    attributes:
+      label: OS
+      options:
+        - Windows
+        - Linux
+        - macOS
+        - Other
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: Relevant lines from the slot log or `openvp.log`. A support bundle (slot log page → Support bundle…) can be dragged in here.
+      render: text

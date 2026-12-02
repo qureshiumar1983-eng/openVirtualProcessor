@@ -120,6 +120,25 @@ public static class CommunityTests
     }
 
     [Test]
+    public static void The_bug_report_fills_in_the_setup_and_leaves_out_private_things()
+    {
+        using var s = new OpsTestServer();
+        s.LoadSample(1);
+        var r = s.Post("/api/report/bug", new { what = "Slot 1 freezes\nwhen I connect from 10.1.2.3 as jsmith@acme.example", expected = "It keeps running", steps = "Open " + s.Dir + "/Program.cpz", includeSlots = true });
+        Assert.Equal(200, r.Status, "bug: " + r.Text);
+        var body = r.Json.GetProperty("body").GetString()!; var title = r.Json.GetProperty("title").GetString()!; var url = Uri.UnescapeDataString(r.Json.GetProperty("url").GetString()!);
+        Assert.Equal("Slot 1 freezes", title, "the first line is the title");
+        Assert.True(body.Contains("**What happened**") && body.Contains("It keeps running") && body.Contains("OpenVP version:") && body.Contains("Running as:") && body.Contains("- Slot 1:"), "the template's headings and the setup: " + body);
+        foreach (var leak in new[] { "10.1.2.3", "jsmith@acme.example", s.Dir })
+            Assert.True(!body.Contains(leak) && !url.Contains(leak), $"'{leak}' isn't in what would be sent");
+        Assert.True(r.Json.GetProperty("warnings").GetArrayLength() >= 2, "the address and e-mail are pointed out");
+        Assert.True(url.StartsWith("https://github.com/" + IssueReport.Repo + "/issues/new?title=") && url.Length <= IssueReport.MaxUrlLength, "a new-issue link within the limit");
+        var noSlots = s.Post("/api/report/bug", new { what = "x" }).Json.GetProperty("body").GetString()!;
+        Assert.True(!noSlots.Contains("- Slot"), "slots only when asked");
+        Assert.Equal(400, s.Post("/api/report/bug", new { what = "  " }).Status, "something must be said");
+    }
+
+    [Test]
     public static void The_report_and_dashboard_follow_the_roles_and_slot_limits()
     {
         using var s = new OpsTestServer();
