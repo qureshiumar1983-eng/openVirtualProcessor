@@ -64,7 +64,12 @@ public sealed partial class SimplRuntime
     /// after <paramref name="max"/>. Runs before the signal arrays exist.</summary>
     private void PlanBorrowing(LpzPackage pkg, ref int max)
     {
-        if (pkg.Signals is not { } sig) { _slot.Log("Warning", "Without signal names (.sig) from the same compile, the compiled program's macros and SIMPL+ modules can't be matched to the .smw."); return; }
+        if (pkg.Signals is not { } sig)
+        {
+            _missingSignals = pkg.StaleSignals ?? $"No .sig was found for {Path.GetFileName(pkg.Path)}";
+            _slot.Log("Warning", SignalsWarning(null));
+            return;
+        }
         if (CompiledPairing.LogicRoot(_file) == null) return;
 
         var paths = CompiledPairing.SymbolPaths(_file);
@@ -123,6 +128,22 @@ public sealed partial class SimplRuntime
     }
 
     private int _borrowRejected;
+
+    /// <summary>Why the companion .lpz's macros and SIMPL+ modules couldn't be used (no .sig, or one from another
+    /// compile), or null.</summary>
+    private string? _missingSignals;
+
+    /// <summary>Macro and SIMPL+ module instances the .smw can't run on its own (user macros SmC 155, SIMPL+ SmC 103).</summary>
+    private int NeedsCompiled => Unsupported.Count(s => s.Code is 155 or 103);
+
+    private string SignalsWarning(int? affected) =>
+        $"{_missingSignals}, so the compiled program's user macros and SIMPL+ modules can't be matched to the .smw" +
+        (affected is { } n ? $": {n} of them won't run" : "") + ". " +
+        "Put the .sig SIMPL Windows wrote next to the .smw when it built this .lpz beside the program, or recompile, " +
+        "or load the .lpz on its own.";
+
+    /// <summary>The readiness warning: only when the missing .sig actually stops something from running.</summary>
+    private string? SignalsReadinessWarning => _missingSignals != null && NeedsCompiled > 0 ? SignalsWarning(NeedsCompiled) : null;
 
     /// <summary>After build: say how much runs from the compiled program.</summary>
     private void ReportBorrowing()

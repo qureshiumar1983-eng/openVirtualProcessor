@@ -42,7 +42,7 @@ public sealed class ReadinessChecker
                 return new ReadinessReport(name, rt?.Kind, Readiness.Evaluate(Array.Empty<ReadinessProblem>()), null);
             // What the runtime reported while loading, plus what it knows without being started.
             var problems = p.Unsupported.Items.Select(u => new ReadinessProblem(u.Kind, u.Name, u.Detail)).Concat(analysis.Problems()).ToList();
-            var verdict = Readiness.Evaluate(problems, blocker: analysis.Blocker);
+            var verdict = Readiness.Evaluate(problems, blocker: analysis.Blocker, warning: analysis.Warning);
             return new ReadinessReport(name, rt.Kind, verdict, analysis.Summarize());
         }
         catch (Exception e) { return new ReadinessReport(name, null, Readiness.WontRun(Readiness.Explain(e)), null); }

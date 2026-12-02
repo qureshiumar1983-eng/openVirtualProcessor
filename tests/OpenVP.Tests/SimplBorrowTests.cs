@@ -34,7 +34,10 @@ public static class SimplBorrowTests
         return bin.ToArray();
     }
 
-    private static byte[] Sig()
+    private static byte[] Sig() => Sig(0);
+
+    /// <param name="kind">The type every signal claims: 0 digital (right), 2 serial (a .sig from another compile).</param>
+    private static byte[] Sig(byte kind)
     {
         var ms = new MemoryStream();
         ms.Write(Encoding.ASCII.GetBytes("[LOGOSSIG001.000]"));
@@ -44,7 +47,7 @@ public static class SimplBorrowTests
             ms.Write(BitConverter.GetBytes((ushort)(n.Length + 8)));
             ms.Write(n);
             ms.Write(BitConverter.GetBytes(index));
-            ms.WriteByte(0); // digital
+            ms.WriteByte(kind); // digital in the real compile
             ms.WriteByte(0);
         }
         return ms.ToArray();
@@ -83,6 +86,50 @@ public static class SimplBorrowTests
         Assert.Eventually(() => !(bool)panel.GetFeedback(d1), "press → fb low");
         panel.ReceiveInput(d1, false);
         Assert.Eventually(() => (bool)panel.GetFeedback(d1), "release → fb high");
+    }
+
+    /// <summary>The borrow program above, with a .sig whose types say it's from another compile.</summary>
+    private static string StaleProgram()
+    {
+        var dir = Paths.TempData();
+        var smw = Path.Combine(dir, "borrow.smw");
+        File.WriteAllText(smw, Smw);
+        File.WriteAllText(Path.ChangeExtension(smw, ".openvp.json"), "{ \"ipids\": { \"5\": \"03\" } }");
+        File.WriteAllBytes(Path.Combine(dir, "borrow.sig"), Sig(2));
+        using var zip = ZipFile.Open(Path.Combine(dir, "borrow.lpz"), ZipArchiveMode.Create);
+        void Put(string name, byte[] content) { using var s = zip.CreateEntry(name).Open(); s.Write(content); }
+        Put("boot.bt", Encoding.ASCII.GetBytes("[LG_BOOT_DATA]\r\nBinFileName=borrow.bin\r\nSMWFileName=borrow.smw\r\nRackType=CP4\r\n"));
+        Put("borrow.bin", Bin());
+        Put("borrow.dip", Encoding.ASCII.GetBytes("[IPTable]\r\nid0=03\r\naddr0=127.0.0.1\r\n"));
+        return smw;
+    }
+
+    [Test]
+    public static void A_sig_from_another_compile_is_dropped_and_the_user_is_told_what_wont_run()
+    {
+        // The .sig packed in a .lpz's source archive is often from the compile before. Matched by name it would
+        // pair macros with the wrong signals, so it isn't used, and the macros it would have run can't run: that
+        // must be said where it's seen, not only in the log.
+        var smw = StaleProgram();
+        using var p = new Processor(Paths.TempData());
+        var logs = new List<LogEntry>();
+        p.LogWritten += e => { lock (logs) logs.Add(e); };
+        p.AddLoader(new SimplLoader());
+        p.LoadProgram(1, smw);
+        var rt = (SimplRuntime)p.Slot(1).Runtime!;
+        Assert.Equal(0, rt.BorrowedCount.Symbols, "nothing runs from the compiled program");
+        var warning = ((IProgramAnalysis)rt).Warning ?? throw new AssertException("a readiness warning");
+        Assert.True(warning.Contains("borrow.sig is from a different compile"), "says which .sig and why: " + warning);
+        Assert.True(warning.Contains("2 of them won't run"), "says what it costs (Invert.umc and Other.umc): " + warning);
+        lock (logs) Assert.True(logs.Any(e => e.Level == "Warning" && e.Message.Contains("different compile")), "and logs it");
+
+        // Loaded on its own, the .lpz still runs; only the names are lost, and it says so.
+        using var p2 = new Processor(Paths.TempData());
+        p2.AddLoader(new LpzLoader());
+        p2.LoadProgram(1, Path.ChangeExtension(smw, ".lpz"));
+        var lpzWarning = ((IProgramAnalysis)p2.Slot(1).Runtime!).Warning ?? throw new AssertException("a warning for the .lpz too");
+        Assert.True(lpzWarning.Contains("borrow.sig is from a different compile") && lpzWarning.Contains("still runs"), ".lpz: " + lpzWarning);
+        Assert.True(p2.Slot(1).Runtime!.GetSignals().All(s => s.Name.StartsWith('#')), "the stale names aren't shown");
     }
 
     [Test]

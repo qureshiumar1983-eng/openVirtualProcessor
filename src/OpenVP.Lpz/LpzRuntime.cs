@@ -17,15 +17,15 @@ public sealed class LpzLoader : IProgramLoader
     public IProgramRuntime Load(string path, ProgramSlot slot)
     {
         var pkg = LpzPackage.Open(path);
-        // A .sig next to the program comes from the same compile; the one inside the source archive
-        // can be from the compile before (the archive is written first), so it is checked before use.
+        // Either .sig can be from another compile: the one inside the source archive is often from the compile
+        // before (the archive is packed first), and one uploaded beside the program can simply be old. Both are
+        // checked, because a stale one gives signals the wrong types, not just the wrong names.
         var sigPath = Path.ChangeExtension(path, ".sig");
-        if (File.Exists(sigPath)) pkg.UseSignals(SigTable.Parse(File.ReadAllBytes(sigPath)));
-        else if (pkg.Signals != null && !SigCheck.Matches(pkg.Logic, pkg.Signals, out var agreement))
-        {
-            slot.Log("Warning", $"Signal names inside the archive don't match this compile ({agreement:P0} agree); showing signal numbers. Upload the .sig from the compile folder to get names.");
-            pkg.UseSignals(null);
-        }
+        var archived = pkg.Signals;
+        var besideFits = File.Exists(sigPath) && pkg.UseSignalsIfMatching(SigTable.Parse(File.ReadAllBytes(sigPath)), Path.GetFileName(sigPath));
+        if (!besideFits && archived != null) pkg.UseSignalsIfMatching(archived, "The .sig inside the .lpz");
+        if (pkg.Signals == null && pkg.StaleSignals != null)
+            slot.Log("Warning", LpzRuntime.StaleSignalsWarning(pkg.StaleSignals));
         else if (pkg.Signals == null)
             slot.Log("Warning", $"No signal names: the debugger will show signal numbers (#123). Signal names are in {Path.GetFileName(sigPath)}, which the compiler writes next to the .smw. Load it together with the .lpz.");
         pkg.UseSourceNextTo(path);
@@ -608,6 +608,13 @@ public sealed partial class LpzRuntime : IProgramRuntime, IProgramGraphSource, I
     private ILookup<int, SourceSymbolUse>? _named;
 
     string? IProgramAnalysis.Blocker => null;
+
+    string? IProgramAnalysis.Warning => _pkg.Signals == null && _pkg.StaleSignals != null ? StaleSignalsWarning(_pkg.StaleSignals) : null;
+
+    /// <summary>What to tell the user when a compiled program's .sig was dropped (<see cref="LpzPackage.StaleSignals"/>).</summary>
+    public static string StaleSignalsWarning(string why) =>
+        $"{why}, so it isn't used and the debugger shows signal numbers (#123) instead of names. The program still runs. " +
+        "For names, load the .sig SIMPL Windows wrote next to the .smw when it built this .lpz, or recompile.";
     IReadOnlyList<ReadinessProblem> IProgramAnalysis.Problems() => PrimitiveProblems().ToList();
 
     /// <summary>The user macros in a compiled program: each distinct "path:" a record sits under (macro contents are flattened into the logic).</summary>

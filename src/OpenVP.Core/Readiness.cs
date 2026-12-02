@@ -18,16 +18,19 @@ public static class Readiness
 {
     public const string FileTypes = ".cpz or .dll (SIMPL# Pro), .lpz (compiled SIMPL Windows) or .smw (SIMPL Windows source)";
 
-    /// <summary>The verdict from what loading found. <paramref name="blocker"/> and <paramref name="loadError"/> make it "Won't run".</summary>
-    public static ReadinessVerdict Evaluate(IEnumerable<ReadinessProblem> problems, string? loadError = null, string? blocker = null)
+    /// <summary>The verdict from what loading found. <paramref name="blocker"/> and <paramref name="loadError"/> make it "Won't run".
+    /// <paramref name="warning"/> (see <see cref="IProgramAnalysis.Warning"/>) becomes the verdict's reason, shown even
+    /// when the problem list is folded away.</summary>
+    public static ReadinessVerdict Evaluate(IEnumerable<ReadinessProblem> problems, string? loadError = null, string? blocker = null, string? warning = null)
     {
         if (!string.IsNullOrWhiteSpace(loadError)) return WontRun(loadError.Trim());
         if (!string.IsNullOrWhiteSpace(blocker)) return WontRun(blocker.Trim());
+        var reason = string.IsNullOrWhiteSpace(warning) ? null : warning.Trim();
         var list = problems.GroupBy(p => (p.Kind, p.Name)).Select(g => g.First()).OrderBy(p => p.Kind, StringComparer.Ordinal).ThenBy(p => p.Name, StringComparer.Ordinal).ToList();
-        if (list.Count == 0) return new ReadinessVerdict(ReadinessLevel.WillRun, "Will run", null, list);
+        if (list.Count == 0) return new ReadinessVerdict(ReadinessLevel.WillRun, "Will run", reason, list);
         var n = list.Count;
         return new ReadinessVerdict(ReadinessLevel.PartlyRuns,
-            $"Will partly run — {n} thing{(n == 1 ? "" : "s")} {(n == 1 ? "isn't" : "aren't")} supported yet", null, list);
+            $"Will partly run — {n} thing{(n == 1 ? "" : "s")} {(n == 1 ? "isn't" : "aren't")} supported yet", reason, list);
     }
 
     public static ReadinessVerdict WontRun(string reason) =>

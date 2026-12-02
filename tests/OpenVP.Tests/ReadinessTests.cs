@@ -35,6 +35,20 @@ public static class ReadinessTests
     }
 
     [Test]
+    public static void A_warning_is_the_reason_shown_under_the_verdict()
+    {
+        // The problem list folds away when it is long; a warning (a .sig from another compile) mustn't.
+        var runs = Readiness.Evaluate(Array.Empty<ReadinessProblem>(), warning: " stale names ");
+        Assert.Equal(ReadinessLevel.WillRun, runs.Level, "a warning alone doesn't change the level");
+        Assert.Equal("stale names", runs.Reason, "shown as the reason");
+        var partly = Readiness.Evaluate(new[] { new ReadinessProblem("SIMPL symbol", "Password_v1_1.cmc") }, warning: "stale .sig");
+        Assert.Equal(ReadinessLevel.PartlyRuns, partly.Level, "level from the problems");
+        Assert.Equal("stale .sig", partly.Reason, "reason from the warning");
+        Assert.Equal(null, Readiness.Evaluate(Array.Empty<ReadinessProblem>()).Reason, "no warning, no reason");
+        Assert.Equal("bad", Readiness.Evaluate(Array.Empty<ReadinessProblem>(), loadError: "bad", warning: "w").Reason, "a load error still wins");
+    }
+
+    [Test]
     public static void A_load_error_or_a_blocker_means_wont_run_with_the_reason()
     {
         var a = Readiness.Evaluate(Array.Empty<ReadinessProblem>(), loadError: "bad program");
