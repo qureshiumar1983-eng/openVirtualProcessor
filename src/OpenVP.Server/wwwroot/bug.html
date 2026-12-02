@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="openvp-theme.css">
+<link rel="stylesheet" href="openvp-skins.css">
+<link rel="stylesheet" href="openvp-ops.css">
+<script src="openvp-theme.js"></script>
+<title>Report a bug · OpenVP</title>
+<style>
+  main { max-width:820px; }
+  form.stack label { display:flex; flex-direction:column; gap:4px; font-weight:600; }
+  form.stack label small { font-weight:400; color:var(--muted); }
+  textarea { width:100%; box-sizing:border-box; font:inherit; }
+  .check { flex-direction:row !important; align-items:center; gap:8px !important; font-weight:400 !important; }
+  .warns { margin:0; padding-left:18px; color:var(--warn); }
+  .warns:empty { display:none; }
+  .meta { display:flex; flex-wrap:wrap; gap:6px 14px; font-size:12px; color:var(--muted); }
+  .row { display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; }
+  #preview { white-space:pre-wrap; font:12px/1.45 ui-monospace, Consolas, monospace; max-height:320px; overflow:auto; margin:0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Report a bug</h1>
+  <span id="saved" role="status" aria-live="polite"></span>
+  <span class="sp"></span>
+  <span id="who-chip"></span>
+  <button class="theme-btn" data-theme-toggle></button>
+  <a href="compat.html" title="For something a program needs that OpenVP doesn't support yet">Missing a feature?</a>
+  <a href="/">Console</a>
+  <a href="help.html#bug" target="openvp-help">Help</a>
+</header>
+<main>
+  <div id="fail" class="note" role="alert" hidden></div>
+  <div class="note"><b>Nothing is sent from here.</b> <b>Open on GitHub…</b> opens the project's new-issue page in your browser with this filled in; you check it and press Submit yourself. Addresses, e-mails, keys, user names and folders are taken out of the text first.</div>
+  <form class="card stack" id="f" onsubmit="return false">
+    <label>What went wrong? <small>The first line becomes the title.</small><textarea id="what" rows="4" required placeholder="Slot 2 stops responding after a few minutes when a panel is connected"></textarea></label>
+    <label>What did you expect? <small>Optional</small><textarea id="expected" rows="2"></textarea></label>
+    <label>How can we make it happen? <small>Optional. Steps, and a small program you wrote yourself if it needs one. Please don't attach programs from real jobs: they can hold building details and passwords.</small><textarea id="steps" rows="4" placeholder="1. Load the demo&#10;2. Open a test panel on IP ID 03&#10;3. ..."></textarea></label>
+    <label class="check"><input type="checkbox" id="slots" checked> Include each loaded slot's program type, state and last error (no program names or contents)</label>
+    <details><summary>What will be sent to the GitHub page</summary><pre id="preview" class="card"></pre></details>
+    <div class="meta" id="meta"></div>
+    <ul class="warns" id="warn" role="alert"></ul>
+    <div class="row">
+      <a id="bundle" href="log.html" target="openvp-log" title="A zip with a slot's log, trace and settings. Attach it to the issue on GitHub if you're happy to share it.">Support bundle for a slot…</a>
+      <span class="sp" style="flex:1"></span>
+      <button type="button" id="copy">Copy text</button>
+      <button type="button" class="primary" id="go">Open on GitHub…</button>
+    </div>
+  </form>
+</main>
+<script src="openvp-auth.js"></script>
+<script src="openvp-ops.js"></script>
+<script>
+"use strict";
+openvpAuth.init();
+const KEY = "openvp-bug-draft";
+let last = null, timer = 0;
+const fields = ["what", "expected", "steps"];
+
+// Keep an unsent draft in this browser so closing the window doesn't lose it.
+try { const d = JSON.parse(localStorage.getItem(KEY) || "{}"); for (const f of fields) if (d[f]) $("#" + f).value = d[f]; } catch { }
+function save() { try { const d = {}; for (const f of fields) d[f] = $("#" + f).value; localStorage.setItem(KEY, JSON.stringify(d)); } catch { } }
+
+async function draft() {
+  if (!$("#what").value.trim()) { last = null; $("#preview").textContent = "(Say what went wrong first.)"; $("#warn").innerHTML = ""; return null; }
+  try {
+    last = await api("/api/report/bug", "POST", { what: $("#what").value, expected: $("#expected").value, steps: $("#steps").value, includeSlots: $("#slots").checked });
+    $("#preview").textContent = last.title + "\n\n" + last.body;
+    $("#meta").innerHTML = `<span>OpenVP ${esc(last.version)}</span><span>${esc(last.host)}</span><span>${esc(last.os)}</span>${last.truncated ? "<span><b>Long text: it will be cut to fit a GitHub link.</b></span>" : ""}`;
+    $("#warn").innerHTML = last.warnings.map(w => `<li>Your text seems to contain ${esc(w)}; it will be taken out.</li>`).join("");
+    return last;
+  } catch (e) { fail(e.message); return null; }
+}
+for (const id of ["#what", "#expected", "#steps", "#slots"]) $(id).addEventListener("input", () => { save(); clearTimeout(timer); timer = setTimeout(draft, 300); });
+$("#slots").addEventListener("change", draft);
+
+$("#go").onclick = async () => {
+  if (!$("#what").value.trim()) { $("#what").focus(); fail("Say what went wrong first."); return; }
+  const r = await draft(); if (!r) return;
+  window.open(r.url, "_blank", "noopener,noreferrer");   // the person's browser opens GitHub; OpenVP sends nothing
+  try { localStorage.removeItem(KEY); } catch { }
+  flash("Opened GitHub in your browser");
+};
+$("#copy").onclick = async () => {
+  const r = await draft(); if (!r) return;
+  try { await navigator.clipboard.writeText(r.title + "\n\n" + r.body); flash("Copied"); } catch { fail("Couldn't copy: select the text under 'What will be sent' instead."); }
+};
+draft();
+document.addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") $("#go").click(); });
+</script>
+</body>
+</html>

@@ -113,13 +113,13 @@ function startServer() {
       // No browser refresh: this app reloads its own windows (below), and the refresh add-on that dotnet watch puts
       // into the server stops it from starting on a PC with only the .NET 10 SDK (10.0.4xx): "Could not load
       // ... Microsoft.Extensions.Configuration.Abstractions, Version=10.0.0.0".
-      env: { ...process.env, DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER: '1', DOTNET_WATCH_RESTART_ON_RUDE_EDIT: '1', DOTNET_WATCH_SUPPRESS_BROWSER_REFRESH: '1' },
+      env: { ...process.env, OPENVP_HOST: 'desktop', DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER: '1', DOTNET_WATCH_RESTART_ON_RUDE_EDIT: '1', DOTNET_WATCH_SUPPRESS_BROWSER_REFRESH: '1' },
     });
   } else {
     const exe = serverExe();
     if (!fs.existsSync(exe)) throw new Error(`Can't find the OpenVP server at ${exe}`);
     const log = fs.createWriteStream(logPath());
-    server = spawn(exe, args, { cwd: app.getPath('userData'), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    server = spawn(exe, args, { cwd: app.getPath('userData'), windowsHide: true, env: { ...process.env, OPENVP_HOST: 'desktop' }, stdio: ['ignore', 'pipe', 'pipe'] });
     server.stdout.pipe(log);
     server.stderr.pipe(log);
   }
@@ -430,6 +430,8 @@ function setMenu() {
       page('OpenVP help', '#nav-help', 'help.html#console'),
       page('Keyboard shortcuts', '#keys-open', '/'),
       page('Welcome screen', '#welcome-link', '/'),
+      { type: 'separator' },
+      page('Report a bug…', '#nav-bug', 'bug.html'),
       { type: 'separator' },
       { label: 'Check for updates…', click: () => updater.check(true) },
       { label: 'Releases page', click: () => shell.openExternal('https://github.com/qureshiumar1983-eng/openVirtualProcessor/releases') },
