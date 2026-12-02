@@ -9,6 +9,8 @@ public sealed partial class SimplRuntime : IProgramAnalysis
     string? IProgramAnalysis.Blocker => _file.Symbols.Count == 0
         ? "No SIMPL Windows symbols were found in this file, so it isn't a SIMPL Windows program (or it is empty)." : null;
 
+    string? IProgramAnalysis.Warning => SignalsReadinessWarning;
+
     IReadOnlyList<ReadinessProblem> IProgramAnalysis.Problems() =>
         Unsupported.Select(s => new ReadinessProblem("SIMPL symbol", $"{s.Name} (SmC {s.Code})", $"pins in={s.Inputs.Count} out={s.Outputs.Count}")).ToList();
 

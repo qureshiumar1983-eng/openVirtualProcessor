@@ -237,12 +237,12 @@ public static class CommunityEndpoints
     {
         var rt = slot.Runtime;
         var problems = new List<ReadinessProblem>();
-        string? blocker = null;
+        string? blocker = null, warning = null;
         if (rt is IProgramAnalysis a)
         {
-            try { problems.AddRange(a.Problems()); blocker = a.Blocker; } catch (Exception) { }
+            try { problems.AddRange(a.Problems()); blocker = a.Blocker; warning = a.Warning; } catch (Exception) { }
         }
-        var verdict = Readiness.Evaluate(problems, slot.State == SlotState.Error ? slot.LastError : null, blocker);
+        var verdict = Readiness.Evaluate(problems, slot.State == SlotState.Error ? slot.LastError : null, blocker, warning);
         int supported, partial = 0, unsupported;
         string unit;
         switch (rt)

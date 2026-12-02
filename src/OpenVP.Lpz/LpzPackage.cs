@@ -31,6 +31,26 @@ public sealed class LpzPackage
 
     /// <summary>Use a .sig from outside the package (written next to the .smw at compile time).</summary>
     public void UseSignals(SigTable? table) => Signals = table;
+
+    /// <summary>
+    /// Uses <paramref name="table"/> if it belongs to this compile (<see cref="SigCheck"/>); otherwise drops it, notes
+    /// why in <see cref="StaleSignals"/>, and returns false. A .sig from another compile names the wrong signals and
+    /// gives them the wrong types (a serial read as a number), which breaks the logic, not just the names.
+    /// </summary>
+    public bool UseSignalsIfMatching(SigTable? table, string from)
+    {
+        if (table != null && !SigCheck.Matches(Logic, table, out var agreement))
+        {
+            StaleSignals = $"{from} is from a different compile than this .lpz ({agreement:P0} of its signals agree)";
+            Signals = null;
+            return false;
+        }
+        Signals = table;
+        return true;
+    }
+
+    /// <summary>Why the signal names were dropped (a .sig from another compile), or null.</summary>
+    public string? StaleSignals { get; private set; }
     public Dictionary<string, string> Boot { get; } = new(StringComparer.OrdinalIgnoreCase);
     public List<IpTableEntry> IpTable { get; } = new();
     /// <summary>Device model per IP ID, from the .dsc file (e.g. 03 → TS-1080).</summary>

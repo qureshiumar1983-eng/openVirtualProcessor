@@ -83,4 +83,8 @@ public interface IProgramAnalysis
 
     /// <summary>Why this program can't run at all (for example a .dll with no CrestronControlSystem class), or null.</summary>
     string? Blocker { get; }
+
+    /// <summary>Something the user can fix that makes the program run worse than it could (for example a .sig
+    /// from another compile), shown under the verdict where it can't be missed; or null.</summary>
+    string? Warning => null;
 }
