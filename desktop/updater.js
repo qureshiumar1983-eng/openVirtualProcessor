@@ -12,7 +12,8 @@
 // Swapping the file: the portable OpenVP.exe is a launcher that keeps its own file open for as long as the app
 // runs, so Windows refuses to overwrite it and to rename it (EBUSY). The download is therefore saved next to it
 // as OpenVP.exe.download, and a small helper script, started just before the app quits, waits for the file to be
-// released, moves the download into place and starts it.
+// released, moves the download into place and starts it. If the file stays locked, it starts the download under
+// its own name instead, so the new version runs either way; the next start says what happened (update.log).
 //
 // When there's no portable OpenVP.exe to swap (the app was started from an unpacked folder such as
 // dist\win-unpacked) or its folder can't be written (say, it sits in Program Files), the new OpenVP.exe is saved
@@ -235,38 +236,94 @@ async function downloadAndInstall(latest) {
   // The swap happens after this app has quit (see the top of this file). Without one, the downloaded copy is
   // started once this app has quit, and the old file is left where it is.
   let launch;
-  try { launch = inPlace ? swapHelper(exe, tmp) : runHelper(dest); }
+  try { launch = inPlace ? swapHelper(exe, tmp, latest.tag) : runHelper(dest); }
   catch (e) {
     try { fs.rmSync(tmp, { force: true }); } catch { }
     dialog.showMessageBox(win(), { type: 'error', title: 'OpenVP update', message: "The update couldn't be installed.", detail: e.message });
     return;
   }
+  saveSettings({ ...loadSettings(), installing: { tag: latest.tag, exe: inPlace ? exe : dest, at: Date.now() } });
   await opts.beforeRestart(launch);
 }
 
+const logPath = () => path.join(app.getPath('userData'), 'update.log');
+
 /**
- * Writes the helper script and returns a function that starts it. The script tries for a minute to move
- * `download` over `exe` (it succeeds once the old launcher has exited and let go of the file), then starts `exe`:
- * the new version, or the old one again if the move never worked. The paths go in through the environment, so
- * odd characters in a folder name can't break the script.
+ * Writes the helper script and returns a function that starts it. The script:
+ *  1. waits (up to 3 minutes) for the portable launcher, this app's parent process, to exit. The launcher holds
+ *     OpenVP.exe open until it has deleted the files it unpacked, which can take a while;
+ *  2. tries for a minute to move `download` over `exe`, and starts `exe` if that worked;
+ *  3. otherwise renames the download to OpenVP-<tag>.exe next to it and starts that, so the new version runs
+ *     even when the old file stays locked (say, by antivirus).
+ * Each step is written to update.log, which the next start reads (see `reportLastInstall`). The paths go in
+ * through the environment, so odd characters in a folder name can't break the script.
  */
-function swapHelper(exe, download) {
+function swapHelper(exe, download, tag) {
   const script = path.join(os.tmpdir(), `openvp-update-${process.pid}.cmd`);
+  const fallback = path.join(path.dirname(exe), `OpenVP-${tag}.exe`);
   fs.writeFileSync(script, [
     '@echo off',
-    'for /l %%i in (1,1,60) do (',
-    '  move /y "%OPENVP_UPDATE_NEW%" "%OPENVP_UPDATE_EXE%" >nul 2>&1 && goto run',
+    'echo %date% %time% waiting for OpenVP (process %OPENVP_UPDATE_PID%) to close>"%OPENVP_UPDATE_LOG%"',
+    'for /l %%i in (1,1,180) do (',
+    '  tasklist /fi "PID eq %OPENVP_UPDATE_PID%" /nh 2>nul | find " %OPENVP_UPDATE_PID% " >nul || goto closed',
     '  ping -n 2 127.0.0.1 >nul',
     ')',
-    ':run',
+    'echo %date% %time% OpenVP still running after 3 minutes>>"%OPENVP_UPDATE_LOG%"',
+    ':closed',
+    'for /l %%i in (1,1,60) do (',
+    '  move /y "%OPENVP_UPDATE_NEW%" "%OPENVP_UPDATE_EXE%" >>"%OPENVP_UPDATE_LOG%" 2>&1 && goto replaced',
+    '  ping -n 2 127.0.0.1 >nul',
+    ')',
+    'echo %date% %time% FAILED to replace "%OPENVP_UPDATE_EXE%">>"%OPENVP_UPDATE_LOG%"',
+    'move /y "%OPENVP_UPDATE_NEW%" "%OPENVP_UPDATE_FALLBACK%" >>"%OPENVP_UPDATE_LOG%" 2>&1 || goto old',
+    'echo %date% %time% started "%OPENVP_UPDATE_FALLBACK%" instead>>"%OPENVP_UPDATE_LOG%"',
+    'start "" "%OPENVP_UPDATE_FALLBACK%"',
+    'goto end',
+    ':old',
+    'echo %date% %time% FAILED to rename the download, started the old version>>"%OPENVP_UPDATE_LOG%"',
     'start "" "%OPENVP_UPDATE_EXE%"',
+    'goto end',
+    ':replaced',
+    'echo %date% %time% replaced "%OPENVP_UPDATE_EXE%">>"%OPENVP_UPDATE_LOG%"',
+    'start "" "%OPENVP_UPDATE_EXE%"',
+    ':end',
     '(goto) 2>nul & del "%~f0"',
     '',
   ].join('\r\n'));
   return () => spawn(process.env.ComSpec || 'cmd.exe', ['/d', '/c', script], {
     detached: true, stdio: 'ignore', windowsHide: true, cwd: path.dirname(exe),
-    env: { ...process.env, OPENVP_UPDATE_EXE: exe, OPENVP_UPDATE_NEW: download },
+    env: { ...process.env, OPENVP_UPDATE_EXE: exe, OPENVP_UPDATE_NEW: download, OPENVP_UPDATE_FALLBACK: fallback,
+           OPENVP_UPDATE_PID: String(process.ppid), OPENVP_UPDATE_LOG: logPath() },
   }).unref();
+}
+
+/**
+ * After an update restarted the app: if this isn't the version it installed, says so and shows update.log;
+ * if it is, but runs from another file than before (the old one stayed locked), says where the new one is.
+ */
+function reportLastInstall() {
+  const settings = loadSettings();
+  const last = settings.installing;
+  if (!last) return;
+  delete settings.installing;
+  saveSettings(settings);
+  if (Date.now() - (last.at || 0) > 24 * 60 * 60 * 1000) return;
+  let log = '';
+  try { log = fs.readFileSync(logPath(), 'utf8').trim(); } catch { }
+  const now = portableExe();
+  setTimeout(() => {
+    if (isNewer(last.tag, app.getVersion())) {
+      dialog.showMessageBox(win(), { type: 'warning', title: 'OpenVP update',
+        message: `OpenVP ${last.tag} wasn't installed: this is still v${app.getVersion()}.`,
+        detail: (log || 'No log was written, so the helper that swaps the file may not have run.') +
+          `\n\nYou can download ${last.tag} from GitHub and run it instead.` });
+    } else if (last.exe && now && path.resolve(last.exe) !== path.resolve(now)) {
+      dialog.showMessageBox(win(), { type: 'info', title: 'OpenVP update',
+        message: `OpenVP ${last.tag} is running from ${now}.`,
+        detail: `${last.exe} couldn't be replaced (it was still in use), so the new version was saved next to it. ` +
+          'You can delete the old file and use the new one from now on.' });
+    }
+  }, 3000);
 }
 
 /** Returns a function that starts the downloaded OpenVP.exe at `file`, detached so it outlives this app. */
@@ -293,6 +350,7 @@ function start(options) {
   if (!app.isPackaged || timer) return;
   opts = options;
   cleanUp();
+  reportLastInstall();
   // Only the main window's own page may ask; the banner is redrawn after each page change.
   const fromWindow = e => { const w = win(); return !!w && e.sender === w.webContents; };
   ipcMain.on('openvp:update-now', e => { if (fromWindow(e)) bannerPressed(); });
