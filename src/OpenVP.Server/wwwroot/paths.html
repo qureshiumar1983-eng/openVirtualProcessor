@@ -119,14 +119,15 @@
 <div class="toolbar">
   <div class="group">
     <span class="pick">
-      <input id="start" class="mono" placeholder="start signal (search)…" title="Type part of a signal name and pick one. The map is drawn outwards from it." autocomplete="off" spellcheck="false">
+      <input id="start" class="mono" placeholder="signal (search)…" title="Type part of a signal name and pick one. The map shows its wiring: what drives it, what it drives, or both, and lights up live as they change." autocomplete="off" spellcheck="false">
       <div id="sugg"></div>
     </span>
     <select id="mode" title="What to draw. Last cycle: exactly the signals that changed after the last press (including feedback that the logic sent back later), ending at the panel. Wiring: everything the start signal could reach.">
       <option value="path">Show: last cycle (what actually happened)</option>
       <option value="cone">Show: wiring from start signal</option>
     </select>
-    <select id="dir" title="Direction of the search">
+    <select id="dir" title="Direction of the search. Both: everything that drives the start signal is drawn to its left, everything it drives to its right, and live changes light up on either side.">
+      <option value="both">&larr; Both: what drives it and what it drives &rarr;</option>
       <option value="fwd">What does it drive? &rarr;</option>
       <option value="back">&larr; What drives it?</option>
     </select>
@@ -209,7 +210,7 @@ let V = null;                       // current view (the drawn sub-graph), typed
 let expanded = new Set();           // "+K more" codes that were opened (signal id, or nSig + symbol id)
 let vals = new Map();               // signal name -> current value (from /signals and trace events)
 let ws = null;
-const cfg = { mode: "path", dir: "fwd", depth: 20, whole: false, follow: false, speed: 1 };
+const cfg = { mode: "path", dir: "both", depth: 20, whole: false, follow: false, speed: 1 };
 const T = { x: 0, y: 0, k: 1 };     // pan / zoom (screen = world * k + xy)
 const timing = { t0: T0 };
 
@@ -393,7 +394,8 @@ function workerMain(S) {
       const tStart = now();
       const COL_W = m.colW, ROW_H = m.rowH;
       const { nSig, nSym } = g;
-      const back = m.dir === "back", whole = !!m.whole, limit = whole ? Infinity : m.depth, cap = m.maxNodes, fan = m.fan;
+      // both: the cone runs backwards (what drives the start signal) and forwards (what it drives) from the same start node
+      const both = m.dir === "both" && !m.whole && !Array.isArray(m.only), back = m.dir === "back", whole = !!m.whole, limit = whole ? Infinity : m.depth, cap = m.maxNodes, fan = m.fan;
       const expanded = new Set(m.expanded);
       const excl = new Uint8Array(nSig); if (m.excl) for (const s of m.excl) if (s >= 0 && s < nSig) excl[s] = 1;
       const onlyMode = Array.isArray(m.only);
@@ -405,10 +407,17 @@ function workerMain(S) {
         nType.push(type); nRef.push(ref); nK.push(k); nCode.push(code); nBey.push(0); return nType.length - 1;
       };
       const q = [], qd = [], srcDev = [];
+      // devFwd / devBack: a device reached going forwards is a sink (only what it reads is wired), going backwards a source (only
+      // what it drives). In "both" a device can be both, e.g. the panel that presses the start signal and shows its feedback: it gets a
+      // node on each side, so the round trip doesn't read as a loop.
+      const devBackNode = both ? new Int32Array(nSym).fill(-1) : null, devSide = [];
       const pushSig = (s, d) => { if (sigNode[s] >= 0 || (excl[s] && s !== m.startId)) return; const n = addNode(0, s, 0, 0); if (n < 0) return; sigNode[s] = n; q.push(s); qd.push(d); };
-      const symN = y => { let n = symNode[y]; if (n >= 0) return n; n = addNode(1, y, 0, 0); if (n >= 0) symNode[y] = n; return n; };
+      const symN = (y, bk) => {
+        if (bk && devBackNode && g.symDev[y]) { let n = devBackNode[y]; if (n >= 0) return n; n = addNode(1, y, 0, 0); if (n >= 0) { devBackNode[y] = n; devSide[n] = 2; } return n; }
+        let n = symNode[y]; if (n >= 0) return n; n = addNode(1, y, 0, 0); if (n >= 0) { symNode[y] = n; if (both && g.symDev[y]) devSide[n] = 1; } return n;
+      };
       const addEdge = (a, b) => { eA.push(a); eB.push(b); };
-      const moreEdge = (parent, k, code) => { const mn = addNode(2, parent, k, code); if (mn >= 0) { if (back) addEdge(mn, parent); else addEdge(parent, mn); } };
+      const moreEdge = (parent, k, code, bk) => { const mn = addNode(2, parent, k, code); if (mn >= 0) { if (bk) addEdge(mn, parent); else addEdge(parent, mn); } };
 
       // total size of the connected part of the program (for the HUD)
       let total = 0;
@@ -446,24 +455,36 @@ function workerMain(S) {
         // ---- cone: breadth-first from the start signal, `depth` signal hops, children capped to `fan`
         if (m.startId >= 0) {
           pushSig(m.startId, 0); seedNode = 0;
-          const lS = back ? g.sigDrS : g.sigRdS, lL = back ? g.sigDr : g.sigRd, oS = back ? g.symInS : g.symOutS, oL = back ? g.symIn : g.symOut;
-          for (let qi = 0; qi < q.length; qi++) {
-            const sid = q[qi], d = qd[qi], sn = sigNode[sid], a = lS[sid], b = lS[sid + 1];
-            if (d >= limit) { if (b > a) nBey[sn] = 1; continue; }
-            const cnt = b - a, doCap = cnt > fan && !expanded.has(sid), lim = doCap ? a + fan : b;
-            if (doCap) hidden += cnt - fan;
-            for (let p = a; p < lim; p++) {
-              const y = lL[p], yn = symN(y); if (yn < 0) break;
-              if (g.symDev[y] || symDone[y]) continue;     // device symbols are sinks (forward) / sources (backward)
-              symDone[y] = 1;
-              const oa = oS[y], ob = oS[y + 1], ocnt = ob - oa, c2 = ocnt > fan && !expanded.has(nSig + y), ol = c2 ? oa + fan : ob;
-              if (c2) hidden += ocnt - fan;
-              for (let p2 = oa; p2 < ol; p2++) pushSig(oL[p2], d + 1);
-              if (c2) moreEdge(yn, ocnt - fan, nSig + y);
+          // one breadth-first pass per direction; each keeps its own "seen" marks, so a signal the forward pass already drew is still
+          // followed further back by the backward pass (and the other way round)
+          const cone = async bk => {
+            const lS = bk ? g.sigDrS : g.sigRdS, lL = bk ? g.sigDr : g.sigRd, oS = bk ? g.symInS : g.symOutS, oL = bk ? g.symIn : g.symOut;
+            const seen = new Uint8Array(nSig), done = new Uint8Array(nSym), cq = [m.startId], cd = [0];
+            seen[m.startId] = 1;
+            const visit = (s, d) => {
+              if (seen[s] || (excl[s] && s !== m.startId)) return;
+              if (sigNode[s] < 0) { pushSig(s, d); if (sigNode[s] < 0) return; }
+              seen[s] = 1; cq.push(s); cd.push(d);
+            };
+            for (let qi = 0; qi < cq.length; qi++) {
+              const sid = cq[qi], d = cd[qi], sn = sigNode[sid], a = lS[sid], b = lS[sid + 1];
+              if (d >= limit) { if (b > a) nBey[sn] = 1; continue; }
+              const cnt = b - a, doCap = cnt > fan && !expanded.has(sid), lim = doCap ? a + fan : b;
+              if (doCap) hidden += cnt - fan;
+              for (let p = a; p < lim; p++) {
+                const y = lL[p], yn = symN(y, bk); if (yn < 0) break;
+                if (g.symDev[y] || done[y]) continue;     // device symbols are sinks (forward) / sources (backward)
+                done[y] = 1;
+                const oa = oS[y], ob = oS[y + 1], ocnt = ob - oa, c2 = ocnt > fan && !expanded.has(nSig + y), ol = c2 ? oa + fan : ob;
+                if (c2) hidden += ocnt - fan;
+                for (let p2 = oa; p2 < ol; p2++) visit(oL[p2], d + 1);
+                if (c2) moreEdge(yn, ocnt - fan, nSig + y, bk);
+              }
+              if (doCap) moreEdge(sn, cnt - fan, sid, bk);
+              if ((qi & 1023) === 0) await sl();
             }
-            if (doCap) moreEdge(sn, cnt - fan, sid);
-            if ((qi & 1023) === 0) await sl();
-          }
+          };
+          if (both) { await cone(true); await cone(false); } else await cone(back);
         }
       } else {
         // ---- whole program: undirected breadth-first from the entry signals, so a node budget keeps the drawing connected
@@ -510,8 +531,10 @@ function workerMain(S) {
           else for (let p = g.symInS[y]; p < g.symInS[y + 1]; p++) { const s = sigNode[g.symIn[p]]; if (s >= 0) addEdge(s, n); }
           continue;
         }
-        if (!(dev && back)) for (let p = g.symInS[y]; p < g.symInS[y + 1]; p++) { const s = sigNode[g.symIn[p]]; if (s >= 0) addEdge(s, n); }
-        if (!(dev && !back)) for (let p = g.symOutS[y]; p < g.symOutS[y + 1]; p++) { const s = sigNode[g.symOut[p]]; if (s >= 0) addEdge(n, s); }
+        // a device is a source on the "drives it" side (outputs only) and a sink on the "it drives" side (inputs only)
+        const srcSide = both ? devSide[n] === 2 : back;
+        if (!(dev && srcSide)) for (let p = g.symInS[y]; p < g.symInS[y + 1]; p++) { const s = sigNode[g.symIn[p]]; if (s >= 0) addEdge(s, n); }
+        if (!(dev && !srcSide)) for (let p = g.symOutS[y]; p < g.symOutS[y + 1]; p++) { const s = sigNode[g.symOut[p]]; if (s >= 0) addEdge(n, s); }
         if ((n & 4095) === 0) await sl();
       }
       const E = eA.length;
@@ -883,6 +906,7 @@ function recomputeHigh() {
 function updateHud() {
   if (!V) return;
   let h = (V.path ? `Last cycle from <b>${esc(V.path.root)}</b> · ${nf(V.path.n)} change${V.path.n === 1 ? "" : "s"} · ` : cfg.mode === "path" ? `<span class="warn">No press seen yet: showing the wiring from the start signal. Press a button (or double-click a digital signal) to draw its cycle.</span> · ` : "") +
+    (!V.path && cfg.mode === "cone" && cfg.dir === "both" && !cfg.whole && startSig ? `&larr; what drives <b>${esc(startSig)}</b> · what it drives &rarr; · ` : "") +
     `${nf(V.nSigs)} signals · ${nf(V.nSyms)} symbols · ${nf(V.loops)} loop edge${V.loops === 1 ? "" : "s"}`;
   const shown = V.nSigs + V.nSyms;
   if (V.truncated) h += cfg.whole ? ` · <span class="warn">showing ${nf(shown)} of ${nf(V.total)} nodes (${Math.round(100 * shown / Math.max(1, V.total))}%) — breadth-first from the program inputs, the rest is left out</span>`
@@ -928,7 +952,7 @@ function fit(force) {
   if (fitK >= minK) { T.x = cw / 2 - (x0 + bw / 2) * T.k; T.y = ch / 2 - (y0 + bh / 2) * T.k - 6; }
   else { // too big to read when fitted: keep text legible, anchor on the start of the maze (use zoom out / Fit again to see all)
     const s = V.startNode >= 0 ? V.startNode : 0;
-    T.x = cfg.dir === "back" ? cw - pw - x1 * T.k : pw - x0 * T.k; T.y = ch / 2 - V.y[s] * T.k - 6;
+    T.x = cfg.dir === "both" && !V.path && V.startNode >= 0 ? cw / 2 - V.x[s] * T.k : cfg.dir === "back" ? cw - pw - x1 * T.k : pw - x0 * T.k; T.y = ch / 2 - V.y[s] * T.k - 6;
   }
   invalidateStatic(); draw();
 }
@@ -1656,7 +1680,7 @@ function showSugg() {
   }));
   sugg.style.display = suggList.length ? "block" : "none";
 }
-function pick(name) { sugg.style.display = "none"; setStart(name, false); inp.blur(); }
+function pick(name) { sugg.style.display = "none"; if (cfg.mode === "path") setMode("cone"); setStart(name, false); inp.blur(); }
 inp.oninput = showSugg; inp.onfocus = () => { inp.select(); showSugg(); };
 inp.onblur = () => { sugg.style.display = "none"; };
 inp.onkeydown = e => {
@@ -1718,8 +1742,9 @@ function switchSlot(n) {
 
 // restore saved settings
 (() => {
-  cfg.dir = store.get("dir", "fwd") === "back" ? "back" : "fwd"; $("#dir").value = cfg.dir;
-  setMode(store.get("mode", "path"));
+  const d = store.get("dir", "both"); cfg.dir = d === "back" || d === "fwd" ? d : "both"; $("#dir").value = cfg.dir;
+  // opened on a signal (from the debugger, or a shared link): show that signal's wiring, not the last press
+  setMode(startSig ? "cone" : store.get("mode", "path"));
   cfg.depth = Math.min(60, Math.max(1, Number(store.get("depth", 20)) || 20)); $("#depth").value = cfg.depth; $("#depthv").textContent = cfg.depth;
   cfg.whole = !!store.get("whole", false); $("#whole").checked = cfg.whole;
   cfg.follow = !!store.get("follow", false); $("#follow").checked = cfg.follow;
