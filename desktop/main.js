@@ -3,7 +3,7 @@
 // on the port (say, one started from the command line), the window just connects to it and leaves it running.
 //
 // Two modes:
-//   - Packaged (OpenVP.exe): runs the server bundled in resources/server.
+//   - Packaged (installed by OpenVP-Setup, or the portable OpenVP.exe): runs the server bundled in resources/server.
 //   - Dev (`npm start`): runs the server from source with `dotnet watch`, serves the web pages straight from
 //     src/OpenVP.Server/wwwroot, and reloads the windows when a page changes or the server restarts after a
 //     C# change. Needs the .NET 8 SDK.
@@ -62,6 +62,31 @@ if (!app.requestSingleInstanceLock()) {
   });
   if (process.platform === 'win32') app.setAppUserModelId('org.openvp.desktop');   // Windows needs this to show notifications
   app.whenReady().then(start);
+}
+
+// Start with Windows: an entry named "OpenVP" in the current user's Run key, the same one the installer's
+// "Start OpenVP when Windows starts" box writes (desktop/build/installer.nsh). reg.exe reads and writes it, so
+// the app and the installer agree on its name and value whatever Electron's own login-item naming does.
+const RUN_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';
+const APPROVED_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run';
+const canStartWithWindows = () => process.platform === 'win32' && !DEV;
+const startupExe = () => process.env.PORTABLE_EXECUTABLE_FILE || process.execPath;
+const reg = (...args) => spawnSync('reg.exe', args, { windowsHide: true }).status === 0;
+let startsAtLogin = null;   // read once (the menu is rebuilt often), then kept in step with the menu item
+function startsWithWindows() {
+  if (startsAtLogin === null) startsAtLogin = canStartWithWindows() && reg('query', RUN_KEY, '/v', 'OpenVP');
+  return startsAtLogin;
+}
+function setStartWithWindows(on) {
+  if (on) {
+    reg('add', RUN_KEY, '/v', 'OpenVP', '/t', 'REG_SZ', '/d', `"${startupExe()}"`, '/f');
+    reg('delete', APPROVED_KEY, '/v', 'OpenVP', '/f');   // clears an "off" left by Task Manager's Startup tab
+  } else {
+    reg('delete', RUN_KEY, '/v', 'OpenVP', '/f');
+    reg('delete', APPROVED_KEY, '/v', 'OpenVP', '/f');
+  }
+  startsAtLogin = null;
+  setMenu();
 }
 
 const dataDir = () => path.join(app.getPath('userData'), 'data');
@@ -417,6 +442,8 @@ function setMenu() {
         click: i => setPref('desktopNotifications', i.checked) },
       { label: 'Keep running in the tray when the window is closed', type: 'checkbox', checked: prefs.closeToTray,
         click: i => setPref('closeToTray', i.checked) },
+      ...(canStartWithWindows() ? [{ label: 'Start OpenVP when Windows starts', type: 'checkbox', checked: startsWithWindows(),
+        click: i => setStartWithWindows(i.checked) }] : []),
       { type: 'separator' },
       { label: 'Send a test notification', enabled: prefs.desktopNotifications && Notification.isSupported(),
         click: () => notify({ event: 'test', title: 'Notifications are on', message: 'OpenVP will show alerts like this one.', severity: 'info' }) },
