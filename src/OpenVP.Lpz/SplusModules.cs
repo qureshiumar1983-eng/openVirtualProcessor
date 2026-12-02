@@ -32,6 +32,7 @@ public sealed class SplusModuleFactory : IDisposable
             {
                 var dir = Path.Combine(_slot.Directory, "lpz");
                 _pkg.ExtractAssemblies(dir);
+                WriteBootFile();
                 _alc = new LpzLoadContext(_slot.Number, dir, AppContext.BaseDirectory);
                 // Point the SIMPL# runtime used by modules and their libraries at this slot.
                 var shim = _alc.LoadFromAssemblyName(new System.Reflection.AssemblyName("OpenVP.SimplSharp"));
@@ -63,6 +64,22 @@ public sealed class SplusModuleFactory : IDisposable
             var unresolved = _alc?.Unresolved.Count > 0 ? $" (missing: {string.Join(", ", _alc.Unresolved.Distinct())})" : "";
             error = $"{inner.GetType().Name}: {inner.Message}{unresolved}";
             return null;
+        }
+    }
+
+    /// <summary>
+    /// Puts the program's boot.bt where a VC-4 keeps it, \App\boot.bt under the program's root
+    /// (Directory.GetApplicationRootDirectory). SIMPL# libraries read the compile date and the program's file
+    /// name from it: Crestron's FusionSystemInfo does, and "new or old program" modules use that to load their
+    /// defaults after a new compile. Without it they see no compile at all, so a new program looks like the
+    /// old one. Rewritten on every load, so a recompiled program reads its new date.
+    /// </summary>
+    private void WriteBootFile()
+    {
+        try { _pkg.ExtractBootFile(SlotFiles.Map(_slot.Directory, "/App/boot.bt")); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            _slot.Log("Warning", $"Couldn't write \\App\\boot.bt for the program's SIMPL# libraries: {e.Message}");
         }
     }
 

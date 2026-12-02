@@ -48,7 +48,13 @@ public sealed class SimplLoader : IProgramLoader
             var pkg = LpzPackage.Open(lpz);
             var sig = Path.ChangeExtension(lpz, ".sig");
             if (File.Exists(sig)) pkg.UseSignals(SigTable.Parse(File.ReadAllBytes(sig)));
-            if (pkg.Signals != null && !SigCheck.Matches(pkg.Logic, pkg.Signals, out _)) pkg.UseSignals(null);
+            if (pkg.Signals != null && !SigCheck.Matches(pkg.Logic, pkg.Signals, out var agreement))
+            {
+                // Often the .sig in the .lpz's source archive, packed from the compile before.
+                slot.Log("Warning", $"The signal names (.sig) for {Path.GetFileName(lpz)} are from a different compile ({agreement:P0} agree), so they're not used. " +
+                                    "Put the .sig SIMPL Windows wrote next to the .smw when it built this .lpz beside the program.");
+                pkg.UseSignals(null);
+            }
             return pkg;
         }
         catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)

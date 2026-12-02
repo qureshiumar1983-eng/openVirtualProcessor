@@ -12,7 +12,7 @@ public static class SlotFiles
 
     /// <summary>Top-level processor folders. Matched case-insensitively and stored lower-case, so
     /// <c>\NVRAM\x</c>, <c>/nvram/x</c> and <c>\Nvram\x</c> are the same file on Linux too.</summary>
-    private static readonly string[] KnownRoots = ["nvram", "user", "html", "romdisk"];
+    private static readonly string[] KnownRoots = ["nvram", "user", "html", "romdisk", "app"];
 
     /// <summary>Creates the slot's NVRAM and user folders if they're missing.</summary>
     public static void EnsureRoots(string slotDirectory)
