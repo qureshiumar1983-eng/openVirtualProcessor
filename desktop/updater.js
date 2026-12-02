@@ -3,7 +3,7 @@
 // Every push to the production branch publishes a GitHub release with a new OpenVP.exe (see
 // .github/workflows/windows-app.yml). This asks GitHub's public API for the latest release, a few seconds after
 // start and then every few hours. If it's newer than this app, a banner at the bottom of the console window says
-// so; pressing it (or Help > Check for updates) opens a pop-up that offers to update. "Update now" downloads the new OpenVP.exe, checks its
+// so; pressing it (or Help > Check for updates) opens a pop-up that offers to update. "Download and install" downloads the new OpenVP.exe, checks its
 // size (and SHA-256, when GitHub lists one), puts it in place of the current file and restarts the app.
 //
 // Free: the releases API needs no account or token (GitHub allows 60 unauthenticated requests an hour per IP;
@@ -12,8 +12,12 @@
 // Swapping the file: the portable OpenVP.exe is a launcher that keeps its own file open for as long as the app
 // runs, so Windows refuses to overwrite it and to rename it (EBUSY). The download is therefore saved next to it
 // as OpenVP.exe.download, and a small helper script, started just before the app quits, waits for the file to be
-// released, moves the download into place and starts it. If the folder can't be written (say, OpenVP.exe sits in Program Files), the new version is saved to
-// Downloads instead and shown in Explorer.
+// released, moves the download into place and starts it.
+//
+// When there's no portable OpenVP.exe to swap (the app was started from an unpacked folder such as
+// dist\win-unpacked) or its folder can't be written (say, it sits in Program Files), the new OpenVP.exe is saved
+// to Downloads and the app restarts into that copy instead, so "Download and install" still needs one click.
+// Only on macOS and Linux, or when a release has no OpenVP.exe, does the pop-up just open the download page.
 const { app, dialog, ipcMain, net, shell } = require('electron');
 const crypto = require('crypto');
 const fs = require('fs');
@@ -108,17 +112,20 @@ function win() {
   return w && !w.isDestroyed() ? w : undefined;
 }
 
+/** Whether this app can install `latest` itself: replace its own file, or run a downloaded copy (Windows only). */
+const canInstall = latest => process.platform === 'win32' && !!latest.asset;
+
 async function prompt(latest, current, settings) {
-  const canSwap = !!(portableExe() && latest.asset);
+  const canSwap = canInstall(latest);
   const notes = latest.notes.replace(/\*\*/g, '').trim();
   const { response } = await dialog.showMessageBox(win(), {
     type: 'info',
     title: 'OpenVP update',
     message: `A new version of OpenVP is available: ${latest.tag}`,
     detail: `You have v${current}.\n\n${notes}\n\n` +
-      (canSwap ? 'Updating downloads it and restarts OpenVP, which stops the programs that are running for a few seconds.'
+      (canSwap ? 'Download and install downloads it and restarts OpenVP, which stops the programs that are running for a few seconds.'
                : 'This opens the download page.'),
-    buttons: [canSwap ? 'Update now' : 'Download', 'Later', 'Skip this version'],
+    buttons: [canSwap ? 'Download and install' : 'Download', 'Later', 'Skip this version'],
     defaultId: 0,
     cancelId: 1,
     noLink: true,
@@ -148,7 +155,7 @@ function bannerScript(id, tag, current) {
   text.textContent = `OpenVP ${tag} is available (you have v${current}).`;
   const go = document.createElement('button');
   go.type = 'button';
-  go.textContent = 'Update…';
+  go.textContent = 'Download and install…';
   go.style.cssText = 'cursor:pointer;border:0;border-radius:5px;padding:5px 12px;background:#fff;color:#0b3d91;font:inherit;font-weight:600';
   go.addEventListener('click', () => api.updateNow());
   const close = document.createElement('button');
@@ -207,13 +214,13 @@ async function download(asset, dest, onProgress) {
 
 async function downloadAndInstall(latest) {
   const exe = portableExe();
-  const dir = path.dirname(exe);
+  const dir = exe ? path.dirname(exe) : null;
   const w = win();
   const progress = p => { if (w && !w.isDestroyed()) w.setProgressBar(p); };
-  const tmp = path.join(dir, `${ASSET_NAME}.download`);
-  let dest = tmp, inPlace = true;
+  const tmp = dir ? path.join(dir, `${ASSET_NAME}.download`) : null;
+  let dest = tmp, inPlace = !!exe;
   try {
-    try { fs.accessSync(dir, fs.constants.W_OK); } catch { inPlace = false; }
+    if (inPlace) { try { fs.accessSync(dir, fs.constants.W_OK); } catch { inPlace = false; } }
     if (!inPlace) dest = path.join(app.getPath('downloads'), `OpenVP-${latest.tag}.exe`);
     progress(0.01);
     await download(latest.asset, dest, progress);
@@ -225,17 +232,10 @@ async function downloadAndInstall(latest) {
   }
   progress(-1);
 
-  if (!inPlace) {
-    shell.showItemInFolder(dest);
-    dialog.showMessageBox(win(), { type: 'info', title: 'OpenVP update',
-      message: `OpenVP ${latest.tag} was saved to your Downloads folder.`,
-      detail: `OpenVP can't replace itself in ${dir}. Close OpenVP and run the new file instead.` });
-    return;
-  }
-
-  // The swap happens after this app has quit (see the top of this file).
+  // The swap happens after this app has quit (see the top of this file). Without one, the downloaded copy is
+  // started once this app has quit, and the old file is left where it is.
   let launch;
-  try { launch = swapHelper(exe, tmp); }
+  try { launch = inPlace ? swapHelper(exe, tmp) : runHelper(dest); }
   catch (e) {
     try { fs.rmSync(tmp, { force: true }); } catch { }
     dialog.showMessageBox(win(), { type: 'error', title: 'OpenVP update', message: "The update couldn't be installed.", detail: e.message });
@@ -267,6 +267,12 @@ function swapHelper(exe, download) {
     detached: true, stdio: 'ignore', windowsHide: true, cwd: path.dirname(exe),
     env: { ...process.env, OPENVP_UPDATE_EXE: exe, OPENVP_UPDATE_NEW: download },
   }).unref();
+}
+
+/** Returns a function that starts the downloaded OpenVP.exe at `file`, detached so it outlives this app. */
+function runHelper(file) {
+  if (!fs.existsSync(file)) throw new Error(`${file} is missing.`);
+  return () => spawn(file, [], { detached: true, stdio: 'ignore', cwd: path.dirname(file) }).unref();
 }
 
 /** Deletes what an earlier update left behind: a download that was never moved into place, or an old .old file. */
