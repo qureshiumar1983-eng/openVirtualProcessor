@@ -120,6 +120,49 @@ public static class IssueReport
         return sb.ToString();
     }
 
+    /// <summary>One loaded slot as it goes into a bug report: no program name, slot name, room or path, only the program type, state and the last error (redacted).</summary>
+    public sealed record BugSlot(int Number, string? ProgramType, string State, string? LastError);
+
+    /// <summary>
+    /// The text of a bug report: what the person typed (what happened, what they expected, the steps), then the setup OpenVP fills in by itself
+    /// (version, OS, how it runs, and, if <paramref name="slots"/> is given, each loaded slot's program type, state and last error).
+    /// Everything goes through <see cref="Redactor"/>. The body follows the headings of the bug report template on GitHub.
+    /// </summary>
+    public static (string Title, string Body) BugDraft(string version, string os, string host, string? what, string? expected, string? steps, IReadOnlyList<BugSlot>? slots)
+    {
+        static string Clean(string? s) => Redactor.Clean((s ?? "").Trim());
+        var w = Clean(what);
+        var first = OneLine(w.Split('\n').FirstOrDefault(l => l.Trim().Length > 0) ?? "");
+        var title = first.Length == 0 ? "Bug: " : first;
+        if (title.Length > MaxTitle) title = title[..(MaxTitle - 1)] + "…";
+
+        var sb = new StringBuilder();
+        sb.Append("**What happened**\n\n").Append(w.Length > 0 ? w : "_(describe what went wrong)_").Append("\n\n");
+        sb.Append("**What you expected**\n\n").Append(Clean(expected) is { Length: > 0 } e ? e : "_(optional)_").Append("\n\n");
+        sb.Append("**How to reproduce**\n\n").Append(Clean(steps) is { Length: > 0 } st ? st : "_(optional)_").Append("\n\n");
+        sb.Append("**Version and setup**\n\n");
+        sb.Append("- OpenVP version: ").Append(Clean(version)).Append('\n');
+        sb.Append("- Running as: ").Append(Clean(host)).Append('\n');
+        sb.Append("- OS: ").Append(Clean(os)).Append('\n');
+        if (slots != null)
+        {
+            if (slots.Count == 0) sb.Append("- Slots: none loaded\n");
+            foreach (var x in slots)
+            {
+                sb.Append("- Slot ").Append(x.Number).Append(": ").Append(OneLine(Clean(x.ProgramType ?? "no program"))).Append(", ").Append(OneLine(Clean(x.State)));
+                if (!string.IsNullOrWhiteSpace(x.LastError))
+                {
+                    var err = OneLine(Clean(x.LastError));
+                    if (err.Length > 300) err = err[..299] + "…";
+                    sb.Append(" — last error: `").Append(err.Replace("`", "'")).Append('`');
+                }
+                sb.Append('\n');
+            }
+        }
+        sb.Append("\n---\n_Made with OpenVP's Report a bug page. Addresses, e-mails, keys, user names and folders are taken out; no program or log files are attached._\n");
+        return (title, sb.ToString());
+    }
+
     private static string OneLine(string s) => s.Replace('\r', ' ').Replace('\n', ' ').Trim();
 
     public static string Url(string title, string body) =>

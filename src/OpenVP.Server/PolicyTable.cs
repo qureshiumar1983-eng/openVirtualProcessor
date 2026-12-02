@@ -79,6 +79,7 @@ public static class PolicyTable
         View GET /api/slots/{n:int}/panels/{ipid}/sg/assets/{name}
         View GET /api/presence
         View GET /api/recent
+        View POST /api/report/bug
         View POST /api/report/draft
         View POST /api/report/url
         View GET /api/reports/data
