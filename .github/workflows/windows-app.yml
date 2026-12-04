@@ -104,6 +104,7 @@ jobs:
 
           # 2. Update the way the app does it: the installer, silently, over the running app. It must close the app
           #    (and its server), install, and start it again. Start with Windows stays as it was.
+          if (-not (Test-Path $run)) { $null = New-Item $run -Force }   # a fresh runner may have no Run key yet
           Set-ItemProperty $run -Name OpenVP -Value "`"$exe`""
           $old = @(Get-Process OpenVP -ErrorAction SilentlyContinue | ForEach-Object Id)
           $p = Start-Process $setup -ArgumentList '/S', '--updated', '--force-run' -Wait -PassThru
