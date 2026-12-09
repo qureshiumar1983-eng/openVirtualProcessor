@@ -43,8 +43,18 @@
   .pane h2 { margin:0; padding:5px 8px; font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted);
              background:var(--head); border-bottom:1px solid var(--line); display:flex; gap:8px; align-items:center; }
   .pane h2 .count { margin-left:auto; text-transform:none; letter-spacing:0; }
+  .pane h2 button.clear-trace { background:#d63c3c; border-color:#d63c3c; color:#fff; font-size:12px; font-weight:700; letter-spacing:.05em; padding:3px 12px; }
+  .pane h2 button.clear-trace:hover { background:#b82f2f; border-color:#fff; }
   .pane .filters { display:flex; gap:6px; padding:5px 8px; border-bottom:1px solid var(--line); align-items:center; flex-wrap:wrap; }
   .pane .filters input[type=search] { flex:1; min-width:120px; }
+  .pane .sigfilters { flex-direction:column; align-items:stretch; gap:8px; padding:8px 10px; }
+  .sigfilters .frow { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; }
+  .sigfilters .frow > label { margin-right:8px; }
+  .sigfilters .flabel { flex:none; width:100px; font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  .sigfilters label { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
+  .sigfilters .fsep { width:1px; align-self:stretch; background:var(--line); margin:0 6px; }
+  .sigfilters .fright { margin-left:auto; }
+  .sigfilters #foldbtns[hidden] { display:none; }
   .splitter { background:var(--line); cursor:col-resize; }
   .splitter:hover, .splitter.drag { background:var(--accent); }
   .scroll { overflow:auto; min-height:0; }
@@ -390,7 +400,6 @@
 <div class="toolbar">
   <div class="group">
     <button id="stream" class="on" title="Start/stop recording signal changes in the trace (F5)">● Stream</button>
-    <button id="clear" title="Clear the trace window">Clear</button>
     <button id="save" title="Save the trace to a text file">Save…</button>
   </div>
   <div class="sep"></div>
@@ -436,26 +445,35 @@
     <h2>Signals <span class="seg" id="viewseg"><button data-v="flat" title="One flat list">flat</button><button data-v="tree" title="Group signals into folders by program structure or name prefix">tree</button></span>
       <span class="count mono" id="sigcount"></span></h2>
     <div class="tabs" id="tabs"></div>
-    <div class="filters">
-      <input type="search" id="search" placeholder="Find signal" class="mono" autocomplete="off">
-      <span class="help" id="shelp" title="">?</span>
-      <select id="kfilter" title="Signal type">
-        <option value="">all types</option><option>Digital</option><option>Analog</option><option>Serial</option>
-      </select>
-      <select id="sortsel" title="Sort order (column headers sort too)">
-        <option value="name">sort: name</option><option value="kind">sort: type</option>
-        <option value="recent">sort: recently changed</option><option value="count">sort: most changes</option>
-      </select>
-      <label title="Show only signals checked for tracing"><input type="checkbox" id="onlychecked"> checked</label>
-      <label title="Show only signals marked to break on"><input type="checkbox" id="onlybreak"> ⏸ marked</label>
-      <label title="Show only signals you excluded from the trace"><input type="checkbox" id="onlyexcl"> ⊘ excluded</label>
-      <label title="Show only signals that changed since the page loaded or activity was last reset"><input type="checkbox" id="activeonly"> active only</label>
-      <button id="resetact" class="minibtn" title="Forget which signals changed and how often">reset activity</button>
-      <button id="checkall" title="Check every visible signal">✓ all</button>
-      <button id="checknone" title="Uncheck every visible signal">✗ all</button>
-      <button id="exclall" title="Exclude every signal listed here now from the trace, the waveform and the Paths page. Filter the list first: type !ui.1 to list everything except UI.1, then click this to keep only UI.1 in the trace">⊘ exclude listed</button>
-      <button id="exclnone" title="Include every signal listed here now in the trace again">⊘ include listed</button>
-      <span id="foldbtns" hidden><button id="fold" class="minibtn" title="Collapse every folder">⊟</button> <button id="unfold" class="minibtn" title="Expand every folder">⊞</button></span>
+    <div class="filters sigfilters">
+      <div class="frow">
+        <input type="search" id="search" placeholder="Find signal" class="mono" autocomplete="off">
+        <span class="help" id="shelp" title="">?</span>
+        <select id="kfilter" title="Signal type">
+          <option value="">all types</option><option>Digital</option><option>Analog</option><option>Serial</option>
+        </select>
+        <select id="sortsel" title="Sort order (column headers sort too)">
+          <option value="name">sort: name</option><option value="kind">sort: type</option>
+          <option value="recent">sort: recently changed</option><option value="count">sort: most changes</option>
+        </select>
+      </div>
+      <div class="frow">
+        <span class="flabel">Show only</span>
+        <label title="Show only signals checked for tracing"><input type="checkbox" id="onlychecked"> checked</label>
+        <label title="Show only signals marked to break on"><input type="checkbox" id="onlybreak"> ⏸ marked</label>
+        <label title="Show only signals you excluded from the trace"><input type="checkbox" id="onlyexcl"> ⊘ excluded</label>
+        <label title="Show only signals that changed since the page loaded or activity was last reset"><input type="checkbox" id="activeonly"> active</label>
+        <button id="resetact" class="minibtn fright" title="Forget which signals changed and how often, so 'active' and the Chg counts start again">reset activity</button>
+      </div>
+      <div class="frow">
+        <span class="flabel">Listed signals</span>
+        <button id="checkall" title="Tick the T (trace) box of every signal listed now">✓ check all</button>
+        <button id="checknone" title="Untick the T (trace) box of every signal listed now">✗ uncheck all</button>
+        <span class="fsep"></span>
+        <button id="exclall" title="Exclude every signal listed here now from the trace, the waveform and the Paths page. Filter the list first: type !ui.1 to list everything except UI.1, then click this to keep only UI.1 in the trace">⊘ exclude all</button>
+        <button id="exclnone" title="Include every signal listed here now in the trace again">include all</button>
+        <span id="foldbtns" class="fright" hidden><button id="fold" class="minibtn" title="Collapse every folder">⊟ collapse</button> <button id="unfold" class="minibtn" title="Expand every folder">⊞ expand</button></span>
+      </div>
     </div>
     <div id="nonames" hidden>This compiled program has no signal names, so signals show as numbers (#123). Its names are in the <b>.sig</b> file the compiler writes next to the .smw: in the console, select the .lpz and its .sig together and click Load &amp; start.</div>
     <div class="scroll" id="sigscroll">
@@ -473,7 +491,7 @@
   </section>
   <div class="splitter" id="splitter"></div>
   <section class="pane tracepane">
-    <h2>Trace <span class="count mono" id="tracecount"></span></h2>
+    <h2>Trace <span class="count mono" id="tracecount"></span><button id="clear" class="clear-trace" title="Clear the trace window. Signal values don't change">CLEAR TRACE</button></h2>
     <div class="banner" id="viewbanner" hidden><span id="viewtext"></span><button id="viewback" class="minibtn" title="Drop the saved trace and show the live trace again">Back to live</button></div>
     <div class="filters">
       <input type="search" id="tsearch" placeholder="Filter trace" class="mono" autocomplete="off">

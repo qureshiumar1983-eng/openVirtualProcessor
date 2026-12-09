@@ -1054,7 +1054,7 @@ function when(t) { return t ? `${new Date(t).toLocaleString()} (${ago(t)} ago)` 
 // The number panels connect to: the program's own IP ID, unless it was remapped (then publicIpId differs).
 const pubId = d => d.publicIpId || d.ipId;
 const ipIdCell = d => d.remapped ? `<b>${d.ipId}</b><br><small class="muted" title="Panels connect to ${pubId(d)}; the program still sees ${d.ipId}">at ${pubId(d)}</small>` : `<b>${d.ipId}</b>`;
-function shareCell(d) { return `<td class="act"><button class="panel-btn" title="Open a browser touch panel connected to this IP ID">Test panel</button> <button class="share-btn" title="Make a link that opens this panel for someone else, with an optional PIN and expiry">Share</button></td>`; }
+function shareCell(d) { return `<td class="act"><button class="panel-btn" title="Open a browser touch panel connected to this IP ID">Test panel</button> <button class="share-btn" title="Load a CH5 / HTML5 project (.ch5z) for this IP ID">Load .ch5z file</button></td>`; }
 
 function whoCell(c) {
   // An EISC is about the slot on the other end; anything else is about the machine.
@@ -1089,7 +1089,7 @@ async function refreshIpTable() {
           <td class="mono" data-l="IP ID">${ipIdCell(d)}</td><td data-l="Type">${esc(d.type)}</td><td data-l="Status">${status}</td><td class="num"></td><td class="num"></td>${shareCell(d)}`;
         tr.onclick = () => showDetail(d.ipId, null);
       }
-      tr.querySelector(".share-btn")?.addEventListener("click", e => { e.stopPropagation(); openShare(d.slot, pubId(d)); });
+      tr.querySelector(".share-btn")?.addEventListener("click", e => { e.stopPropagation(); ch5Target = { slot: d.slot, ipId: pubId(d) }; ch5Pick.click(); });
       tr.querySelector(".panel-btn")?.addEventListener("click", e => { e.stopPropagation(); window.open(`panel.html?ipid=${pubId(d)}&slot=${d.slot}`, "_blank"); });
       tb.appendChild(tr);
     }
@@ -2015,8 +2015,8 @@ ch5Pick.onchange = async () => {
   if (!f || !t) return;
   const fd = new FormData(); fd.append("file", f);
   setCh5Msg(t, "Uploading…");
-  try { await api(`/api/slots/${t.slot}/panels/${t.ipId}/ch5`, { method: "POST", body: fd }); setCh5Msg(t, ""); }
-  catch (e) { await refreshShares(); setCh5Msg(t, "Not installed: " + e.message, true); return; }
+  try { await api(`/api/slots/${t.slot}/panels/${t.ipId}/ch5`, { method: "POST", body: fd }); setCh5Msg(t, ""); toast(`Loaded ${f.name} for slot ${t.slot}, IP ID ${t.ipId}.`, { ms: 4000 }); }
+  catch (e) { await refreshShares(); setCh5Msg(t, "Not installed: " + e.message, true); toast(`${f.name} wasn't loaded: ${e.message}`, { error: true }); return; }
   await refreshShares();
 };
 let ch5Msg = null;
