@@ -33,6 +33,9 @@
   #lockb { font-size:12px; padding:1px 8px; border-radius:20px; background:var(--warn-bg); color:var(--warn-fg); border:1px solid var(--warn-line); }
   #who-chip { font-size:12px; }
   .toolbar { display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center; padding:6px 10px; border-bottom:1px solid var(--line); background:var(--pane); }
+  .pane h2 #viewopts { display:inline-flex; align-items:center; gap:12px; margin-left:12px; text-transform:none; letter-spacing:0; font-size:12px; color:var(--text); font-weight:normal; }   /* trace display options beside the Trace title */
+  .pane h2 #viewopts label { display:inline-flex; align-items:center; gap:5px; color:var(--muted); }
+  .pane h2 #viewopts select { padding:1px 6px; font-size:12px; }
   .group { display:flex; gap:6px; align-items:center; }
   .sep { width:1px; height:20px; background:var(--line); }
 
@@ -424,13 +427,6 @@
     <button data-dock="dead" title="Signals that haven't changed since the program started or since a reset: unused logic">Never changed</button>
     <button data-dock="traces" title="Save, export, import and compare traces">Traces</button>
   </div>
-  <div class="sep"></div>
-  <div class="group">
-    <label title="Trace times as clock time (absolute) or as time since the first row (relative)">Time <select id="tfmt"><option value="abs">absolute</option><option value="rel">relative</option></select></label>
-    <label title="How analog values are shown: decimal (0-65535), hex or percent">Analog <select id="afmt"><option value="dec">decimal</option><option value="hex">hex</option><option value="pct">percent</option></select></label>
-    <label title="How serial strings are shown: text or hex bytes">Serial <select id="sfmt"><option value="ascii">ASCII</option><option value="hex">hex</option></select></label>
-    <label title="Keep the trace scrolled to the newest row"><input type="checkbox" id="autoscroll" checked> auto-scroll</label>
-  </div>
 </div>
 
 <div class="stepbar off" id="stepbar">
@@ -492,7 +488,7 @@
   </section>
   <div class="splitter" id="splitter"></div>
   <section class="pane tracepane">
-    <h2>Trace <span class="count mono" id="tracecount"></span><button id="clear" class="clear-trace" title="Clear the trace window. Signal values don't change">CLEAR TRACE</button></h2>
+    <h2>Trace <span class="group" id="viewopts"><label title="Trace times as clock time (absolute) or as time since the first row (relative)">Time <select id="tfmt"><option value="abs">absolute</option><option value="rel">relative</option></select></label> <label title="How analog values are shown: decimal (0-65535), hex or percent">Analog <select id="afmt"><option value="dec">decimal</option><option value="hex">hex</option><option value="pct">percent</option></select></label> <label title="How serial strings are shown: text or hex bytes">Serial <select id="sfmt"><option value="ascii">ASCII</option><option value="hex">hex</option></select></label> <label title="Keep the trace scrolled to the newest row"><input type="checkbox" id="autoscroll" checked> auto-scroll</label></span><span class="count mono" id="tracecount"></span><button id="clear" class="clear-trace" title="Clear the trace window. Signal values don't change">CLEAR TRACE</button></h2>
     <div class="banner" id="viewbanner" hidden><span id="viewtext"></span><button id="viewback" class="minibtn" title="Drop the saved trace and show the live trace again">Back to live</button></div>
     <div class="filters">
       <input type="search" id="tsearch" placeholder="Filter trace" class="mono" autocomplete="off">
