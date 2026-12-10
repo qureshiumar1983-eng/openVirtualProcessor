@@ -404,7 +404,13 @@
   #cmd-bar .seg { display:inline-flex; gap:3px; padding:3px; border:1px solid var(--line); border-radius:var(--r-btn, 8px); background:var(--chip); }
   #cmd-bar .seg button { border:0; min-height:34px; }
   .cmd-errs { font-size:12px; font-weight:600; padding:1px 10px; min-height:0 !important; border-radius:20px; background:var(--err-bg); color:var(--err-fg); border:1px solid var(--err-line, var(--err)); }
-  #cmd-tp-menu { min-width:240px; }
+  #cmd-tp-menu { min-width:400px; max-width:min(460px, calc(100vw - 24px)); max-height:min(70vh, 560px); overflow-y:auto; }
+  #cmd-tp-menu .tp-row { display:flex; align-items:center; gap:8px; padding:6px 10px 6px 12px; border-bottom:1px solid var(--line); }
+  #cmd-tp-menu .tp-row:last-child { border-bottom:0; }
+  #cmd-tp-menu .tp-what { flex:1; min-width:0; }
+  #cmd-tp-menu .tp-act { display:inline-flex; align-items:center; width:auto; flex:none; padding:6px 12px; border:1px solid var(--line); border-radius:var(--r-btn, 8px); background:var(--chip); font-size:13px; font-weight:600; white-space:nowrap; }
+  #cmd-tp-menu .tp-act:hover, #cmd-tp-menu .tp-act:focus-visible { border-color:var(--accent); background:var(--selrow); }
+  #cmd-tp-menu .tp-act:disabled { opacity:.45; cursor:default; }
   #cmd-bar .cmd-more { flex:1 1 100%; display:flex; flex-wrap:wrap; align-items:center; gap:6px 16px; padding-top:10px; border-top:1px solid var(--line); }
   #cmd-bar .cmd-more .bar { margin:0; }
   #cmd-bar .cmd-more #watch-bar { flex:1 1 100%; }
@@ -726,7 +732,7 @@
     <label class="f" id="share-addr-l">Address in the link<select id="share-addr"></select></label>
     <div class="warnbox" id="share-addr-note" hidden></div>
     <input id="share-url" class="mono" readonly aria-label="Link">
-    <div class="row" style="justify-content:flex-start"><button type="button" id="share-copy">Copy link</button><span class="muted" id="share-copied"></span></div>
+    <div class="row" style="justify-content:flex-start"><button type="button" id="share-copy">Copy link</button><button type="button" id="share-open" title="Open this link in your web browser on this computer">Open xpanel</button><span class="muted" id="share-copied"></span></div>
     <div id="share-qr" aria-label="QR code for the link"></div>
     <p class="muted" id="share-pin-note" style="margin:0"></p>
     <div class="row"><button type="submit" value="ok" id="share-done">Done</button></div>
@@ -892,7 +898,7 @@ function renderCmdBar() {
   const badge = $("#ws-log-badge"); badge.hidden = !errs; badge.textContent = errs;
   $("#open-debugger").disabled = !s.program;
   $("#cmd-autopanel").disabled = !s.program;
-  $("#cmd-testpanel").disabled = !s.devices.length;
+  $("#cmd-testpanel").disabled = !s.devices.some(d => isTouchPanel(d.type));
   renderCmdMode(s);
 }
 // Guide the user: an empty slot shows only the steps and buttons to load a program; once a program is in, the run buttons
@@ -920,10 +926,18 @@ $("#cmd-errs").onclick = () => { showWsTab("log-sec"); $("#workspace").scrollInt
     e.stopPropagation();
     if (!menu.hidden) return close();
     const s = boardSlots.find(x => x.number === sel);
-    menu.innerHTML = (s?.devices ?? []).map(d => `<a role="menuitem" href="panel.html?ipid=${esc(pubId(d))}&slot=${sel}" target="_blank"><b>IP ID ${esc(pubId(d))}</b><small>${esc(d.type || "")}${d.online ? " · online" : ""}</small></a>`).join("") || `<div class="muted" style="padding:8px 12px">No IP IDs in this slot.</div>`;
+    const canShare = openvpAuth.can("Share");
+    menu.innerHTML = (s?.devices ?? []).filter(d => isTouchPanel(d.type)).map(d => { const id = esc(pubId(d)); return `<div class="tp-row"><div class="tp-what"><b>IP ID ${id}</b><small>${esc(d.type || "")}${d.online ? " · online" : ""}</small></div>` +
+      `<a role="menuitem" class="tp-act" href="panel.html?ipid=${id}&slot=${sel}" target="_blank" title="Open OpenVP's test panel for IP ID ${id} in a new tab">Test panel</a>` +
+      `<button type="button" role="menuitem" class="tp-act" data-xpanel="${id}"${canShare ? "" : ` disabled title="Needs the Share permission"`}${canShare ? ` title="Open the Share panel window for IP ID ${id}: load its CH5 project (.ch5z) and make a link"` : ""}>HTML web xpanel</button></div>`; }).join("") ||
+      `<div class="muted" style="padding:8px 12px">No touch panels in this slot.</div>`;
     menu.hidden = false; btn.setAttribute("aria-expanded", "true");
   });
-  menu.addEventListener("click", () => close());
+  menu.addEventListener("click", e => {
+    const x = e.target.closest("[data-xpanel]");
+    if (x && !x.disabled) openShare(sel, x.dataset.xpanel);
+    if (x || e.target.closest("a")) close();   // clicks on the row itself leave the menu open
+  });
   document.addEventListener("click", e => { if (!e.target.closest("#cmd-testpanel, #cmd-tp-menu")) close(); });
   document.addEventListener("keydown", e => { if (e.key === "Escape" && !menu.hidden) { close(); btn.focus(); } });
 }
@@ -1054,7 +1068,10 @@ function when(t) { return t ? `${new Date(t).toLocaleString()} (${ago(t)} ago)` 
 // The number panels connect to: the program's own IP ID, unless it was remapped (then publicIpId differs).
 const pubId = d => d.publicIpId || d.ipId;
 const ipIdCell = d => d.remapped ? `<b>${d.ipId}</b><br><small class="muted" title="Panels connect to ${pubId(d)}; the program still sees ${d.ipId}">at ${pubId(d)}</small>` : `<b>${d.ipId}</b>`;
-function shareCell(d) { return `<td class="act"><button class="panel-btn" title="Open a browser touch panel connected to this IP ID">Test panel</button> <button class="share-btn" title="Make a link that opens this panel for someone else, with an optional PIN and expiry">Share</button></td>`; }
+// Touch panels and XPanels get the panel buttons; other IP IDs (DM-NVX, control modules...) don't. Same families as
+// ClientIdentifier.DescribeModel, plus DGE (runs panel projects), XPanel and the Crestron App.
+function isTouchPanel(type) { return /^(TSW|TS-|TSS|TST|TSR|TSD|TPMC|DGE)|XPANEL|CRESTRON ?APP/i.test(String(type || "").trim()); }
+function shareCell(d) { if (!isTouchPanel(d.type)) return `<td class="act"></td>`; return `<td class="act"><button class="panel-btn" title="Open a browser touch panel connected to this IP ID">Test panel</button> <button class="share-btn" title="Open the Share panel window for this IP ID: load or replace its CH5 project (.ch5z) and make a link">HTML web xpanel</button></td>`; }
 
 function whoCell(c) {
   // An EISC is about the slot on the other end; anything else is about the machine.
@@ -2015,8 +2032,8 @@ ch5Pick.onchange = async () => {
   if (!f || !t) return;
   const fd = new FormData(); fd.append("file", f);
   setCh5Msg(t, "Uploading…");
-  try { await api(`/api/slots/${t.slot}/panels/${t.ipId}/ch5`, { method: "POST", body: fd }); setCh5Msg(t, ""); }
-  catch (e) { await refreshShares(); setCh5Msg(t, "Not installed: " + e.message, true); return; }
+  try { await api(`/api/slots/${t.slot}/panels/${t.ipId}/ch5`, { method: "POST", body: fd }); setCh5Msg(t, ""); toast(`Loaded ${f.name} for slot ${t.slot}, IP ID ${t.ipId}.`, { ms: 4000 }); }
+  catch (e) { await refreshShares(); setCh5Msg(t, "Not installed: " + e.message, true); toast(`${f.name} wasn't loaded: ${e.message}`, { error: true }); return; }
   await refreshShares();
 };
 let ch5Msg = null;
@@ -2114,6 +2131,10 @@ async function showShareResult(link, pin) {
   sel.onchange = draw; draw();
   $("#share-copied").textContent = "";
   $("#share-copy").onclick = async () => { await copyText($("#share-url").value, $("#share-copy")); };
+  $("#share-open").onclick = () => {   // the desktop app hands it to the default browser; a browser opens a new tab
+    const url = $("#share-url").value; if (!/^https?:\/\//i.test(url)) return;
+    if (window.openvpDesktop?.openExternal) window.openvpDesktop.openExternal(url); else window.open(url, "_blank", "noopener");
+  };
   $("#share-url").onfocus = e => e.target.select();
   d.returnValue = ""; if (!d.open) d.showModal();
 }

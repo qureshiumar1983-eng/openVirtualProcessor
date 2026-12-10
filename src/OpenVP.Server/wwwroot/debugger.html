@@ -33,6 +33,9 @@
   #lockb { font-size:12px; padding:1px 8px; border-radius:20px; background:var(--warn-bg); color:var(--warn-fg); border:1px solid var(--warn-line); }
   #who-chip { font-size:12px; }
   .toolbar { display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center; padding:6px 10px; border-bottom:1px solid var(--line); background:var(--pane); }
+  .pane h2 #viewopts { display:inline-flex; align-items:center; gap:12px; margin-left:12px; text-transform:none; letter-spacing:0; font-size:12px; color:var(--text); font-weight:normal; }   /* trace display options beside the Trace title */
+  .pane h2 #viewopts label { display:inline-flex; align-items:center; gap:5px; color:var(--muted); }
+  .pane h2 #viewopts select { padding:1px 6px; font-size:12px; }
   .group { display:flex; gap:6px; align-items:center; }
   .sep { width:1px; height:20px; background:var(--line); }
 
@@ -43,8 +46,18 @@
   .pane h2 { margin:0; padding:5px 8px; font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted);
              background:var(--head); border-bottom:1px solid var(--line); display:flex; gap:8px; align-items:center; }
   .pane h2 .count { margin-left:auto; text-transform:none; letter-spacing:0; }
+  .pane h2 button.clear-trace { background:#d63c3c; border-color:#d63c3c; color:#fff; font-size:12px; font-weight:700; letter-spacing:.05em; padding:3px 12px; }
+  .pane h2 button.clear-trace:hover { background:#b82f2f; border-color:#fff; }
   .pane .filters { display:flex; gap:6px; padding:5px 8px; border-bottom:1px solid var(--line); align-items:center; flex-wrap:wrap; }
   .pane .filters input[type=search] { flex:1; min-width:120px; }
+  .pane .sigfilters { flex-direction:column; align-items:stretch; gap:8px; padding:8px 10px; }
+  .sigfilters .frow { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; }
+  .sigfilters .frow > label { margin-right:8px; }
+  .sigfilters .flabel { flex:none; width:100px; font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  .sigfilters label { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
+  .sigfilters .fsep { width:1px; align-self:stretch; background:var(--line); margin:0 6px; }
+  .sigfilters .fright { margin-left:auto; }
+  .sigfilters #foldbtns[hidden] { display:none; }
   .splitter { background:var(--line); cursor:col-resize; }
   .splitter:hover, .splitter.drag { background:var(--accent); }
   .scroll { overflow:auto; min-height:0; }
@@ -185,6 +198,7 @@
   #sigs .c.s, #sigs .th.s { text-align:center; padding:0; }
   .star { cursor:pointer; color:var(--lo); user-select:none; } .star.on { color:var(--brk); } .star:hover { color:var(--text); }
   .nmn { color:var(--muted); font-style:italic; font-size:11px; }
+  .nmw { color:var(--muted); font-size:11px; } .nmw:not(:empty) { margin-left:10px; }
 
   /* the dock under the panes: watches, alerts, never changed, traces */
   #dock { flex:none; height:var(--dh, 240px); display:flex; flex-direction:column; border-top:1px solid var(--line); background:var(--pane); min-height:0; }
@@ -390,7 +404,6 @@
 <div class="toolbar">
   <div class="group">
     <button id="stream" class="on" title="Start/stop recording signal changes in the trace (F5)">● Stream</button>
-    <button id="clear" title="Clear the trace window">Clear</button>
     <button id="save" title="Save the trace to a text file">Save…</button>
   </div>
   <div class="sep"></div>
@@ -414,13 +427,6 @@
     <button data-dock="dead" title="Signals that haven't changed since the program started or since a reset: unused logic">Never changed</button>
     <button data-dock="traces" title="Save, export, import and compare traces">Traces</button>
   </div>
-  <div class="sep"></div>
-  <div class="group">
-    <label title="Trace times as clock time (absolute) or as time since the first row (relative)">Time <select id="tfmt"><option value="abs">absolute</option><option value="rel">relative</option></select></label>
-    <label title="How analog values are shown: decimal (0-65535), hex or percent">Analog <select id="afmt"><option value="dec">decimal</option><option value="hex">hex</option><option value="pct">percent</option></select></label>
-    <label title="How serial strings are shown: text or hex bytes">Serial <select id="sfmt"><option value="ascii">ASCII</option><option value="hex">hex</option></select></label>
-    <label title="Keep the trace scrolled to the newest row"><input type="checkbox" id="autoscroll" checked> auto-scroll</label>
-  </div>
 </div>
 
 <div class="stepbar off" id="stepbar">
@@ -436,26 +442,35 @@
     <h2>Signals <span class="seg" id="viewseg"><button data-v="flat" title="One flat list">flat</button><button data-v="tree" title="Group signals into folders by program structure or name prefix">tree</button></span>
       <span class="count mono" id="sigcount"></span></h2>
     <div class="tabs" id="tabs"></div>
-    <div class="filters">
-      <input type="search" id="search" placeholder="Find signal" class="mono" autocomplete="off">
-      <span class="help" id="shelp" title="">?</span>
-      <select id="kfilter" title="Signal type">
-        <option value="">all types</option><option>Digital</option><option>Analog</option><option>Serial</option>
-      </select>
-      <select id="sortsel" title="Sort order (column headers sort too)">
-        <option value="name">sort: name</option><option value="kind">sort: type</option>
-        <option value="recent">sort: recently changed</option><option value="count">sort: most changes</option>
-      </select>
-      <label title="Show only signals checked for tracing"><input type="checkbox" id="onlychecked"> checked</label>
-      <label title="Show only signals marked to break on"><input type="checkbox" id="onlybreak"> ⏸ marked</label>
-      <label title="Show only signals you excluded from the trace"><input type="checkbox" id="onlyexcl"> ⊘ excluded</label>
-      <label title="Show only signals that changed since the page loaded or activity was last reset"><input type="checkbox" id="activeonly"> active only</label>
-      <button id="resetact" class="minibtn" title="Forget which signals changed and how often">reset activity</button>
-      <button id="checkall" title="Check every visible signal">✓ all</button>
-      <button id="checknone" title="Uncheck every visible signal">✗ all</button>
-      <button id="exclall" title="Exclude every signal listed here now from the trace, the waveform and the Paths page. Filter the list first: type !ui.1 to list everything except UI.1, then click this to keep only UI.1 in the trace">⊘ exclude listed</button>
-      <button id="exclnone" title="Include every signal listed here now in the trace again">⊘ include listed</button>
-      <span id="foldbtns" hidden><button id="fold" class="minibtn" title="Collapse every folder">⊟</button> <button id="unfold" class="minibtn" title="Expand every folder">⊞</button></span>
+    <div class="filters sigfilters">
+      <div class="frow">
+        <input type="search" id="search" placeholder="Find signal" class="mono" autocomplete="off">
+        <span class="help" id="shelp" title="">?</span>
+        <select id="kfilter" title="Signal type">
+          <option value="">all types</option><option>Digital</option><option>Analog</option><option>Serial</option>
+        </select>
+        <select id="sortsel" title="Sort order (column headers sort too)">
+          <option value="name">sort: name</option><option value="kind">sort: type</option>
+          <option value="recent">sort: recently changed</option><option value="count">sort: most changes</option>
+        </select>
+      </div>
+      <div class="frow">
+        <span class="flabel">Show only</span>
+        <label title="Show only signals checked for tracing"><input type="checkbox" id="onlychecked"> checked</label>
+        <label title="Show only signals marked to break on"><input type="checkbox" id="onlybreak"> ⏸ marked</label>
+        <label title="Show only signals you excluded from the trace"><input type="checkbox" id="onlyexcl"> ⊘ excluded</label>
+        <label title="Show only signals that changed since the page loaded or activity was last reset"><input type="checkbox" id="activeonly"> active</label>
+        <button id="resetact" class="minibtn fright" title="Forget which signals changed and how often, so 'active' and the Chg counts start again">reset activity</button>
+      </div>
+      <div class="frow">
+        <span class="flabel">Listed signals</span>
+        <button id="checkall" title="Tick the T (trace) box of every signal listed now">✓ check all</button>
+        <button id="checknone" title="Untick the T (trace) box of every signal listed now">✗ uncheck all</button>
+        <span class="fsep"></span>
+        <button id="exclall" title="Exclude every signal listed here now from the trace, the waveform and the Paths page. Filter the list first: type !ui.1 to list everything except UI.1, then click this to keep only UI.1 in the trace">⊘ exclude all</button>
+        <button id="exclnone" title="Include every signal listed here now in the trace again">include all</button>
+        <span id="foldbtns" class="fright" hidden><button id="fold" class="minibtn" title="Collapse every folder">⊟ collapse</button> <button id="unfold" class="minibtn" title="Expand every folder">⊞ expand</button></span>
+      </div>
     </div>
     <div id="nonames" hidden>This compiled program has no signal names, so signals show as numbers (#123). Its names are in the <b>.sig</b> file the compiler writes next to the .smw: in the console, select the .lpz and its .sig together and click Load &amp; start.</div>
     <div class="scroll" id="sigscroll">
@@ -473,7 +488,7 @@
   </section>
   <div class="splitter" id="splitter"></div>
   <section class="pane tracepane">
-    <h2>Trace <span class="count mono" id="tracecount"></span></h2>
+    <h2>Trace <span class="group" id="viewopts"><label title="Trace times as clock time (absolute) or as time since the first row (relative)">Time <select id="tfmt"><option value="abs">absolute</option><option value="rel">relative</option></select></label> <label title="How analog values are shown: decimal (0-65535), hex or percent">Analog <select id="afmt"><option value="dec">decimal</option><option value="hex">hex</option><option value="pct">percent</option></select></label> <label title="How serial strings are shown: text or hex bytes">Serial <select id="sfmt"><option value="ascii">ASCII</option><option value="hex">hex</option></select></label> <label title="Keep the trace scrolled to the newest row"><input type="checkbox" id="autoscroll" checked> auto-scroll</label></span><span class="count mono" id="tracecount"></span><button id="clear" class="clear-trace" title="Clear the trace window. Signal values don't change">CLEAR TRACE</button></h2>
     <div class="banner" id="viewbanner" hidden><span id="viewtext"></span><button id="viewback" class="minibtn" title="Drop the saved trace and show the live trace again">Back to live</button></div>
     <div class="filters">
       <input type="search" id="tsearch" placeholder="Filter trace" class="mono" autocomplete="off">
@@ -825,6 +840,18 @@ function graphWorkerMain(self) {
           }
         }
       } else if (type === "clear") { bySig = null; }
+      else if (type === "unnamed") {
+        // where each signal the .sig has no name for (shown as #123) lives: the symbol that drives it (else one it feeds),
+        // and a named signal on that same symbol to recognise it by. [name, symbol path, symbol type, named neighbour]
+        r = [];
+        if (bySig) for (const [n, e] of bySig) {
+          if (!/^#\d+$/.test(n)) continue;
+          const s = e.out[0] || e.in[0]; if (!s) continue;
+          const named = x => x && !SKIP.has(x) && x[0] !== "#";
+          const near = (s.outputs || []).find(named) || (s.inputs || []).find(named) || "";
+          r.push([n, s.path || "", s.name || "", near]);
+        }
+      }
       else if (type === "place") {
         // the symbol a signal "belongs" to for the tree: a device it is attached to, else any symbol that has a module path
         r = a.map(name => {
@@ -861,6 +888,7 @@ const gw = (() => {
   });
 })();
 let graphReady = false, graphGen = 0, nearSet = null, nearFor = null;
+let unnamedWhere = new Map();   // "#123" -> "S-3.2.2 · Analog to Serial · near DRV.TIMER.CLOCK$", for signals the .sig doesn't name
 
 let graphLoading = false;
 async function loadGraph() {
@@ -875,6 +903,12 @@ async function loadGraph() {
   try { res = await gw("load", buf, buf ? [buf] : []); } catch { }
   if (my !== graphGen) return;
   graphReady = !!res; graphLoading = false;
+  if (graphReady) {
+    let u = null; try { u = await gw("unnamed"); } catch { }
+    if (my !== graphGen) return;
+    unnamedWhere = new Map((u || []).map(([n, path, type, near]) => [n, [path, type, near && "near " + near].filter(Boolean).join(" · ")]));
+    if (unnamedWhere.size) repaintAll();
+  }
   if (viewMode === "tree") buildTreeThen(); else tree = null;   // folders now come from the program structure
   if (graphReady && followMode === "near") refreshNear();
 }
@@ -1296,10 +1330,10 @@ function updateCounts() {
 // ---- rows
 function makeSigRow() {
   const el = document.createElement("div"); el.className = "row";
-  el.innerHTML = '<div class="c"><input type="checkbox" class="chk"></div><div class="c b"><input type="checkbox" class="brk" title="Break on this signal"></div><div class="c s"><span class="star" title="Star this signal (S)">☆</span></div><div class="c x"><input type="checkbox" class="xchk" title="Exclude from the trace (X)"></div><div class="c mono nm"><span class="nmt"></span><span class="nmn"></span></div><div class="c type"></div><div class="c chg mono"></div><div class="c val"></div>' +
+  el.innerHTML = '<div class="c"><input type="checkbox" class="chk"></div><div class="c b"><input type="checkbox" class="brk" title="Break on this signal"></div><div class="c s"><span class="star" title="Star this signal (S)">☆</span></div><div class="c x"><input type="checkbox" class="xchk" title="Exclude from the trace (X)"></div><div class="c mono nm"><span class="nmt"></span><span class="nmw"></span><span class="nmn"></span></div><div class="c type"></div><div class="c chg mono"></div><div class="c val"></div>' +
                  '<div class="fcell"><span class="tw"></span><span class="fl"></span><span class="fc mono"></span><i class="adot"></i></div>';
   const k = el.children;
-  el._c = { chk: k[0].firstChild, brk: k[1].firstChild, star: k[2].firstChild, xb: k[3].firstChild, nm: k[4], nmt: k[4].children[0], nmn: k[4].children[1], type: k[5], chg: k[6], val: k[7], fcell: k[8], tw: k[8].children[0], fl: k[8].children[1], fc: k[8].children[2] };
+  el._c = { chk: k[0].firstChild, brk: k[1].firstChild, star: k[2].firstChild, xb: k[3].firstChild, nm: k[4], nmt: k[4].children[0], nmw: k[4].children[1], nmn: k[4].children[2], type: k[5], chg: k[6], val: k[7], fcell: k[8], tw: k[8].children[0], fl: k[8].children[1], fc: k[8].children[2] };
   return el;
 }
 const put = (el, key, node, v) => { if (el[key] !== v) { node.textContent = v; el[key] = v; } };
@@ -1325,6 +1359,8 @@ function bindSig(el, it) {
   if (c.brk.checked !== it.brk) c.brk.checked = it.brk;
   const lab = rowsTree ? it.label : it.name;
   put(el, "_nm", c.nmt, lab);
+  const where = unnamedWhere.get(it.name) || "";
+  put(el, "_nw", c.nmw, where);
   const note = notes.get(it.name) || "";
   put(el, "_nn", c.nmn, note ? "  ✎ " + note : "");
   const isStar = starred.has(it.name), sc = "star" + (isStar ? " on" : "");
@@ -1332,7 +1368,7 @@ function bindSig(el, it) {
   const isX = excluded.has(it.name);
   if (c.xb.checked !== isX) { c.xb.checked = isX; c.xb.title = isX ? "Excluded from the trace: untick to include it again (X)" : "Exclude from the trace (X)"; }
   const pl = rowsTree ? (6 + it.depth * 14 + 14) + "px" : ""; if (el._pl !== pl) { c.nm.style.paddingLeft = pl; el._pl = pl; }
-  const nti = note ? it.name + "\nNote: " + note : it.name;
+  const nti = it.name + (where ? "\nNo name in the .sig. In " + where : "") + (note ? "\nNote: " + note : "");
   if (el._ti !== nti) { c.nm.title = nti; el._ti = nti; }
   put(el, "_ty", c.type, it.kind);
   put(el, "_ch", c.chg, it.changeCount ? String(it.changeCount) : "");
@@ -1508,8 +1544,8 @@ function onTrace(m) {
 
 function makeTraceRow() {
   const el = document.createElement("div"); el.className = "row";
-  el.innerHTML = '<div class="c n mono"></div><div class="c mono"></div><div class="c dt mono"></div><div class="c mono cause-name"></div><div class="c via mono"></div><div class="c"></div><div class="c type"></div>';
-  el._k = el.children;
+  el.innerHTML = '<div class="c n mono"></div><div class="c mono"></div><div class="c dt mono"></div><div class="c mono cause-name"><span></span><span class="nmw"></span></div><div class="c via mono"></div><div class="c"></div><div class="c type"></div>';
+  el._k = el.children; el._sn = el._k[3].children[0]; el._sw = el._k[3].children[1];
   return el;
 }
 function bindTrace(el, e, i) {
@@ -1519,9 +1555,11 @@ function bindTrace(el, e, i) {
   if (el._cls !== cls) { el.className = cls; el._cls = cls; }
   put(el, "_n", k[0], String(e.n)); put(el, "_t", k[1], fmtTime(e)); put(el, "_d", k[2], fmtDelta(e, prev));
   const d = tfilter.tree ? e.depth : 0;
-  put(el, "_s", k[3], (d > 0 ? "↳ " : "") + e.signal);
+  put(el, "_s", el._sn, (d > 0 ? "↳ " : "") + e.signal);
+  const where = unnamedWhere.get(e.signal) || "";
+  put(el, "_w", el._sw, where);
   const pl = d > 0 ? (6 + Math.min(d, 8) * 10) + "px" : ""; if (el._pl !== pl) { k[3].style.paddingLeft = pl; el._pl = pl; }
-  const t3 = e.signal + (e.chain != null ? `\nburst ${e.chain} · depth ${e.depth}` : ""); if (el._t3 !== t3) { k[3].title = t3; el._t3 = t3; }
+  const t3 = e.signal + (where ? "\nNo name in the .sig. In " + where : "") + (e.chain != null ? `\nburst ${e.chain} · depth ${e.depth}` : ""); if (el._t3 !== t3) { k[3].title = t3; el._t3 = t3; }
   put(el, "_v", k[4], e.symbol || "");
   const t4 = e.symbol ? (e.cause ? `${e.symbol}\ntriggered by ${e.cause}` : e.symbol) : ""; if (el._t4 !== t4) { k[4].title = t4; el._t4 = t4; }
   const vc = "c val " + valClass(e.kind, e.value); if (el._vc !== vc) { k[5].className = vc; el._vc = vc; }
@@ -2056,7 +2094,7 @@ function switchSlot(n) {
   selected = null; $("#fname").value = ""; $("#fval").value = "";
   step = { enabled: false, onlyBreakSignals: false, breakSignals: new Set(), paused: null, conditions: [] };
   changes.clear(); stepLog = []; view = null; viewVals = null; hlPaused = hlHist = null; renderStep(false);
-  tree = null; graphGen++; graphReady = false; nearSet = null; gw("clear").catch(() => { });
+  tree = null; graphGen++; graphReady = false; nearSet = null; unnamedWhere = new Map(); gw("clear").catch(() => { });
   litFolders.clear(); dirtySigs.clear(); $("#rel").hidden = true; $("#pathslink").href = pathsUrl();
   signals = new Map(); watched = new Set(); marked = new Set(); rows = []; order = []; seqItems = []; lazyQ = []; loadedFile = undefined;
   watchNames = new Set(store.get(watchKey(), []));
