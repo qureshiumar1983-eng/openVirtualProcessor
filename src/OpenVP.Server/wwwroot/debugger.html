@@ -195,6 +195,7 @@
   #sigs .c.s, #sigs .th.s { text-align:center; padding:0; }
   .star { cursor:pointer; color:var(--lo); user-select:none; } .star.on { color:var(--brk); } .star:hover { color:var(--text); }
   .nmn { color:var(--muted); font-style:italic; font-size:11px; }
+  .nmw { color:var(--muted); font-size:11px; } .nmw:not(:empty) { margin-left:10px; }
 
   /* the dock under the panes: watches, alerts, never changed, traces */
   #dock { flex:none; height:var(--dh, 240px); display:flex; flex-direction:column; border-top:1px solid var(--line); background:var(--pane); min-height:0; }
@@ -843,6 +844,18 @@ function graphWorkerMain(self) {
           }
         }
       } else if (type === "clear") { bySig = null; }
+      else if (type === "unnamed") {
+        // where each signal the .sig has no name for (shown as #123) lives: the symbol that drives it (else one it feeds),
+        // and a named signal on that same symbol to recognise it by. [name, symbol path, symbol type, named neighbour]
+        r = [];
+        if (bySig) for (const [n, e] of bySig) {
+          if (!/^#\d+$/.test(n)) continue;
+          const s = e.out[0] || e.in[0]; if (!s) continue;
+          const named = x => x && !SKIP.has(x) && x[0] !== "#";
+          const near = (s.outputs || []).find(named) || (s.inputs || []).find(named) || "";
+          r.push([n, s.path || "", s.name || "", near]);
+        }
+      }
       else if (type === "place") {
         // the symbol a signal "belongs" to for the tree: a device it is attached to, else any symbol that has a module path
         r = a.map(name => {
@@ -879,6 +892,7 @@ const gw = (() => {
   });
 })();
 let graphReady = false, graphGen = 0, nearSet = null, nearFor = null;
+let unnamedWhere = new Map();   // "#123" -> "S-3.2.2 · Analog to Serial · near DRV.TIMER.CLOCK$", for signals the .sig doesn't name
 
 let graphLoading = false;
 async function loadGraph() {
@@ -893,6 +907,12 @@ async function loadGraph() {
   try { res = await gw("load", buf, buf ? [buf] : []); } catch { }
   if (my !== graphGen) return;
   graphReady = !!res; graphLoading = false;
+  if (graphReady) {
+    let u = null; try { u = await gw("unnamed"); } catch { }
+    if (my !== graphGen) return;
+    unnamedWhere = new Map((u || []).map(([n, path, type, near]) => [n, [path, type, near && "near " + near].filter(Boolean).join(" · ")]));
+    if (unnamedWhere.size) repaintAll();
+  }
   if (viewMode === "tree") buildTreeThen(); else tree = null;   // folders now come from the program structure
   if (graphReady && followMode === "near") refreshNear();
 }
@@ -1314,10 +1334,10 @@ function updateCounts() {
 // ---- rows
 function makeSigRow() {
   const el = document.createElement("div"); el.className = "row";
-  el.innerHTML = '<div class="c"><input type="checkbox" class="chk"></div><div class="c b"><input type="checkbox" class="brk" title="Break on this signal"></div><div class="c s"><span class="star" title="Star this signal (S)">☆</span></div><div class="c x"><input type="checkbox" class="xchk" title="Exclude from the trace (X)"></div><div class="c mono nm"><span class="nmt"></span><span class="nmn"></span></div><div class="c type"></div><div class="c chg mono"></div><div class="c val"></div>' +
+  el.innerHTML = '<div class="c"><input type="checkbox" class="chk"></div><div class="c b"><input type="checkbox" class="brk" title="Break on this signal"></div><div class="c s"><span class="star" title="Star this signal (S)">☆</span></div><div class="c x"><input type="checkbox" class="xchk" title="Exclude from the trace (X)"></div><div class="c mono nm"><span class="nmt"></span><span class="nmw"></span><span class="nmn"></span></div><div class="c type"></div><div class="c chg mono"></div><div class="c val"></div>' +
                  '<div class="fcell"><span class="tw"></span><span class="fl"></span><span class="fc mono"></span><i class="adot"></i></div>';
   const k = el.children;
-  el._c = { chk: k[0].firstChild, brk: k[1].firstChild, star: k[2].firstChild, xb: k[3].firstChild, nm: k[4], nmt: k[4].children[0], nmn: k[4].children[1], type: k[5], chg: k[6], val: k[7], fcell: k[8], tw: k[8].children[0], fl: k[8].children[1], fc: k[8].children[2] };
+  el._c = { chk: k[0].firstChild, brk: k[1].firstChild, star: k[2].firstChild, xb: k[3].firstChild, nm: k[4], nmt: k[4].children[0], nmw: k[4].children[1], nmn: k[4].children[2], type: k[5], chg: k[6], val: k[7], fcell: k[8], tw: k[8].children[0], fl: k[8].children[1], fc: k[8].children[2] };
   return el;
 }
 const put = (el, key, node, v) => { if (el[key] !== v) { node.textContent = v; el[key] = v; } };
@@ -1343,6 +1363,8 @@ function bindSig(el, it) {
   if (c.brk.checked !== it.brk) c.brk.checked = it.brk;
   const lab = rowsTree ? it.label : it.name;
   put(el, "_nm", c.nmt, lab);
+  const where = unnamedWhere.get(it.name) || "";
+  put(el, "_nw", c.nmw, where);
   const note = notes.get(it.name) || "";
   put(el, "_nn", c.nmn, note ? "  ✎ " + note : "");
   const isStar = starred.has(it.name), sc = "star" + (isStar ? " on" : "");
@@ -1350,7 +1372,7 @@ function bindSig(el, it) {
   const isX = excluded.has(it.name);
   if (c.xb.checked !== isX) { c.xb.checked = isX; c.xb.title = isX ? "Excluded from the trace: untick to include it again (X)" : "Exclude from the trace (X)"; }
   const pl = rowsTree ? (6 + it.depth * 14 + 14) + "px" : ""; if (el._pl !== pl) { c.nm.style.paddingLeft = pl; el._pl = pl; }
-  const nti = note ? it.name + "\nNote: " + note : it.name;
+  const nti = it.name + (where ? "\nNo name in the .sig. In " + where : "") + (note ? "\nNote: " + note : "");
   if (el._ti !== nti) { c.nm.title = nti; el._ti = nti; }
   put(el, "_ty", c.type, it.kind);
   put(el, "_ch", c.chg, it.changeCount ? String(it.changeCount) : "");
@@ -1526,8 +1548,8 @@ function onTrace(m) {
 
 function makeTraceRow() {
   const el = document.createElement("div"); el.className = "row";
-  el.innerHTML = '<div class="c n mono"></div><div class="c mono"></div><div class="c dt mono"></div><div class="c mono cause-name"></div><div class="c via mono"></div><div class="c"></div><div class="c type"></div>';
-  el._k = el.children;
+  el.innerHTML = '<div class="c n mono"></div><div class="c mono"></div><div class="c dt mono"></div><div class="c mono cause-name"><span></span><span class="nmw"></span></div><div class="c via mono"></div><div class="c"></div><div class="c type"></div>';
+  el._k = el.children; el._sn = el._k[3].children[0]; el._sw = el._k[3].children[1];
   return el;
 }
 function bindTrace(el, e, i) {
@@ -1537,9 +1559,11 @@ function bindTrace(el, e, i) {
   if (el._cls !== cls) { el.className = cls; el._cls = cls; }
   put(el, "_n", k[0], String(e.n)); put(el, "_t", k[1], fmtTime(e)); put(el, "_d", k[2], fmtDelta(e, prev));
   const d = tfilter.tree ? e.depth : 0;
-  put(el, "_s", k[3], (d > 0 ? "↳ " : "") + e.signal);
+  put(el, "_s", el._sn, (d > 0 ? "↳ " : "") + e.signal);
+  const where = unnamedWhere.get(e.signal) || "";
+  put(el, "_w", el._sw, where);
   const pl = d > 0 ? (6 + Math.min(d, 8) * 10) + "px" : ""; if (el._pl !== pl) { k[3].style.paddingLeft = pl; el._pl = pl; }
-  const t3 = e.signal + (e.chain != null ? `\nburst ${e.chain} · depth ${e.depth}` : ""); if (el._t3 !== t3) { k[3].title = t3; el._t3 = t3; }
+  const t3 = e.signal + (where ? "\nNo name in the .sig. In " + where : "") + (e.chain != null ? `\nburst ${e.chain} · depth ${e.depth}` : ""); if (el._t3 !== t3) { k[3].title = t3; el._t3 = t3; }
   put(el, "_v", k[4], e.symbol || "");
   const t4 = e.symbol ? (e.cause ? `${e.symbol}\ntriggered by ${e.cause}` : e.symbol) : ""; if (el._t4 !== t4) { k[4].title = t4; el._t4 = t4; }
   const vc = "c val " + valClass(e.kind, e.value); if (el._vc !== vc) { k[5].className = vc; el._vc = vc; }
@@ -2074,7 +2098,7 @@ function switchSlot(n) {
   selected = null; $("#fname").value = ""; $("#fval").value = "";
   step = { enabled: false, onlyBreakSignals: false, breakSignals: new Set(), paused: null, conditions: [] };
   changes.clear(); stepLog = []; view = null; viewVals = null; hlPaused = hlHist = null; renderStep(false);
-  tree = null; graphGen++; graphReady = false; nearSet = null; gw("clear").catch(() => { });
+  tree = null; graphGen++; graphReady = false; nearSet = null; unnamedWhere = new Map(); gw("clear").catch(() => { });
   litFolders.clear(); dirtySigs.clear(); $("#rel").hidden = true; $("#pathslink").href = pathsUrl();
   signals = new Map(); watched = new Set(); marked = new Set(); rows = []; order = []; seqItems = []; lazyQ = []; loadedFile = undefined;
   watchNames = new Set(store.get(watchKey(), []));
