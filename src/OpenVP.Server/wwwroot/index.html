@@ -1089,7 +1089,7 @@ async function refreshIpTable() {
           <td class="mono" data-l="IP ID">${ipIdCell(d)}</td><td data-l="Type">${esc(d.type)}</td><td data-l="Status">${status}</td><td class="num"></td><td class="num"></td>${shareCell(d)}`;
         tr.onclick = () => showDetail(d.ipId, null);
       }
-      tr.querySelector(".share-btn")?.addEventListener("click", e => { e.stopPropagation(); ch5Target = { slot: d.slot, ipId: pubId(d) }; ch5Pick.click(); });
+      tr.querySelector(".share-btn")?.addEventListener("click", e => { e.stopPropagation(); ch5Target = { slot: d.slot, ipId: pubId(d), thenShare: true }; ch5Pick.click(); });
       tr.querySelector(".panel-btn")?.addEventListener("click", e => { e.stopPropagation(); window.open(`panel.html?ipid=${pubId(d)}&slot=${d.slot}`, "_blank"); });
       tb.appendChild(tr);
     }
@@ -2016,8 +2016,9 @@ ch5Pick.onchange = async () => {
   const fd = new FormData(); fd.append("file", f);
   setCh5Msg(t, "Uploading…");
   try { await api(`/api/slots/${t.slot}/panels/${t.ipId}/ch5`, { method: "POST", body: fd }); setCh5Msg(t, ""); toast(`Loaded ${f.name} for slot ${t.slot}, IP ID ${t.ipId}.`, { ms: 4000 }); }
-  catch (e) { await refreshShares(); setCh5Msg(t, "Not installed: " + e.message, true); toast(`${f.name} wasn't loaded: ${e.message}`, { error: true }); return; }
+  catch (e) { await refreshShares(); setCh5Msg(t, "Not installed: " + e.message, true); toast(`${f.name} wasn't loaded: ${e.message}`, { error: true }); if (t.thenShare) openShare(t.slot, t.ipId); return; }
   await refreshShares();
+  if (t.thenShare) openShare(t.slot, t.ipId);   // from the IP table row: carry on to the Share window, as that button used to
 };
 let ch5Msg = null;
 function setCh5Msg(t, text, bad) { ch5Msg = text ? { slot: t.slot, ipId: t.ipId, text, bad } : null; renderCh5Rows(); }
