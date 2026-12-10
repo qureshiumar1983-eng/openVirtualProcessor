@@ -1,7 +1,8 @@
 // Runs in the OpenVP console window before the page. A web page only ever gets a picked file's contents; the
 // desktop app can also say where the file is on disk, so OpenVP can bring its .sig along and reload the program
 // when it changes. The page can also tell the app that the "update available" banner (which the app draws in the
-// page, see updater.js) was pressed or closed, and ask for a see-through window for the glass theme. Nothing else is exposed to the page.
+// page, see updater.js) was pressed or closed, ask for a see-through window for the glass theme, and open an http(s)
+// link in the default browser. Nothing else is exposed to the page.
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('openvpDesktop', {
@@ -15,4 +16,6 @@ contextBridge.exposeInMainWorld('openvpDesktop', {
   glassSupported: process.platform === 'win32' || process.platform === 'darwin',
   /** The "iOS glass" theme is on or off: make the window see-through to the apps behind it, or solid again. */
   setGlass: on => ipcRenderer.send('openvp:glass', !!on),
+  /** Open an http(s) link in the default web browser (Share link → Open xpanel), even one pointing at this OpenVP. */
+  openExternal: url => ipcRenderer.send('openvp:open-external', String(url)),
 });

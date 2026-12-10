@@ -247,6 +247,11 @@ ipcMain.on('openvp:glass', (e, on) => {
   if (!isOpenVpUrl(e.senderFrame?.url || e.sender.getURL())) return;
   setGlass(BrowserWindow.fromWebContents(e.sender), !!on);
 });
+// Share link → Open xpanel: only OpenVP's own pages may ask, and only for http(s) links.
+ipcMain.on('openvp:open-external', (e, url) => {
+  if (!isOpenVpUrl(e.senderFrame?.url || e.sender.getURL())) return;
+  try { const u = new URL(String(url)); if (u.protocol === 'http:' || u.protocol === 'https:') shell.openExternal(u.href); } catch { }
+});
 
 function createWindow(width, height) {
   const win = new BrowserWindow({
