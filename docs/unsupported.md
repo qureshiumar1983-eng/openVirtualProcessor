@@ -266,35 +266,3 @@ Everything here is written for OpenVP from public behaviour; none of it is Crest
 | SIMPL symbol | USB-EXT-DM Control v1.0.cmc (SmC 155) | pins in=4 out=2 | 1 | 2026-11-19 | 2026-11-19 |
 | SIMPL symbol | Video Source Send (Rev 0-00-2).umc (SmC 155) | pins in=1 out=2 | 1 | 2026-11-19 | 2026-11-19 |
 | SIMPL symbol | wait_for_initialization.usp (SmC 103) | pins in=0 out=1 | 1 | 2026-11-19 | 2026-11-19 |
-| SIMPL# member | Crestron.SimplSharpPro.ComPort.SetComPortSpec(8 arguments) |  | 1 | 2026-12-12 | 2026-12-12 |
-| SIMPL# member | Crestron.SimplSharpPro.CrestronControlSystem.get_IROutputPorts |  | 1 | 2026-12-12 | 2026-12-12 |
-| SIMPL# member | Crestron.SimplSharpPro.GenericBase.add_BaseEvent |  | 1 | 2026-12-12 | 2026-12-12 |
-| SIMPL# type | Crestron.SimplSharpPro.BaseEventArgs |  | 1 | 2026-12-12 | 2026-12-12 |
-| SIMPL# type | Crestron.SimplSharpPro.BaseEventHandler |  | 1 | 2026-12-12 | 2026-12-12 |
-| SIMPL# type | Crestron.SimplSharpPro.ComPort+eComBaudRates |  | 1 | 2026-12-12 | 2026-12-12 |
-| SIMPL# type | Crestron.SimplSharpPro.ComPort+eComDataBits |  | 1 | 2026-12-12 | 2026-12-12 |
-| SIMPL# type | Crestron.SimplSharpPro.ComPort+eComHardwareHandshakeType |  | 1 | 2026-12-12 | 2026-12-12 |
-| SIMPL# type | Crestron.SimplSharpPro.ComPort+eComParityType |  | 1 | 2026-12-12 | 2026-12-12 |
-| SIMPL# type | Crestron.SimplSharpPro.ComPort+eComProtocolType |  | 1 | 2026-12-12 | 2026-12-12 |
-| SIMPL# type | Crestron.SimplSharpPro.ComPort+eComSoftwareHandshakeType |  | 1 | 2026-12-12 | 2026-12-12 |
-| SIMPL# type | Crestron.SimplSharpPro.ComPort+eComStopBits |  | 1 | 2026-12-12 | 2026-12-12 |
-| SIMPL# type | Crestron.SimplSharpPro.ComPortDataReceivedEvent |  | 1 | 2026-12-12 | 2026-12-12 |
-| SIMPL# type | Crestron.SimplSharpPro.DM.Cards.DmcStriControl |  | 1 | 2026-12-12 | 2026-12-12 |
-| SIMPL# type | Crestron.SimplSharpPro.DM.Streaming.Dm100xStrBase |  | 1 | 2026-12-12 | 2026-12-12 |
-| SIMPL# type | Crestron.SimplSharpPro.DM.Streaming.DmfXx4kSfpControl |  | 1 | 2026-12-12 | 2026-12-12 |
-| SIMPL# type | Crestron.SimplSharpPro.DM.Streaming.DmNvx360 |  | 1 | 2026-12-12 | 2026-12-12 |
-| SIMPL# type | Crestron.SimplSharpPro.DM.Streaming.DmNvxBaseClass |  | 1 | 2026-12-12 | 2026-12-12 |
-| SIMPL# type | Crestron.SimplSharpPro.DM.Streaming.DmNvxControl |  | 1 | 2026-12-12 | 2026-12-12 |
-| SIMPL# type | Crestron.SimplSharpPro.DM.Streaming.DmNvxD30 |  | 1 | 2026-12-12 | 2026-12-12 |
-| SIMPL# type | Crestron.SimplSharpPro.DM.Streaming.DmNvxE202g |  | 1 | 2026-12-12 | 2026-12-12 |
-| SIMPL# type | Crestron.SimplSharpPro.DM.Streaming.DmNvxE30 |  | 1 | 2026-12-12 | 2026-12-12 |
-| SIMPL# type | Crestron.SimplSharpPro.DM.Streaming.eDeviceMode |  | 1 | 2026-12-12 | 2026-12-12 |
-| SIMPL# type | Crestron.SimplSharpPro.DM.Streaming.eSfpVideoSourceTypes |  | 1 | 2026-12-12 | 2026-12-12 |
-| SIMPL# type | Crestron.SimplSharpPro.eDeviceRegistrationUnRegistrationFailureReason |  | 1 | 2026-12-12 | 2026-12-12 |
-| SIMPL# type | Crestron.SimplSharpPro.IROutputPort |  | 1 | 2026-12-12 | 2026-12-12 |
-| SIMPL# type | Crestron.SimplSharpPro.ReadOnlyCollection`2 |  | 1 | 2026-12-12 | 2026-12-12 |
-| SIMPL# type | Crestron.SimplSharpPro.SmartObject |  | 1 | 2026-12-12 | 2026-12-12 |
-| SIMPL# type | Crestron.SimplSharpPro.SmartObjectCollection |  | 1 | 2026-12-12 | 2026-12-12 |
-| SIMPL# type | Crestron.SimplSharpPro.SmartObjectEventArgs |  | 1 | 2026-12-12 | 2026-12-12 |
-| SIMPL# type | Crestron.SimplSharpPro.SmartObjectSigChangeEventHandler |  | 1 | 2026-12-12 | 2026-12-12 |
-| SIMPL# type | Crestron.SimplSharpProInternal.CrestronDevice |  | 1 | 2026-12-12 | 2026-12-12 |

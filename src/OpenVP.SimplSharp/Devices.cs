@@ -6,9 +6,25 @@ using Crestron.SimplSharpPro.DeviceSupport;
 
 namespace Crestron.SimplSharpPro
 {
+    /// <summary>What Register and UnRegister return. <see cref="Success"/> is 2, as in compiled programs (they compare the result
+    /// with that number); the other values are OpenVP's own.</summary>
     public enum eDeviceRegistrationUnRegistrationResponse
     {
-        Success = 0,
+        Failure = 1,
+        Success = 2,
+        ProductIdNotFound = 3,
+        ParentRegistered = 4,
+        ParentNotRegistered = 5,
+        NoAvailableSlots = 6,
+        DeviceAlreadyRegistered = 7,
+        DeviceNotRegistered = 8,
+        InvalidId = 9
+    }
+
+    /// <summary>Why <see cref="GenericBase.Register"/> failed (<see cref="NoFailure"/> when it didn't).</summary>
+    public enum eDeviceRegistrationUnRegistrationFailureReason
+    {
+        NoFailure = 0,
         Failure = 1,
         ProductIdNotFound = 2,
         ParentRegistered = 3,
@@ -16,7 +32,8 @@ namespace Crestron.SimplSharpPro
         NoAvailableSlots = 5,
         DeviceAlreadyRegistered = 6,
         DeviceNotRegistered = 7,
-        InvalidId = 8
+        InvalidId = 8,
+        IdInUse = 9
     }
 
     public enum eSigType { NA = 0, Bool = 1, UShort = 2, String = 3 }
@@ -30,6 +47,18 @@ namespace Crestron.SimplSharpPro
     }
 
     public delegate void OnlineStatusChangeEventHandler(GenericBase currentDevice, OnlineOfflineEventArgs args);
+
+    /// <summary>A device-specific change: <see cref="EventId"/> says what changed (each device class has its own numbers) and
+    /// <see cref="Index"/> which input, output or port, when that matters.</summary>
+    public class BaseEventArgs : EventArgs
+    {
+        public BaseEventArgs(int eventId, uint index) { EventId = eventId; Index = index; }
+        public BaseEventArgs(int eventId) : this(eventId, 0) { }
+        public int EventId { get; }
+        public uint Index { get; }
+    }
+
+    public delegate void BaseEventHandler(GenericBase device, BaseEventArgs args);
 
     /// <summary>Base of every device a program can register.</summary>
     public abstract class GenericBase
@@ -46,16 +75,19 @@ namespace Crestron.SimplSharpPro
         public string Name { get; protected set; }
         public bool Registered { get; private set; }
         public virtual bool IsOnline => false;
-        public string RegistrationFailureReason { get; private set; }
+        public eDeviceRegistrationUnRegistrationFailureReason RegistrationFailureReason { get; private set; }
 
         public event OnlineStatusChangeEventHandler OnlineStatusChange;
+
+        /// <summary>Device-specific changes (see <see cref="BaseEventArgs"/>).</summary>
+        public event BaseEventHandler BaseEvent;
 
         public eDeviceRegistrationUnRegistrationResponse Register()
         {
             if (Registered) return eDeviceRegistrationUnRegistrationResponse.DeviceAlreadyRegistered;
             var result = OnRegister();
             Registered = result == eDeviceRegistrationUnRegistrationResponse.Success;
-            if (!Registered) RegistrationFailureReason = result.ToString();
+            RegistrationFailureReason = Registered ? eDeviceRegistrationUnRegistrationFailureReason.NoFailure : Reason(result);
             return result;
         }
 
@@ -67,10 +99,24 @@ namespace Crestron.SimplSharpPro
             return eDeviceRegistrationUnRegistrationResponse.Success;
         }
 
+        private static eDeviceRegistrationUnRegistrationFailureReason Reason(eDeviceRegistrationUnRegistrationResponse r) => r switch
+        {
+            eDeviceRegistrationUnRegistrationResponse.ProductIdNotFound => eDeviceRegistrationUnRegistrationFailureReason.ProductIdNotFound,
+            eDeviceRegistrationUnRegistrationResponse.ParentRegistered => eDeviceRegistrationUnRegistrationFailureReason.ParentRegistered,
+            eDeviceRegistrationUnRegistrationResponse.ParentNotRegistered => eDeviceRegistrationUnRegistrationFailureReason.ParentNotRegistered,
+            eDeviceRegistrationUnRegistrationResponse.NoAvailableSlots => eDeviceRegistrationUnRegistrationFailureReason.NoAvailableSlots,
+            eDeviceRegistrationUnRegistrationResponse.DeviceAlreadyRegistered => eDeviceRegistrationUnRegistrationFailureReason.DeviceAlreadyRegistered,
+            eDeviceRegistrationUnRegistrationResponse.DeviceNotRegistered => eDeviceRegistrationUnRegistrationFailureReason.DeviceNotRegistered,
+            eDeviceRegistrationUnRegistrationResponse.InvalidId => eDeviceRegistrationUnRegistrationFailureReason.InvalidId,
+            _ => eDeviceRegistrationUnRegistrationFailureReason.Failure
+        };
+
         protected virtual eDeviceRegistrationUnRegistrationResponse OnRegister() => eDeviceRegistrationUnRegistrationResponse.Success;
         protected virtual void OnUnregister() { }
 
         protected void RaiseOnline(bool online) => OnlineStatusChange?.Invoke(this, new OnlineOfflineEventArgs(online));
+
+        protected void RaiseBaseEvent(int eventId, uint index = 0) => BaseEvent?.Invoke(this, new BaseEventArgs(eventId, index));
 
         public override string ToString() => $"{Name} ID {ID:X2}";
     }
@@ -79,19 +125,47 @@ namespace Crestron.SimplSharpPro
     {
         protected GenericDevice(uint id, string description) : base(id, description) { }
     }
+}
 
+namespace Crestron.SimplSharpProInternal
+{
+    using Crestron.SimplSharpPro;
+
+    /// <summary>Base of devices a program creates itself and registers (IR ports, DM endpoints).</summary>
+    public abstract class CrestronDevice : GenericDevice
+    {
+        protected CrestronDevice(uint id, string description) : base(id, description) { }
+
+        public new eDeviceRegistrationUnRegistrationResponse Register() => base.Register();
+        public new eDeviceRegistrationUnRegistrationResponse UnRegister() => base.UnRegister();
+    }
+}
+
+namespace Crestron.SimplSharpPro
+{
     // ------------------------------------------------------------------ sigs
+
+    /// <summary>Where a sig's value lives: a panel or EISC (<see cref="BasicTriList"/>), one of its smart objects, or a device
+    /// that keeps its own state (an NVX endpoint).</summary>
+    internal interface ISigOwner
+    {
+        object Feedback(JoinKey key);
+        object Input(JoinKey key);
+        void SetFeedback(JoinKey key, object value);
+    }
 
     public abstract class Sig
     {
-        internal Sig(BasicTriList owner, eSigType type, uint number)
+        internal Sig(ISigOwner owner, eSigType type, uint number, uint smartObject = 0)
         {
             Owner = owner;
             Type = type;
             Number = number;
+            SmartObject = smartObject;
         }
 
-        internal BasicTriList Owner { get; }
+        internal ISigOwner Owner { get; }
+        internal uint SmartObject { get; }
         public uint Number { get; }
         public eSigType Type { get; }
         public string Name { get; set; } = string.Empty;
@@ -106,7 +180,7 @@ namespace Crestron.SimplSharpPro
             eSigType.Bool => SigKind.Digital,
             eSigType.UShort => SigKind.Analog,
             _ => SigKind.Serial
-        }, Number);
+        }, Number, SmartObject);
 
         public virtual bool BoolValue { get => false; set => throw new InvalidOperationException("This sig is read-only."); }
         public virtual ushort UShortValue { get => 0; set => throw new InvalidOperationException("This sig is read-only."); }
@@ -119,7 +193,7 @@ namespace Crestron.SimplSharpPro
     /// <summary>Program to device (feedback). Setting the value updates the panel.</summary>
     public class BoolInputSig : Sig
     {
-        internal BoolInputSig(BasicTriList o, uint n) : base(o, eSigType.Bool, n) { }
+        internal BoolInputSig(ISigOwner o, uint n, uint so = 0) : base(o, eSigType.Bool, n, so) { }
         public override bool BoolValue
         {
             get => (bool)Owner.Feedback(Key);
@@ -138,7 +212,7 @@ namespace Crestron.SimplSharpPro
 
     public class UShortInputSig : Sig
     {
-        internal UShortInputSig(BasicTriList o, uint n) : base(o, eSigType.UShort, n) { }
+        internal UShortInputSig(ISigOwner o, uint n, uint so = 0) : base(o, eSigType.UShort, n, so) { }
         public override ushort UShortValue
         {
             get => (ushort)Owner.Feedback(Key);
@@ -148,7 +222,7 @@ namespace Crestron.SimplSharpPro
 
     public class StringInputSig : Sig
     {
-        internal StringInputSig(BasicTriList o, uint n) : base(o, eSigType.String, n) { }
+        internal StringInputSig(ISigOwner o, uint n, uint so = 0) : base(o, eSigType.String, n, so) { }
         public override string StringValue
         {
             get => (string)Owner.Feedback(Key);
@@ -159,19 +233,19 @@ namespace Crestron.SimplSharpPro
     /// <summary>Device to program (press, value, text). Read-only.</summary>
     public class BoolOutputSig : Sig
     {
-        internal BoolOutputSig(BasicTriList o, uint n) : base(o, eSigType.Bool, n) { }
+        internal BoolOutputSig(ISigOwner o, uint n, uint so = 0) : base(o, eSigType.Bool, n, so) { }
         public override bool BoolValue { get => (bool)(Delivered ?? Owner.Input(Key)); set => throw new InvalidOperationException("Output sigs are read-only."); }
     }
 
     public class UShortOutputSig : Sig
     {
-        internal UShortOutputSig(BasicTriList o, uint n) : base(o, eSigType.UShort, n) { }
+        internal UShortOutputSig(ISigOwner o, uint n, uint so = 0) : base(o, eSigType.UShort, n, so) { }
         public override ushort UShortValue { get => (ushort)(Delivered ?? Owner.Input(Key)); set => throw new InvalidOperationException("Output sigs are read-only."); }
     }
 
     public class StringOutputSig : Sig
     {
-        internal StringOutputSig(BasicTriList o, uint n) : base(o, eSigType.String, n) { }
+        internal StringOutputSig(ISigOwner o, uint n, uint so = 0) : base(o, eSigType.String, n, so) { }
         public override string StringValue { get => (string)(Delivered ?? Owner.Input(Key)); set => throw new InvalidOperationException("Output sigs are read-only."); }
     }
 
@@ -232,7 +306,7 @@ namespace Crestron.SimplSharpPro.DeviceSupport
     /// A device with digital, analog and serial joins in both directions: touch panels, XPanels and EISCs.
     /// Inputs = program to device (feedback); outputs = device to program (presses).
     /// </summary>
-    public abstract class BasicTriList : GenericDevice
+    public abstract class BasicTriList : GenericDevice, ISigOwner
     {
         public const uint MaxJoins = 65535;
         private readonly CrestronControlSystem _cs;
@@ -294,6 +368,10 @@ namespace Crestron.SimplSharpPro.DeviceSupport
 
         protected virtual void BeforeUnregister(ProgramSlot slot) { }
 
+        object ISigOwner.Feedback(JoinKey key) => Feedback(key);
+        object ISigOwner.Input(JoinKey key) => Input(key);
+        void ISigOwner.SetFeedback(JoinKey key, object value) => SetFeedback(key, value);
+
         internal object Feedback(JoinKey key) => _device?.GetFeedback(key) ?? SigValue.Default(key.Kind);
 
         internal object Input(JoinKey key) => _device?.GetInput(key) ?? SigValue.Default(key.Kind);
@@ -313,6 +391,11 @@ namespace Crestron.SimplSharpPro.DeviceSupport
         private void OnInputFromDevice(JoinDevice dev, JoinKey key, object value)
         {
             if (OpenVPBridge.Slot is { TraceWanted: true } slot) slot.Trace($"IPID{ID:X2}.out.{key}", key.Kind, value, "device");
+            if (key.SmartObject != 0)
+            {
+                OpenVPBridge.Post(() => DeliverSmartObjectInput(key, value));
+                return;
+            }
             // Kind and join ride in the int so no closure is allocated per press.
             OpenVPBridge.Post(static (d, v, packed) => ((BasicTriList)d!).DeliverInput((SigKind)(packed >>> 30), (uint)(packed & 0x3FFFFFFF), v!),
                 this, value, (int)(((uint)key.Kind << 30) | (key.Join & 0x3FFFFFFFu)));
@@ -336,21 +419,104 @@ namespace Crestron.SimplSharpPro.DeviceSupport
             SigChange?.Invoke(this, new SigEventArgs(sig, evt));
         }
 
+        /// <summary>A join of one of the panel's smart objects changed (only panels with smart objects get them).</summary>
+        internal virtual void DeliverSmartObjectInput(JoinKey key, object value) { }
+
         private void OnDeviceOnline(JoinDevice dev, bool online) => OpenVPBridge.Post(() => RaiseOnline(online));
     }
 
     public abstract class BasicTriListWithSmartObject : BasicTriList
     {
         protected BasicTriListWithSmartObject(uint ipId, CrestronControlSystem cs, string description = null)
-            : base(ipId, cs, description) { }
+            : base(ipId, cs, description)
+        {
+            SmartObjects = new SmartObjectCollection(id => new SmartObject(this, id));
+        }
 
-        /// <summary>Smart objects are not implemented yet. The collection is always empty.</summary>
-        public IDictionary<uint, object> SmartObjects { get; } = new Dictionary<uint, object>();
+        /// <summary>The panel's smart objects by ID. On a processor they come from the panel's .sgd file (or CH5 contract);
+        /// here one is made the first time the program asks for it, so no file is needed.</summary>
+        public SmartObjectCollection SmartObjects { get; }
 
         public int LoadSmartObjects(string sgdFilePath)
         {
-            OpenVPBridge.Log("Warning", $"{this}: smart objects are not supported yet (LoadSmartObjects '{sgdFilePath}' ignored).");
+            OpenVPBridge.Log("Info", $"{this}: LoadSmartObjects('{sgdFilePath}'): OpenVP doesn't read .sgd files; each smart object is made when the program first uses it.");
             return 0;
         }
+
+        internal override void DeliverSmartObjectInput(JoinKey key, object value) => SmartObjects[key.SmartObject].Deliver(key, value);
+    }
+}
+
+namespace Crestron.SimplSharpPro
+{
+    using Crestron.SimplSharpPro.DeviceSupport;
+
+    /// <summary>A smart object's sig changed: <see cref="SigEventArgs.Sig"/> is the sig, <see cref="SmartObjectArgs"/> the object.</summary>
+    public class SmartObjectEventArgs : SigEventArgs
+    {
+        public SmartObjectEventArgs(SmartObject smartObject, Sig sig, eSigEvent evt) : base(sig, evt) { SmartObjectArgs = smartObject; }
+        public SmartObject SmartObjectArgs { get; }
+    }
+
+    public delegate void SmartObjectSigChangeEventHandler(GenericBase currentDevice, SmartObjectEventArgs args);
+
+    /// <summary>
+    /// A Smart Graphics object on a panel (a list, keypad, D-pad, or a CH5 contract's component). It has its own join numbers;
+    /// they travel to the panel tagged with the object's ID, as Smart Graphics joins do over CIP.
+    /// </summary>
+    public class SmartObject
+    {
+        internal SmartObject(BasicTriListWithSmartObject device, uint id)
+        {
+            Device = device;
+            ID = id;
+            const uint max = BasicTriList.MaxJoins;
+            BooleanInput = new DeviceBooleanInputCollection(n => new BoolInputSig(device, n, id), max);
+            UShortInput = new DeviceUShortInputCollection(n => new UShortInputSig(device, n, id), max);
+            StringInput = new DeviceStringInputCollection(n => new StringInputSig(device, n, id), max);
+            BooleanOutput = new DeviceBooleanOutputCollection(n => new BoolOutputSig(device, n, id), max);
+            UShortOutput = new DeviceUShortOutputCollection(n => new UShortOutputSig(device, n, id), max);
+            StringOutput = new DeviceStringOutputCollection(n => new StringOutputSig(device, n, id), max);
+        }
+
+        public uint ID { get; }
+        public BasicTriListWithSmartObject Device { get; }
+        public object UserObject { get; set; }
+
+        public DeviceBooleanInputCollection BooleanInput { get; }
+        public DeviceUShortInputCollection UShortInput { get; }
+        public DeviceStringInputCollection StringInput { get; }
+        public DeviceBooleanOutputCollection BooleanOutput { get; }
+        public DeviceUShortOutputCollection UShortOutput { get; }
+        public DeviceStringOutputCollection StringOutput { get; }
+
+        public event SmartObjectSigChangeEventHandler SigChange;
+
+        /// <summary>A join of this object came from the panel (on the slot's thread).</summary>
+        internal void Deliver(JoinKey key, object value)
+        {
+            Sig sig = key.Kind switch
+            {
+                SigKind.Digital => BooleanOutput[key.Join],
+                SigKind.Analog => UShortOutput[key.Join],
+                _ => StringOutput[key.Join]
+            };
+            sig.Delivered = value;
+            var evt = key.Kind switch
+            {
+                SigKind.Digital => eSigEvent.BoolChange,
+                SigKind.Analog => eSigEvent.UShortChange,
+                _ => eSigEvent.StringChange
+            };
+            SigChange?.Invoke(Device, new SmartObjectEventArgs(this, sig, evt));
+        }
+
+        public override string ToString() => $"Smart object {ID} on {Device}";
+    }
+
+    /// <summary>A panel's smart objects by ID.</summary>
+    public class SmartObjectCollection : ReadOnlyCollection<uint, SmartObject>
+    {
+        internal SmartObjectCollection(Func<uint, SmartObject> create) : base(create) { }
     }
 }

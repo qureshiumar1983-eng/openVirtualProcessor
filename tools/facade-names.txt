@@ -16,3 +16,4 @@ Crestron.SimplSharpPro.DeviceSupport
 Crestron.SimplSharpPro.UI
 Crestron.SimplSharpPro.EthernetCommunications
 Crestron.SimplSharpPro.Diagnostics
+Crestron.SimplSharpPro.DM

@@ -7,6 +7,7 @@
     <ProjectReference Include="../Facades/Crestron.SimplSharpPro.Diagnostics/Crestron.SimplSharpPro.Diagnostics.csproj" />
     <ProjectReference Include="../Facades/Crestron.SimplSharpPro.EthernetCommunications/Crestron.SimplSharpPro.EthernetCommunications.csproj" />
     <ProjectReference Include="../Facades/Crestron.SimplSharpPro.UI/Crestron.SimplSharpPro.UI.csproj" />
+    <ProjectReference Include="../Facades/Crestron.SimplSharpPro.DM/Crestron.SimplSharpPro.DM.csproj" />
     <ProjectReference Include="../Facades/SimplSharpAutoUpdateInterface/SimplSharpAutoUpdateInterface.csproj" />
     <ProjectReference Include="../Facades/SimplSharpCWSHelperInterface/SimplSharpCWSHelperInterface.csproj" />
     <ProjectReference Include="../Facades/SimplSharpCryptographyInterface/SimplSharpCryptographyInterface.csproj" />

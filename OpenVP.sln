@@ -21,6 +21,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Crestron.SimplSharpPro.Ethe
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Crestron.SimplSharpPro.UI", "src\Facades\Crestron.SimplSharpPro.UI\Crestron.SimplSharpPro.UI.csproj", "{79943E8B-6D6C-4727-B422-F9FCD866D2EF}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Crestron.SimplSharpPro.DM", "src\Facades\Crestron.SimplSharpPro.DM\Crestron.SimplSharpPro.DM.csproj", "{EEBDA326-A28E-4080-A20E-63CD21D0B767}"
+EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SimplSharpAutoUpdateInterface", "src\Facades\SimplSharpAutoUpdateInterface\SimplSharpAutoUpdateInterface.csproj", "{57AD6E5A-2B2E-43F1-A35A-B1B799AB6571}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SimplSharpCWSHelperInterface", "src\Facades\SimplSharpCWSHelperInterface\SimplSharpCWSHelperInterface.csproj", "{6E3082E8-7BD8-4952-BFA5-1C0D3182C11F}"
@@ -96,6 +98,10 @@ Global
 		HideSolutionNode = FALSE
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{EEBDA326-A28E-4080-A20E-63CD21D0B767}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{EEBDA326-A28E-4080-A20E-63CD21D0B767}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{EEBDA326-A28E-4080-A20E-63CD21D0B767}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{EEBDA326-A28E-4080-A20E-63CD21D0B767}.Release|Any CPU.Build.0 = Release|Any CPU
 		{3E50F289-B980-4879-B103-887088034F15}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{3E50F289-B980-4879-B103-887088034F15}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{3E50F289-B980-4879-B103-887088034F15}.Release|Any CPU.ActiveCfg = Release|Any CPU
@@ -238,6 +244,7 @@ Global
 		{DCBB423C-E432-48C6-84D7-38B04BB6D8EF}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
+		{EEBDA326-A28E-4080-A20E-63CD21D0B767} = {8BADCF0C-9A39-4F80-8F45-C040D1586B7A}
 		{3E50F289-B980-4879-B103-887088034F15} = {0E8B72C2-9CAF-43F9-8CA7-BA7B152B2DF5}
 		{5D0127E6-353F-4E2C-9AC1-A0D904509544} = {0E8B72C2-9CAF-43F9-8CA7-BA7B152B2DF5}
 		{FD167783-81BB-4EEF-BF6D-C8149E4710EC} = {0E8B72C2-9CAF-43F9-8CA7-BA7B152B2DF5}

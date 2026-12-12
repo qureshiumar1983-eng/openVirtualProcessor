@@ -17,9 +17,9 @@ namespace Crestron.SimplSharpPro
         /// <summary>Called once after the constructor. Put device registration and setup here.</summary>
         public virtual void InitializeSystem() { }
 
-        // A virtual processor, like VC-4, has no physical ports; its COM ports are virtual (see ComPort).
+        // A virtual processor, like VC-4, has no physical ports; its COM and IR ports are virtual (see ComPort, IROutputPort).
         public bool SupportsComPort => true;
-        public bool SupportsIROut => false;
+        public bool SupportsIROut => true;
         public bool SupportsRelay => false;
         public bool SupportsVersiport => false;
         public bool SupportsDigitalInput => false;
@@ -43,7 +43,24 @@ namespace Crestron.SimplSharpPro
                 return _comPorts;
             }
         }
-        public int NumberOfIROutputPorts => 0;
+        public int NumberOfIROutputPorts => 8;
+
+        private CrestronCollection<IROutputPort> _irPorts;
+
+        /// <summary>The virtual processor's IR ports 1-8. Commands are logged, not sent: see <see cref="IROutputPort"/>.</summary>
+        public CrestronCollection<IROutputPort> IROutputPorts
+        {
+            get
+            {
+                if (_irPorts == null)
+                {
+                    var c = new CrestronCollection<IROutputPort>();
+                    for (uint i = 1; i <= 8; i++) c.Add(i, new IROutputPort(i));
+                    _irPorts = c;
+                }
+                return _irPorts;
+            }
+        }
         public int NumberOfRelayPorts => 0;
         public int NumberOfVersiPorts => 0;
         public int NumberOfDigitalInputPorts => 0;

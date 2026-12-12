@@ -121,7 +121,13 @@ A compiled program references Crestron's assembly names. Each slot gets its own 
 
 Before running, OpenVP reads the program's metadata and lists every Crestron type and member it uses that isn't implemented yet. Click **Compatibility** in the console, or check the log.
 
-Implemented so far: `CrestronControlSystem`, `InitializeSystem`, program status events, `CrestronConsole` (print, console commands), `ErrorLog`, `CTimer`, `CrestronInvoke`, `CrestronThread.Thread`, `CCriticalSection`/`CMutex`/`CEvent`, `InitialParametersClass`, `TCPClient`, `ComPort` (`ControlSystem.ComPorts[1..8]`, virtual: see [COM terminal](#com-terminal)), `BasicTriList` with all six sig collections and `SigChange`, touch panel and XPanel classes, and local EISC (`ThreeSeriesTcpIpEthernetIntersystemCommunications`).
+Implemented so far: `CrestronControlSystem`, `InitializeSystem`, program status events, `CrestronConsole` (print, console commands), `ErrorLog`, `CTimer`, `CrestronInvoke`, `CrestronThread.Thread`, `CCriticalSection`/`CMutex`/`CEvent`, `InitialParametersClass`, `TCPClient`, `ComPort` (`ControlSystem.ComPorts[1..8]`, virtual: see [COM terminal](#com-terminal)), `IROutputPort` (`ControlSystem.IROutputPorts[1..8]`, virtual), `BasicTriList` with all six sig collections and `SigChange`, touch panel and XPanel classes with **smart objects**, `BaseEvent`, **DM-NVX endpoints** (simulated), and local EISC (`ThreeSeriesTcpIpEthernetIntersystemCommunications`).
+
+- **Smart objects.** `panel.SmartObjects[id]` gives a smart object with its own six sig collections and `SigChange` (`SmartObjectEventArgs.SmartObjectArgs` is the object). OpenVP doesn't read `.sgd` files: an object is made the first time the program asks for it, so CH5 contract components and Smart Graphics lists work without one. Their joins travel to the panel tagged with the object ID, as over CIP, and presses from the panel arrive on the object's `SigChange`, not the panel's.
+- **DM-NVX endpoints** (`DmNvxE30`, `DmNvxE202g`, `DmNvxD30`, `DmNvx350`/`351`/`352`/`360`/`363`/`384`/`385`, from `Crestron.SimplSharpPro.DM`) are simulated, since there is no hardware to talk to. Once registered, an endpoint is listed in the IP table at its IP ID and comes online. It answers like the hardware: a transmitter reports a stream URL in `Control.ServerUrlFeedback` (`rtsp://nvx-ipid-11.openvp.invalid:554/live.sdp`), a receiver shows the stream it's given in `Control.ServerUrl`, and `VideoSource` and `DeviceMode` (the 3xx models only; encoders stay transmitters and decoders receivers) report back. Each change raises `BaseEvent`. The IP table shows requests and feedback as joins: serial 1 the stream URL, serial 2 the multicast address, analog 1 the video source, analog 2 the device mode (OpenVP's own numbers); sending a value from a test panel at that IP ID changes the feedback, as a device would. The endpoint's COM port (`ComPorts[1]`) is a virtual port named `IP-ID-21/COM-01` in the COM terminal and for simulators.
+- **IR ports.** `IROutputPorts[n]` registers, loads drivers from the slot's folders (`/user/box.ir`) and logs each command (`IR port 1: 'CH+' pressed for 200 ms`); nothing is sent. Crestron's binary `.ir` files aren't read, so with one every command counts as available and `AvailableIRCmds` is empty. A plain-text driver (one command per line) lists its commands, and only those are available.
+- **Enum values** programs compare with match what compiled programs use: `Register()` returns `Success` = 2, and `ComPort.eComBaudRates` are flags (9600 = 256, 19200 = 1024, 115200 = 65536).
+- **.NET Framework libraries** a program ships (Newtonsoft.Json's `net45` build, for one) get `System.Security.Permissions`, which they need on .NET 8.
 
 ### SIMPL Windows programs
 
@@ -163,7 +169,7 @@ A **simulator** is a fake device that answers a program's COM port or TCP/UDP co
 
 The **COM terminal** tab shows, for any COM port the program has opened in the selected slot, what the **program sent (TX)** and what it **received (RX)**, live, with a timestamp and where RX came from (a simulator, this terminal, or a serial device server). Switch between **ASCII** (control characters as `\x0D`-style escapes, `\r`, `\n`) and **hex**; **Follow** keeps the newest line in view; **Clear** empties it; **Save session…** writes what is shown to a text file. Under it, type text and **Send as RX**: the program receives it on that port as if the device had sent it (escapes `\r \n \x0D` work, and the `+ \r` and `+ \n` boxes add a terminator). That replaces forcing the receive signal by hand in the debugger. It lists every COM port the program uses once it runs (compiled `.lpz`, `.smw` and SIMPL# `ComPort`); the last 2,000 lines of each port are kept in memory. IR ports aren't listed (they carry commands, not text and are in the slot log).
 
-A SIMPL# program gets virtual COM ports `ControlSystem.ComPorts[1]`…`[8]` (`NumberOfComPorts` is 8): `Register()`, `SetComPortSpec(...)` (accepted and ignored), `Send(string)` and the `SerialDataReceived` event, which delivers text on the slot's thread.
+A SIMPL# program gets virtual COM ports `ControlSystem.ComPorts[1]`…`[8]` (`NumberOfComPorts` is 8): `Register()`, `SetComPortSpec(...)` (the spec or the 8-argument form; the settings are logged, e.g. `9600 8N1 RS-232`, and the text is sent as is), `Send(string)` and the `SerialDataReceived` event, which delivers text on the slot's thread. A DM-NVX endpoint's COM port works the same way once the endpoint is registered.
 
 ### SIMPL# network and web APIs
 
@@ -1164,7 +1170,7 @@ If a program fails with "needs Crestron assemblies OpenVP has no facade for: X",
 
 ## Roadmap
 
-- More SIMPL# API: smart objects, `SftpClient`/`ScpClient`, the exact member signatures of Crestron's libraries (the compatibility check compares names and argument counts, not types), CWS web sockets
+- More SIMPL# API: `SftpClient`/`ScpClient`, the exact member signatures of Crestron's libraries (the compatibility check compares names and argument counts, not types), CWS web sockets
 - The rest of the SIMPL logic library, and confirming the *documented* symbols' pins and codes with the symbol survey (see [docs/symbols.md](docs/symbols.md))
 - Confirm IP ID storage from real `.smw` files
 - Validate CIP against real touch panels; remote EISC has only been tested between two OpenVP servers (Labs), not against a real processor or a real EISC
