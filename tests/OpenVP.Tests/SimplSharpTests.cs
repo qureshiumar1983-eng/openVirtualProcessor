@@ -86,4 +86,16 @@ public static class SimplSharpTests
         p.LoadProgram(1, Paths.SampleDll);
         Assert.Equal(SlotState.Running, p.Slot(1).State, "running again");
     }
+
+    [Test]
+    public static void Framework_libraries_find_code_access_security_types()
+    {
+        // Programs ship .NET Framework libraries (Newtonsoft.Json's net45 build) that create a ReflectionPermission and
+        // call Demand(). On .NET 8 mscorlib forwards that type to System.Security.Permissions, which OpenVP must supply.
+        var t = Type.GetType("System.Security.Permissions.ReflectionPermission, mscorlib", throwOnError: false);
+        Assert.True(t != null, "ReflectionPermission resolves through mscorlib");
+        var flag = Enum.Parse(Type.GetType("System.Security.Permissions.ReflectionPermissionFlag, mscorlib", throwOnError: true)!, "MemberAccess");
+        var permission = Activator.CreateInstance(t!, flag)!;
+        t!.GetMethod("Demand")!.Invoke(permission, null);
+    }
 }

@@ -24,4 +24,10 @@
     <!-- Loaded in place of Crestron's JSON library when a program uses it. -->
     <ProjectReference Include="../Compat/SimplSharpNewtonsoft/SimplSharpNewtonsoft.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- .NET Framework libraries that programs ship (Newtonsoft.Json's net45 build, for one) use code-access security
+         types such as ReflectionPermission. On .NET 8 mscorlib forwards them to System.Security.Permissions, which isn't
+         part of the shared framework; without it they fail with FileNotFoundException the first time they run. -->
+    <PackageReference Include="System.Security.Permissions" Version="8.0.0" />
+  </ItemGroup>
 </Project>
