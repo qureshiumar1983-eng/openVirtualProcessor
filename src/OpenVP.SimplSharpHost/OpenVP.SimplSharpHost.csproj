@@ -31,4 +31,8 @@
          part of the shared framework; without it they fail with FileNotFoundException the first time they run. -->
     <PackageReference Include="System.Security.Permissions" Version="8.0.0" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Rewrites a program's plain .NET file and network calls as it loads (SystemCallRewriter). -->
+    <PackageReference Include="Mono.Cecil" Version="0.11.6" />
+  </ItemGroup>
 </Project>

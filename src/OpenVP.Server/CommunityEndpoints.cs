@@ -250,7 +250,7 @@ public static class CommunityEndpoints
             case SimplSharpRuntime ss:
             {
                 var c = ss.Compat;
-                var partialTypes = c.MissingMembers.Select(m => m[..Math.Max(0, m.LastIndexOf('.'))]).Where(t => !c.MissingTypes.Contains(t)).Distinct().Count();
+                var partialTypes = c.MissingMembers.Select(OpenVP.SimplSharpHost.CompatReport.OwnerOf).Where(t => !c.MissingTypes.Contains(t)).Distinct().Count();
                 unsupported = c.MissingTypes.Count; partial = partialTypes; supported = Math.Max(0, c.UsedTypes.Count - unsupported - partial); unit = "Crestron types used";
                 break;
             }

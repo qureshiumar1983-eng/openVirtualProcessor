@@ -108,7 +108,7 @@ Both register a panel at IP ID 03 and an EISC at IP ID 10 on 127.0.0.2. Press di
 | `OpenVP.Core` | Slots, IP table, join devices, per-slot event thread, log, trace, EISC bus |
 | `OpenVP.SimplSharp` | Clean-room implementation of the SIMPL# / SIMPL# Pro API (`Crestron.SimplSharp.*` namespaces) |
 | `src/Facades/*` | Empty assemblies named like Crestron's (`SimplSharpPro.dll`…) that forward every type to the shim |
-| `OpenVP.SimplSharpHost` | Loads a program into its own unloadable load context; compatibility scanner |
+| `OpenVP.SimplSharpHost` | Loads a program into its own unloadable load context, pointing its plain .NET file and network calls at OpenVP; compatibility scanner |
 | `OpenVP.Simpl` | `.smw` parser and interpreter, symbol survey |
 | `OpenVP.Lpz` | `.lpz` reader and runtime, and the logic symbol library both engines share (`LogicSymbolCatalog`) |
 | `OpenVP.Panels` | Browser panel WebSocket protocol and the CIP server |
@@ -119,7 +119,15 @@ Both register a panel at IP ID 03 and an EISC at IP ID 10 on 127.0.0.2. Press di
 
 A compiled program references Crestron's assembly names. Each slot gets its own .NET load context in which those names resolve to **facades** that forward to OpenVP's API. The program itself is never changed. Every program event (panel presses, `CTimer` callbacks, socket data) runs on that slot's own thread, one at a time.
 
-Before running, OpenVP reads the program's metadata and lists every Crestron type and member it uses that isn't implemented yet. Click **Compatibility** in the console, or check the log.
+Before running, OpenVP reads the metadata of the program and of every other `.dll` beside it, without running anything, and lists what won't work. Click **Compatibility** in the console, or check the log. It checks each call the way the runtime binds it: a member counts only if it has exactly the parameter types, return type, static or instance, and generic arity the program was compiled against, so a property of the wrong type or an event with another delegate type is caught before it fails. It lists:
+
+- Crestron types and members OpenVP's API doesn't have yet (`MISSING TYPE`, `MISSING MEMBER Crestron.SimplSharpPro.ComPort.SetComPortSpec(...) : int`).
+- **.NET Framework APIs that aren't in .NET 8** (`MISSING .NET API`). Programs are built for .NET Framework 4.7.2, and OpenVP runs them on .NET 8, which dropped a few things (Remoting, `AppDomain` creation, much of `System.Web`). A call to one fails with `MissingMethodException` or `TypeLoadException` when it runs.
+- **Assemblies that can't be found** (`MISSING ASSEMBLY`): neither in the program's folder, nor Crestron's (served by OpenVP), nor part of .NET 8. WCF's `System.ServiceModel` is one.
+
+A general-purpose library the program ships (Newtonsoft.Json and the like, anything that doesn't use Crestron's API) is checked too, but what it references is only noted in the log: such libraries are usually built to cope when an API isn't there.
+
+The check can't see numeric values: an enum OpenVP numbers differently from Crestron's SDK compiles fine and only shows up as wrong behaviour. Those are fixed as programs reveal them (see below).
 
 Implemented so far: `CrestronControlSystem`, `InitializeSystem`, program status events, `CrestronConsole` (print, console commands), `ErrorLog`, `CTimer`, `CrestronInvoke`, `CrestronThread.Thread`, `CCriticalSection`/`CMutex`/`CEvent`, `InitialParametersClass`, `TCPClient`, `ComPort` (`ControlSystem.ComPorts[1..8]`, virtual: see [COM terminal](#com-terminal)), `IROutputPort` (`ControlSystem.IROutputPorts[1..8]`, virtual), `BasicTriList` with all six sig collections and `SigChange`, touch panel and XPanel classes with **smart objects**, `BaseEvent`, **DM-NVX endpoints** (simulated), and local EISC (`ThreeSeriesTcpIpEthernetIntersystemCommunications`).
 
@@ -127,6 +135,7 @@ Implemented so far: `CrestronControlSystem`, `InitializeSystem`, program status 
 - **DM-NVX endpoints** (`DmNvxE30`, `DmNvxE202g`, `DmNvxD30`, `DmNvx350`/`351`/`352`/`360`/`363`/`384`/`385`, from `Crestron.SimplSharpPro.DM`) are simulated, since there is no hardware to talk to. Once registered, an endpoint is listed in the IP table at its IP ID and comes online. It answers like the hardware: a transmitter reports a stream URL in `Control.ServerUrlFeedback` (`rtsp://nvx-ipid-11.openvp.invalid:554/live.sdp`), a receiver shows the stream it's given in `Control.ServerUrl`, and `VideoSource` and `DeviceMode` (the 3xx models only; encoders stay transmitters and decoders receivers) report back. Each change raises `BaseEvent`. The IP table shows requests and feedback as joins: serial 1 the stream URL, serial 2 the multicast address, analog 1 the video source, analog 2 the device mode (OpenVP's own numbers); sending a value from a test panel at that IP ID changes the feedback, as a device would. The endpoint's COM port (`ComPorts[1]`) is a virtual port named `IP-ID-21/COM-01` in the COM terminal and for simulators.
 - **IR ports.** `IROutputPorts[n]` registers, loads drivers from the slot's folders (`/user/box.ir`) and logs each command (`IR port 1: 'CH+' pressed for 200 ms`); nothing is sent. Crestron's binary `.ir` files aren't read, so with one every command counts as available and `AvailableIRCmds` is empty. A plain-text driver (one command per line) lists its commands, and only those are available.
 - **Enum values** programs compare with match what compiled programs use: `Register()` returns `Success` = 2, and `ComPort.eComBaudRates` are flags (9600 = 256, 19200 = 1024, 115200 = 65536).
+- **Plain .NET file and network calls.** Many programs skip Crestron's wrappers and call `System.IO.File.ReadAllText("/user/room.json")`, `new StreamReader(...)`, `XDocument.Load(...)`, `new TcpClient().Connect("10.0.0.5", 1710)`, `UdpClient.Send(...)`, `Socket.Connect(...)` or `HttpClient.GetStringAsync(...)` directly. As OpenVP loads a program it points each such call at a small wrapper (added to the program in memory; the files on disk are untouched) that passes the path, address or URL through OpenVP first: processor paths (`/user/...`, `\NVRAM\...`, `/html/...`) open the slot's folders as they do through `Crestron.SimplSharp.CrestronIO`, and the slot's [network redirects](#network-redirects) apply, so a program that talks to a Q-SYS core or a display over its own sockets can be pointed at a simulator. Any other path (a host path, a relative path, a network share) and any address without a redirect is passed on unchanged. Which arguments to map is read from the real .NET method's parameter names and types, so every overload of these classes is covered, and so are `System.IO` and `System.Xml` classes generally (`FileInfo`, `FileStream`, `StreamWriter`, `XmlDocument`, `ZipFile`...). The log says how many calls were pointed at OpenVP in each assembly. Without it, `/user/x` on Windows is `C:\user\x`, outside OpenVP's data folder. Set the environment variable `OPENVP_REWRITE_SYSTEM_CALLS=0` to load programs exactly as compiled.
 - **.NET Framework libraries** a program ships (Newtonsoft.Json's `net45` build, for one) get `System.Security.Permissions`, which they need on .NET 8.
 
 ### SIMPL Windows programs
@@ -192,7 +201,7 @@ The **Sockets** tab lists every socket the selected slot's program opens, client
 
 ### Network redirects
 
-A **redirect** says: when the program connects to *this address*, connect to *that one* instead. Add one in the **Redirects** tab: *Program connects to* is `host:port` (or just `host` for any port; `*` matches any host), *Send it to* is a simulator (`sim:ID`, whose local port is looked up when the program connects) or another `host:port`, and it can be limited to TCP or UDP and switched off without deleting it. The most specific entry wins (a port beats any port, a named host beats `*`). The redirect is applied where the program's socket is opened, in the SIMPL# `TCPClient` (and `UDPServer` sends) and SIMPL+ TCP client and UDP sockets, so it works for any program with no change; the log says `Network redirect: 192.168.1.50:23 goes to 127.0.0.1:44765`, and the Sockets tab shows both addresses. `SecureTCPClient` isn't redirected (a simulator doesn't speak TLS). The map is per slot, in `redirects.json`.
+A **redirect** says: when the program connects to *this address*, connect to *that one* instead. Add one in the **Redirects** tab: *Program connects to* is `host:port` (or just `host` for any port; `*` matches any host), *Send it to* is a simulator (`sim:ID`, whose local port is looked up when the program connects) or another `host:port`, and it can be limited to TCP or UDP and switched off without deleting it. The most specific entry wins (a port beats any port, a named host beats `*`). The redirect is applied where the program's socket is opened, in the SIMPL# `TCPClient` (and `UDPServer` sends), in a SIMPL# program's own .NET `TcpClient`, `UdpClient`, `Socket` and `HttpClient` calls (see [plain .NET calls](#simpl-programs)), and in SIMPL+ TCP client and UDP sockets, so it works for any program with no change; the log says `Network redirect: 192.168.1.50:23 goes to 127.0.0.1:44765`, and the Sockets tab shows both addresses. `SecureTCPClient` isn't redirected (a simulator doesn't speak TLS). The map is per slot, in `redirects.json`.
 
 ### Panels
 
@@ -1170,7 +1179,7 @@ If a program fails with "needs Crestron assemblies OpenVP has no facade for: X",
 
 ## Roadmap
 
-- More SIMPL# API: `SftpClient`/`ScpClient`, the exact member signatures of Crestron's libraries (the compatibility check compares names and argument counts, not types), CWS web sockets
+- More SIMPL# API: `SftpClient`/`ScpClient`, CWS web sockets
 - The rest of the SIMPL logic library, and confirming the *documented* symbols' pins and codes with the symbol survey (see [docs/symbols.md](docs/symbols.md))
 - Confirm IP ID storage from real `.smw` files
 - Validate CIP against real touch panels; remote EISC has only been tested between two OpenVP servers (Labs), not against a real processor or a real EISC

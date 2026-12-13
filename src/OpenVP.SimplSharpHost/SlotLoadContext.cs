@@ -43,17 +43,34 @@ internal sealed class SlotLoadContext : AssemblyLoadContext
         return null; // framework assemblies come from the default context
     }
 
-    /// <summary>Load an assembly from memory together with its portable .pdb (if there is one), so stack traces name files and lines.</summary>
+    /// <summary>Program assemblies whose plain .NET file and network calls were pointed at OpenVP, with how many calls.</summary>
+    public List<(string Assembly, int Calls)> Rewritten { get; } = new();
+
+    /// <summary>Told about each assembly as it is rewritten (dependencies load later, when first used).</summary>
+    public Action<string, int>? OnRewritten { get; set; }
+
+    /// <summary>
+    /// Load an assembly from memory together with its portable .pdb (if there is one), so stack traces name files and lines.
+    /// Its plain .NET file and network calls are rewritten on the way in (<see cref="SystemCallRewriter"/>).
+    /// </summary>
     internal Assembly LoadWithSymbols(string dllPath)
     {
-        var dll = new MemoryStream(File.ReadAllBytes(dllPath));
+        var dll = File.ReadAllBytes(dllPath);
+        byte[]? pdb = null;
         var pdbPath = ProgramSymbols.Find(dllPath);
         if (pdbPath != null)
         {
-            var pdb = File.ReadAllBytes(pdbPath);
-            if (ProgramSymbols.IsPortable(pdb)) return LoadFromStream(dll, new MemoryStream(pdb));
+            var bytes = File.ReadAllBytes(pdbPath);
+            if (ProgramSymbols.IsPortable(bytes)) pdb = bytes;
         }
-        return LoadFromStream(dll);
+        if (SystemCallRewriter.TryRewrite(dll, pdb, out var newDll, out var newPdb, out var calls))
+        {
+            dll = newDll!;
+            pdb = newPdb ?? pdb;
+            lock (Rewritten) Rewritten.Add((Path.GetFileName(dllPath), calls));
+            OnRewritten?.Invoke(Path.GetFileName(dllPath), calls);
+        }
+        return pdb != null ? LoadFromStream(new MemoryStream(dll), new MemoryStream(pdb)) : LoadFromStream(new MemoryStream(dll));
     }
 
     private bool IsShimAssembly(string simple) =>

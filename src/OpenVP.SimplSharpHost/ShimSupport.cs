@@ -8,11 +8,8 @@ namespace OpenVP.SimplSharpHost;
 /// by an older build disappears from the file and the dashboard once the type or member is added. The server gives this to
 /// <c>UnsupportedLog.SetSupportCheck</c> next to the SIMPL Windows check.
 /// </summary>
-public static partial class ShimSupport
+public static class ShimSupport
 {
-    [GeneratedRegex(@"^(?<owner>.+?)\.(?<member>\.ctor|[^.]+)(?:\((?<n>\d+) arguments?\))?$")]
-    private static partial Regex MemberName();
-
     private static Assembly? _shim;
     private static bool _tried;
 
@@ -33,13 +30,24 @@ public static partial class ShimSupport
 
     public static bool IsSupported(Assembly? shim, string kind, string name)
     {
-        if (shim == null) return false;
-        if (kind.Equals("SIMPL# type", StringComparison.OrdinalIgnoreCase)) return shim.GetType(name) != null;
-        if (!kind.Equals("SIMPL# member", StringComparison.OrdinalIgnoreCase)) return false;
-        var m = MemberName().Match(name);
-        if (!m.Success) return false;
-        var type = shim.GetType(m.Groups["owner"].Value);
-        if (type == null) return false;
-        return CompatScanner.IsMemberSupported(type, m.Groups["member"].Value, m.Groups["n"].Success ? int.Parse(m.Groups["n"].Value) : null);
+        if (kind.Equals("SIMPL# type", StringComparison.OrdinalIgnoreCase)) return shim?.GetType(name) != null;
+        if (kind.Equals("SIMPL# member", StringComparison.OrdinalIgnoreCase))
+            return shim?.GetType(CompatReport.OwnerOf(name)) is { } type && CompatScanner.IsMemberSupported(type, name);
+        if (kind.Equals(".NET API", StringComparison.OrdinalIgnoreCase))
+        {
+            var typeOnly = TypeEntry().Match(name); // "Ns.Type (Assembly)"
+            if (typeOnly.Success) return Runtime(typeOnly.Groups["type"].Value, typeOnly.Groups["asm"].Value) != null;
+            return Runtime(CompatReport.OwnerOf(name), null) is { } t && CompatScanner.IsMemberSupported(t, name);
+        }
+        return false;
+    }
+
+    private static readonly Regex TypeEntryRegex = new(@"^(?<type>[^ (]+) \((?<asm>[^()]+)\)$");
+    private static Regex TypeEntry() => TypeEntryRegex;
+
+    private static Type? Runtime(string type, string? assembly)
+    {
+        try { return Type.GetType(assembly == null ? type : type + ", " + assembly, throwOnError: false); }
+        catch (Exception e) when (e is IOException or BadImageFormatException or ArgumentException or TypeLoadException) { return null; }
     }
 }

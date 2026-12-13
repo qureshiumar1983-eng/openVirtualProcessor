@@ -83,6 +83,17 @@ public sealed class SimplSharpRuntime : IProgramRuntime, IProgramAnalysis
             slot.Log("Warning", $"Not implemented in OpenVP yet: {m}");
             slot.ReportUnsupported("SIMPL# member", m, program: ProgramName);
         }
+        foreach (var m in Compat.MissingDotNet)
+        {
+            slot.Log("Warning", $"Not in .NET 8 (the program was built for .NET Framework): {m}");
+            slot.ReportUnsupported(".NET API", m, "Not in .NET 8: the call fails when it runs", ProgramName);
+        }
+        foreach (var a in Compat.MissingAssemblies)
+        {
+            slot.Log("Warning", $"Assembly not found: {a}. It isn't in the program's folder or in .NET 8.");
+            slot.ReportUnsupported(".NET assembly", a, "Not in the program's folder or in .NET 8", ProgramName);
+        }
+        foreach (var n in Compat.Notes) slot.Log("Info", $"Library check: {n}");
     }
 
     public string Kind => "SIMPL#";
@@ -102,7 +113,9 @@ public sealed class SimplSharpRuntime : IProgramRuntime, IProgramAnalysis
 
     IReadOnlyList<ReadinessProblem> IProgramAnalysis.Problems() =>
         Compat.MissingTypes.Select(t => new ReadinessProblem("SIMPL# type", t))
-            .Concat(Compat.MissingMembers.Select(m => new ReadinessProblem("SIMPL# member", m))).ToList();
+            .Concat(Compat.MissingMembers.Select(m => new ReadinessProblem("SIMPL# member", m)))
+            .Concat(Compat.MissingDotNet.Select(m => new ReadinessProblem(".NET API", m)))
+            .Concat(Compat.MissingAssemblies.Select(a => new ReadinessProblem(".NET assembly", a))).ToList();
 
     /// <summary>A SIMPL# program makes its devices when it starts, so before then only the device types it refers to are known.
     /// Once it runs (and has registered devices), the summary is of what it registered.</summary>
@@ -136,6 +149,8 @@ public sealed class SimplSharpRuntime : IProgramRuntime, IProgramAnalysis
         _bridge = shim.GetType("OpenVP.SimplSharp.OpenVPBridge", throwOnError: true)!;
         _bridge.GetProperty("Slot")!.SetValue(null, _slot);
 
+        _alc.OnRewritten = (dll, n) => _slot.Log("Info",
+            $"{dll}: {n} plain .NET file or network call{(n == 1 ? "" : "s")} pointed at OpenVP, so processor paths (/user, /nvram) open the slot's folders and network redirects apply");
         var program = _alc.LoadWithSymbols(_programDll); // from memory (unlocked, so a reload can replace it), with its .pdb so stack traces have file and line
         NoteSymbols();
         var csType = program.GetType(Compat.ControlSystemType, throwOnError: true)!;

@@ -42,6 +42,22 @@ public static class SlotFiles
     }
 
     /// <summary>
+    /// True for a path written the way a processor names its own folders: rooted (<c>/user/x</c>, <c>\NVRAM\x</c>) and
+    /// starting with one of the processor's top-level folders. A host path (<c>C:\data</c>, <c>/home/me</c>), a relative path
+    /// or a network path (<c>\\server\share</c>) is not. Used to decide which paths a program's plain .NET file calls should
+    /// have mapped into the slot, so everything else reaches the host's file system unchanged.
+    /// </summary>
+    public static bool IsProcessorPath(string? path)
+    {
+        if (string.IsNullOrEmpty(path)) return false;
+        var p = path.Replace('\\', '/');
+        if (p.Length < 2 || p[0] != '/' || p[1] == '/') return false;
+        var cut = p.IndexOf('/', 1);
+        var first = cut < 0 ? p[1..] : p[1..cut];
+        return KnownRoots.Any(k => k.Equals(first, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
     /// The full path of <paramref name="relative"/> inside one of the browsable roots, for the web console.
     /// Throws <see cref="ArgumentException"/> for an unknown root and <see cref="UnauthorizedAccessException"/>
     /// for a path that climbs out of it.
