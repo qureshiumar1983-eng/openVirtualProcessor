@@ -388,6 +388,34 @@ public sealed class ProgramSlot : IDisposable
 
     public IReadOnlyCollection<ConsoleCommand> ConsoleCommands => _commands.Values.ToList();
 
+    /// <summary>
+    /// A processor console command sent by this slot's own program (<c>CrestronConsole.SendControlSystemCommand</c>): <c>VER</c>,
+    /// <c>IPT</c>, <c>PROGLOAD</c> and the rest, with the program's own commands as a fallback. A command that stops or reloads this
+    /// slot (PROGLOAD, PROGRESET, STOPPROG) can't finish while the program is still inside the call, so it runs just after the call
+    /// returns, as the processor's would stop the program anyway.
+    /// </summary>
+    public string RunProcessorCommand(string line)
+    {
+        var shell = new ConsoleShell(Processor);
+        var session = new ConsoleSession { Transport = "program", Remote = $"program {Number}", CurrentSlot = Number };
+        var trimmed = (line ?? "").Trim();
+        var space = trimmed.IndexOf(' ');
+        var name = (space < 0 ? trimmed : trimmed[..space]).ToLowerInvariant();
+        var target = ConsoleShell.TakeProgramOption(space < 0 ? "" : trimmed[(space + 1)..]).Slot;
+        if (name is "progload" or "progreset" or "restartprog" or "stopprog" && (target == 0 || target == Number))
+        {
+            var command = target == 0 ? $"{trimmed} -p:{Number}" : trimmed;
+            Log("Info", $"The program sent {trimmed.ToUpperInvariant()}: it runs once the program's call returns.");
+            _ = Task.Delay(250).ContinueWith(_ =>
+            {
+                var r = shell.Execute(session, command);
+                Processor.Slot(Number).Log("Info", r.Output.Trim());
+            }, TaskScheduler.Default);
+            return $"{name.ToUpperInvariant()} for program {Number} accepted.\r\n";
+        }
+        return shell.Execute(session, trimmed).Output;
+    }
+
     /// <summary>Run a console command for this slot. Returns the text response.</summary>
     public string RunConsoleCommand(string line)
     {

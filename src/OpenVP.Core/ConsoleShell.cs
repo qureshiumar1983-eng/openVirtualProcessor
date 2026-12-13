@@ -221,10 +221,35 @@ public sealed class ConsoleShell
                 path = Path.Combine(_processor.DataDirectory, "uploads", $"slot{s.Number:00}", file);
                 if (!File.Exists(path)) throw new ArgumentException($"There is no {file} in slot {s.Number}'s upload folder. Upload it from the web console first.");
             }
-        path ??= RememberedPath(s);
+        var dropped = path == null ? TakeDroppedPackage(s) : null;
+        path ??= dropped ?? RememberedPath(s);
         if (path == null || !File.Exists(path)) throw new ArgumentException($"Slot {s.Number} has no program to load. Upload one in the web console, or use -f:file.");
         _processor.LoadProgram(s.Number, path, true);
+        if (dropped != null)
+        {
+            s.RememberProgram(new ProgramMemory { Source = ProgramMemory.Upload, File = Path.GetFileName(dropped), Running = true });
+            s.Log("Info", $"PROGLOAD loaded {Path.GetFileName(dropped)}, which was copied into the program's folder (\\simpl\\app{s.Number:00}), as a processor does.");
+        }
         return $"Program {s.Number} loaded: {s.Runtime?.ProgramName} ({Path.GetFileName(path)}) is {s.State.ToString().ToLowerInvariant()}.\r\n";
+    }
+
+    /// <summary>
+    /// A processor's PROGLOAD loads the .cpz found in the program's folder (<c>\simpl\appNN</c>), which is how programs and tools
+    /// update themselves: copy the new .cpz there, then PROGLOAD. Here that folder is the slot's <c>app</c> folder; a .cpz in it is
+    /// moved to the slot's upload folder (loading empties <c>app</c>) and its path returned. Null when there is none.
+    /// </summary>
+    private string? TakeDroppedPackage(ProgramSlot s)
+    {
+        var app = Path.Combine(s.Directory, "app");
+        if (!Directory.Exists(app)) return null;
+        var cpz = new DirectoryInfo(app).GetFiles("*.cpz").OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault();
+        if (cpz == null) return null;
+        var uploads = Path.Combine(_processor.DataDirectory, "uploads", $"slot{s.Number:00}");
+        Directory.CreateDirectory(uploads);
+        var dest = Path.Combine(uploads, cpz.Name);
+        File.Copy(cpz.FullName, dest, overwrite: true);
+        File.Delete(cpz.FullName);
+        return dest;
     }
 
     private string ProgStop(string args)

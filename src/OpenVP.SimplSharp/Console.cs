@@ -52,10 +52,10 @@ namespace Crestron.SimplSharp
             string userCmdHelp, ConsoleAccessLevelEnum userCmdAccess, bool allowDuplicates) =>
             AddNewConsoleCommand(userFunction, userCmdName, userCmdHelp, userCmdAccess);
 
-        /// <summary>Send a command to the processor's own console. Returns false: a virtual processor has no firmware console.</summary>
+        /// <summary>Send a command to the processor's own console (<c>VER</c>, <c>IPT</c>, <c>PROGLOAD -P:1</c>...); the program's own commands work too.</summary>
         public static bool SendControlSystemCommand(string cmd, ref string response)
         {
-            response = OpenVPBridge.RequireSlot.RunConsoleCommand(cmd);
+            response = OpenVPBridge.RequireSlot.RunProcessorCommand(cmd);
             return true;
         }
 

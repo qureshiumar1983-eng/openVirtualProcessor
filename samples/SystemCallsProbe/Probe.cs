@@ -21,6 +21,20 @@ namespace SystemCallsProbe
 
         public static string[] List(string folder) => Directory.GetFiles(folder);
 
+        public static string[] ListLinq(string folder) => System.Linq.Enumerable.ToArray(Directory.EnumerateFiles(folder, "*.txt"));
+
+        public static string CurrentDirectory() => Directory.GetCurrentDirectory();
+
+        /// <summary>A path relative to the program, as a processor resolves it: in the program's own folder.</summary>
+        public static string WriteRelative(string name, string text)
+        {
+            File.WriteAllText(name, text);
+            return File.ReadAllText(Directory.GetCurrentDirectory() + "/" + name);
+        }
+
+        /// <summary>Load a plugin from bytes, the way programs load drivers they download, and return its location and a type.</summary>
+        public static object LoadPlugin(byte[] dll, string type) => System.Reflection.Assembly.Load(dll).GetType(type, true);
+
         public static string XmlRoundTrip()
         {
             new XDocument(new XElement("room", new XAttribute("name", "Boardroom"))).Save("/nvram/room.xml");

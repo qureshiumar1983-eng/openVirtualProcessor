@@ -9,7 +9,7 @@ namespace OpenVP.SimplSharpHost;
 /// all load here, so each slot gets its own statics and can be unloaded on stop. OpenVP.Core is shared
 /// with the host so devices and the IP table are visible to the panel servers.
 /// </summary>
-internal sealed class SlotLoadContext : AssemblyLoadContext
+internal sealed class SlotLoadContext : AssemblyLoadContext, IProgramAssemblyLoader
 {
     private static readonly HashSet<string> Shared = new(StringComparer.OrdinalIgnoreCase) { "OpenVP.Core" };
 
@@ -34,6 +34,12 @@ internal sealed class SlotLoadContext : AssemblyLoadContext
         // The shim and facades win over anything the program shipped (a .cpz may include Crestron's DLLs).
         var shimPath = Path.Combine(_shimDir, simple + ".dll");
         if (IsShimAssembly(simple) && File.Exists(shimPath)) return LoadFromAssemblyPath(shimPath);
+
+        // A .NET Framework program often ships packages that .NET 8 has built in (System.Memory, System.Text.Json, System.Buffers…).
+        // Their Framework builds define their own copies of types such as Span<T>, so loading them beside the runtime's splits one
+        // type into two; and an older copy can't stand in for the version the shim was built against. The runtime's copy wins
+        // whenever it is at least the version asked for.
+        if (RuntimeCovers(name)) return null;
 
         var programPath = Path.Combine(_programDir, simple + ".dll");
         // From memory, so the program's files stay unlocked and can be replaced by a reload (Windows).
@@ -71,6 +77,65 @@ internal sealed class SlotLoadContext : AssemblyLoadContext
             OnRewritten?.Invoke(Path.GetFileName(dllPath), calls);
         }
         return pdb != null ? LoadFromStream(new MemoryStream(dll), new MemoryStream(pdb)) : LoadFromStream(new MemoryStream(dll));
+    }
+
+    public string ProgramDirectory => _programDir;
+
+    /// <summary>
+    /// An assembly the program loads itself (<c>Assembly.Load(bytes)</c> and friends, through the shim's SystemCalls). It goes into a
+    /// small context of its own that takes everything else from this slot, so loading the same plugin twice works as on .NET Framework,
+    /// and Crestron's names and the program's own libraries resolve. Its plain .NET calls are rewritten as the program's are.
+    /// </summary>
+    public Assembly LoadProgramAssembly(byte[] dll, byte[]? pdb, string what)
+    {
+        if (pdb != null && !ProgramSymbols.IsPortable(pdb)) pdb = null;
+        what = NameOf(dll) is { } named ? $"{named}.dll ({what})" : what;
+        if (SystemCallRewriter.TryRewrite(dll, pdb, out var newDll, out var newPdb, out var calls))
+        {
+            dll = newDll!;
+            pdb = newPdb ?? pdb;
+            lock (Rewritten) Rewritten.Add((what, calls));
+            OnRewritten?.Invoke(what, calls);
+        }
+        var child = new ChildContext(this);
+        return pdb != null ? child.LoadFromStream(new MemoryStream(dll), new MemoryStream(pdb)) : child.LoadFromStream(new MemoryStream(dll));
+    }
+
+    private static string? NameOf(byte[] dll)
+    {
+        try
+        {
+            using var pe = new System.Reflection.PortableExecutable.PEReader(new MemoryStream(dll));
+            var md = System.Reflection.Metadata.PEReaderExtensions.GetMetadataReader(pe);
+            return md.GetString(md.GetAssemblyDefinition().Name);
+        }
+        catch (Exception e) when (e is BadImageFormatException or InvalidOperationException) { return null; }
+    }
+
+    private sealed class ChildContext(SlotLoadContext slot) : AssemblyLoadContext($"{slot.Name}-loaded", isCollectible: true)
+    {
+        protected override Assembly? Load(AssemblyName name)
+        {
+            try { return slot.LoadFromAssemblyName(name); }
+            catch (FileNotFoundException) { return null; }
+        }
+    }
+
+    private static readonly string RuntimeDir = Path.GetDirectoryName(typeof(object).Assembly.Location) ?? string.Empty;
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Version?> RuntimeVersions = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>True when the shared framework has this assembly at the version asked for or later.</summary>
+    internal static bool RuntimeCovers(AssemblyName name)
+    {
+        var simple = name.Name;
+        if (string.IsNullOrEmpty(simple) || RuntimeDir.Length == 0) return false;
+        var have = RuntimeVersions.GetOrAdd(simple, s =>
+        {
+            var path = Path.Combine(RuntimeDir, s + ".dll");
+            try { return File.Exists(path) ? AssemblyName.GetAssemblyName(path).Version : null; }
+            catch (BadImageFormatException) { return null; } // a native library
+        });
+        return have != null && (name.Version == null || have >= name.Version);
     }
 
     private bool IsShimAssembly(string simple) =>

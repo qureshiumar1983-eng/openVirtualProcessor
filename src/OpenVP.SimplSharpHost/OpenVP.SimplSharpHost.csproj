@@ -1,5 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <InternalsVisibleTo Include="OpenVP.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../OpenVP.Core/OpenVP.Core.csproj" />
     <!-- The API shim and its facades are loaded per slot at runtime, never called directly. -->
     <ProjectReference Include="../OpenVP.SimplSharp/OpenVP.SimplSharp.csproj" />

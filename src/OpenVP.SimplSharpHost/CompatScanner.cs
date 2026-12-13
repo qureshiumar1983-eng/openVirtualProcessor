@@ -91,6 +91,34 @@ public static partial class CompatScanner
             MissingDotNet = new(), MissingAssemblies = new(), Notes = new();
         public readonly List<string> Scanned = new();
         private readonly Dictionary<string, Type?> _runtimeTypes = new();
+        private readonly Dictionary<string, Assembly?> _served = new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// A Crestron-named type as the slot will see it: from the assembly of that name OpenVP serves (a facade that forwards to the
+        /// shim, or a stand-in such as SimplSharpNewtonsoft that implements it), else from the shim.
+        /// </summary>
+        private Type? CrestronType(string name, string assembly)
+        {
+            if (!_served.TryGetValue(assembly, out var asm))
+            {
+                asm = null;
+                var dir = Path.GetDirectoryName(shim.Location);
+                var path = string.IsNullOrEmpty(dir) ? null : Path.Combine(dir, assembly + ".dll");
+                if (path != null && File.Exists(path))
+                {
+                    try
+                    {
+                        var ctx = AssemblyLoadContext.GetLoadContext(shim) ?? AssemblyLoadContext.Default;
+                        asm = ctx.Assemblies.FirstOrDefault(a => string.Equals(a.GetName().Name, assembly, StringComparison.OrdinalIgnoreCase))
+                              ?? ctx.LoadFromAssemblyPath(path);
+                    }
+                    catch (Exception e) when (e is IOException or BadImageFormatException) { asm = null; }
+                }
+                _served[assembly] = asm;
+            }
+            try { return asm?.GetType(name) ?? shim.GetType(name); }
+            catch (Exception e) when (e is IOException or TypeLoadException) { return shim.GetType(name); }
+        }
         private readonly Dictionary<string, bool> _assemblies = new(StringComparer.OrdinalIgnoreCase);
 
         private enum Scope { Crestron, Local, DotNet, Unknown }
@@ -153,7 +181,7 @@ public static partial class CompatScanner
                 {
                     case Scope.Crestron:
                         Used.Add(name);
-                        if (shim.GetType(name) == null) { MissingTypes.Add(name); missingTypesHere.Add(name); }
+                        if (CrestronType(name, scopes[scope].Name) == null) { MissingTypes.Add(name); missingTypesHere.Add(name); }
                         break;
                     case Scope.DotNet:
                         if (RuntimeType(name, scopes[scope].Name) == null)
@@ -175,7 +203,7 @@ public static partial class CompatScanner
                 var (ownerName, scope) = Ref(owner);
                 var kind = KindOf(scope);
                 if (kind is not (Scope.Crestron or Scope.DotNet) || missingTypesHere.Contains(ownerName)) continue;
-                var type = kind == Scope.Crestron ? shim.GetType(ownerName) : RuntimeType(ownerName, scopes[scope].Name);
+                var type = kind == Scope.Crestron ? CrestronType(ownerName, scopes[scope].Name) : RuntimeType(ownerName, scopes[scope].Name);
                 if (type == null) continue;
 
                 var member = md.GetString(mr.Name);

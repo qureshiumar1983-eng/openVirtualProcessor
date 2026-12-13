@@ -45,11 +45,35 @@ public static class SystemCallRewriter
         ["System.Net.WebSockets.ClientWebSocket"] = "tcp",
     };
 
+    /// <summary>
+    /// Calls replaced outright by a SystemCalls method with the same stack shape (an instance member's object becomes the first
+    /// argument): assemblies the program loads itself go into its slot, and "where am I" answers name the program's folder.
+    /// </summary>
+    private static readonly Dictionary<string, string> Replacements = new(StringComparer.Ordinal)
+    {
+        ["System.IO.Directory::GetCurrentDirectory()"] = "GetCurrentDirectory",
+        ["System.Environment::get_CurrentDirectory()"] = "GetCurrentDirectory",
+        ["System.Reflection.Assembly::Load(byte[])"] = "LoadAssembly",
+        ["System.Reflection.Assembly::Load(byte[],byte[])"] = "LoadAssembly",
+        ["System.Reflection.Assembly::LoadFrom(string)"] = "LoadAssemblyFrom",
+        ["System.Reflection.Assembly::UnsafeLoadFrom(string)"] = "LoadAssemblyFrom",
+        ["System.Reflection.Assembly::LoadFile(string)"] = "LoadAssemblyFile",
+        ["System.Reflection.Assembly::get_Location()"] = "AssemblyLocation",
+        ["System.AppDomain::get_BaseDirectory()"] = "DomainBaseDirectory",
+        ["System.AppContext::get_BaseDirectory()"] = "AppContextBaseDirectory",
+    };
+
     private enum Kind { Path, Url, Uri, HostPort, AddressPort, IPEndPoint, EndPoint }
 
     private sealed record Mapping(Kind Kind, int Param, int Port = -1);
 
-    private sealed record Plan(MethodBase Target, List<Mapping> Mappings, string Protocol);
+    /// <param name="UnmapParam">For a directory listing of a processor path: which argument was the folder, so the results are given back in its terms.</param>
+    private sealed record Plan(MethodBase Target, List<Mapping> Mappings, string Protocol, int UnmapParam = -1);
+
+    private static readonly HashSet<string> Listings = new(StringComparer.Ordinal)
+    {
+        "GetFiles", "GetDirectories", "GetFileSystemEntries", "EnumerateFiles", "EnumerateDirectories", "EnumerateFileSystemEntries",
+    };
 
     /// <summary>
     /// Rewrites the assembly if it makes any such call. Returns false (and leaves the outputs null) when there is nothing to change
@@ -116,6 +140,21 @@ public static class SystemCallRewriter
                     if (i > 0 && instructions[i - 1].OpCode.OpCodeType == OpCodeType.Prefix) continue; // constrained., tail. and the like
                     if (mr.DeclaringType.Scope is not AssemblyNameReference) continue; // the program's own code
 
+                    var rkey = Name(mr.DeclaringType) + "::" + mr.Name + "(" + string.Join(",", mr.Parameters.Select(p => SigNames.Of(p.ParameterType))) + ")";
+                    if (Replacements.TryGetValue(rkey, out var replacement))
+                    {
+                        var ps = mr.Parameters.Select(p => SigNames.Of(p.ParameterType)).ToList();
+                        if (mr.HasThis) ps.Insert(0, SigNames.Of(mr.DeclaringType));
+                        var target = Calls.GetMethods().FirstOrDefault(m => m.Name == replacement && m.GetParameters().Select(x => SigNames.Of(x.ParameterType)).SequenceEqual(ps));
+                        if (target != null)
+                        {
+                            ins.OpCode = OpCodes.Call;
+                            ins.Operand = module.ImportReference(target);
+                            count++;
+                        }
+                        continue;
+                    }
+
                     var key = mr.FullName;
                     if (!plans.TryGetValue(key, out var plan)) plans[key] = plan = PlanFor(mr);
                     if (plan == null) continue;
@@ -169,7 +208,12 @@ public static class SystemCallRewriter
             else if (t == typeof(Uri) && (UrlNames.Contains(name) || (target.Name == "set_BaseAddress" && name == "value"))) maps.Add(new Mapping(Kind.Uri, i));
             else if (t == typeof(string) && UrlNames.Contains(name)) maps.Add(new Mapping(Kind.Url, i));
         }
-        return maps.Count == 0 ? null : new Plan(target, maps, protocol ?? "tcp");
+        if (maps.Count == 0) return null;
+        var unmap = -1;
+        if (owner == "System.IO.Directory" && Listings.Contains(target.Name) && target is MethodInfo mi &&
+            (mi.ReturnType == typeof(string[]) || mi.ReturnType == typeof(IEnumerable<string>)) && maps[0].Kind == Kind.Path && maps[0].Param == 0)
+            unmap = 0;
+        return new Plan(target, maps, protocol ?? "tcp", unmap);
     }
 
     /// <summary>The method the runtime will bind this reference to, found by reflection on the running .NET.</summary>
@@ -210,9 +254,9 @@ public static class SystemCallRewriter
 
     private static readonly Type Calls = typeof(OpenVP.SimplSharp.Interop.SystemCalls);
 
-    private static MethodDefinition MakeWrapper(ModuleDefinition module, TypeDefinition holder, MethodReference mr, OpCode original, Plan plan, int n)
+    private static MethodDefinition MakeWrapper(ModuleDefinition module, TypeDefinition holder, MethodReference mr, OpCode opcode, Plan plan, int n)
     {
-        var ctor = original.Code == Code.Newobj;
+        var ctor = opcode.Code == Code.Newobj;
         var instance = mr.HasThis && !ctor;
         var w = new MethodDefinition($"{(ctor ? "New" : mr.Name)}_{n}", MethodAttributes.Assembly | MethodAttributes.Static | MethodAttributes.HideBySig,
             ctor ? mr.DeclaringType : mr.ReturnType);
@@ -226,6 +270,14 @@ public static class SystemCallRewriter
         void Owner() { if (instance) il.Emit(OpCodes.Ldarg, w.Parameters[0]); else il.Emit(OpCodes.Ldnull); }
         MethodReference Helper(string name) => module.ImportReference(Calls.GetMethod(name)!);
 
+        VariableDefinition? original = null;
+        if (plan.UnmapParam >= 0)
+        {
+            original = new VariableDefinition(module.TypeSystem.String);
+            w.Body.Variables.Add(original);
+            il.Emit(OpCodes.Ldarg, P(plan.UnmapParam));
+            il.Emit(OpCodes.Stloc, original);
+        }
         foreach (var m in plan.Mappings)
         {
             switch (m.Kind)
@@ -252,7 +304,13 @@ public static class SystemCallRewriter
             }
         }
         foreach (var p in w.Parameters) il.Emit(OpCodes.Ldarg, p);
-        il.Emit(original, mr);
+        il.Emit(opcode, mr);
+        if (original != null)
+        {
+            il.Emit(OpCodes.Ldloc, original);
+            var listing = ((MethodInfo)plan.Target).ReturnType;
+            il.Emit(OpCodes.Call, module.ImportReference(Calls.GetMethod("UnmapResults", [listing, typeof(string)])!));
+        }
         il.Emit(OpCodes.Ret);
         holder.Methods.Add(w);
         return w;

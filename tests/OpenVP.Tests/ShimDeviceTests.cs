@@ -78,15 +78,22 @@ public static class ShimDeviceTests
         var rx = new DmNvxD30(0x21, s.Cs);
         var both = new DmNvx360(0x22, s.Cs);
         var online = new List<string>(); var events = 0;
-        foreach (var d in new Dm100xStrBase[] { tx, rx, both })
+        var onlineDuringSetup = true;
+        // A program registers in its setup, on the slot's thread; the endpoints come online once that returns.
+        s.Slot.Dispatcher.Invoke(() =>
         {
-            d.OnlineStatusChange += (dev, a) => { if (a.DeviceOnLine) online.Add(((Dm100xStrBase)dev).Model); };
-            Assert.Equal(eDeviceRegistrationUnRegistrationResponse.Success, d.Register(), d.Model + " registers");
-        }
+            foreach (var d in new Dm100xStrBase[] { tx, rx, both })
+            {
+                d.OnlineStatusChange += (dev, a) => { if (a.DeviceOnLine) online.Add(((Dm100xStrBase)dev).Model); };
+                Assert.Equal(eDeviceRegistrationUnRegistrationResponse.Success, d.Register(), d.Model + " registers");
+            }
+            Thread.Sleep(50); // time for a post to run if it weren't queued behind the setup
+            onlineDuringSetup = tx.IsOnline;
+        });
         rx.BaseEvent += (_, _) => events++;
         Assert.Equal("DM-NVX-E30", s.Slot.FindDevice(0x11)!.Type, "in the IP table");
         Assert.Equal("tx-pc", s.Slot.FindDevice(0x11)!.Description, "with the program's description");
-        Assert.True(!tx.IsOnline, "online only after the program's setup");
+        Assert.True(!onlineDuringSetup, "online only after the program's setup");
         s.Flush();
         Assert.True(tx.IsOnline && rx.IsOnline && both.IsOnline, "all online");
         Assert.Equal(3, online.Count, "OnlineStatusChange for each");

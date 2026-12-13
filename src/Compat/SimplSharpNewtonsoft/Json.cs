@@ -22,6 +22,9 @@ namespace Newtonsoft.Json
         public MissingMemberHandling MissingMemberHandling { get; set; }
         public ReferenceLoopHandling ReferenceLoopHandling { get; set; }
         public Formatting Formatting { get; set; }
+        /// <summary>How member names are written: <see cref="Serialization.CamelCasePropertyNamesContractResolver"/>, or a
+        /// <see cref="Serialization.DefaultContractResolver"/> with a <see cref="Serialization.NamingStrategy"/>.</summary>
+        public Serialization.IContractResolver ContractResolver { get; set; }
     }
 
     [AttributeUsage(AttributeTargets.Property | AttributeTargets.Field | AttributeTargets.Parameter)]
@@ -83,10 +86,13 @@ namespace Newtonsoft.Json
         }
 
         public static T DeserializeObject<T>(string json) => (T)DeserializeObject(json, typeof(T));
-        public static T DeserializeObject<T>(string json, JsonSerializerSettings settings) => (T)DeserializeObject(json, typeof(T));
+        public static T DeserializeObject<T>(string json, JsonSerializerSettings settings) => (T)DeserializeObject(json, typeof(T), settings);
         public static object DeserializeObject(string json) => Linq.JToken.Wrap(Mapper.Parse(json));
         public static object DeserializeObject(string json, Type type) => Mapper.FromNode(Mapper.Parse(json), type);
+        public static object DeserializeObject(string json, Type type, JsonSerializerSettings settings) => Mapper.FromNode(Mapper.Parse(json), type, settings);
+        public static object DeserializeObject(string json, JsonSerializerSettings settings) => DeserializeObject(json);
         public static void PopulateObject(string json, object target) => Mapper.Populate(Mapper.Parse(json) as JsonObject, target);
+        public static void PopulateObject(string json, object target, JsonSerializerSettings settings) => Mapper.Populate(Mapper.Parse(json) as JsonObject, target, settings);
 
         public static string ToString(object value) => SerializeObject(value);
     }
@@ -100,6 +106,18 @@ namespace Newtonsoft.Json
         }
 
         private static string NameOf(MemberInfo m) => m.GetCustomAttribute<JsonPropertyAttribute>()?.PropertyName ?? m.Name;
+
+        private static Serialization.NamingStrategy Strategy(JsonSerializerSettings s) => (s?.ContractResolver as Serialization.DefaultContractResolver)?.NamingStrategy;
+
+        /// <summary>The name a member is written with under these settings (the contract resolver's naming strategy, if any).</summary>
+        private static string NameOf(MemberInfo m, JsonSerializerSettings s)
+        {
+            var specified = m.GetCustomAttribute<JsonPropertyAttribute>()?.PropertyName;
+            if (s?.ContractResolver is not Serialization.DefaultContractResolver r) return specified ?? m.Name;
+            // As Newtonsoft.Json: a [JsonProperty] name goes through the naming strategy only; any other through the resolver,
+            // so a subclass that overrides ResolvePropertyName is honoured.
+            return specified != null ? r.NamingStrategy?.GetPropertyName(specified, true) ?? specified : r.GetResolvedPropertyName(m.Name);
+        }
 
         private static IEnumerable<MemberInfo> Members(Type t) =>
             t.GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(p => p.GetIndexParameters().Length == 0 && p.CanRead).Cast<MemberInfo>()
@@ -138,7 +156,8 @@ namespace Newtonsoft.Json
                     {
                         var child = ToNode(kv.Value, s, depth + 1);
                         if (child == null && s.NullValueHandling == NullValueHandling.Ignore) continue;
-                        o[Convert.ToString(kv.Key, CultureInfo.InvariantCulture)] = child;
+                        var key = Convert.ToString(kv.Key, CultureInfo.InvariantCulture);
+                        o[Strategy(s) is { } ks ? ks.GetDictionaryKey(key) : key] = child;
                     }
                     return o;
                 case IEnumerable list:
@@ -153,12 +172,12 @@ namespace Newtonsoft.Json
                 try { value = Get(m, v); } catch { continue; }
                 var ignoreNull = s.NullValueHandling == NullValueHandling.Ignore || m.GetCustomAttribute<JsonPropertyAttribute>()?.NullValueHandling == NullValueHandling.Ignore;
                 if (value == null && ignoreNull) continue;
-                obj[NameOf(m)] = ToNode(value, s, depth + 1);
+                obj[NameOf(m, s)] = ToNode(value, s, depth + 1);
             }
             return obj;
         }
 
-        public static object FromNode(JsonNode n, Type t)
+        public static object FromNode(JsonNode n, Type t, JsonSerializerSettings settings = null)
         {
             var under = Nullable.GetUnderlyingType(t);
             if (n == null) return t.IsValueType && under == null ? Activator.CreateInstance(t) : null;
@@ -184,7 +203,7 @@ namespace Newtonsoft.Json
             {
                 var et = t.GetElementType();
                 var result = Array.CreateInstance(et, arr.Count);
-                for (int i = 0; i < arr.Count; i++) result.SetValue(FromNode(arr[i], et), i);
+                for (int i = 0; i < arr.Count; i++) result.SetValue(FromNode(arr[i], et, settings), i);
                 return result;
             }
             if (typeof(IDictionary).IsAssignableFrom(t) || (t.IsGenericType && t.GetGenericTypeDefinition() == typeof(Dictionary<,>)))
@@ -193,7 +212,7 @@ namespace Newtonsoft.Json
                 var dict = (IDictionary)Activator.CreateInstance(dt);
                 var args = dt.IsGenericType ? dt.GetGenericArguments() : new[] { typeof(string), typeof(object) };
                 if (n is JsonObject jo)
-                    foreach (var kv in jo) dict[Convert.ChangeType(kv.Key, args[0], CultureInfo.InvariantCulture)] = FromNode(kv.Value, args[1]);
+                    foreach (var kv in jo) dict[Convert.ChangeType(kv.Key, args[0], CultureInfo.InvariantCulture)] = FromNode(kv.Value, args[1], settings);
                 return dict;
             }
             if (typeof(IEnumerable).IsAssignableFrom(t) && n is JsonArray list)
@@ -201,23 +220,24 @@ namespace Newtonsoft.Json
                 var et = t.IsGenericType ? t.GetGenericArguments()[0] : typeof(object);
                 var lt = t.IsInterface ? typeof(List<>).MakeGenericType(et) : t;
                 var l = (IList)Activator.CreateInstance(lt);
-                foreach (var item in list) l.Add(FromNode(item, et));
+                foreach (var item in list) l.Add(FromNode(item, et, settings));
                 return l;
             }
             var target = Activator.CreateInstance(t, nonPublic: true);
-            Populate(n as JsonObject, target);
+            Populate(n as JsonObject, target, settings);
             return target;
         }
 
-        public static void Populate(JsonObject o, object target)
+        public static void Populate(JsonObject o, object target, JsonSerializerSettings settings = null)
         {
             if (o == null || target == null) return;
             var members = Members(target.GetType()).ToList();
             foreach (var kv in o)
             {
-                var m = members.FirstOrDefault(x => NameOf(x) == kv.Key) ?? members.FirstOrDefault(x => NameOf(x).Equals(kv.Key, StringComparison.OrdinalIgnoreCase));
+                var m = members.FirstOrDefault(x => NameOf(x, settings) == kv.Key) ?? members.FirstOrDefault(x => NameOf(x) == kv.Key)
+                        ?? members.FirstOrDefault(x => NameOf(x).Equals(kv.Key, StringComparison.OrdinalIgnoreCase));
                 if (m == null) continue;
-                try { Set(m, target, FromNode(kv.Value, TypeOf(m))); } catch (Exception e) when (e is FormatException or InvalidCastException or OverflowException) { }
+                try { Set(m, target, FromNode(kv.Value, TypeOf(m), settings)); } catch (Exception e) when (e is FormatException or InvalidCastException or OverflowException) { }
             }
         }
 
@@ -234,6 +254,84 @@ namespace Newtonsoft.Json
                 _ => null
             };
         }
+    }
+}
+
+namespace Newtonsoft.Json.Serialization
+{
+    /// <summary>Decides how members are named. OpenVP honours the naming strategy of a <see cref="DefaultContractResolver"/>.</summary>
+    public interface IContractResolver { }
+
+    public class DefaultContractResolver : IContractResolver
+    {
+        public NamingStrategy NamingStrategy { get; set; }
+
+        /// <summary>The name a member is written with: the naming strategy's, or the member's own.</summary>
+        public virtual string GetResolvedPropertyName(string propertyName) => ResolvePropertyName(propertyName);
+        protected virtual string ResolvePropertyName(string propertyName) => NamingStrategy?.GetPropertyName(propertyName, false) ?? propertyName;
+    }
+
+    /// <summary>Writes member names and dictionary keys in camelCase, overriding names set with [JsonProperty] too, as Newtonsoft.Json does.</summary>
+    public class CamelCasePropertyNamesContractResolver : DefaultContractResolver
+    {
+        public CamelCasePropertyNamesContractResolver() => NamingStrategy = new CamelCaseNamingStrategy { ProcessDictionaryKeys = true, OverrideSpecifiedNames = true };
+    }
+
+    public abstract class NamingStrategy
+    {
+        public bool ProcessDictionaryKeys { get; set; }
+        public bool ProcessExtensionDataNames { get; set; }
+        public bool OverrideSpecifiedNames { get; set; }
+
+        public virtual string GetPropertyName(string name, bool hasSpecifiedName) => hasSpecifiedName && !OverrideSpecifiedNames ? name : ResolvePropertyName(name);
+        public virtual string GetDictionaryKey(string key) => ProcessDictionaryKeys ? ResolvePropertyName(key) : key;
+        public virtual string GetExtensionDataName(string name) => ProcessExtensionDataNames ? ResolvePropertyName(name) : name;
+        protected abstract string ResolvePropertyName(string name);
+    }
+
+    public class DefaultNamingStrategy : NamingStrategy
+    {
+        protected override string ResolvePropertyName(string name) => name;
+    }
+
+    public class CamelCaseNamingStrategy : NamingStrategy
+    {
+        public CamelCaseNamingStrategy() { }
+        public CamelCaseNamingStrategy(bool processDictionaryKeys, bool overrideSpecifiedNames) { ProcessDictionaryKeys = processDictionaryKeys; OverrideSpecifiedNames = overrideSpecifiedNames; }
+        public CamelCaseNamingStrategy(bool processDictionaryKeys, bool overrideSpecifiedNames, bool processExtensionDataNames) : this(processDictionaryKeys, overrideSpecifiedNames) => ProcessExtensionDataNames = processExtensionDataNames;
+
+        /// <summary>Newtonsoft.Json's rule: lower-case the leading run of capitals, keeping the last one of a run that a lower-case letter follows ("URLValue" is "urlValue", "ID" is "id").</summary>
+        protected override string ResolvePropertyName(string s)
+        {
+            if (string.IsNullOrEmpty(s) || !char.IsUpper(s[0])) return s;
+            var chars = s.ToCharArray();
+            for (var i = 0; i < chars.Length; i++)
+            {
+                if (i == 1 && !char.IsUpper(chars[i])) break;
+                var hasNext = i + 1 < chars.Length;
+                if (i > 0 && hasNext && !char.IsUpper(chars[i + 1]))
+                {
+                    if (char.IsSeparator(chars[i + 1])) chars[i] = char.ToLowerInvariant(chars[i]);
+                    break;
+                }
+                chars[i] = char.ToLowerInvariant(chars[i]);
+            }
+            return new string(chars);
+        }
+    }
+
+    public class SnakeCaseNamingStrategy : NamingStrategy
+    {
+        public SnakeCaseNamingStrategy() { }
+        public SnakeCaseNamingStrategy(bool processDictionaryKeys, bool overrideSpecifiedNames) { ProcessDictionaryKeys = processDictionaryKeys; OverrideSpecifiedNames = overrideSpecifiedNames; }
+        protected override string ResolvePropertyName(string name) => string.IsNullOrEmpty(name) ? name : JsonNamingPolicy.SnakeCaseLower.ConvertName(name);
+    }
+
+    public class KebabCaseNamingStrategy : NamingStrategy
+    {
+        public KebabCaseNamingStrategy() { }
+        public KebabCaseNamingStrategy(bool processDictionaryKeys, bool overrideSpecifiedNames) { ProcessDictionaryKeys = processDictionaryKeys; OverrideSpecifiedNames = overrideSpecifiedNames; }
+        protected override string ResolvePropertyName(string name) => string.IsNullOrEmpty(name) ? name : JsonNamingPolicy.KebabCaseLower.ConvertName(name);
     }
 }
 

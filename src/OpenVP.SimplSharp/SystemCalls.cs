@@ -19,8 +19,130 @@ namespace OpenVP.SimplSharp.Interop
         public static string MapPath(string path)
         {
             var slot = OpenVPBridge.Slot;
-            if (slot == null || !OpenVP.Core.SlotFiles.IsProcessorPath(path)) return path;
-            return OpenVP.Core.SlotFiles.Map(slot.Directory, path);
+            if (slot == null || string.IsNullOrEmpty(path)) return path;
+            if (OpenVP.Core.SlotFiles.IsProcessorPath(path)) return OpenVP.Core.SlotFiles.Map(slot.Directory, path);
+            if (ProgramFolder(path, slot.Number) is { } rest) return Combine(AppDirectory, rest);
+            // A relative path is relative to the program's folder on a processor (its current directory), not to wherever OpenVP runs.
+            if (!System.IO.Path.IsPathRooted(path) && !path.Contains("://") && path.IndexOf(':') < 0) return Combine(AppDirectory, path);
+            return path;
+        }
+
+        /// <summary>
+        /// Directory listings of a processor path answer in the caller's terms, as on the processor (whose .NET runs on Linux):
+        /// <c>Directory.GetFiles("\\user\\libs\\")</c> gives <c>\user\libs\/a.dll</c>, not a path on this computer, so programs that
+        /// compare the results with their own strings keep working. Listings of any other path are unchanged.
+        /// </summary>
+        public static string[] UnmapResults(string[] results, string original)
+        {
+            if (results == null || !IsMapped(original, out var mapped)) return results;
+            var copy = new string[results.Length];
+            for (var i = 0; i < results.Length; i++) copy[i] = Unmap(results[i], original, mapped);
+            return copy;
+        }
+
+        public static System.Collections.Generic.IEnumerable<string> UnmapResults(System.Collections.Generic.IEnumerable<string> results, string original)
+        {
+            if (results == null || !IsMapped(original, out var mapped)) return results;
+            return System.Linq.Enumerable.Select(results, r => Unmap(r, original, mapped));
+        }
+
+        private static bool IsMapped(string original, out string mapped)
+        {
+            mapped = null;
+            var slot = OpenVPBridge.Slot;
+            if (slot == null || string.IsNullOrEmpty(original)) return false;
+            if (!OpenVP.Core.SlotFiles.IsProcessorPath(original) && ProgramFolder(original, slot.Number) == null) return false;
+            mapped = System.IO.Path.GetFullPath(MapPath(original)).TrimEnd(System.IO.Path.DirectorySeparatorChar);
+            return true;
+        }
+
+        private static string Unmap(string result, string original, string mapped)
+        {
+            if (result == null || !result.StartsWith(mapped, StringComparison.Ordinal)) return result;
+            var rest = result.Substring(mapped.Length).TrimStart(System.IO.Path.DirectorySeparatorChar).Replace('\\', '/');
+            return original + (original.EndsWith("/") ? "" : "/") + rest;
+        }
+
+        /// <summary>The slot's program folder, where its .cpz was unpacked: what <c>\simpl\appNN</c> is on a processor.</summary>
+        public static string AppDirectory
+        {
+            get
+            {
+                if (System.Runtime.Loader.AssemblyLoadContext.GetLoadContext(typeof(SystemCalls).Assembly) is OpenVP.Core.IProgramAssemblyLoader l) return l.ProgramDirectory;
+                return System.IO.Path.Combine(OpenVPBridge.Slot?.Directory ?? System.IO.Path.GetTempPath(), "app");
+            }
+        }
+
+        /// <summary>For <c>/simpl/app01/x</c> (any separators or case) of this slot: <c>x</c> ("" for the folder itself); else null.</summary>
+        private static string ProgramFolder(string path, int slot)
+        {
+            var p = path.Replace('\\', '/');
+            if (p.Length < 2 || p[0] != '/' || p[1] == '/') return null;
+            var parts = p.Split(new[] { '/' }, 4, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length < 2 || !parts[0].Equals("simpl", StringComparison.OrdinalIgnoreCase)) return null;
+            var app = parts[1];
+            if (!app.StartsWith("app", StringComparison.OrdinalIgnoreCase) || !int.TryParse(app.Substring(3), out var n) || n != slot) return null;
+            var cut = p.IndexOf(app, StringComparison.OrdinalIgnoreCase) + app.Length;
+            return p.Substring(cut).TrimStart('/');
+        }
+
+        private static string Combine(string folder, string rest)
+        {
+            var full = System.IO.Path.GetFullPath(System.IO.Path.Combine(folder, rest.Replace('\\', '/').TrimStart('/')));
+            var root = System.IO.Path.GetFullPath(folder);
+            if (full != root && !full.StartsWith(root.TrimEnd(System.IO.Path.DirectorySeparatorChar) + System.IO.Path.DirectorySeparatorChar, StringComparison.Ordinal))
+                throw new UnauthorizedAccessException($"Path '{rest}' is outside the program folder.");
+            return full;
+        }
+
+        /// <summary><c>Directory.GetCurrentDirectory()</c> and <c>Environment.CurrentDirectory</c>: a processor runs a program in its own folder.</summary>
+        public static string GetCurrentDirectory()
+        {
+            var slot = OpenVPBridge.Slot;
+            return slot == null ? System.IO.Directory.GetCurrentDirectory() : $"/simpl/app{slot.Number:00}";
+        }
+
+        /// <summary><c>Assembly.Location</c>: a program is loaded from memory, so the runtime says ""; say where its file is.</summary>
+        public static string AssemblyLocation(System.Reflection.Assembly assembly)
+        {
+            var location = assembly.Location;
+            if (!string.IsNullOrEmpty(location) || OpenVPBridge.Slot == null) return location;
+            var file = System.IO.Path.Combine(AppDirectory, assembly.GetName().Name + ".dll");
+            return System.IO.File.Exists(file) ? file : location;
+        }
+
+        /// <summary><c>AppDomain.BaseDirectory</c> and <c>AppContext.BaseDirectory</c>: the program's folder, not OpenVP's.</summary>
+        public static string DomainBaseDirectory(AppDomain domain) => OpenVPBridge.Slot == null ? domain.BaseDirectory : AppDirectory + System.IO.Path.DirectorySeparatorChar;
+        public static string AppContextBaseDirectory() => OpenVPBridge.Slot == null ? AppContext.BaseDirectory : AppDirectory + System.IO.Path.DirectorySeparatorChar;
+
+        private static OpenVP.Core.IProgramAssemblyLoader Loader =>
+            System.Runtime.Loader.AssemblyLoadContext.GetLoadContext(typeof(SystemCalls).Assembly) as OpenVP.Core.IProgramAssemblyLoader;
+
+        /// <summary><c>Assembly.Load(bytes)</c>: into the program's slot (where Crestron's names resolve), rewritten like the program.</summary>
+        public static System.Reflection.Assembly LoadAssembly(byte[] rawAssembly) =>
+            Loader is { } l ? l.LoadProgramAssembly(rawAssembly, null, "loaded by the program") : System.Reflection.Assembly.Load(rawAssembly);
+
+        public static System.Reflection.Assembly LoadAssembly(byte[] rawAssembly, byte[] rawSymbolStore) =>
+            Loader is { } l ? l.LoadProgramAssembly(rawAssembly, rawSymbolStore, "loaded by the program") : System.Reflection.Assembly.Load(rawAssembly, rawSymbolStore);
+
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, System.Reflection.Assembly> LoadedFrom = new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary><c>Assembly.LoadFrom(path)</c>: the same path gives the same assembly, as on .NET Framework.</summary>
+        public static System.Reflection.Assembly LoadAssemblyFrom(string assemblyFile)
+        {
+            if (Loader is not { } l) return System.Reflection.Assembly.LoadFrom(assemblyFile);
+            var full = System.IO.Path.GetFullPath(MapPath(assemblyFile));
+            return LoadedFrom.GetOrAdd(full, f => LoadFile(l, f));
+        }
+
+        /// <summary><c>Assembly.LoadFile(path)</c> and <c>UnsafeLoadFrom</c>.</summary>
+        public static System.Reflection.Assembly LoadAssemblyFile(string path) =>
+            Loader is { } l ? LoadFile(l, System.IO.Path.GetFullPath(MapPath(path))) : System.Reflection.Assembly.LoadFile(path);
+
+        private static System.Reflection.Assembly LoadFile(OpenVP.Core.IProgramAssemblyLoader l, string file)
+        {
+            var pdb = System.IO.Path.ChangeExtension(file, ".pdb");
+            return l.LoadProgramAssembly(System.IO.File.ReadAllBytes(file), System.IO.File.Exists(pdb) ? System.IO.File.ReadAllBytes(pdb) : null, System.IO.Path.GetFileName(file));
         }
 
         /// <summary>An http, https, ws or wss address whose host and port have a network redirect is sent there; anything else is unchanged.</summary>
