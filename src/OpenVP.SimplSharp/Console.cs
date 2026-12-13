@@ -59,7 +59,7 @@ namespace Crestron.SimplSharp
             return true;
         }
 
-        private static void Write(string message) => OpenVPBridge.Log("Console", message ?? string.Empty);
+        private static void Write(string message) => OpenVPBridge.ProgramLog("Console", message ?? string.Empty);
 
         internal static string SafeFormat(string format, object[] args)
         {
@@ -71,20 +71,20 @@ namespace Crestron.SimplSharp
 
     public static class ErrorLog
     {
-        public static void Error(string message) => OpenVPBridge.Log("Error", message);
-        public static void Error(string format, string arg) => OpenVPBridge.Log("Error", CrestronConsole.SafeFormat(format, new object[] { arg }));
-        public static void Warn(string format, string arg) => OpenVPBridge.Log("Warning", CrestronConsole.SafeFormat(format, new object[] { arg }));
-        public static void Notice(string format, string arg) => OpenVPBridge.Log("Notice", CrestronConsole.SafeFormat(format, new object[] { arg }));
-        public static void Info(string format, string arg) => OpenVPBridge.Log("Info", CrestronConsole.SafeFormat(format, new object[] { arg }));
-        public static void Error(string format, params object[] args) => OpenVPBridge.Log("Error", CrestronConsole.SafeFormat(format, args));
-        public static void Warn(string message) => OpenVPBridge.Log("Warning", message);
-        public static void Warn(string format, params object[] args) => OpenVPBridge.Log("Warning", CrestronConsole.SafeFormat(format, args));
-        public static void Notice(string message) => OpenVPBridge.Log("Notice", message);
-        public static void Notice(string format, params object[] args) => OpenVPBridge.Log("Notice", CrestronConsole.SafeFormat(format, args));
-        public static void Ok(string message) => OpenVPBridge.Log("Notice", message);
-        public static void Ok(string format, params object[] args) => OpenVPBridge.Log("Notice", CrestronConsole.SafeFormat(format, args));
-        public static void Info(string message) => OpenVPBridge.Log("Info", message);
-        public static void Info(string format, params object[] args) => OpenVPBridge.Log("Info", CrestronConsole.SafeFormat(format, args));
-        public static void Exception(string message, Exception ex) => OpenVPBridge.Log("Error", message + ": " + ex);
+        public static void Error(string message) => OpenVPBridge.ProgramLog("Error", message);
+        public static void Error(string format, string arg) => OpenVPBridge.ProgramLog("Error", CrestronConsole.SafeFormat(format, new object[] { arg }));
+        public static void Warn(string format, string arg) => OpenVPBridge.ProgramLog("Warning", CrestronConsole.SafeFormat(format, new object[] { arg }));
+        public static void Notice(string format, string arg) => OpenVPBridge.ProgramLog("Notice", CrestronConsole.SafeFormat(format, new object[] { arg }));
+        public static void Info(string format, string arg) => OpenVPBridge.ProgramLog("Info", CrestronConsole.SafeFormat(format, new object[] { arg }));
+        public static void Error(string format, params object[] args) => OpenVPBridge.ProgramLog("Error", CrestronConsole.SafeFormat(format, args));
+        public static void Warn(string message) => OpenVPBridge.ProgramLog("Warning", message);
+        public static void Warn(string format, params object[] args) => OpenVPBridge.ProgramLog("Warning", CrestronConsole.SafeFormat(format, args));
+        public static void Notice(string message) => OpenVPBridge.ProgramLog("Notice", message);
+        public static void Notice(string format, params object[] args) => OpenVPBridge.ProgramLog("Notice", CrestronConsole.SafeFormat(format, args));
+        public static void Ok(string message) => OpenVPBridge.ProgramLog("Notice", message);
+        public static void Ok(string format, params object[] args) => OpenVPBridge.ProgramLog("Notice", CrestronConsole.SafeFormat(format, args));
+        public static void Info(string message) => OpenVPBridge.ProgramLog("Info", message);
+        public static void Info(string format, params object[] args) => OpenVPBridge.ProgramLog("Info", CrestronConsole.SafeFormat(format, args));
+        public static void Exception(string message, Exception ex) => OpenVPBridge.ProgramLog("Error", message + ": " + ex);
     }
 }

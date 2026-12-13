@@ -2021,6 +2021,7 @@ public static class OpenVpServer
                 w.WriteString("level", l.Level);
                 w.WriteString("message", l.Message);
                 if (l.Detail != null) w.WriteString("detail", l.Detail);
+                if (l.FromProgram) w.WriteBoolean("fromProgram", true);
                 w.WriteEndObject();
                 break;
             default:

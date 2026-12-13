@@ -4,7 +4,8 @@ using OpenVP.Core.Integrations;
 namespace OpenVP.Core;
 
 /// <summary>One log line. <see cref="Detail"/> is extra text shown when the entry is expanded (an exception's stack trace).</summary>
-public sealed record LogEntry(DateTimeOffset Time, int Slot, string Level, string Message, string? Detail = null);
+/// <param name="FromProgram">The program wrote the line itself (CrestronConsole, ErrorLog), as opposed to OpenVP describing what it does.</param>
+public sealed record LogEntry(DateTimeOffset Time, int Slot, string Level, string Message, string? Detail = null, bool FromProgram = false);
 
 /// <summary>
 /// A console command registered by a program (CrestronConsole.AddNewConsoleCommand or similar).
@@ -355,6 +356,9 @@ public sealed class ProgramSlot : IDisposable
     // ---------- logging, tracing, console ----------
 
     public void Log(string level, string message) => Processor.WriteLog(new LogEntry(DateTimeOffset.Now, Number, level, message));
+
+    /// <summary>Log a line; <paramref name="fromProgram"/> marks one the program wrote itself.</summary>
+    public void Log(string level, string message, bool fromProgram) => Processor.WriteLog(new LogEntry(DateTimeOffset.Now, Number, level, message, null, fromProgram));
 
     private volatile Action<TraceEvent>? _traced;
     private readonly object _traceGate = new();

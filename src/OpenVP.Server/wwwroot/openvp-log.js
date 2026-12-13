@@ -45,8 +45,9 @@
     return a;
   }
 
-  // The message as nodes: plain text with links where a signal, join, IP ID, slot or path is recognised.
-  function linkify(text, slot, sigs) {
+  // The message as nodes: plain text with links where a signal, join, IP ID, slot or path is recognised. In a line the program
+  // wrote itself, "slot 4" is the program's own word (a panel slot, a card slot), so it isn't taken for a processor slot.
+  function linkify(text, slot, sigs, fromProgram) {
     const out = document.createDocumentFragment();
     let last = 0, m;
     RE.lastIndex = 0;
@@ -63,7 +64,7 @@
         node = pm ? link("path", pm[1].toLowerCase() + "|" + pm[2].replace(/\\/g, "/"), s, "Show it in the Files list")
                   : link("hostpath", s, s, "Click to copy this path");
       } else if (g.ip) node = link("ipid", s.replace(/^IP ?ID:? ?/i, "").toUpperCase(), s, "Show this IP ID in the IP table");
-      else if (g.slot) node = link("slot", s.replace(/\D/g, ""), s, `Go to slot ${s.replace(/\D/g, "")}`);
+      else if (g.slot && !fromProgram) node = link("slot", s.replace(/\D/g, ""), s, `Go to slot ${s.replace(/\D/g, "")}`);
       if (!node) continue;
       if (m.index > last) out.appendChild(document.createTextNode(text.slice(last, m.index)));
       out.appendChild(node);
@@ -132,12 +133,12 @@
       } else { const sp = document.createElement("span"); sp.className = "ovl-tog ovl-nt"; head.appendChild(sp); }
       const tm = document.createElement("span"); tm.className = "ovl-t"; tm.textContent = fmtTime(e.time);
       const lv = document.createElement("span"); lv.className = "ovl-lv"; lv.textContent = e.level;
-      const msg = document.createElement("span"); msg.className = "ovl-msg"; msg.appendChild(linkify(e.message, slot, sigs));
+      const msg = document.createElement("span"); msg.className = "ovl-msg"; msg.appendChild(linkify(e.message, slot, sigs, e.fromProgram));
       head.append(tm, " ", lv, " ", msg);
       d.appendChild(head);
       if (e.detail) {
         const pre = document.createElement("pre"); pre.className = "ovl-detail"; pre.hidden = true;
-        pre.appendChild(linkify(e.detail, slot, sigs));
+        pre.appendChild(linkify(e.detail, slot, sigs, e.fromProgram));
         d.appendChild(pre);
       }
       d._e = e;

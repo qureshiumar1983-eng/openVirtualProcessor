@@ -97,6 +97,16 @@ public static class ShimDeviceTests
         s.Flush();
         Assert.True(tx.IsOnline && rx.IsOnline && both.IsOnline, "all online");
         Assert.Equal(3, online.Count, "OnlineStatusChange for each");
+        Assert.Equal("127.0.0.1", tx.ConnectedIpList.Single().DeviceIpAddress, "ConnectedIpList: a simulated endpoint is connected from this machine");
+        Assert.Equal(0x11u, tx.ConnectedIpList[0].DeviceIpId, "with its IP ID");
+        Crestron.SimplSharpPro.DM.Cards.DmcStrControl strControl = rx.Control; // programs compile multicast against the base class
+        strControl.MulticastAddress.StringValue = "239.8.0.2";
+        Assert.Equal("239.8.0.2", strControl.MulticastAddressFeedback.StringValue, "multicast address through DmcStrControl");
+        Assert.True(new Tsw1070(0x05, s.Cs).ConnectedIpList.Count == 0, "nothing connected to an unregistered device");
+        Crestron.SimplSharp.ErrorLog.Error("Audio source 4: slot 4 is taken");
+        Crestron.SimplSharp.CrestronConsole.PrintLine("plain console line");
+        Assert.True(s.Proc.RecentLog(1).Where(l => l.Message.Contains("slot 4 is taken") || l.Message.Contains("plain console line")).Count(l => l.FromProgram) == 2, "lines the program writes are marked as the program's");
+        Assert.True(s.Proc.RecentLog(1).Where(l => l.Message.Contains("registered: simulated")).All(l => !l.FromProgram), "OpenVP's own lines are not");
 
         var url = tx.Control.ServerUrlFeedback.StringValue;
         Assert.True(url.StartsWith("rtsp://"), "a transmitter reports its stream: " + url);

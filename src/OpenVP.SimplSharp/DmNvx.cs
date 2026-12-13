@@ -74,6 +74,7 @@ namespace Crestron.SimplSharpPro.DM.Streaming
         }
 
         public override bool IsOnline => _device?.Online ?? false;
+        internal override JoinDevice ConnectedDevice => _device;
 
         /// <summary>The stream URL a simulated transmitter reports.</summary>
         internal string OwnStreamUrl => $"rtsp://nvx-ipid-{ID:x2}.openvp.invalid:554/live.sdp";
@@ -257,25 +258,34 @@ namespace Crestron.SimplSharpPro.DM.Cards
 {
     using Crestron.SimplSharpPro.DM.Streaming;
 
-    /// <summary>Stream settings of a streaming endpoint: the stream (server) URL and the multicast address, requested and reported.</summary>
-    public class DmcStriControl
+    /// <summary>Stream settings every streaming endpoint has: the multicast address, requested and reported.</summary>
+    public class DmcStrControl
     {
-        internal DmcStriControl(Dm100xStrBase owner)
+        internal DmcStrControl(Dm100xStrBase owner)
         {
             Endpoint = owner;
-            ServerUrl = new StringInputSig(owner, Dm100xStrBase.StreamUrl.Join);
-            ServerUrlFeedback = new StringOutputSig(owner, Dm100xStrBase.StreamUrl.Join);
             MulticastAddress = new StringInputSig(owner, Dm100xStrBase.Multicast.Join);
             MulticastAddressFeedback = new StringOutputSig(owner, Dm100xStrBase.Multicast.Join);
         }
 
         internal Dm100xStrBase Endpoint { get; }
 
+        public StringInputSig MulticastAddress { get; }
+        public StringOutputSig MulticastAddressFeedback { get; }
+    }
+
+    /// <summary>Stream settings of a streaming endpoint: the stream (server) URL, and the multicast address (<see cref="DmcStrControl"/>).</summary>
+    public class DmcStriControl : DmcStrControl
+    {
+        internal DmcStriControl(Dm100xStrBase owner) : base(owner)
+        {
+            ServerUrl = new StringInputSig(owner, Dm100xStrBase.StreamUrl.Join);
+            ServerUrlFeedback = new StringOutputSig(owner, Dm100xStrBase.StreamUrl.Join);
+        }
+
         /// <summary>A receiver's source stream (set it to a transmitter's <see cref="ServerUrlFeedback"/>); empty stops it.</summary>
         public StringInputSig ServerUrl { get; }
         /// <summary>A transmitter's own stream URL, or the stream a receiver is showing.</summary>
         public StringOutputSig ServerUrlFeedback { get; }
-        public StringInputSig MulticastAddress { get; }
-        public StringOutputSig MulticastAddressFeedback { get; }
     }
 }

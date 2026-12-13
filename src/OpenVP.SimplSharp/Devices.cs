@@ -60,6 +60,18 @@ namespace Crestron.SimplSharpPro
 
     public delegate void BaseEventHandler(GenericBase device, BaseEventArgs args);
 
+    /// <summary>One connection to a device's IP ID (<see cref="GenericBase.ConnectedIpList"/>).</summary>
+    public class ConnectedIpInformation
+    {
+        internal ConnectedIpInformation(string address, uint port, uint ipId) { DeviceIpAddress = address; DeviceIpPort = port; DeviceIpId = ipId; }
+
+        /// <summary>The address the device (or panel) connected from.</summary>
+        public string DeviceIpAddress { get; }
+        public uint DeviceIpPort { get; }
+        public uint DeviceIpId { get; }
+        public override string ToString() => DeviceIpAddress;
+    }
+
     /// <summary>Base of every device a program can register.</summary>
     public abstract class GenericBase
     {
@@ -76,6 +88,25 @@ namespace Crestron.SimplSharpPro
         public bool Registered { get; private set; }
         public virtual bool IsOnline => false;
         public eDeviceRegistrationUnRegistrationFailureReason RegistrationFailureReason { get; private set; }
+
+        /// <summary>The slot's device behind this one, once registered (null for devices OpenVP doesn't connect).</summary>
+        internal virtual JoinDevice ConnectedDevice => null;
+
+        /// <summary>
+        /// Who is connected to this device's IP ID: one entry per connection, with its address. A device OpenVP simulates on this
+        /// machine shows as 127.0.0.1. Empty while nothing is connected.
+        /// </summary>
+        public System.Collections.ObjectModel.ReadOnlyCollection<ConnectedIpInformation> ConnectedIpList
+        {
+            get
+            {
+                var list = new List<ConnectedIpInformation>();
+                if (ConnectedDevice is { } d)
+                    foreach (var c in d.Connections)
+                        list.Add(new ConnectedIpInformation(string.IsNullOrEmpty(c.RemoteAddress) ? "127.0.0.1" : c.RemoteAddress, (uint)Math.Max(0, c.RemotePort), ID));
+                return list.AsReadOnly();
+            }
+        }
 
         public event OnlineStatusChangeEventHandler OnlineStatusChange;
 
@@ -336,6 +367,7 @@ namespace Crestron.SimplSharpPro.DeviceSupport
         public event SigEventHandler SigChange;
 
         public override bool IsOnline => _device?.Online ?? false;
+        internal override JoinDevice ConnectedDevice => _device;
 
         /// <summary>Device type name shown in the IP table.</summary>
         protected virtual string DeviceTypeName => GetType().Name;

@@ -50,6 +50,9 @@ namespace OpenVP.SimplSharp
 
         internal static void Log(string level, string message) => Slot?.Log(level, message);
 
+        /// <summary>A line the program wrote itself (CrestronConsole, ErrorLog): the log shows it as written, without OpenVP's links.</summary>
+        internal static void ProgramLog(string level, string message) => Slot?.Log(level, message, fromProgram: true);
+
         /// <summary>Where a connection to host:port should really go: the slot's network redirects (a program connecting to a
         /// device's address can be sent to a simulator) are applied here. Unchanged when there is none.</summary>
         internal static RedirectResult Redirect(string host, int port, string protocol = "tcp")
