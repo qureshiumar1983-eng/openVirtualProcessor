@@ -134,6 +134,16 @@ public sealed class RemoteEiscManager : IDisposable
         _processor = processor; _store = store; _targets = targets; _enabled = enabled; _instance = instanceId; _version = version;
         _store.Changed += Reconcile;
         _processor.DeviceUnregistered += OnDeviceGone;
+        _processor.Bus.LinkDownChanged += OnLinkDown;
+    }
+
+    /// <summary>A fault took an EISC's links down: close its incoming link (the outbound runner sees it on its own and holds off).</summary>
+    private void OnLinkDown(int slot, uint ipId, bool down)
+    {
+        if (!down) return;
+        List<RemoteEiscSession> hit;
+        lock (_gate) hit = _inbound.Where(kv => kv.Key.Slot == slot && kv.Key.IpId == ipId).Select(kv => kv.Value).ToList();
+        foreach (var s in hit) s.Stop();
     }
 
     public string Instance => _instance;
@@ -195,6 +205,12 @@ public sealed class RemoteEiscManager : IDisposable
     /// <summary>The incoming WebSocket for one of this machine's EISCs. Replaces an older incoming session for the same EISC. Returns when the link ends.</summary>
     public async Task RunInboundAsync(WebSocket ws, JoinDevice device, string remoteAddress, int remotePort, CancellationToken ct)
     {
+        if (_processor.Bus.IsDown(device.Slot, device.IpId))
+        {
+            // Held down by an injected fault: hang up, so the other machine sees the link fail and keeps retrying.
+            try { await ws.CloseOutputAsync(WebSocketCloseStatus.EndpointUnavailable, "link held down by a fault", CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(2)); } catch { }
+            return;
+        }
         var session = new RemoteEiscSession(ws, device, _instance, _version, "another OpenVP", remoteAddress, remotePort, (lvl, msg) => _processor.Slot(device.Slot).Log(lvl, msg));
         RemoteEiscSession? old;
         lock (_gate) { _inbound.TryGetValue(device, out old); _inbound[device] = session; }
@@ -231,6 +247,7 @@ public sealed class RemoteEiscManager : IDisposable
     {
         _store.Changed -= Reconcile;
         _processor.DeviceUnregistered -= OnDeviceGone;
+        _processor.Bus.LinkDownChanged -= OnLinkDown;
         _cts.Cancel();
         lock (_gate)
         {
@@ -288,6 +305,7 @@ public sealed class RemoteEiscManager : IDisposable
                     var target = _m._targets.Get(Link.TargetId);
                     if (target == null) { Set("error", "The push target for this link was deleted."); await Task.Delay(3000, ct); continue; }
                     var ok = RemoteEiscStore.TryIpId(Link.LocalIpId, out var ipid);
+                    if (ok && _m._processor.Bus.IsDown(Link.LocalSlot, ipid)) { Set("off", "Held down by an injected fault; it reconnects when the fault is cleared."); await Task.Delay(250, ct); continue; }
                     var device = ok && _m._processor.IsValidSlot(Link.LocalSlot) ? _m._processor.Slot(Link.LocalSlot).FindDevice(ipid) : null;
                     if (device == null) { Set("waiting", $"Waiting for an EISC with IP ID {Link.LocalIpId} in slot {Link.LocalSlot} (load and start its program)."); await Task.Delay(1000, ct); continue; }
 
@@ -344,6 +362,7 @@ public sealed class RemoteEiscManager : IDisposable
                     try { await Task.Delay(300, watchCts.Token); } catch (OperationCanceledException) { return; }
                     var ok = RemoteEiscStore.TryIpId(Link.LocalIpId, out var ip);
                     if (!_m._enabled()) { session.Stop(); return; }
+                    if (ok && _m._processor.Bus.IsDown(Link.LocalSlot, ip)) { session.Stop(); return; }
                     if (!ok || _m._processor.Slot(Link.LocalSlot).FindDevice(ip) != device) { session.Stop("The local EISC was replaced."); return; }
                 }
             });

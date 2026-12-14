@@ -182,6 +182,9 @@ public sealed class SimEngine : IDisposable
     /// <summary>Raised (outside the lock) whenever a state value changes.</summary>
     public event Action<string, string>? StateChanged;
 
+    /// <summary>Raised after <see cref="ResetState"/>. The simulator's host clears its faults then.</summary>
+    public event Action? StateReset;
+
     private void CompileRules(SimDef def)
     {
         _rules.Clear();
@@ -260,9 +263,13 @@ public sealed class SimEngine : IDisposable
         lock (_gate) { _state.Clear(); foreach (var kv in _def.State) _state[kv.Key] = kv.Value; now = _state.ToList(); }
         Note("state", "state reset");
         foreach (var kv in now) StateChanged?.Invoke(kv.Key, kv.Value);
+        StateReset?.Invoke();
     }
 
     public IReadOnlyList<SimLogEntry> Recent() { lock (_gate) return _log.ToList(); }
+
+    /// <summary>Adds a line to the activity list from outside the engine (the host notes what a fault did).</summary>
+    public void Log(string kind, string text) => Note(kind, text);
 
     private void Note(string kind, string text)
     {

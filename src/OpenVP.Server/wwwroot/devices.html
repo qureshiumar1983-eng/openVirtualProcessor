@@ -304,8 +304,11 @@ function simStatus(s) {
   if (s.error) return `<span class="pill err" title="${esc(s.error)}">${esc(s.error)}</span>`;
   if (!s.enabled) return `<span class="pill">off</span>`;
   if (s.kind === "com") return s.comActive ? `<span class="pill ok">port open, answering</span>` : `<span class="pill warn" title="The program has not opened this port yet (it must be loaded and running)">waiting for the program to open the port</span>`;
+  if (s.refusing) return `<span class="pill warn">refusing connections on 127.0.0.1:${s.listenPort}</span>`;
   return s.listening ? `<span class="pill ok">listening on 127.0.0.1:${s.listenPort}${s.connections ? ` · ${s.connections} connected` : ""}</span>` : `<span class="pill warn">not listening</span>`;
 }
+// Faults injected for testing (MCP inject_fault): one red badge per active fault, with when it ends.
+const simFaults = s => (s.faults || []).map(f => `<span class="pill err" title="Injected fault${f.until ? ", clears itself at " + esc(new Date(f.until).toLocaleTimeString()) : ", until cleared"}">fault: ${esc(f.description)}</span>`).join(" ");
 const simWhere = s => s.kind === "com" ? `COM port ${esc(s.com || "(none chosen)")}` : `${s.kind.toUpperCase()} ${s.listening ? "127.0.0.1:" + s.listenPort : "port " + (s.port || "auto")}`;
 
 async function refreshSims() {
@@ -319,7 +322,7 @@ async function refreshSims() {
   const focus = document.activeElement?.dataset?.id && document.activeElement.tagName === "INPUT" ? document.activeElement.dataset.id : null;
   root.innerHTML = d.simulators.map(s => `
     <div class="card sim" data-id="${s.id}">
-      <h3>${esc(s.name)} ${simStatus(s)} <span class="pill info">${simWhere(s)}</span>
+      <h3>${esc(s.name)} ${simStatus(s)} <span class="pill info">${simWhere(s)}</span> ${simFaults(s)}
         ${s.profile ? `<span class="pill">${esc(s.profile)}</span>` : ""}<span style="flex:1"></span>
         <button class="small" data-act="toggle">${s.enabled ? "Turn off" : "Turn on"}</button>
         <button class="small" data-act="edit">Edit rules…</button>
