@@ -867,6 +867,24 @@ public static class OpenVpServer
             mcp.Start = async n => { await uploadLocks[n - 1].WaitAsync(); try { StartSlot(n); } finally { uploadLocks[n - 1].Release(); } };
             mcp.Stop = StopSlot;
             mcp.Restart = async n => { await uploadLocks[n - 1].WaitAsync(); try { RestartSlot(n); } finally { uploadLocks[n - 1].Release(); } };
+            // Upload over MCP (Mcp/OpenVpTools.Upload.cs): the console's upload (Install), the pre-load check (/api/check) and the slot's compatibility text.
+            mcp.MaxUploadBytes = Math.Clamp(cfg.GetValue("McpUploadMaxMB", 64), 1, 512) * 1024L * 1024;
+            mcp.UrlLoad = cfg["McpUrlLoad"] ?? "public";
+            mcp.LoadFiles = async (n, files, start, who) =>
+            {
+                await uploadLocks[n - 1].WaitAsync();
+                try
+                {
+                    StopWatching(n);
+                    var result = Install(n, files, start, who: who, logAs: null, how: "upload");
+                    if (result is IStatusCodeHttpResult { StatusCode: 200 }) return null;
+                    var value = (result as IValueHttpResult)?.Value;
+                    return value?.GetType().GetProperty("error")?.GetValue(value) as string ?? "the program didn't load (see the slot's log).";
+                }
+                finally { uploadLocks[n - 1].Release(); }
+            };
+            mcp.CheckFiles = async files => (await CheckFiles(files) as IValueHttpResult)?.Value ?? new { error = "The check gave no answer." };
+            mcp.CompatText = CompatText;
             app.MapMcp("/mcp");
         }
 
