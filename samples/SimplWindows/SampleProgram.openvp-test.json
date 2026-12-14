@@ -1,0 +1,67 @@
+{
+  "$schema": "../../docs/test-suite.schema.json",
+  "name": "SIMPL Windows sample",
+  "description": "Checks the sample program's panel logic. Run it with: openvp test samples/SimplWindows/SampleProgram.openvp-test.json",
+  "program": "SampleProgram.smw",
+  "slot": 1,
+  // Every test starts from a freshly loaded program, so tests don't depend on each other.
+  "setup": [
+    { "restart": true }
+  ],
+  "tests": [
+    {
+      "name": "Starts and says so",
+      "steps": [
+        { "expect": "status_text", "value": "SIMPL program running", "timeoutMs": 2000 },
+        { "expectNoExceptions": true }
+      ]
+    },
+    {
+      "name": "Toggle turns on and off",
+      "steps": [
+        { "expect": "toggle_fb", "value": false },
+        { "press": "toggle_press" },
+        { "expect": "toggle_fb", "value": true },
+        { "press": "toggle_press" },
+        { "expect": "toggle_fb", "value": false }
+      ]
+    },
+    {
+      "name": "Sources interlock",
+      "steps": [
+        { "press": "source1_press" },
+        { "expect": "source1_fb", "value": true },
+        { "press": "source2_press", "comment": "picking another source drops the first" },
+        { "expect": "source2_fb", "value": true },
+        { "expect": "source1_fb", "value": false, "timeoutMs": 500 },
+        { "expect": "source3_fb", "value": false, "timeoutMs": 500 }
+      ]
+    },
+    {
+      "name": "Hello button sends text",
+      "steps": [
+        { "press": "hello_press" },
+        { "expect": "hello_text", "value": "Hello from SIMPL" }
+      ]
+    },
+    {
+      "name": "Both buttons are needed",
+      "steps": [
+        { "set": "both_a", "value": true },
+        { "expect": "both_pressed", "value": false, "timeoutMs": 300 },
+        { "set": "both_b", "value": true },
+        { "expect": "both_pressed", "value": true },
+        { "set": "both_a", "value": false },
+        { "expect": "both_pressed", "value": false }
+      ]
+    },
+    {
+      "name": "Volume slider",
+      "steps": [
+        { "set": "volume_level", "value": "50%" },
+        { "expect": "volume_level", "value": 32768 },
+        { "expectNoExceptions": true }
+      ]
+    }
+  ]
+}

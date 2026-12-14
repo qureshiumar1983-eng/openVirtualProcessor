@@ -1,6 +1,7 @@
 using OpenVP.Server;
 
 if (args.Contains("--healthcheck")) return HealthCheck.Run(args);
+if (args.Length > 0 && args[0] == "test") return TestCommand.Run(args[1..]);
 OpenVpServer.Create(args).Run();
 return 0;
 

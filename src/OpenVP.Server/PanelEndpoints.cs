@@ -18,27 +18,7 @@ internal static class PanelEndpoints
 
     /// <summary>The generated panel for the slot's program (every button, slider and text box it has), or null with no program loaded.
     /// The console's generated panel and the MCP tools both use this, so they show the same controls.</summary>
-    public static AutoPanelModel? AutoPanelFor(ProgramSlot slot)
-    {
-        var rt = slot.Runtime;
-        if (rt == null) return null;
-        var signals = rt.GetSignals();
-        var types = slot.Devices.ToDictionary(d => d.IpId, d => d.Type);
-        Func<string, string?>? deviceOf = null;
-        if (rt is IProgramGraphSource g)
-        {
-            try
-            {
-                var map = new Dictionary<string, string>(StringComparer.Ordinal);
-                foreach (var sym in g.GetGraph().Symbols.Where(s => s.Device))
-                    foreach (var pin in sym.Inputs.Concat(sym.Outputs))
-                        if (pin.Length > 0 && pin is not ("0" or "1")) map.TryAdd(pin, sym.Name);
-                deviceOf = map.GetValueOrDefault;
-            }
-            catch (Exception) { /* a runtime that can't describe its wiring just gets prefix groups */ }
-        }
-        return AutoPanel.Build(slot.Number, rt.ProgramName, signals, types, deviceOf);
-    }
+    public static AutoPanelModel? AutoPanelFor(ProgramSlot slot) => PanelControls.ForSlot(slot);
 
     public static void Map(WebApplication app, RouteGroupBuilder slotApi, Processor processor, Ch5Panels ch5, SmartGraphicsStore sg, PanelLayouts layouts,
         Func<CipServer?> cip, ActivityLog activity, Func<HttpContext, string> actor, Func<int, bool> visible, Func<object?>? remoteEisc = null)

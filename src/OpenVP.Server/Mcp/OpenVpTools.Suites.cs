@@ -1,0 +1,128 @@
+using System.ComponentModel;
+using ModelContextProtocol;
+using ModelContextProtocol.Server;
+using OpenVP.Core;
+using OpenVP.Core.Security;
+using OpenVP.Core.Testing;
+
+namespace OpenVP.Server.Mcp;
+
+/// <summary>
+/// Saved test suites (<c>*.openvp-test.json</c>, see docs/test-suites.md) and recording over MCP: an assistant writes a suite once, runs it
+/// here, and the same file runs in CI with <c>openvp test</c>. The runner and the step kinds live in <see cref="OpenVP.Core.Testing"/>.
+/// </summary>
+public sealed partial class OpenVpTools
+{
+    [McpServerTool(Name = "run_test_suite", Title = "Run a test suite")]
+    [Description("Runs a saved test suite (the *.openvp-test.json format, see validate_test_suite) against a slot's program and returns PASS/FAIL/ERROR per test with the failing step, expected vs actual, duration, and log lines and exceptions from that test. "
+        + "Each test runs the suite's setup steps, then its own steps, and stops at its first failed step. Step kinds: press, set, wait, expect, expectLog, expectNoExceptions, restart, replay. "
+        + "Write a suite for behaviour you've checked by hand so it can be run again after every change, and saved next to the program for CI (openvp test). Presses are real, like press_button.")]
+    public async Task<object> RunTestSuite(
+        [Description("Slot number, 1-based. Default: the suite's \"slot\", else 1.")] int? slot = null,
+        [Description("The suite as JSON text, e.g. {\"name\":\"Room\",\"setup\":[{\"restart\":true}],\"tests\":[{\"name\":\"Power on\",\"steps\":[{\"press\":\"Power On\"},{\"expect\":\"power_fb\",\"value\":true}]}]}. Give this or path.")] string? suite = null,
+        [Description("Full path of a .openvp-test.json file on the OpenVP computer (only when the MCP client runs on that computer). Relative paths in it are taken from its folder.")] string? path = null,
+        [Description("Only tests whose name contains this text (case-insensitive).")] string? test = null,
+        [Description("Load the suite's \"program\" file into the slot first (needs the LoadProgram permission, and the client on the OpenVP computer). Default false: test what's loaded.")] bool loadProgram = false,
+        [Description("Give up after this many seconds (default 300, at most 1800).")] int timeoutSeconds = 300)
+    {
+        var s0 = ReadSuite(suite, path);
+        var n = slot ?? s0.Slot ?? 1;
+        bridge.Require(Perm.Signal, n, locks: true);
+        var check = TestSuiteValidator.Validate(s0, null);
+        if (!check.Valid) throw new McpException("The suite has problems; nothing was run:\n" + string.Join("\n", check.Problems.Select(Problem)));
+        // A step kind may need more than pressing (restart needs Operate, replay needs Recording): check those before anything runs.
+        var kinds = s0.Setup.Concat(s0.Matching(test).SelectMany(t => t.Steps)).Select(st => st.KindIn(TestStepRegistry.Default)).Distinct();
+        foreach (var perm in kinds.Select(k => k.Permission).OfType<Perm>().Distinct()) bridge.Require(perm, n, locks: true);
+        var local = http.HttpContext is { } ctx && ApiAuth.IsDirectLocal(ctx);
+        if (loadProgram)
+        {
+            bridge.Require(Perm.LoadProgram, n, locks: true);
+            if (!local) throw new McpException("loadProgram only works when the MCP client runs on the computer OpenVP runs on. Load the program in the web console, then run the suite.");
+            if (s0.Program == null) throw new McpException("The suite has no \"program\" to load.");
+            var file = Path.IsPathFullyQualified(s0.Program) ? s0.Program : s0.BaseDirectory != null ? Path.GetFullPath(Path.Combine(s0.BaseDirectory, s0.Program)) : throw new McpException("The suite's \"program\" is relative, but the suite wasn't read from a file. Give the suite as a path, or a full program path.");
+            if (!File.Exists(file)) throw new McpException($"There's no program at {file}.");
+            var load = bridge.LoadFromPath ?? throw new McpException("Loading isn't available.");
+            if (await load(n, file, true, bridge.Who(http.HttpContext)) is { } error) throw new McpException($"Couldn't load {Path.GetFileName(file)} into slot {n}: {error}");
+        }
+        var s = P.Slot(n);
+        if (s.Runtime == null) throw new McpException($"Slot {n} has no program. Load one with load_program (or pass loadProgram with a suite that names its program).");
+        var result = await TestSuiteRunner.RunAsync(s0, s, new TestRunOptions
+        {
+            Filter = test, Recordings = bridge.Recordings, BaseDirectory = s0.BaseDirectory, AllowFiles = local,
+            Restart = bridge.Restart, Timeout = TimeSpan.FromSeconds(Math.Clamp(timeoutSeconds, 1, 1800))
+        });
+        bridge.Note?.Invoke("test", $"Ran the test suite \"{s0.Name}\" in slot {n} (MCP): {(result.Passed ? "PASS" : "FAIL")}, {result.PassedCount} passed, {result.Failed} failed, {result.Errors} errors", n);
+        return new { passed = result.Passed, summary = TestReports.Text(result), result };
+    }
+
+    [McpServerTool(Name = "validate_test_suite", Title = "Check a test suite", ReadOnly = true, Idempotent = true)]
+    [Description("Checks a test suite without running it: JSON shape, unknown step kinds, unknown or mistyped options (e.g. timeout instead of timeoutMs), bad values, and, against the slot's loaded program, controls and signals that don't exist and recordings that aren't there. "
+        + "Format: { \"name\", \"program\"?, \"slot\"?, \"setup\": [steps], \"tests\": [{ \"name\", \"steps\": [steps] }] }. A step is one object named by its kind: "
+        + "{\"press\":\"<control>\",\"holdMs\":100}, {\"set\":\"<control>\",\"value\":32768}, {\"wait\":500}, {\"expect\":\"<signal or control>\",\"value\":true,\"timeoutMs\":2000}, "
+        + "{\"expectLog\":\"<text or /regex/>\",\"level\":\"Warning\"}, {\"expectNoExceptions\":true}, {\"restart\":true}, {\"replay\":\"<recording id, name or file>\"}. Controls are ids, labels or signal names from list_controls.")]
+    public object ValidateTestSuite(
+        [Description("Slot whose program names are checked against. Default: the suite's \"slot\", else 1. Names aren't checked if the slot is empty.")] int? slot = null,
+        [Description("The suite as JSON text. Give this or path.")] string? suite = null,
+        [Description("Full path of a .openvp-test.json file on the OpenVP computer (only when the MCP client runs on that computer).")] string? path = null)
+    {
+        var s0 = ReadSuite(suite, path);
+        var n = slot ?? s0.Slot ?? 1;
+        bridge.Require(Perm.View, n);
+        var local = http.HttpContext is { } ctx && ApiAuth.IsDirectLocal(ctx);
+        var v = TestSuiteValidator.Validate(s0, P.Slot(n), new TestRunOptions { Recordings = bridge.Recordings, BaseDirectory = s0.BaseDirectory, AllowFiles = local });
+        return new
+        {
+            valid = v.Valid, suite = v.Suite, slot = n, tests = v.Tests, steps = v.Steps, checkedNames = v.CheckedNames,
+            problems = v.Problems.Select(Problem).ToList(),
+            stepKinds = TestStepRegistry.Default.Kinds.Select(k => new { name = k.Name, description = k.Description, options = k.Options })
+        };
+    }
+
+    [McpServerTool(Name = "start_recording", Title = "Start recording a slot")]
+    [Description("Starts recording the slot: every panel press, force and EISC input, and the feedback the program sends back. Do the presses (press_button, set_value), then stop_recording to save it. "
+        + "The saved recording is a baseline: replay_recording, or a {\"replay\": \"<id>\"} step in a test suite, checks later that the program still answers the same way. "
+        + "Start from a state you can get back to (control_slot restart first), because a replay only sends the inputs.")]
+    public object StartRecording([Description("Slot number, 1-based.")] int slot)
+    {
+        bridge.Require(Perm.Recording, slot);
+        var rec = bridge.Recordings ?? throw new McpException("Recordings aren't available.");
+        try { rec.StartRecording(slot); }
+        catch (InvalidOperationException e) { throw new McpException(e.Message); }
+        P.Slot(slot).Log("Notice", "Recording started.");
+        bridge.Note?.Invoke("recording.start", $"Started recording slot {slot} (MCP)", slot);
+        return rec.Status(slot);
+    }
+
+    [McpServerTool(Name = "stop_recording", Title = "Stop recording and save")]
+    [Description("Stops recording the slot and saves the recording. Returns its id (use it with replay_recording or a suite's replay step), name, length and how many inputs and feedback changes it holds.")]
+    public object StopRecording(
+        [Description("Slot number, 1-based.")] int slot,
+        [Description("A name for the recording; default: the program name and time.")] string? name = null)
+    {
+        bridge.Require(Perm.Recording, slot);
+        var rec = bridge.Recordings ?? throw new McpException("Recordings aren't available.");
+        RecordingInfo saved;
+        try { saved = rec.StopRecording(slot, name); }
+        catch (Exception e) when (e is InvalidOperationException or ArgumentException or IOException or UnauthorizedAccessException) { throw new McpException(e.Message); }
+        bridge.Note?.Invoke("recording.stop", $"Stopped recording slot {slot} and saved “{saved.Name}” (MCP)", slot);
+        return new { recording = saved, status = rec.Status(slot) };
+    }
+
+    private TestSuite ReadSuite(string? suite, string? path)
+    {
+        if (string.IsNullOrWhiteSpace(suite) == string.IsNullOrWhiteSpace(path)) throw new McpException("Give the suite either as JSON text (suite) or as a file path (path).");
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(suite)) return TestSuite.Parse(suite);
+            var ctx = http.HttpContext;
+            if (ctx == null || !ApiAuth.IsDirectLocal(ctx)) throw new McpException("Reading a suite from a path only works when the MCP client runs on the computer OpenVP runs on. Pass the suite's JSON as suite instead.");
+            var p = path!.Trim().Trim('"');
+            if (!Path.IsPathFullyQualified(p)) throw new McpException("Give the suite file's full path.");
+            return TestSuite.Load(p);
+        }
+        catch (TestSuiteFormatException e) { throw new McpException(e.Message); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new McpException(e.Message); }
+    }
+
+    private static string Problem(SuiteProblem p) => $"{p.Where}{(p.Step is { } i ? $", step {i}" : "")}: {p.Message}";
+}
