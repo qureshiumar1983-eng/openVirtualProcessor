@@ -6,7 +6,11 @@ namespace OpenVP.Core;
 public enum TrafficDir { Tx, Rx }
 
 /// <summary>One piece of traffic. <see cref="Text"/> holds the bytes as Latin-1 text, as the program sees them.</summary>
-public sealed record TrafficEntry(long Seq, DateTimeOffset Time, TrafficDir Dir, string Text, string Origin);
+public sealed record TrafficEntry(long Seq, DateTimeOffset Time, TrafficDir Dir, string Text, string Origin)
+{
+    /// <summary>Where this entry falls among every port's and socket's traffic (see <see cref="TrafficMarks"/>).</summary>
+    public long Mark { get; init; }
+}
 
 /// <summary>
 /// The last bytes of a COM port or socket, newest last. <see cref="Capacity"/> entries are kept; entries longer than
@@ -35,7 +39,7 @@ public sealed class TrafficBuffer
         if (text.Length > max) text = text[..max];
         lock (_gate)
         {
-            var e = new TrafficEntry(++_seq, DateTimeOffset.Now, dir, text, origin);
+            var e = new TrafficEntry(++_seq, DateTimeOffset.Now, dir, text, origin) { Mark = TrafficMarks.Next() };
             _entries.AddLast(e);
             var cap = reduced ? ReducedCapacity : Capacity;
             while (_entries.Count > cap) _entries.RemoveFirst();
