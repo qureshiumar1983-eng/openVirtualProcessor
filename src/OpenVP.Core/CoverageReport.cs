@@ -1,7 +1,7 @@
 namespace OpenVP.Core;
 
 /// <summary>What to put in a coverage report.</summary>
-/// <param name="Section">all, summary, controls, signals or symbols.</param>
+/// <param name="Section">all, summary, controls, signals, symbols or panel (the real panel UI only).</param>
 /// <param name="Search">Only entries whose name, id, label, group or path contain this (case-insensitive).</param>
 /// <param name="Max">At most this many entries per list.</param>
 /// <param name="IncludeCovered">Also list every signal that did change, with its counters.</param>
@@ -40,14 +40,14 @@ public sealed record CoverageReport(int Slot, string? Program, string? Kind, boo
     IReadOnlyList<ControlGap>? NeverPressed, IReadOnlyList<FeedbackGap>? FeedbackNeverChanged,
     IReadOnlyList<SignalGap>? SignalsNeverChanged, IReadOnlyList<DigitalOneWay>? DigitalsOneWay,
     IReadOnlyList<SymbolGap>? SymbolsNeverEvaluated, IReadOnlyList<SymbolGap>? SymbolsOutputsNeverChanged, IReadOnlyList<InputGap>? InputsNeverDriven,
-    IReadOnlyList<GroupCoverage>? SymbolGroups, IReadOnlyList<SignalCoverageRow>? Covered)
+    IReadOnlyList<GroupCoverage>? SymbolGroups, IReadOnlyList<SignalCoverageRow>? Covered, IReadOnlyList<PanelUiCoverage>? PanelUi = null)
 {
     /// <summary>
     /// Builds the report from a session's counters and the program as it is now: its signals, its generated panel (<see cref="AutoPanel"/>) and,
     /// for SIMPL Windows programs, its wiring (<see cref="IProgramGraphSource"/>). Signals named "0" and "1" (SIMPL Windows' constants) don't count.
     /// </summary>
     public static CoverageReport Build(int slot, string? program, string? kind, CoverageSnapshot snap, IReadOnlyList<SignalInfo> signals,
-        AutoPanelModel? panel, ProgramGraph? graph, CoverageQuery? query = null, DateTimeOffset? now = null)
+        AutoPanelModel? panel, ProgramGraph? graph, CoverageQuery? query = null, DateTimeOffset? now = null, IReadOnlyList<PanelUiCoverage>? panelUi = null)
     {
         var q = query ?? new CoverageQuery();
         var section = (q.Section ?? "all").Trim().ToLowerInvariant();
@@ -228,6 +228,120 @@ public sealed record CoverageReport(int Slot, string? Program, string? Kind, boo
         var end = snap.Stopped ?? now ?? DateTimeOffset.Now;
         return new CoverageReport(slot, program, kind, snap.Running, snap.Started, snap.Stopped,
             snap.Started is { } st0 ? Math.Round((end - st0).TotalSeconds, 1) : 0, snap.Events, summary, notes, counts, truncated,
-            neverPressed, fbGaps, sigGaps, oneWay, neverEval, deadOut, inputs, groups, covered);
+            neverPressed, fbGaps, sigGaps, oneWay, neverEval, deadOut, inputs, groups, covered, panelUi is { Count: > 0 } ? panelUi : null);
+    }
+}
+
+/// <param name="Id">The control id: pass it to press_panel_button (presses) or set_panel_control (sliders, text entry).</param>
+/// <param name="Joins">The joins the control sends: d10, a1, so2.d1.</param>
+public sealed record PanelUiControlGap(string Id, string Label, string Type, string Page, string Joins, string Tool);
+
+/// <param name="Control">The control id, or null for a page's own join.</param>
+/// <param name="Role">feedback, level, text, visibility, enable, page, list item n feedback.</param>
+public sealed record PanelUiFeedbackGap(string? Control, string Label, string Type, string Page, string Join, string Role);
+
+/// <param name="Shown">For a page or subpage with a join: whether it went high during coverage or is showing now. Null when it has no join.</param>
+public sealed record PanelUiPageCoverage(string Page, string Kind, int Touchable, int Touched, int Feedback, int FeedbackChanged, bool? Shown);
+
+/// <summary>
+/// Panel UI coverage for one loaded smart-graphics panel project: which touchable controls were pressed or set while coverage was on (by
+/// anyone: a real panel, MCP, a test suite, the debugger), which feedback joins the panel shows changed, and the untouched controls by page.
+/// </summary>
+/// <param name="Controls">Touchable controls (press, slider, text entry, list) and how many were touched.</param>
+/// <param name="Feedback">Feedback, level, text, visibility, enable and page joins the panel shows, and how many changed.</param>
+/// <param name="UntouchedByPage">Page name to "id label" of every touchable control nobody touched.</param>
+public sealed record PanelUiCoverage(string IpId, string Project, string? ProgramIpId, CoverageRatio Controls, CoverageRatio Feedback, CoverageRatio? PagesShown,
+    IReadOnlyList<PanelUiPageCoverage>? Pages, IReadOnlyDictionary<string, IReadOnlyList<string>>? UntouchedByPage, IReadOnlyList<PanelUiControlGap>? Untouched,
+    IReadOnlyList<PanelUiFeedbackGap>? FeedbackNeverChanged, IReadOnlyList<string> Notes)
+{
+    /// <summary>
+    /// Panel UI coverage for every smart-graphics project loaded for the slot (CH5 projects are web apps whose controls can't be listed).
+    /// <paramref name="lists"/> false gives the ratios only (the summary section).
+    /// </summary>
+    public static IReadOnlyList<PanelUiCoverage> For(ProgramSlot slot, CoverageSnapshot snap, CoverageQuery? query = null, bool lists = true)
+    {
+        var res = new List<PanelUiCoverage>();
+        IReadOnlyList<PanelUiProject> projects;
+        try { projects = OpenVP.Core.PanelUi.ForSlot(slot.Processor, slot.Number); }
+        catch (Exception) { return res; }
+        foreach (var p in projects.Where(p => p.IsSmartGraphics))
+            res.Add(Build(slot, p, snap, query ?? new CoverageQuery(), lists));
+        return res;
+    }
+
+    private static PanelUiCoverage Build(ProgramSlot slot, PanelUiProject p, CoverageSnapshot snap, CoverageQuery q, bool lists)
+    {
+        var project = p.Project!;
+        var notes = new List<string>();
+        var dev = slot.FindPanelDevice(p.IpId);
+        if (dev == null) notes.Add($"The program has no device at IP ID {p.IpId:X2}: nothing on this panel can be touched or change.");
+        var ip = dev?.IpId;
+        var stats = (snap.Joins ?? Array.Empty<DeviceJoinStat>()).Where(j => j.IpId == ip).ToDictionary(j => (j.Key, j.FromDevice));
+        DeviceJoinStat? Stat(JoinKey k, bool from) => stats.GetValueOrDefault((k, from));
+        bool Sent(JoinKey k) => Stat(k, true) is { } st && (k.Kind == SigKind.Digital ? st.WentHigh : st.Changes > 0);
+        bool Changed(JoinKey k) => Stat(k, false) is { Changes: > 0 };
+
+        var search = string.IsNullOrWhiteSpace(q.Search) ? null : q.Search.Trim();
+        bool Hit(params string?[] xs) => search == null || xs.Any(x => x != null && x.Contains(search, StringComparison.OrdinalIgnoreCase));
+        var max = Math.Clamp(q.Max, 1, 5000);
+
+        var touch = new List<(PanelUiControl C, bool Done, List<JoinKey> Keys)>();
+        var fb = new List<(PanelUiControl? C, SgPage? Pg, string Page, JoinKey Key, string Role, bool Done)>();
+        foreach (var c in OpenVP.Core.PanelUi.Controls(project))
+        {
+            var j = c.Joins;
+            var outs = new List<JoinKey>();
+            if (c.Type == "list")
+            {
+                var n = Math.Clamp(c.Object.Items?.Count ?? 1, 1, 200);
+                for (var i = 1; i <= n; i++)
+                {
+                    var (press, f) = OpenVP.Core.PanelUi.ListItemJoins(c.Object, i);
+                    outs.Add(OpenVP.Core.PanelUi.Key(c, SigKind.Digital, press));
+                    if (j.Feedback != 0 || j.SmartObject != 0) fb.Add((c, null, c.PageName, OpenVP.Core.PanelUi.Key(c, SigKind.Digital, f), $"list item {i} feedback", false));
+                }
+            }
+            else if (j.Press != 0) outs.Add(OpenVP.Core.PanelUi.Key(c, SigKind.Digital, j.Press));
+            if (j.AnalogOut != 0) outs.Add(OpenVP.Core.PanelUi.Key(c, SigKind.Analog, j.AnalogOut));
+            if (j.SerialOut != 0) outs.Add(OpenVP.Core.PanelUi.Key(c, SigKind.Serial, j.SerialOut));
+            if (OpenVP.Core.PanelUi.Touchable(c)) touch.Add((c, outs.Any(Sent), outs));
+            void F(SigKind k, uint join, string role) { if (join != 0) fb.Add((c, null, c.PageName, OpenVP.Core.PanelUi.Key(c, k, join), role, false)); }
+            if (c.Type != "list") F(SigKind.Digital, j.Feedback, "feedback");
+            F(SigKind.Analog, j.AnalogIn, "level");
+            F(SigKind.Serial, j.SerialIn, "text");
+            F(SigKind.Digital, j.Visibility, "visibility");
+            F(SigKind.Digital, j.Enable, "enable");
+        }
+        foreach (var pg in project.Pages.Where(x => x.Join != 0))
+            fb.Add((null, pg, pg.Name, new JoinKey(SigKind.Digital, pg.Join), pg.Kind == "page" ? "page" : $"{pg.Kind} visibility", false));
+        fb = fb.Select(f => f with { Done = Changed(f.Key) }).ToList();
+
+        bool? Shown(SgPage pg)
+        {
+            if (pg.Join == 0) return null;
+            var k = new JoinKey(SigKind.Digital, pg.Join);
+            return Stat(k, false) is { WentHigh: true } || dev?.GetFeedback(k) is true;
+        }
+        var withJoin = project.Pages.Where(x => x.Join != 0).ToList();
+        var pages = project.Pages.Select(pg => new PanelUiPageCoverage(pg.Name, pg.Kind,
+            touch.Count(t => t.C.PageName == pg.Name), touch.Count(t => t.C.PageName == pg.Name && t.Done),
+            fb.Count(f => f.C?.PageName == pg.Name), fb.Count(f => f.C?.PageName == pg.Name && f.Done), Shown(pg))).ToList();
+
+        if (snap.Joins == null) notes.Add("This coverage session doesn't record device joins: start coverage again to count panel touches.");
+        notes.Add("A control counts as touched when its press went high or its value was sent while coverage was on, by a real panel, MCP, a test suite or the debugger.");
+
+        var untouched = touch.Where(t => !t.Done && Hit(t.C.Id, t.C.Label, t.C.PageName)).ToList();
+        IReadOnlyDictionary<string, IReadOnlyList<string>>? byPage = null;
+        if (lists)
+            byPage = untouched.GroupBy(t => t.C.PageName).ToDictionary(g => g.Key, g => (IReadOnlyList<string>)g.Take(max).Select(t => $"{t.C.Id} {t.C.Label}").ToList());
+        return new PanelUiCoverage($"{p.IpId:X2}", project.Name, ip is { } i2 ? $"{i2:X2}" : null,
+            CoverageRatio.Of(touch.Count, touch.Count(t => t.Done)), CoverageRatio.Of(fb.Count, fb.Count(f => f.Done)),
+            withJoin.Count == 0 ? null : CoverageRatio.Of(withJoin.Count, withJoin.Count(pg => Shown(pg) == true)),
+            lists ? pages : null, byPage,
+            lists ? untouched.Take(max).Select(t => new PanelUiControlGap(t.C.Id, t.C.Label, t.C.Type, t.C.PageName, string.Join(", ", t.Keys),
+                t.C.Joins.Press != 0 || t.C.Type == "list" ? "press_panel_button" : "set_panel_control")).ToList() : null,
+            lists ? fb.Where(f => !f.Done && Hit(f.C?.Id, f.C?.Label ?? f.Page, f.Page)).Take(max)
+                .Select(f => new PanelUiFeedbackGap(f.C?.Id, f.C?.Label ?? f.Page, f.C?.Type ?? f.Pg!.Kind, f.Page, f.Key.ToString(), f.Role)).ToList() : null,
+            notes);
     }
 }
