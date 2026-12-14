@@ -545,6 +545,16 @@ Then ask, for example, *"load bin/Room.cpz into slot 1, press every button on pa
 | `panel_screenshot` | A PNG of the panel as a person sees it (the uploaded smart-graphics or CH5 project, else the generated panel), with its feedback, and the panel as text. Needs Chrome, Edge or Chromium on the OpenVP computer (found by itself, or set `OpenVP:ScreenshotBrowser` to its path; `off` to never use one); without one you get the text and why. The browser gets a fresh profile and the caller's own sign-in |
 | `start_recording`, `stop_recording` | Record presses and the feedback they cause as a baseline for later replays |
 | `run_test_suite`, `validate_test_suite` | Run a saved [test suite](#test-suites) (inline JSON or a file on the OpenVP computer) and get PASS, FAIL or ERROR per test, or check one without running it |
+| `list_ports` | The COM ports, IR ports and sockets the program has open, and where each goes (a simulator, a redirect, a serial device server, or nowhere), with the current traffic `mark` |
+| `read_port_traffic` | What the program sent (TX) and received (RX) on a COM port or socket, or all of them, with `\r`/`\xNN` escapes and optional hex, since a `mark` or a time |
+| `send_port_rx` | Give the program text on a COM port as if the device sent it (like the [COM terminal](#com-terminal)'s *Send as RX*), and report what the program did |
+| `expect_port_tx` | Wait until the program sends a literal or regular expression on a port: a test assertion with pass/fail, the match, and what was sent instead |
+| `list_simulators`, `create_simulator`, `update_simulator`, `delete_simulator` | [Device simulators](#device-simulators): from a built-in profile or with rules given as JSON |
+| `attach_simulator`, `detach_simulator` | Attach a simulator to a COM port or a local TCP/UDP listener, or switch it off and keep it |
+| `get_simulator_state`, `set_simulator_state`, `reset_simulator` | A simulator's live state and recent activity; change it, or put the starting values back |
+| `list_redirects`, `add_redirect`, `remove_redirect` | [Network redirects](#network-redirects), so a program that connects to a device's address reaches a simulator |
+
+**Testing device control.** Every device tool returns `mark`, a number that grows with every piece of COM and socket traffic in OpenVP. Keep it before a press and pass it as `sinceMark`, so only what came after counts: *"list_ports, press Source 2, expect_port_tx `INPUT HDMI2\r` on COM-01 since the mark, then wait for the input feedback"*. Simulators and redirects made over MCP are the same as ones made in the console (saved per slot, in snapshots, listed in the activity feed marked `(MCP)`). Managing them, and `send_port_rx`, need the Simulator permission, like their REST twins; `send_port_rx` also respects a [slot lock](#slot-lock-and-presence).
 
 **Presses are real.** Whatever the program drives (serial ports, relays, IR, other slots over EISC) reacts, as if someone pressed the button on a panel. Point the assistant at a test slot, not one running a live room; a [locked](#slot-lock-and-presence) slot refuses presses and loads.
 
