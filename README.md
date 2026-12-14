@@ -484,6 +484,7 @@ Then ask, for example, *"load bin/Room.cpz into slot 1, press every button on pa
 | `test_all_buttons` | Smoke test: press every button (or those matching a search, such as `IPID03`) and list the ones that did nothing visible, logged an error or threw |
 | `read_signals`, `read_log`, `get_exceptions`, `run_console_command` | Look closer |
 | `list_recordings`, `replay_recording` | Run a [recording](#record-and-replay) as a regression test and get PASS or FAIL with the differences |
+| `start_coverage`, `get_coverage`, `stop_coverage` | [Test coverage](#coverage): which buttons were never pressed, which feedback and signals never changed and, for SIMPL Windows programs, which logic symbols never ran, each with what to press to reach it |
 
 **Presses are real.** Whatever the program drives (serial ports, relays, IR, other slots over EISC) reacts, as if someone pressed the button on a panel. Point the assistant at a test slot, not one running a live room; a [locked](#slot-lock-and-presence) slot refuses presses and loads.
 
@@ -517,6 +518,20 @@ Click **Open debugger** in the console (or go to `/debugger.html?slot=N`; add `&
 A slot pays for none of this unless it is switched on: with no watch, condition, detector, tracking or open debugger, `ProgramSlot.TraceWanted` stays false and the runtimes take the untraced path.
 
 Each window shows only its own slot, so you can open one per slot and two people can debug two programs on the same processor at once. For SIMPL# slots the signals are device joins, named like `IPID03.out.d1` (panel press) and `IPID03.in.s5` (feedback).
+
+### Coverage
+
+Coverage answers *"which parts of this program did my testing never exercise?"*. Start it on a slot, test the program (by hand on a panel, with the MCP tools, or by replaying a [recording](#record-and-replay)), then read the report:
+
+- **Summary**: the share of signals that changed, of buttons, sliders and text fields on the [generated panel](#generated-panel) that were pressed or set, of feedback that changed, and of digitals seen both high and low.
+- **Never pressed**: each control nobody pressed or set, with the id to pass to `press_button` or `set_value`.
+- **Feedback never changed** and **signals never changed**, and **digitals one way** (went high but never low, or the reverse).
+- **SIMPL Windows programs** (`.smw`, `.lpz`): each logic symbol counts as *evaluated* once one of its inputs changed, and as covered once one of its outputs changed. The report lists symbols that never ran and symbols that ran but never changed an output, grouped by the folder or macro they sit in, with their inputs, what drives each input, and the panel controls upstream to press to reach them. It also lists inputs to the logic that nothing ever drove. Symbols with only constant inputs act once at program start and aren't counted.
+- **SIMPL# programs**: coverage is per signal and panel join, not per line of code. OpenVP only knows the joins the program or a panel has used, so a join nobody has touched yet isn't listed.
+
+Counters per signal: changes, writes, first and last change time, high and low seen, and how many different values an analog or serial took (up to 64). Coverage listens to the same change stream as the debugger, so it costs nothing while off and about what an open debugger costs while on. It keeps counting across a program restart (the report says so); start again with *reset* for a clean count.
+
+From an AI assistant: `start_coverage`, `get_coverage` (filter with `section`, `search` and `max`) and `stop_coverage`. Over REST: see `/api/slots/{n}/coverage` in the [REST API](#rest-api) table. Starting and stopping need the Signal permission and are refused on a [locked](#slot-lock-and-presence) slot; reading needs View.
 
 ### Log
 
@@ -1000,6 +1015,8 @@ Every endpoint needs a credential except the [public ones](#public-endpoints) (s
 | GET · PUT | `/api/slots/{n}/monitor` | Oscillation detector and never-changed settings (`oscillation`, `maxChangesPerBurst`, `oscillationChanges`, `oscillationWindowMs`, `trackChanges`), whether it is listening, and the recent alerts · change any of them |
 | DELETE | `/api/slots/{n}/monitor/alerts` | Forget the alerts |
 | GET · POST | `/api/slots/{n}/never-changed` · `never-changed/reset` | Signals that haven't changed since tracking was reset (`tracking`, `since`, `total`, `signals`) · set the reset point to now |
+| GET | `/api/slots/{n}/coverage` | The [coverage](#coverage) report (`summary`, `neverPressed`, `feedbackNeverChanged`, `signalsNeverChanged`, `digitalsOneWay`, `symbolsNeverEvaluated`, `symbolsOutputsNeverChanged`, `inputsNeverDriven`, `symbolGroups`, `counts`, `notes`). Query: `section` (all, summary, controls, signals, symbols), `search`, `max` (default 200), `includeCovered` |
+| POST | `/api/slots/{n}/coverage/start` · `coverage/stop` | Start coverage (body `{"reset": true}` clears earlier counts) · stop it; both return the summary. Need Signal |
 | GET | `/api/slots/{n}/bookmarks` | `{program, starred, notes}` for the loaded program's name |
 | PUT | `/api/slots/{n}/bookmarks/star` · `bookmarks/note` | `{"signal":"Vol","starred":true}` · `{"signal":"Vol","note":"max 50000"}` (empty note removes it) |
 | GET · POST | `/api/slots/{n}/traces` | List saved traces · save one: the body is a trace as JSON or CSV (the debugger posts what it shows), `?name=` names it. A file from the export is accepted as is |

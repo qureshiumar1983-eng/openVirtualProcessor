@@ -13,7 +13,7 @@ namespace OpenVP.Server.Mcp;
 /// recording as a regression test. Each tool checks the same permission, slot access and slot lock as the REST endpoint that does the same job.
 /// </summary>
 [McpServerToolType]
-public sealed class OpenVpTools(McpBridge bridge, IHttpContextAccessor http)
+public sealed partial class OpenVpTools(McpBridge bridge, IHttpContextAccessor http)
 {
     private const int MaxChanges = 200;
     private Processor P => bridge.Processor;

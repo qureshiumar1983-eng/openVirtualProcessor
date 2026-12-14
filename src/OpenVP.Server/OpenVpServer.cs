@@ -1246,6 +1246,7 @@ public static class OpenVpServer
         });
 
         DebugEndpoints.Map(app, slotApi, processor, activity, sl => SummaryDto(SummaryOf(sl)), CompatText, Who);
+        CoverageEndpoints.Map(slotApi, processor, (c, a, t, sl) => Note(c, a, t, sl));
 
         // ------------------------------------------------------------------ slot files (\NVRAM and \USER)
 

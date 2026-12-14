@@ -91,6 +91,7 @@ public static class PolicyTable
         View GET /api/slots/{n:int}/
         View GET /api/slots/{n:int}/bookmarks
         View GET /api/slots/{n:int}/compat
+        View GET /api/slots/{n:int}/coverage
         View GET /api/slots/{n:int}/exceptions
         View GET /api/slots/{n:int}/files
         View GET /api/slots/{n:int}/files/download
@@ -147,6 +148,8 @@ public static class PolicyTable
         Signal POST /api/slots/{n:int}/signals +lock
         Signal PUT /api/slots/{n:int}/signals/{name} +lock
         Signal POST /api/slots/{n:int}/signals/{name}/pulse +lock
+        Signal POST /api/slots/{n:int}/coverage/start +lock
+        Signal POST /api/slots/{n:int}/coverage/stop +lock
 
         # Start, stop and restart a slot.
         Operate POST /api/slots/bulk
