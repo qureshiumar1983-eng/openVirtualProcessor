@@ -7,12 +7,20 @@ using System.Xml.Linq;
 
 namespace OpenVP.Core;
 
-/// <summary>The joins of one smart-graphics object. 0 = not set.</summary>
-public sealed record SgJoins(uint Press = 0, uint Feedback = 0, uint AnalogIn = 0, uint AnalogOut = 0, uint SerialIn = 0, uint SerialOut = 0, uint SmartObject = 0);
+/// <summary>
+/// The joins of one smart-graphics object. 0 = not set. <see cref="Visibility"/> is the digital join that shows the object (high = shown;
+/// 0 = always shown), <see cref="Enable"/> the one that enables it (high = enabled; 0 = always enabled).
+/// </summary>
+public sealed record SgJoins(uint Press = 0, uint Feedback = 0, uint AnalogIn = 0, uint AnalogOut = 0, uint SerialIn = 0, uint SerialOut = 0, uint SmartObject = 0,
+    uint Visibility = 0, uint Enable = 0);
 
 public sealed record SgObject(string Type, string Name, int X, int Y, int W, int H, string? Text, SgJoins Joins, string? Image, string? Detail, IReadOnlyList<string>? Items = null);
 
-public sealed record SgPage(string Name, string Kind, int Width, int Height, IReadOnlyList<SgObject> Objects);
+/// <summary>
+/// A page or subpage. <see cref="Join"/> is its digital join: for a page, the page-flip join the program drives high to show it; for a
+/// subpage, its visibility join (0 = none known).
+/// </summary>
+public sealed record SgPage(string Name, string Kind, int Width, int Height, IReadOnlyList<SgObject> Objects, uint Join = 0);
 
 /// <summary>What the importer understood and what it did not. <see cref="Unsupported"/> lines are shown to the person, never swallowed.</summary>
 public sealed record SgReport(string Format, IReadOnlyDictionary<string, int> Supported, IReadOnlyList<string> Unsupported, IReadOnlyList<string> Notes);
@@ -430,7 +438,7 @@ public static class SmartGraphics
                         objs.Add(d);
                         counts[d.Type] = counts.GetValueOrDefault(d.Type) + 1;
                     }
-                pages.Add(new SgPage(S(p, "name") ?? "Page", S(p, "kind") ?? "page", I(p, "width", 800), I(p, "height", 480), objs));
+                pages.Add(new SgPage(S(p, "name") ?? "Page", S(p, "kind") ?? "page", I(p, "width", 800), I(p, "height", 480), objs, (uint)Math.Max(0, I(p, "join", 0))));
             }
         return new SgProject(S(root, "name") ?? "", "OpenVP smart graphics (.openvp-sg.json)", pages, new SgReport("OpenVP smart graphics (.openvp-sg.json)", counts, [], []));
 
