@@ -39,7 +39,7 @@ public static class AlertApiTests
             JsonElement j = default; try { if (text.Length > 0) j = JsonDocument.Parse(text).RootElement.Clone(); } catch (JsonException) { }
             return ((int)r.StatusCode, j, text);
         }
-        public void Dispose() { try { App.StopAsync().GetAwaiter().GetResult(); } catch { } Http.Dispose(); try { Directory.Delete(Dir, true); } catch { } }
+        public void Dispose() { try { App.StopAsync().GetAwaiter().GetResult(); } catch { } try { App.DisposeAsync().AsTask().GetAwaiter().GetResult(); } catch { } Http.Dispose(); try { Directory.Delete(Dir, true); } catch { } }
     }
 
     /// <summary>A listener that records the requests it gets and answers 200.</summary>

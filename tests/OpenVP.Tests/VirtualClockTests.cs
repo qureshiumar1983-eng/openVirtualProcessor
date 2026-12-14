@@ -72,7 +72,9 @@ public static class VirtualClockTests
         Assert.True(sw.ElapsedMilliseconds < 5000, "fast: " + sw.ElapsedMilliseconds);
         lock (log) Assert.Equal("a,b,c", string.Join(",", log), "in due order, the chained one included");
         Assert.True(Volatile.Read(ref ticks) == 10, "a 10 s repeating timer fired 10 times in 100 s: " + ticks);
-        Assert.True(r.Fired >= 10 && !r.Truncated && Math.Abs(r.AdvancedMs - 100_000) < 1000, $"result {r}");
+        // Fired counts only what Advance itself fired: the clock keeps running in real time between steps, so on a slow machine a
+        // timer can come due and fire on its own first (it still fires, as the checks above show). So it is at most 13, and not 0.
+        Assert.True(r.Fired is > 0 and <= 13 && !r.Truncated && Math.Abs(r.AdvancedMs - 100_000) < 1000, $"result {r}");
         Assert.True(clock.Now > DateTime.Now.AddSeconds(95), "the date moved on too");
     }
 

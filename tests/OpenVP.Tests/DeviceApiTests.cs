@@ -120,7 +120,7 @@ public static class DeviceApiTests
             Assert.True(!consoles.GetProperty("telnet").GetProperty("enabled").GetBoolean() && !consoles.GetProperty("ssh").GetProperty("enabled").GetBoolean(), "telnet and SSH are off by default");
             Assert.True(http.GetAsync("/api/slots/1/simulators").Result.IsSuccessStatusCode, "local requests need no key");
         }
-        finally { app.StopAsync().GetAwaiter().GetResult(); }
+        finally { app.StopAsync().GetAwaiter().GetResult(); app.DisposeAsync().AsTask().GetAwaiter().GetResult(); }
     }
 
     [Test]
@@ -148,6 +148,6 @@ public static class DeviceApiTests
             while (!sb.ToString().Contains("Slots: 2") && Environment.TickCount64 < end) { try { var n = s.Read(buf, 0, buf.Length); sb.Append(Encoding.Latin1.GetString(buf, 0, n)); } catch (IOException) { } }
             Assert.True(sb.ToString().Contains("OpenVP virtual control processor"), "the access key is the password: " + sb);
         }
-        finally { app.StopAsync().GetAwaiter().GetResult(); }
+        finally { app.StopAsync().GetAwaiter().GetResult(); app.DisposeAsync().AsTask().GetAwaiter().GetResult(); }
     }
 }
