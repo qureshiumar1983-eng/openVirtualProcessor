@@ -47,7 +47,7 @@ public static class CompatCatalog
         new("Smart graphics", "VT Pro-e .vtz, Core 3 UI .c3p, XML and JSON projects: buttons, text, sliders, gauges, lists, images, boxes, pages and subpages as tabs", Support.Partial, "Read by looking for names, positions, sizes and join numbers; best effort, not checked against real project files."),
         new("Smart graphics", "The classic binary .vtp project file", Support.Unsupported, "It can't be decoded: export XML or JSON, or use CH5."),
         new("Smart graphics", "Video windows, web views, cameras, keypads, SVG and other vector art", Support.Unsupported, "Listed on screen when met."),
-        new("Smart graphics", "Fonts, transitions and animation, visibility and enable joins, dynamic icons", Support.Unsupported, "The browser's font is used; subpages are tabs, not popups."),
+        new("Smart graphics", "Fonts, transitions and animation, dynamic icons, a button's own page-flip action", Support.Unsupported, "The browser's font is used. Page-flip, subpage and object visibility/enable joins driven by the program are followed."),
         new("Smart graphics", "Subpage reference lists and the exact numbering of smart-object joins", Support.Partial, "Drawn as a box; items are digital joins 1 to n of the object."),
     ];
 }
