@@ -13,14 +13,22 @@ public sealed record SignalStat(string Name, SigKind Kind, int Writes, int Chang
 public sealed record SymbolStat(string Id, int OutputWrites, int OutputChanges);
 
 /// <summary>A copy of a coverage session's counters, taken under its lock.</summary>
+/// <param name="Joins">What happened on each device join while coverage was on (panel presses and values in, feedback out), from every
+/// source: connected panels, MCP, test suites, the debugger. Null from callers that don't record it.</param>
 public sealed record CoverageSnapshot(bool Running, DateTimeOffset? Started, DateTimeOffset? Stopped, bool Reloaded, long Events,
-    IReadOnlyDictionary<string, SignalStat> Signals, IReadOnlyDictionary<string, SymbolStat> Symbols);
+    IReadOnlyDictionary<string, SignalStat> Signals, IReadOnlyDictionary<string, SymbolStat> Symbols, IReadOnlyList<DeviceJoinStat>? Joins = null);
+
+/// <summary>One device join while coverage was on. <see cref="FromDevice"/> true: input to the program (a press, level or text from a panel);
+/// false: feedback the program sent. <see cref="Changes"/> counts changes of value; <see cref="WentHigh"/> is for digitals.</summary>
+public sealed record DeviceJoinStat(uint IpId, JoinKey Key, bool FromDevice, int Changes, bool WentHigh, bool WentLow, DateTimeOffset? First, DateTimeOffset? Last);
 
 /// <summary>
 /// A coverage session for one slot: from <see cref="Start"/> on it records, per signal, whether and how often it changed, whether a digital
 /// went both high and low, how many different values an analog or serial took, and when it first and last changed; and per logic symbol,
 /// whether its outputs changed. It listens to <see cref="ProgramSlot.Traced"/>, so a slot with coverage off pays nothing, and a slot with
-/// it on pays what an open debugger does plus one dictionary lookup per change. <see cref="CoverageReport"/> turns it into the report.
+/// it on pays what an open debugger does plus one dictionary lookup per change. It also listens to every device of the slot
+/// (<see cref="JoinDevice.InputObserved"/>, <see cref="JoinDevice.FeedbackChanged"/>), so panel UI coverage counts touches from any source.
+/// <see cref="CoverageReport"/> turns it into the report.
 /// </summary>
 public sealed class SlotCoverage
 {
@@ -106,10 +114,23 @@ public sealed class SlotCoverage
 
     private sealed class SymStat { public int Writes, Changes; }
 
+    private sealed class JoinStat
+    {
+        public int Changes;
+        public bool WentHigh, WentLow;
+        public DateTimeOffset First, Last;
+    }
+
     private readonly ProgramSlot _slot;
     private readonly object _gate = new();
     private readonly Dictionary<string, Stat> _signals = new(StringComparer.Ordinal);
     private readonly Dictionary<string, SymStat> _symbols = new(StringComparer.Ordinal);
+    private readonly Dictionary<(uint IpId, JoinKey Key, bool From), JoinStat> _joins = new();
+    private readonly Dictionary<(uint IpId, JoinKey Key), string> _serialLast = new();
+    private readonly HashSet<JoinDevice> _watched = new();
+    private readonly Action<JoinDevice, JoinKey, object, InputSource> _onInput;
+    private readonly Action<JoinDevice, JoinKey, object> _onFeedback;
+    private readonly Action<JoinDevice> _onRegistered, _onUnregistered;
     private Dictionary<string, object> _baseline = new(StringComparer.Ordinal);
     private readonly Action<TraceEvent> _onTrace;
     private bool _running;
@@ -121,6 +142,10 @@ public sealed class SlotCoverage
     {
         _slot = slot;
         _onTrace = OnTrace;
+        _onInput = (d, k, v, _) => OnJoin(d, k, v, true);
+        _onFeedback = (d, k, v) => OnJoin(d, k, v, false);
+        _onRegistered = d => { if (d.Slot == _slot.Number) Watch(d); };
+        _onUnregistered = d => { if (d.Slot == _slot.Number) Unwatch(d); };
     }
 
     public bool Running { get { lock (_gate) return _running; } }
@@ -144,6 +169,7 @@ public sealed class SlotCoverage
             {
                 _signals.Clear();
                 _symbols.Clear();
+                _joins.Clear();
                 _events = 0;
                 _started = DateTimeOffset.Now;
                 _generation = _slot.Generation;
@@ -152,7 +178,55 @@ public sealed class SlotCoverage
             _running = true;
             _stopped = null;
         }
-        if (subscribe) _slot.Traced += _onTrace;
+        if (subscribe)
+        {
+            _slot.Traced += _onTrace;
+            _slot.Processor.DeviceRegistered += _onRegistered;
+            _slot.Processor.DeviceUnregistered += _onUnregistered;
+            foreach (var d in _slot.Devices) Watch(d);
+        }
+    }
+
+    private void Watch(JoinDevice d)
+    {
+        lock (_gate)
+        {
+            if (!_running || !_watched.Add(d)) return;
+            foreach (var (k, v) in d.FeedbackSnapshot())
+                if (k.Kind == SigKind.Serial) _serialLast[(d.IpId, k)] = v as string ?? "";
+        }
+        d.InputObserved += _onInput;
+        d.FeedbackChanged += _onFeedback;
+    }
+
+    private void Unwatch(JoinDevice d)
+    {
+        lock (_gate) if (!_watched.Remove(d)) return;
+        d.InputObserved -= _onInput;
+        d.FeedbackChanged -= _onFeedback;
+    }
+
+    private void OnJoin(JoinDevice d, JoinKey key, object value, bool fromDevice)
+    {
+        var now = DateTimeOffset.Now;
+        lock (_gate)
+        {
+            if (!_running) return;
+            if (!fromDevice && key.Kind == SigKind.Serial)
+            {
+                // Serial feedback fires on every set: only a new value is a change.
+                var text = value as string ?? value?.ToString() ?? "";
+                if (_serialLast.TryGetValue((d.IpId, key), out var last) && last == text) return;
+                _serialLast[(d.IpId, key)] = text;
+            }
+            if (!_joins.TryGetValue((d.IpId, key, fromDevice), out var st)) _joins.Add((d.IpId, key, fromDevice), st = new JoinStat());
+            if (st.Changes++ == 0) st.First = now;
+            st.Last = now;
+            if (key.Kind == SigKind.Digital)
+            {
+                if (value is true) st.WentHigh = true; else st.WentLow = true;
+            }
+        }
     }
 
     /// <summary>Stop recording. What was recorded stays for <see cref="Snapshot"/> until the next reset.</summary>
@@ -165,6 +239,11 @@ public sealed class SlotCoverage
             _stopped = DateTimeOffset.Now;
         }
         _slot.Traced -= _onTrace;
+        _slot.Processor.DeviceRegistered -= _onRegistered;
+        _slot.Processor.DeviceUnregistered -= _onUnregistered;
+        List<JoinDevice> watched;
+        lock (_gate) { watched = _watched.ToList(); }
+        foreach (var d in watched) Unwatch(d);
     }
 
     private void OnTrace(TraceEvent e)
@@ -195,7 +274,9 @@ public sealed class SlotCoverage
         {
             return new CoverageSnapshot(_running, _started, _stopped, _started != null && _slot.Generation != _generation, _events,
                 _signals.ToDictionary(kv => kv.Key, kv => kv.Value.ToStat(kv.Key), StringComparer.Ordinal),
-                _symbols.ToDictionary(kv => kv.Key, kv => new SymbolStat(kv.Key, kv.Value.Writes, kv.Value.Changes), StringComparer.Ordinal));
+                _symbols.ToDictionary(kv => kv.Key, kv => new SymbolStat(kv.Key, kv.Value.Writes, kv.Value.Changes), StringComparer.Ordinal),
+                _joins.Select(kv => new DeviceJoinStat(kv.Key.IpId, kv.Key.Key, kv.Key.From, kv.Value.Changes, kv.Value.WentHigh, kv.Value.WentLow,
+                    kv.Value.Changes > 0 ? kv.Value.First : null, kv.Value.Changes > 0 ? kv.Value.Last : null)).ToList());
         }
     }
 }

@@ -18,8 +18,16 @@ internal static class CoverageEndpoints
         var rt = slot.Runtime;
         ProgramGraph? graph = null;
         try { graph = (rt as IProgramGraphSource)?.GetGraph(); } catch (Exception) { /* no wiring: signal and control coverage only */ }
+        // The real panel UI (smart-graphics projects loaded for the slot): full lists for all, controls and panel; ratios for summary.
+        var section = (query.Section ?? "all").Trim().ToLowerInvariant();
+        IReadOnlyList<PanelUiCoverage>? panelUi = null;
+        if (section is "" or "all" or "controls" or "panel" or "summary")
+        {
+            try { panelUi = PanelUiCoverage.For(slot, snap, query, lists: section != "summary"); }
+            catch (Exception) { /* a panel project that can't be read leaves panel UI coverage out */ }
+        }
         return CoverageReport.Build(slot.Number, rt?.ProgramName, rt?.Kind, snap, rt?.GetSignals() ?? Array.Empty<SignalInfo>(),
-            PanelEndpoints.AutoPanelFor(slot), graph, query);
+            PanelEndpoints.AutoPanelFor(slot), graph, query, panelUi: panelUi);
     }
 
     public static void Map(RouteGroupBuilder slotApi, Processor processor, Action<HttpContext, string, string, int?> note)
