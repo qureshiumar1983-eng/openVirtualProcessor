@@ -511,6 +511,11 @@ Then ask, for example, *"load bin/Room.cpz into slot 1, press every button on pa
 | `inject_fault` | Make a [simulator](#device-simulators) misbehave (`offline`, `delay`, `drop`, `garbage`, `disconnect`, `refuse_connections`) or take an EISC's links `down`, optionally for a set time, to test that the program copes |
 | `clear_faults`, `list_faults` | Remove injected faults (one, a target's, or all in a slot) and list the active ones with each slot's simulators |
 | `start_coverage`, `get_coverage`, `stop_coverage` | [Test coverage](#coverage): which buttons were never pressed, which feedback and signals never changed and, for SIMPL Windows programs, which logic symbols never ran, each with what to press to reach it |
+| `explain_signal` | Why a signal has its value: the symbol that drives it, its inputs now and which of them are the reason (*the AND is low because input 2 is low*), walked back a few symbols, plus the chain of changes from the trace. For SIMPL# it gives the join and who last set it |
+| `trace_signals` | The signal changes since a mark or in the last N ms, with times, values and the symbol behind each. Every call returns a new mark, so *what changed since my mark?* is one call. Recording starts on first use and stops after 15 minutes without a call |
+| `diff_state` | Save a named checkpoint of every signal's value and diff against it later (or two checkpoints): changed, appeared, disappeared. Kept in memory, 20 per slot |
+| `find_signals` | Search signal names, debugger notes and (SIMPL Windows) symbol names and comments; each signal comes with the symbols that drive it and read it |
+| `panel_screenshot` | A PNG of the panel as a person sees it (the uploaded smart-graphics or CH5 project, else the generated panel), with its feedback, and the panel as text. Needs Chrome, Edge or Chromium on the OpenVP computer (found by itself, or set `OpenVP:ScreenshotBrowser` to its path; `off` to never use one); without one you get the text and why. The browser gets a fresh profile and the caller's own sign-in |
 
 **Presses are real.** Whatever the program drives (serial ports, relays, IR, other slots over EISC) reacts, as if someone pressed the button on a panel. Point the assistant at a test slot, not one running a live room; a [locked](#slot-lock-and-presence) slot refuses presses and loads.
 
