@@ -27,6 +27,18 @@ public sealed class McpBridge(Processor processor, Authz authz)
     /// <summary>Adds an entry to the activity feed (and so the audit log): (action, text, slot).</summary>
     public Action<string, string, int?>? Note { get; set; }
 
+    // Upload, URL load and the compatibility check (OpenVpTools.Upload.cs).
+    /// <summary>Load a program from files sent in the call, exactly as the console's upload does: (slot, files with the program first, start, who) → null when it loaded, else why not. Adds no activity entry; the tool does.</summary>
+    public Func<int, IReadOnlyList<(string Name, byte[] Data)>, bool, string, Task<string?>>? LoadFiles { get; set; }
+    /// <summary>The verdict the console shows before loading (POST /api/check) for these files, program first. Loads nothing.</summary>
+    public Func<IReadOnlyList<(string Name, byte[] Data)>, Task<object>>? CheckFiles { get; set; }
+    /// <summary>The slot's compatibility report as text (GET /api/slots/{n}/compat).</summary>
+    public Func<ProgramSlot, string>? CompatText { get; set; }
+    /// <summary>Most bytes one upload or download may hold, all files together (<c>OpenVP:McpUploadMaxMB</c>, default 64).</summary>
+    public long MaxUploadBytes { get; set; } = 64L * 1024 * 1024;
+    /// <summary><c>OpenVP:McpUrlLoad</c>: <c>public</c> (default), <c>any</c> or <c>off</c>. See OpenVpTools.Upload.cs.</summary>
+    public string UrlLoad { get; set; } = "public";
+
     /// <summary>
     /// The caller may do this, or an <see cref="McpException"/> that the client shows as the tool's error. Same rules as the REST
     /// endpoint with the same job (see PolicyTable): the permission, a slot the account may use, and a slot lock if the endpoint honours one.

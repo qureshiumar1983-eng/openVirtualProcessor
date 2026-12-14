@@ -490,12 +490,16 @@ OpenVP is an [MCP](https://modelcontextprotocol.io) server at `/mcp`, so an AI a
 claude mcp add --transport http openvp http://localhost:8080/mcp
 ```
 
-Then ask, for example, *"load bin/Room.cpz into slot 1, press every button on panel 03 and tell me which ones do nothing"*, or *"press Source 2 and check the projector input feedback comes on within 2 seconds"*. From another computer, add `--header "Authorization: Bearer <access key or API token>"`. Use your server's port if it isn't 8080.
+Then ask, for example, *"load bin/Room.cpz into slot 1, press every button on panel 03 and tell me which ones do nothing"*, or *"press Source 2 and check the projector input feedback comes on within 2 seconds"*. From another computer, add `--header "Authorization: Bearer <access key or API token>"`. Use your server's port if it isn't 8080. `load_program` takes a path on the OpenVP computer, so it only works when the assistant runs there; from anywhere else (an assistant in the cloud, on your laptop) it uses `upload_program` or `load_program_from_url`.
 
 | Tool | What it does |
 |---|---|
 | `list_slots`, `get_slot` | What's loaded in each slot, its state and its panels |
 | `load_program` | Load a `.cpz`, `.dll`, `.lpz` or `.smw` from a path on the OpenVP computer (only when the assistant runs on that computer) |
+| `upload_program` | Load a program sent in the call (base64), with its `.sig`, `.openvp.json` sidecar, the `.lpz` behind a `.smw`, extra DLLs and `.pdb`. Works from any computer; same path as the console's upload (snapshot, Undo, version, activity entry). Up to 64 MB for all files together |
+| `load_program_from_url` | Download a program, or a `.zip` of its files, from an http(s) address (a GitHub release asset, a CI artifact) and load it the same way. Takes an optional bearer token, which goes to that address only and is never logged |
+| `check_compatibility` | The *Will run* / *Will partly run* / *Won't run* verdict and reasons the console shows before loading, for a program sent as base64, a URL or a path, without loading it |
+| `get_unsupported` | What the program in a slot uses that OpenVP doesn't implement yet, with the slot's compatibility report |
 | `control_slot` | Start, stop or restart a slot (restart gives a clean start between test runs) |
 | `list_controls` | Every button, slider and text field on the slot's [generated panel](#panels), with the signal each drives and the one its feedback comes from |
 | `press_button` | Press and release a button, wait for the program to settle, and report the feedback before and after, every signal that changed in order (brief pulses included), log lines and exceptions |
@@ -514,7 +518,7 @@ Then ask, for example, *"load bin/Room.cpz into slot 1, press every button on pa
 
 **Prompts and resources.** OpenVP also offers ready-made test plans as MCP prompts (in Claude Code they appear as slash commands): `smoke_test_slot`, `regression_check`, `test_button` and `investigate_failure`. Each takes a slot and returns a short plan that names the tools to use. Read-only resources a client can attach to a conversation: `openvp://slots`, and per slot `openvp://slot/{n}`, `/log`, `/signals`, `/controls` and `/exceptions`. They show what the matching tools show, with the same permissions and slot limits.
 
-**Sign-in and permissions** are the same as the [REST API](#rest-api). Each tool checks what its REST twin needs: reading needs View, pressing needs Signal, start and stop need Operate, loading needs LoadProgram, and so on. A read-only [API token](#api-tokens) can look but not press; a token limited to some slots sees only those. Everything an assistant changes is in the activity feed and the audit log like any other change, and presses, starts, stops and restarts are marked `(MCP)`. Pages on other sites can't call `/mcp`. To turn it off: `OpenVP:McpEnabled=false`.
+**Sign-in and permissions** are the same as the [REST API](#rest-api). Each tool checks what its REST twin needs: reading needs View, pressing needs Signal, start and stop need Operate, loading and `check_compatibility` need LoadProgram, and so on. A read-only [API token](#api-tokens) can look but not press; a token limited to some slots sees only those. Everything an assistant changes is in the activity feed and the audit log like any other change, and presses, starts, stops, restarts, uploads and URL loads are marked `(MCP)`. Pages on other sites can't call `/mcp`. To turn it off: `OpenVP:McpEnabled=false`.
 
 For unit tests of the C# in a SIMPL# program, the assistant runs the project's own tests as usual (`dotnet test`). The MCP tools test the program running in OpenVP, from the panel's side.
 
@@ -987,6 +991,8 @@ kubectl port-forward svc/openvp-openvp 8080:8080     # then open http://localhos
 | `OpenVP:CipEnabled` / `CipPort` | `true` / `41794` | CIP listener |
 | `OpenVP:McpEnabled` | `true` | The [MCP server](#testing-with-an-ai-assistant-mcp) at `/mcp` for AI assistants (same sign-in and permissions as the REST API) |
 | `OpenVP:McpRequireTestSlot` | `false` | MCP tools may only change (press, set, load, start, stop, replay, console) slots ticked **Allow AI testing (MCP)** in their settings; reading still works everywhere. Turn it on for any OpenVP that runs live rooms. See [test slots](#testing-with-an-ai-assistant-mcp) |
+| `OpenVP:McpUploadMaxMB` | `64` | Most an MCP `upload_program` or `load_program_from_url` may bring, all files together, in MB (1-512) |
+| `OpenVP:McpUrlLoad` | `public` | Where MCP `load_program_from_url` may download from. `public`: internet addresses only. `any`: also this computer and private networks (a CI server on your LAN). `off`: no URL loading. Link-local and cloud metadata addresses (`169.254.0.0/16`, `fe80::/10`) are always refused. The address is checked on every connection, redirects included; downloads don't go through a proxy |
 | `OpenVP:CipLogPackets` | `false` (code default); `true` in the shipped `appsettings.json` | Hex-log CIP traffic. The shipped file turns it on while CIP is being validated against real panels; set it to `false` to stop |
 | `OpenVP:CipHeartbeatProbe` | `false` | Also send a CIP heartbeat request to each connected panel every 10 s and time the answer, for a live round trip in the rack view. Untested against real panels. Also a [Labs](#labs) switch; this key keeps working and switches it on |
 | `OpenVP:Labs:<id>` | | `true` or `false` fixes a [Labs](#labs) feature on or off (`remote-eisc`, `plugins`, `cip-heartbeat-probe`) and locks its switch. Without it the switch on the Labs page decides (all off) |
