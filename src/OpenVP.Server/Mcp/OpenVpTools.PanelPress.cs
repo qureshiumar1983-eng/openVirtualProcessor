@@ -98,13 +98,9 @@ public sealed partial class OpenVpTools
     /// <summary>Null when a person could touch the control now; else why not (thrown when <paramref name="strict"/>).</summary>
     private static string? Reachable(PanelUiProject proj, PanelUiControl c, JoinDevice dev, bool strict)
     {
-        var why = new List<string>();
-        var pg = proj.Project!.Pages[c.PageIndex];
-        if (pg.Join != 0 && !On(dev, pg.Join)) why.Add($"its {(pg.Kind == "page" ? "page" : pg.Kind)} \"{pg.Name}\" isn't showing (d{pg.Join} is low)");
-        if (c.Joins.Visibility != 0 && PanelUi.State(dev, c).Visible == false) why.Add($"it is hidden (visibility join d{c.Joins.Visibility} is low)");
-        if (c.Joins.Enable != 0 && PanelUi.State(dev, c).Enabled == false) why.Add($"it is disabled (enable join d{c.Joins.Enable} is low)");
-        if (why.Count == 0) return null;
-        var text = $"A person couldn't {(c.Joins.Press != 0 || c.Type == "list" ? "press" : "reach")} \"{Name(c)}\" right now: {string.Join("; ", why)}.";
+        var (ok, reason) = PanelPages.CanTouch(proj.Project!, dev, c);
+        if (ok) return null;
+        var text = $"A person couldn't {(c.Joins.Press != 0 || c.Type == "list" ? "press" : "reach")} \"{Name(c)}\" right now: {reason}.";
         if (strict) throw new McpException(text + " Refused because strict is true; get there first (e.g. press the button that shows that page) or leave strict off.");
         return text + " It was sent anyway, as a test.";
     }

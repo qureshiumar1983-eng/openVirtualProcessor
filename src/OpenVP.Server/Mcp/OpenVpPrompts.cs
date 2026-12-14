@@ -108,8 +108,8 @@ internal static class McpPromptText
            d. Put things back where you can: press a toggle a second time, set a slider back to its old level, close a subpage you opened.
            e. Skip controls that look dangerous on real equipment (power off all, system off, shutdown, reboot, factory reset, delete, erase, format, lock)
               unless the user confirms slot {slot} is a test bench with nothing real connected. List what you skipped and why.
-           f. To reach the next page or subpage, press the button that flips to it (the wiring check and the page joins say which), then get_panel_page
-              {slot}{IpArg(ipId)} to confirm the panel really went there. A page no button reaches is a finding: note it and don't force it.
+           f. To reach the next page or subpage, press the button that flips to it (the wiring check and the page joins say which), then wait_for_panel_page
+              {slot} "<page>"{IpArg(ipId)} to confirm the panel really went there (it fails, naming the page shown instead, if it didn't). A page no button reaches is a finding: note it and don't force it.
         6. get_exceptions {slot} and read_log {slot} (level Warning): anything the walk caused. get_coverage {slot} if you started coverage.
         7. restore_state {slot} "before-walk", and get_panel_page {slot}{IpArg(ipId)} to check the panel is back on its start page.
 

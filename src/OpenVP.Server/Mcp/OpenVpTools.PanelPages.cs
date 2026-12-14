@@ -20,7 +20,7 @@ public sealed partial class OpenVpTools
         [Description("The panel's IP ID, two hex digits (e.g. 03). Leave out when the slot has only one panel project (list_panels shows them).")] string? ipId = null)
     {
         bridge.Require(Perm.View, slot);
-        var (proj, device) = PanelProject(slot, ipId);
+        var (proj, device) = PagesProject(slot, ipId);
         var sg = proj.Project!;
         var view = PanelPages.Current(sg, device);
         var showing = PanelUi.Controls(sg).Where(c => view.IsShowing(c.PageIndex)).ToList();
@@ -61,7 +61,7 @@ public sealed partial class OpenVpTools
         [Description("How long to wait, in ms (default 3000, at most 60000).")] int timeoutMs = 3000)
     {
         bridge.Require(Perm.View, slot);
-        var (proj, device) = PanelProject(slot, ipId);
+        var (proj, device) = PagesProject(slot, ipId);
         var sg = proj.Project!;
         int index;
         try { index = PanelUi.ResolvePage(sg, page ?? ""); }
@@ -89,7 +89,7 @@ public sealed partial class OpenVpTools
         }
     }
 
-    private (PanelUiProject Project, JoinDevice? Device) PanelProject(int slot, string? ipId)
+    private (PanelUiProject Project, JoinDevice? Device) PagesProject(int slot, string? ipId)
     {
         PanelUiProject proj;
         try { proj = PanelUi.FindSmartGraphics(P, slot, ipId); }

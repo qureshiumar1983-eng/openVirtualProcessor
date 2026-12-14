@@ -121,29 +121,27 @@ public static class PanelSteps
                 var name = c.Args.MainText("a page name or number");
                 var project = Project(c);
                 var sg = project.Project!;
-                var page = sg.Pages[Ui(() => PanelUi.ResolvePage(sg, name))];
+                var index = Ui(() => PanelUi.ResolvePage(sg, name));
+                var page = sg.Pages[index];
                 if (page.Join == 0) c.Fail(NoJoin(page));
                 var device = Device(c, project);
                 var timeout = c.Args.Int("timeoutMs", 2000, 0, 60_000);
                 var sw = Stopwatch.StartNew();
                 while (true)
                 {
-                    if (PageShows(device, page)) return;
+                    if (PanelPages.Current(sg, device).IsShowing(index)) return;
                     if (sw.ElapsedMilliseconds >= timeout) break;
                     await Task.Delay(20, c.Cancel);
                 }
-                var showing = sg.Pages.Where(p => p.Join != 0 && PageShows(device, p)).Select(p => p.Kind == "page" ? p.Name : $"{p.Name} ({p.Kind})").ToList();
+                var view = PanelPages.Current(sg, device);
+                var showing = view.Pages.Where(p => p.Showing).Select(p => p.Kind == "page" ? p.Name : $"{p.Name} ({p.Kind})").ToList();
                 c.Fail($"The {(page.Kind == "page" ? "page" : page.Kind)} \"{page.Name}\" isn't showing: d{page.Join} is low (waited {timeout} ms). Showing instead: {(showing.Count == 0 ? "no page with a join" : string.Join(", ", showing))}.",
                     page.Name, showing.Count == 0 ? "(none)" : string.Join(", ", showing));
             }
         },
     };
 
-    // ------------------------------------------------------------------ pages (small on purpose: a fuller PanelPages can replace this)
-
-    /// <summary>Whether a page (page join) or subpage (visibility join) shows now, read from the panel device's digital feedback.</summary>
-    private static bool PageShows(JoinDevice device, SgPage page) =>
-        page.Join != 0 && Truthy(device.GetFeedback(new JoinKey(SigKind.Digital, page.Join)));
+    // ------------------------------------------------------------------ pages (the rule is PanelPages, shared with get_panel_page)
 
     private static string NoJoin(SgPage p) =>
         $"The {(p.Kind == "page" ? "page" : p.Kind)} \"{p.Name}\" has no {(p.Kind == "page" ? "page" : "visibility")} join in the project, so OpenVP can't tell when it shows.";

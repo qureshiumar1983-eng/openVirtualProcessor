@@ -123,8 +123,8 @@ public sealed partial class OpenVpTools
         if (pg.Join != 0)
         {
             d["join"] = $"d{pg.Join}";
-            // A page (or subpage) shows while the program holds its join high; a page with no known join can't be told.
-            d["showing"] = dev != null && IsHigh(dev.GetFeedback(new JoinKey(SigKind.Digital, pg.Join)));
+            // The same rule get_panel_page uses (PanelPages): the page whose join is high, a subpage while its join is high.
+            d["showing"] = PanelPages.Current(sg, dev).IsShowing(i);
         }
         d["controls"] = pg.Objects.Count;
         return d;

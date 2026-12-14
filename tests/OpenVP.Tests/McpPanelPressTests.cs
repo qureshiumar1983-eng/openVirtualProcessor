@@ -65,7 +65,7 @@ public static class McpPanelPressTests
         Assert.True(!home.IsError && Changes(home.Json).Contains("page Home now shown"), "Home on the Sources page goes back: " + home.Text);
 
         var hidden = Call(c, "press_panel_button", Args("Home", ("page", "Sources"), ("strict", true)));
-        Assert.True(hidden.IsError && hidden.Text.Contains("isn't showing"), "strict refuses a button on a page that isn't showing: " + hidden.Text);
+        Assert.True(hidden.IsError && hidden.Text.Contains("but the panel shows page \"Home\""), "strict refuses a button on a page that isn't showing: " + hidden.Text);
         var loose = Call(c, "press_panel_button", Args("Home", ("page", "Sources")));
         Assert.True(!loose.IsError && loose.Json.GetProperty("warning").GetString()!.Contains("couldn't press"), "without strict it presses and warns: " + loose.Text);
 
