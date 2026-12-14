@@ -891,6 +891,7 @@ public static class OpenVpServer
             };
             mcp.CheckFiles = async files => (await CheckFiles(files) as IValueHttpResult)?.Value ?? new { error = "The check gave no answer." };
             mcp.CompatText = CompatText;
+            mcp.RestartWith = async (n, between) => { await uploadLocks[n - 1].WaitAsync(); try { crash.ClearHistory(n); SlotStateStore.Reload(processor, n, between); processor.Slot(n).RememberRunning(true); } finally { uploadLocks[n - 1].Release(); } };
             app.MapMcp("/mcp");
         }
 

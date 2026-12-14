@@ -243,24 +243,33 @@ namespace Crestron.Logos.SplusLibrary
 
         // ---------------- time
 
-        public static int GetHourNum() => DateTime.Now.Hour;
-        public static int GetMinutesNum() => DateTime.Now.Minute;
-        public static int GetSecondsNum() => DateTime.Now.Second;
-        public static int GetDateNum() => DateTime.Now.Day;
-        public static int GetMonthNum() => DateTime.Now.Month;
-        public static int GetYearNum() => DateTime.Now.Year;
-        public static int GetDayOfWeekNum() => (int)DateTime.Now.DayOfWeek;
-        public static int GetTicks() => (int)(Environment.TickCount64 / 10);
-        public static CrestronString Time() => new CrestronString(DateTime.Now.ToString("HH:mm:ss"));
-        public static CrestronString Date(int format) => new CrestronString(format switch
+        /// <summary>The clock of the slot the calling module runs in (real time unless a test changed it); null outside module code.</summary>
+        internal static OpenVP.Core.SlotClock Clock => SplusObject.Current?.Slot?.Clock;
+        /// <summary>The date and time the calling module sees: its slot's clock, else the computer's.</summary>
+        internal static DateTime Now => Clock?.Now ?? DateTime.Now;
+
+        public static int GetHourNum() => Now.Hour;
+        public static int GetMinutesNum() => Now.Minute;
+        public static int GetSecondsNum() => Now.Second;
+        public static int GetDateNum() => Now.Day;
+        public static int GetMonthNum() => Now.Month;
+        public static int GetYearNum() => Now.Year;
+        public static int GetDayOfWeekNum() => (int)Now.DayOfWeek;
+        public static int GetTicks() => (int)((Clock?.TickCount64 ?? Environment.TickCount64) / 10);
+        public static CrestronString Time() => new CrestronString(Now.ToString("HH:mm:ss"));
+        public static CrestronString Date(int format)
         {
-            1 => DateTime.Now.ToString("dd/MM/yyyy"),
-            2 => DateTime.Now.ToString("yyyy/MM/dd"),
-            3 => DateTime.Now.ToString("dd.MM.yyyy"),
-            4 => DateTime.Now.ToString("yyyy-MM-dd"),
-            _ => DateTime.Now.ToString("MM/dd/yyyy")
-        });
-        public static CrestronString Day() => new CrestronString(DateTime.Now.DayOfWeek.ToString());
+            var now = Now;
+            return new CrestronString(format switch
+            {
+                1 => now.ToString("dd/MM/yyyy"),
+                2 => now.ToString("yyyy/MM/dd"),
+                3 => now.ToString("dd.MM.yyyy"),
+                4 => now.ToString("yyyy-MM-dd"),
+                _ => now.ToString("MM/dd/yyyy")
+            });
+        }
+        public static CrestronString Day() => new CrestronString(Now.DayOfWeek.ToString());
 
         // ---------------- flow control (hand the baton over while waiting)
 
@@ -268,7 +277,9 @@ namespace Crestron.Logos.SplusLibrary
         {
             var m = SplusObject.Current;
             if (m == null) { Thread.Sleep(Math.Max(0, ticks) * 10); return; }
-            m.Yield(() => Thread.Sleep(Math.Max(0, ticks) * 10));
+            var clock = m.Slot?.Clock;
+            if (clock == null) m.Yield(() => Thread.Sleep(Math.Max(0, ticks) * 10));
+            else m.Yield(() => clock.Sleep(Math.Max(0, ticks) * 10));
         }
 
         public static void ProcessLogic()
@@ -282,6 +293,14 @@ namespace Crestron.Logos.SplusLibrary
         {
             if (output == null) return;
             output.Value = 1;
+            var clock = Clock;
+            if (clock != null)
+            {
+                OpenVP.Core.ClockTimer ct = null;
+                ct = clock.CreateTimer(() => { output.Value = 0; ct?.Dispose(); });
+                ct.Change(Math.Max(1, ticks) * 10, Timeout.Infinite);
+                return;
+            }
             var t = default(Timer);
             t = new Timer(_ => { output.Value = 0; t?.Dispose(); }, null, Math.Max(1, ticks) * 10, Timeout.Infinite);
         }

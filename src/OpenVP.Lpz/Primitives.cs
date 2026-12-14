@@ -374,12 +374,12 @@ public sealed class DelayPrim : Primitive
     private const double TickMs = 10;
     private IDisposable?[] _timers = new IDisposable?[1];
     private double[] _dueMs = new double[1];
-    private long _armedAt;
+    private double _armedAt;
     public override void Start(IPrimitiveContext c) { if (c.Digital(1)) Arm(c); }
     public override void OnInput(IPrimitiveContext c, int p, object o, object n)
     {
         if (p != 1) return;
-        var elapsedMs = (System.Diagnostics.Stopwatch.GetTimestamp() - _armedAt) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        var elapsedMs = c.Slot.Clock.NowMs() - _armedAt; // the slot clock (real time unless a test changed it)
         var outputs = Math.Max(1, c.OutputCount);
         for (int k = 1; k <= outputs && k <= _timers.Length; k++)
         {
@@ -396,7 +396,7 @@ public sealed class DelayPrim : Primitive
     {
         var n = Math.Max(1, c.OutputCount);
         if (_timers.Length < n) { _timers = new IDisposable?[n]; _dueMs = new double[n]; }
-        _armedAt = System.Diagnostics.Stopwatch.GetTimestamp();
+        _armedAt = c.Slot.Clock.NowMs();
         for (int k = 1; k <= n; k++)
         {
             var pin = k;
@@ -671,7 +671,7 @@ public sealed class ClockPrim : Primitive
     public override void Start(IPrimitiveContext c) => Tick(c);
     private void Tick(IPrimitiveContext c)
     {
-        c.Set(1, DateTime.Now.ToString("HH:mm:ss"));
+        c.Set(1, c.Slot.Clock.Now.ToString("HH:mm:ss"));
         c.AfterTicks(100, () => Tick(c));
     }
     public override void OnInput(IPrimitiveContext c, int p, object o, object n) { }

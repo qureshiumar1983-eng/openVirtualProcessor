@@ -229,11 +229,11 @@ namespace Crestron.Logos.SplusLibrary
 
         // ---------------- time
 
-        public static int GetDst() => TimeZoneInfo.Local.IsDaylightSavingTime(DateTime.Now) ? 1 : 0;
-        public static int GetGmtOffset() => (int)TimeZoneInfo.Local.GetUtcOffset(DateTime.Now).TotalMinutes;
+        public static int GetDst() => TimeZoneInfo.Local.IsDaylightSavingTime(Now) ? 1 : 0;
+        public static int GetGmtOffset() => (int)TimeZoneInfo.Local.GetUtcOffset(Now).TotalMinutes;
         public static int SetGmtOffset(int minutes) => 0;
-        public static int GetHSeconds() => DateTime.Now.Millisecond / 10;
-        public static CrestronString Month() => new CrestronString(CultureInfo.InvariantCulture.DateTimeFormat.GetMonthName(DateTime.Now.Month));
+        public static int GetHSeconds() => Now.Millisecond / 10;
+        public static CrestronString Month() => new CrestronString(CultureInfo.InvariantCulture.DateTimeFormat.GetMonthName(Now.Month));
         public static void SetClock(int h, int m, int s) { }
         public static void SetDate(int month, int day, int year) { }
 
