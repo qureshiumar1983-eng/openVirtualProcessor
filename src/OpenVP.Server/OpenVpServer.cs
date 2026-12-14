@@ -164,6 +164,7 @@ public static class OpenVpServer
         // Same sign-in and permissions as the REST API. Stateless, so each tool call runs inside its own HTTP request and sees its caller.
         var mcpEnabled = cfg.GetValue("McpEnabled", true);
         var mcp = new OpenVP.Server.Mcp.McpBridge(processor, authz);
+        mcp.RequireTestSlot = cfg.GetValue("McpRequireTestSlot", false);   // MCP may only change slots marked "Allow AI testing (MCP)"
         if (mcpEnabled)
         {
             builder.Services.AddHttpContextAccessor();
@@ -174,7 +175,9 @@ public static class OpenVpServer
                 o.ServerInstructions = OpenVP.Server.Mcp.McpInstructions.Text;
             })
                 .WithHttpTransport(o => o.Stateless = true)
-                .WithTools<OpenVP.Server.Mcp.OpenVpTools>();
+                .WithTools<OpenVP.Server.Mcp.OpenVpTools>()
+                .WithPrompts<OpenVP.Server.Mcp.OpenVpPrompts>()
+                .WithResources<OpenVP.Server.Mcp.OpenVpResources>();
         }
 
         var app = builder.Build();
@@ -266,6 +269,9 @@ public static class OpenVpServer
             startOrder = s.Settings.StartOrder ?? s.Number,
             startDelaySeconds = s.Settings.StartDelaySeconds,
             cwsPublic = s.Settings.CwsPublic,
+            mcpTesting = s.Settings.McpTesting,
+            mcpTestingAllowed = mcp.AllowsTesting(s),
+            mcpRequireTestSlot = mcp.RequireTestSlot,
             cws = s.Io.Cws.Paths,
             crash = CrashDto(s),
             remembered = s.Settings.Program is { } m ? new { source = m.Source, file = m.File, path = m.FilePath, running = m.Running, watch = m.Watch } : null,

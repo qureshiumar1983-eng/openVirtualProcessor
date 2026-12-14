@@ -21,7 +21,7 @@ public sealed partial class OpenVpTools(McpBridge bridge, IHttpContextAccessor h
     // ------------------------------------------------------------------ slots and programs
 
     [McpServerTool(Name = "list_slots", Title = "List slots", ReadOnly = true, Idempotent = true)]
-    [Description("Lists OpenVP's program slots: number, state (Empty, Loaded, Running, Stopped, Error), the program in it and its kind (SIMPL#, SIMPL Windows), the last error, and the panels and other devices (IP IDs) it has. Start here.")]
+    [Description("Lists OpenVP's program slots: number, state (Empty, Loaded, Running, Stopped, Error), the program in it and its kind (SIMPL#, SIMPL Windows), the last error, whether MCP tools may change it (aiTesting), and the panels and other devices (IP IDs) it has. Start here.")]
     public object ListSlots()
     {
         var p = bridge.Require(Perm.View);
@@ -29,12 +29,13 @@ public sealed partial class OpenVpTools(McpBridge bridge, IHttpContextAccessor h
         {
             slot = s.Number, name = s.Settings.Name, state = s.State.ToString(), kind = s.Runtime?.Kind, program = s.Runtime?.ProgramName,
             file = s.ProgramPath is null ? null : Path.GetFileName(s.ProgramPath), error = s.LastError, exceptions = s.Exceptions.Count,
+            aiTesting = bridge.AllowsTesting(s),   // false: MCP tools that change the slot are refused until the user ticks "Allow AI testing (MCP)"
             devices = s.Devices.OrderBy(d => d.IpId).Select(d => new { ipId = $"{d.IpId:X2}", type = d.Type, description = d.Description, online = d.Online })
         }).ToList();
     }
 
     [McpServerTool(Name = "get_slot", Title = "Get slot", ReadOnly = true, Idempotent = true)]
-    [Description("Everything about one slot as the web console shows it: state, program, summary (panels, EISCs, ports, S+ modules), crash settings and devices.")]
+    [Description("Everything about one slot as the web console shows it: state, program, summary (panels, EISCs, ports, S+ modules), crash settings, devices, and whether MCP tools may change it (mcpTestingAllowed).")]
     public object GetSlot([Description("Slot number, 1-based.")] int slot)
     {
         bridge.Require(Perm.View, slot);
