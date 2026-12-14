@@ -24,7 +24,8 @@ public static class McpInstructions
         get_panel_control maps a control's joins to program signals. press_panel_button / set_panel_control by label (pass page when a label repeats,
         ipId when the slot has several panels) and read panelChanges for what a person would see change; a warning means a person couldn't touch it
         now (get to its page first, or strict=true to refuse). After a press that should change page, wait_for_panel_page instead of guessing a delay.
-        check_panel_wiring lists buttons the program ignores, feedback it never drives and joins no button uses. CH5 projects can't be listed: use
+        Call check_panel_wiring right after loading a panel: it lists buttons the program ignores, feedback it never drives and joins no button
+        uses (confirm a suspect finding with a press); get_coverage section=panel lists the panel controls nobody has touched yet. CH5 projects can't be listed: use
         list_controls / press_button with that IP ID's joins.
 
         Devices: list_ports (keep its mark), press, then expect_port_tx with the command (e.g. INPUT HDMI2\r) and sinceMark asserts what the program sent;
