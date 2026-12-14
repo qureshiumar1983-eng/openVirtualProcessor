@@ -98,4 +98,14 @@ public static class SimplSharpTests
         var permission = Activator.CreateInstance(t!, flag)!;
         t!.GetMethod("Demand")!.Invoke(permission, null);
     }
+
+    [Test]
+    public static void Debugger_names_of_device_joins_parse_with_and_without_a_smart_object()
+    {
+        Assert.True(OpenVP.SimplSharpHost.DeviceSignals.TryParse("IPID03.out.d11", out var ip, out var input, out var key) && ip == 3 && input && key == new JoinKey(SigKind.Digital, 11), "a plain press");
+        Assert.True(OpenVP.SimplSharpHost.DeviceSignals.TryParse("IPID1F.in.so2.s1", out ip, out input, out key) && ip == 0x1F && !input && key == new JoinKey(SigKind.Serial, 1, 2), "smart-object feedback");
+        Assert.True(OpenVP.SimplSharpHost.DeviceSignals.TryParse("ipid05.OUT.SO12.a4", out ip, out input, out key) && ip == 5 && input && key == new JoinKey(SigKind.Analog, 4, 12), "any case");
+        foreach (var bad in new[] { "IPID03.out.so0.d1", "IPID03.out.x2.d1", "IPID03.up.d1", "IPID03.out.d0", "IPID03.out.q1", "IPIDZZ.out.d1", "IPID03.out.so2.d1.x", "toggle_press" })
+            Assert.True(!OpenVP.SimplSharpHost.DeviceSignals.TryParse(bad, out _, out _, out _), "rejects " + bad);
+    }
 }

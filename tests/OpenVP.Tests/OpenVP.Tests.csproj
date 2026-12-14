@@ -17,6 +17,8 @@
   <ItemGroup>
     <!-- Build the sample program first so tests can load it. -->
     <ProjectReference Include="../../samples/SampleProgram/SampleProgram.csproj" ReferenceOutputAssembly="false" />
+    <!-- Panels whose widgets are smart objects, for the smart-object press tests. -->
+    <ProjectReference Include="../../samples/SmartObjectProgram/SmartObjectProgram.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../../samples/SplusModule/Sample_Splus.csproj" ReferenceOutputAssembly="false" />
     <!-- A net472 library using plain .NET file and network calls, for the SystemCallRewriter and compatibility check tests. -->
     <ProjectReference Include="../../samples/SystemCallsProbe/SystemCallsProbe.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />

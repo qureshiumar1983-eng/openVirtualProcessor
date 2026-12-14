@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- A SIMPL# Pro program with smart objects (as a CH5 contract makes), used by tests. Real programs target net472 with Crestron's SDK. -->
+  <PropertyGroup>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../RefStub/SimplSharpPro.csproj" Private="false" />
+  </ItemGroup>
+</Project>

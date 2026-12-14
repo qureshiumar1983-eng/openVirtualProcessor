@@ -74,6 +74,42 @@ public static class McpTests
     }
 
     [Test]
+    public static void Mcp_presses_and_sets_smart_object_joins_on_a_tsw_and_an_xpanel()
+    {
+        // samples/SmartObjectProgram: smart object 2 on an XPanel (03) and a TSW-1070 (05); d1 toggles its feedback, a1 and s1 echo.
+        using var s = new OpsTestServer();
+        s.P.LoadProgram(1, Paths.SmartObjectDll);
+        using var c = Connect(s, s.Key);
+
+        var listed = Call(c, "list_controls", new() { ["slot"] = 1, ["search"] = "so2" });
+        Assert.True(!listed.IsError, "list_controls: " + listed.Text);
+        var ids = listed.Json.GetProperty("controls").EnumerateArray().ToDictionary(x => x.GetProperty("id").GetString()!, x => x.GetProperty("drives").GetString()!);
+        foreach (var ip in new[] { "03", "05" })
+            foreach (var k in new[] { "d1", "a1", "s1" })
+                Assert.Equal($"IPID{ip}.out.so2.{k}", ids.GetValueOrDefault($"IPID{ip}.so2.{k}"), $"IPID{ip}.so2.{k} is listed with the smart object's output: " + listed.Text);
+
+        static JsonElement? After(JsonElement report, string signal) =>
+            report.GetProperty("changes").EnumerateArray().Where(x => x.GetProperty("signal").GetString() == signal).Select(x => (JsonElement?)x.GetProperty("after")).LastOrDefault();
+
+        foreach (var ip in new[] { "03", "05" })
+        {
+            var press = Call(c, "press_button", new() { ["slot"] = 1, ["control"] = $"IPID{ip}.so2.d1" });
+            Assert.True(!press.IsError, $"press_button IPID{ip}.so2.d1 succeeds: " + press.Text);
+            Assert.True(After(press.Json, $"IPID{ip}.in.so2.d1") is { ValueKind: JsonValueKind.True }, $"the smart object's handler turned its feedback on (IPID{ip}): " + press.Text);
+
+            var level = Call(c, "set_value", new() { ["slot"] = 1, ["control"] = $"IPID{ip}.so2.a1", ["value"] = "1234" });
+            Assert.True(!level.IsError && After(level.Json, $"IPID{ip}.in.so2.a1") is { } a && a.GetInt32() == 1234, $"analog smart-object join (IPID{ip}): " + level.Text);
+
+            var text = Call(c, "set_value", new() { ["slot"] = 1, ["control"] = $"IPID{ip}.so2.s1", ["value"] = "left display" });
+            Assert.True(!text.IsError && After(text.Json, $"IPID{ip}.in.so2.s1") is { } t && t.GetString() == "LEFT DISPLAY", $"serial smart-object join (IPID{ip}): " + text.Text);
+        }
+
+        var sweep = Call(c, "test_all_buttons", new() { ["slot"] = 1, ["search"] = "so2", ["holdMs"] = 20, ["settleMs"] = 50 });
+        Assert.True(!sweep.IsError && sweep.Json.GetProperty("pressed").GetInt32() == 2, "test_all_buttons presses both smart-object buttons: " + sweep.Text);
+        Assert.True(!sweep.Text.Contains("refused"), "and none is refused: " + sweep.Text);
+    }
+
+    [Test]
     public static void Mcp_loads_a_program_from_a_path_and_restarts_it()
     {
         using var s = new OpsTestServer();

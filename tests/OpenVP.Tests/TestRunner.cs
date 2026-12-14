@@ -85,6 +85,10 @@ public static class Paths
         }
     }
 
+    public static string SmartObjectDll =>
+        Directory.GetFiles(Path.Combine(RepoRoot, "samples", "SmartObjectProgram", "bin"), "SmartObjectProgram.dll", SearchOption.AllDirectories)
+            .OrderByDescending(File.GetLastWriteTimeUtc).First();
+
     public static string SampleDll =>
         Directory.GetFiles(Path.Combine(RepoRoot, "samples", "SampleProgram", "bin"), "SampleProgram.dll", SearchOption.AllDirectories)
             .OrderByDescending(File.GetLastWriteTimeUtc).First();

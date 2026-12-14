@@ -238,19 +238,41 @@ public static class DeviceSignals
         return list;
     }
 
+    /// <summary>
+    /// Set a join by its debugger name: <c>IPID03.out.d1</c> is a press into the program (as from a panel), <c>IPID03.in.s5</c> is
+    /// feedback to the panel. A smart-object join has the object's ID before the join: <c>IPID03.out.so2.d1</c>. A press goes in
+    /// through <see cref="JoinDevice.ReceiveInput"/>, the same call a connected panel makes, so the program's SigChange handlers
+    /// (the device's, or the smart object's) run as for a real press.
+    /// </summary>
     public static bool TrySet(ProgramSlot slot, string name, object value)
     {
-        var parts = name.Split('.');
-        if (parts.Length != 3 || !parts[0].StartsWith("IPID", StringComparison.OrdinalIgnoreCase)) return false;
-        if (!uint.TryParse(parts[0][4..], System.Globalization.NumberStyles.HexNumber, null, out var ipid)) return false;
+        if (!TryParse(name, out var ipid, out var input, out var key)) return false;
         var dev = slot.FindDevice(ipid);
-        if (dev == null || parts[2].Length < 2) return false;
-        var kind = JoinKey.ParseKind(parts[2][..1]);
-        if (!uint.TryParse(parts[2][1..], out var join)) return false;
-        var key = new JoinKey(kind, join);
-        if (parts[1] == "out") dev.ReceiveInput(key, value);
-        else if (parts[1] == "in") dev.SetFeedback(key, value);
-        else return false;
+        if (dev == null) return false;
+        if (input) dev.ReceiveInput(key, value);
+        else dev.SetFeedback(key, value);
+        return true;
+    }
+
+    /// <summary>Read a name such as <c>IPID03.out.d1</c> or <c>IPID03.in.so2.a4</c>: the IP ID, whether it's the program's input
+    /// side (<c>out</c> of the panel), and the join with its smart-object ID (0 for the device's own joins).</summary>
+    public static bool TryParse(string name, out uint ipid, out bool input, out JoinKey key)
+    {
+        ipid = 0; input = false; key = default;
+        var parts = name.Split('.');
+        if (parts.Length is not (3 or 4) || !parts[0].StartsWith("IPID", StringComparison.OrdinalIgnoreCase)) return false;
+        if (!uint.TryParse(parts[0][4..], System.Globalization.NumberStyles.HexNumber, null, out ipid)) return false;
+        if (parts[1].Equals("out", StringComparison.OrdinalIgnoreCase)) input = true;
+        else if (!parts[1].Equals("in", StringComparison.OrdinalIgnoreCase)) return false;
+        uint so = 0;
+        if (parts.Length == 4)
+        {
+            var s = parts[2];
+            if (s.Length < 3 || !s.StartsWith("so", StringComparison.OrdinalIgnoreCase) || !uint.TryParse(s[2..], out so) || so == 0) return false;
+        }
+        var j = parts[^1];
+        if (j.Length < 2 || "dasDAS".IndexOf(j[0]) < 0 || !uint.TryParse(j[1..], out var join) || join == 0) return false;
+        key = new JoinKey(JoinKey.ParseKind(j[..1]), join, so);
         return true;
     }
 }
