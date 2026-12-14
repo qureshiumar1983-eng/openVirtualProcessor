@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text;
 using OpenVP.Core;
 
@@ -186,7 +185,7 @@ public sealed class BoundedRampPrim : Primitive
     private double _value;
     private bool _known;
     private int _dir;
-    private long _last;
+    private double _last; // the slot clock's ms
     private int _shown = int.MinValue;
     private IDisposable? _timer;
 
@@ -228,7 +227,7 @@ public sealed class BoundedRampPrim : Primitive
     /// <summary>Move the value for the time since the last call and stop at a bound.</summary>
     private void Advance(IPrimitiveContext c)
     {
-        var now = Stopwatch.GetTimestamp();
+        var now = c.Slot.Clock.NowMs();
         Bounds(c, out var lo, out var hi);
         if (!_known)
         {
@@ -238,7 +237,7 @@ public sealed class BoundedRampPrim : Primitive
         }
         if (_dir != 0)
         {
-            var ms = Stopwatch.GetElapsedTime(_last, now).TotalMilliseconds;
+            var ms = now - _last;
             var time = Math.Max(1, c.Number(0, 500)) * 10.0;
             _value = Math.Clamp(_value + _dir * (hi - lo) * ms / time, lo, hi);
             if (_value <= lo && _dir < 0 || _value >= hi && _dir > 0) _dir = 0; // arrived: stop until released and pressed again
@@ -270,7 +269,7 @@ public sealed class RateLimiterPrim : Primitive
     private double _value;
     private ushort _target;
     private bool _known;
-    private long _last;
+    private double _last; // the slot clock's ms
     private int _shown = -1;
     private IDisposable? _timer;
 
@@ -281,9 +280,9 @@ public sealed class RateLimiterPrim : Primitive
     {
         if (p != 1) return;
         if (_timer != null) Advance(c); // settle the slew so far, against the old target
-        else if (!_known) { _value = c.Output(1) is ushort u ? u : 0; _known = true; _last = Stopwatch.GetTimestamp(); }
+        else if (!_known) { _value = c.Output(1) is ushort u ? u : 0; _known = true; _last = c.Slot.Clock.NowMs(); }
         _target = n;
-        _last = Stopwatch.GetTimestamp();
+        _last = c.Slot.Clock.NowMs();
         if (c.Number(0) <= 0) { _timer?.Dispose(); _timer = null; _value = n; Publish(c); return; }
         if (_timer == null && Math.Round(_value) != _target) Schedule(c);
     }
@@ -297,8 +296,8 @@ public sealed class RateLimiterPrim : Primitive
     /// <summary>Slew for the time since the last call; false once the target is reached.</summary>
     private bool Advance(IPrimitiveContext c)
     {
-        var now = Stopwatch.GetTimestamp();
-        var ms = Stopwatch.GetElapsedTime(_last, now).TotalMilliseconds;
+        var now = c.Slot.Clock.NowMs();
+        var ms = now - _last;
         _last = now;
         var reach = 65535.0 * ms / (c.Number(0) * 10.0);
         _value = _value < _target ? Math.Min(_value + reach, _target) : Math.Max(_value - reach, _target);

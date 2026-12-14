@@ -75,13 +75,14 @@ namespace Crestron.SimplSharp
 
         public static string SystemInfoDomainName => System.Net.Dns.GetHostName();
 
-        public static void Sleep(int milliseconds) => System.Threading.Thread.Sleep(milliseconds);
+        // Time follows the slot's clock (real time unless a test sped it up, set its date or advanced it; see OpenVP.Core.SlotClock).
+        public static void Sleep(int milliseconds) { if (OpenVPBridge.Slot is { } slot) slot.Clock.Sleep(milliseconds); else System.Threading.Thread.Sleep(milliseconds); }
 
-        public static long GetTickCount() => Environment.TickCount64;
+        public static long GetTickCount() => OpenVPBridge.Slot?.Clock.TickCount64 ?? Environment.TickCount64;
 
-        public static int TickCount => Environment.TickCount;
+        public static int TickCount => OpenVPBridge.Slot is { } slot ? (int)slot.Clock.TickCount64 : Environment.TickCount;
 
-        public static DateTime GetLocalTime() => DateTime.Now;
+        public static DateTime GetLocalTime() => OpenVPBridge.Slot?.Clock.Now ?? DateTime.Now;
 
         public static string GetTimeZone() => TimeZoneInfo.Local.Id;
 
