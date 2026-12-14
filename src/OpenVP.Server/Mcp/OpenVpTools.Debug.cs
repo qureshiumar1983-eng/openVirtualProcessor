@@ -235,11 +235,19 @@ public sealed partial class OpenVpTools
         object Use(SignalUse u) => new { symbol = u.Symbol, name = u.Name, path = u.Path, device = u.Device, pin = u.Pin, comment = u.Comment };
         var symHits = graph?.Symbols.Where(x => SignalExplain.Matches($"{x.Name} {x.Path} {x.Id} {(comments != null && comments.TryGetValue(x.Id, out var c) ? c : "")}", query)).ToList() ?? new();
         string? Val(string n) => values.TryGetValue(n, out var v) ? SignalExplain.Show(v.Value) : null;
+        // Panels' smart-object / CH5 contract joins: matched by their join name (IPIDA4.in.so3.d1) or contract name.
+        var contractHits = ContractSignals.List(s, new Ch5Panels(P.DataDirectory))
+            .Where(j => SignalExplain.Matches(j.Signal, query) || (j.Contract != null && SignalExplain.Matches(j.Contract, query))).ToList();
         return new
         {
             slot, program = rt.ProgramName, graphAvailable = graph != null,
             note = graph == null ? $"{rt.Kind} programs don't expose their logic as a graph, so only signal names and values are searched; drivers and readers aren't known." : null,
-            signalsFound = hits.Count, symbolsFound = symHits.Count,
+            signalsFound = hits.Count, symbolsFound = symHits.Count, contractJoinsFound = contractHits.Count,
+            contractJoins = contractHits.Take(cap).Select(j => new
+            {
+                signal = j.Signal, contract = j.Contract, direction = j.Event ? "event (panel -> program)" : "state (program -> panel)",
+                kind = AutoPanel.KindName(j.Key.Kind), value = SignalExplain.Show(j.Value)
+            }),
             signals = hits.Take(cap).Select(n => new
             {
                 name = n, kind = values.TryGetValue(n, out var v) ? AutoPanel.KindName(v.Kind) : null, value = Val(n),
@@ -310,7 +318,9 @@ public sealed partial class OpenVpTools
         {
             what = $"CH5 project \"{c.Name}\" for IP ID {c.IpId:X2}" + (page != null ? " (page can't be chosen for CH5 projects: it shows the project's start page)" : "");
             path = $"/emulate/{slot}/{c.IpId:X2}/as/{slot}/{c.IpId:X2}/?kiosk=1";
-            text = $"CH5 project \"{c.Name}\" for IP ID {c.IpId:X2}: OpenVP can't describe a CH5 project's controls as text (it's a web app). The generated panel for this IP ID, with the same joins:\n\n"
+            var contractText = ContractSignals.Describe(s, ch5, c.IpId);
+            text = $"CH5 project \"{c.Name}\" for IP ID {c.IpId:X2}: OpenVP can't describe a CH5 project's controls as text (it's a web app)."
+                + (contractText.Length > 0 ? $" What the program sends it and what it can send back, by contract name:\n\n{contractText}\n\nThe generated panel for this IP ID, with its plain joins:\n\n" : " The generated panel for this IP ID, with the same joins:\n\n")
                 + (Model(s) is { } m0 ? PanelText.FromAutoPanel(m0, $"IPID{c.IpId:X2}") : "(no program)");
         }
         else

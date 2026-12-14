@@ -34,6 +34,32 @@ public static class Ch5PanelsTests
     }
 
     [Test]
+    public static void ReadsAContractEditorContractFromTheProject()
+    {
+        var c = Ch5Contract.Parse(LpzRuntimeTests.TestContract);
+        Assert.Equal("Test", c.Name, "contract name");
+        Assert.Equal(9, c.Signals.Count, "7 states and 2 events");
+        Assert.Equal("List.aItem[0].Selected", c.NameOf(new JoinKey(SigKind.Digital, 1, 3), false), "state: smart object 3, join 1");
+        Assert.Equal("List.aItem[0].Select", c.NameOf(new JoinKey(SigKind.Digital, 1, 3), true), "event on the same join");
+        Assert.Equal("List.aItem[1].Name", c.NameOf(new JoinKey(SigKind.Serial, 1, 4), false), "serial state");
+        Assert.True(c.NameOf(new JoinKey(SigKind.Digital, 1, 2), true) == null, "no event there");
+
+        // ch5-cli's archive: ui.ch5z holds ui.ch5 (pages plus config/contract.cse2j) and a manifest.
+        var (p, _) = Make();
+        Assert.True(p.Contract(1, 3) == null, "no project, no contract");
+        var inner = Zip(("index.html", "x"), ("config/contract.cse2j", LpzRuntimeTests.TestContract));
+        var outer = new MemoryStream();
+        using (var z = new ZipArchive(outer, ZipArchiveMode.Create, true))
+        {
+            using (var e = z.CreateEntry("ui.ch5").Open()) inner.CopyTo(e);
+            using (var w = new StreamWriter(z.CreateEntry("ui_manifest.json").Open())) w.Write("{}");
+        }
+        outer.Position = 0;
+        p.Install(1, 3, outer, "ui.ch5z");
+        Assert.Equal("Test", p.Contract(1, 3)?.Name, "contract found at config/contract.cse2j");
+    }
+
+    [Test]
     public static void InstallsAndServesAProject()
     {
         var (p, dir) = Make();

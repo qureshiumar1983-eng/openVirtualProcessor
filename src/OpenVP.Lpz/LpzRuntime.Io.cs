@@ -64,24 +64,28 @@ public sealed partial class LpzRuntime
         switch (sym.Type)
         {
             case 268:
-                var dot = sym.Path.LastIndexOf('.');
-                if (dot > 0 && _devicesByPath.TryGetValue(sym.Path[..dot], out var parent))
+                // The owning panel is the nearest IP-ID device up the path. A Smart Graphics object sits right under it
+                // (IP-ID-03.2), but a CH5 contract's components nest: IP-ID-A4.2 is the contract, IP-ID-A4.2.1 its first
+                // component, IP-ID-A4.2.2 the next (a list item, say). The path position is only the order in the
+                // program; the object ID the panel uses (the contract's Control Join Id) is field 44.
+                if (DeviceAncestor(sym.Path) is { } parent)
                 {
                     var so = new SmartObjectNode(this, sym, parent);
+                    if (so.Id == 0)
+                        _slot.Log("Warning", $"{sym.Path}: smart object with no object ID (field 44), so the panel can't reach it.");
+                    else if (parent.SmartObjects.TryGetValue(so.Id, out var twin))
+                        _slot.Log("Warning", $"{sym.Path}: smart object ID {so.Id} is also used by {twin.Symbol.Path}; only the last one gets presses.");
                     parent.SmartObjects[so.Id] = so;
                     Register(so);
                 }
                 return true; // smart objects of panels OpenVP doesn't host are simply idle
             case -12 when sym.FieldInt(27) != null:
                 // A device extender (reserved joins, button toolbar, app control): its joins sit on the panel at fixed bases.
-                for (var path = sym.Path; path.LastIndexOf('.') is var d and > 0;)
+                if (DeviceAncestor(sym.Path) is { } owner)
                 {
-                    path = path[..d];
-                    if (!_devicesByPath.TryGetValue(path, out var owner)) continue;
                     var ext = new ExtenderNode(this, sym, owner);
                     owner.Extenders.Add(ext);
                     Register(ext);
-                    break;
                 }
                 return true;
             case -12 when ProcessorSymbols.IsSystemControl(_pkg.Logic, sym):
@@ -114,6 +118,17 @@ public sealed partial class LpzRuntime
                 return true;
         }
         return false;
+    }
+
+    /// <summary>The IP-ID device a record's path sits under: its parent, or further up (contract components nest).</summary>
+    private DeviceNode? DeviceAncestor(string path)
+    {
+        for (var p = path; p.LastIndexOf('.') is var d and > 0;)
+        {
+            p = p[..d];
+            if (_devicesByPath.TryGetValue(p, out var dev)) return dev;
+        }
+        return null;
     }
 
     // ------------------------------------------------------------------ processor

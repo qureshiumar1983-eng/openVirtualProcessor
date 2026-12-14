@@ -184,6 +184,56 @@ test("a Contract Editor export is flattened: joins numbered per type and directi
   eq(api.resolve("boolean", "Rooms.Source.Select"), { type: "b", join: 2, smartObject: 0 });
 });
 
+// The layout ch5-cli packs at config/contract.cse2j: states keyed by smart object ID then join, events by name.
+const listContract = {
+  name: "Test", schema_version: 1, signals: {
+    states: {
+      boolean: { "2": { "1": "List.None_Fb" }, "3": { "1": "List.aItem[0].Selected", "2": "List.aItem[0].Visible" }, "4": { "1": "List.aItem[1].Selected", "2": "List.aItem[1].Visible" } },
+      numeric: {},
+      string: { "3": { "1": "List.aItem[0].Name" }, "4": { "1": "List.aItem[1].Name" } }
+    },
+    events: { boolean: { "List.aItem[0].Select": { joinId: 1, smartObjectId: 3 }, "List.aItem[1].Select": { joinId: 1, smartObjectId: 4 } } }
+  }
+};
+
+test("a Contract Editor contract maps names to the smart-object joins it lists", () => {
+  const { api } = load();
+  api.registerContract(api.contractFromCse2j(listContract));
+  eq(api.resolve("s", "List.aItem[0].Name"), { type: "s", join: 1, smartObject: 3 });
+  eq(api.resolve("b", "List.aItem[1].Visible"), { type: "b", join: 2, smartObject: 4 });
+  eq(api.resolve("b", "List.aItem[0].Select", "event"), { type: "b", join: 1, smartObject: 3 });
+  eq(api.resolve("b", "Test.List.aItem[0].Selected"), { type: "b", join: 1, smartObject: 3 }, "with the contract name in front");
+  assert.strictEqual(api.resolve("b", "List.aItem[2].Selected"), null, "an item the contract doesn't have");
+});
+
+test("contract states arrive on connect and on change, and events are published with their smart object", () => {
+  const { api, ws, flush } = load();
+  ws().open();
+  const got = [];
+  // Subscribed before the contract has loaded (it is fetched): attached once it arrives.
+  api.subscribeState("s", "List.aItem[0].Name", v => got.push(["name", v]));
+  api.subscribeState("b", "List.aItem[0].Visible", v => got.push(["visible", v]));
+  ws().push({ t: "s", j: 1, so: 3, v: "Podium" });            // the snapshot sent on connect
+  ws().push({ t: "b", j: 2, so: 3, v: true });
+  api.registerContract(api.contractFromCse2j(listContract));
+  flush();
+  ws().push({ t: "s", j: 1, so: 3, v: "Laptop" });            // a change
+  ws().push({ t: "s", j: 1, so: 4, v: "Wall plate" });        // another item: not this subscriber
+  eq(got, [["name", "Podium"], ["visible", true], ["name", "Laptop"]]);
+  assert.strictEqual(api.getState("s", "List.aItem[1].Name"), "Wall plate");
+  api.publishEvent("b", "List.aItem[0].Select", true);
+  api.publishEvent("b", "List.aItem[0].Select", false);
+  eq(ws().sent.filter(m => m.t === "b"), [{ t: "b", j: 1, v: true, so: 3 }, { t: "b", j: 1, v: false, so: 3 }]);
+});
+
+test("a project's contract is fetched from config/contract.cse2j, where ch5-cli puts it", () => {
+  const urls = [];
+  const fetch = (u) => { urls.push(u); return { then: () => ({ then() { } }) }; };
+  const document = { documentElement: { hasAttribute: () => false }, readyState: "complete", addEventListener() { }, querySelectorAll: () => [] };
+  try { load("?ipid=03", { fetch, document, customElements: { get: () => true, define() { } } }); } catch (e) { /* the fake document is thin; only the fetches matter */ }
+  assert.ok(urls.includes("http://panel.test:8080/config/contract.cse2j"), JSON.stringify(urls));
+});
+
 test("direct maps and explicit contract names win over parsing; bad entries are ignored", () => {
   const { api } = load();
   api.mapSignals({ "Panel.Home": "d1", "Bad": "nonsense", "Level": "a4" });

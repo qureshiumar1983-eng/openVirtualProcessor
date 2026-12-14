@@ -432,6 +432,85 @@ public static class LpzRuntimeTests
         Assert.Equal(false, At(new JoinKey(SigKind.Digital, 4013, 3)), "item on a real signal is sent with its value");
     }
 
+    /// <summary>A small Contract Editor contract: one list (smart object 2) of two items (smart objects 3 and 4), each
+    /// with Selected (d1) and Visible (d2) states, a Name (s1) state and a Select (d1) event. Same layout as
+    /// ch5-cli's config/contract.cse2j.</summary>
+    internal const string TestContract = """
+        { "name": "Test", "schema_version": 1, "signals": {
+            "states": {
+              "boolean": { "2": { "1": "List.None_Fb" },
+                           "3": { "1": "List.aItem[0].Selected", "2": "List.aItem[0].Visible" },
+                           "4": { "1": "List.aItem[1].Selected", "2": "List.aItem[1].Visible" } },
+              "numeric": {},
+              "string":  { "3": { "1": "List.aItem[0].Name" }, "4": { "1": "List.aItem[1].Name" } } },
+            "events": {
+              "boolean": { "List.aItem[0].Select": { "joinId": 1, "smartObjectId": 3 },
+                           "List.aItem[1].Select": { "joinId": 1, "smartObjectId": 4 } } } } }
+        """;
+
+    [Test]
+    public static void Ch5_contract_components_nested_under_the_panel_reach_it_both_ways()
+    {
+        // As SIMPL Windows compiles a panel linked to a contract: the components sit two levels down
+        // (IP-ID-03.2.1 the list, .2.2 and .2.3 its items) with no record at IP-ID-03.2, and each carries the
+        // contract's Control Join Id in field 44 (2, 3, 4), not its position in the path (1, 2, 3).
+        // Item pins: inputs d1 Selected, d2 Visible, s1 Name; output d1 Select. A press drives the item's Selected.
+        const int Sel1 = 10, Sel2 = 11, Name1 = 12, Name2 = 13, Vis2 = 14, NoneFb = 15;
+        var path = BuildPanelProgram("contract",
+        [
+            Record(-12, "IP-ID-03", [], [], Int(6, 3), Int(10, 0), Int(11, 0), Int(12, 0), Int(13, 0)),
+            Record(268, "IP-ID-03.2.1", [NoneFb], [], Int(10, 1), Int(11, 0), Int(12, 1), Int(13, 0), Int(44, 2)),
+            Record(268, "IP-ID-03.2.2", [Sel1, 1, Name1], [Sel1], Int(10, 2), Int(11, 1), Int(12, 2), Int(13, 1), Int(44, 3)),
+            Record(268, "IP-ID-03.2.3", [Sel2, Vis2, Name2], [Sel2], Int(10, 2), Int(11, 1), Int(12, 2), Int(13, 1), Int(44, 4)),
+            Record(58, "S-1", [1], [Name1, Name2], Int(15, 2), Str(3, "Podium"), Str(3, "Wall plate")),
+        ]);
+        using var p = new Processor(Paths.TempData());
+        p.AddLoader(new LpzLoader());
+        var panel = LoadPanel(p, path);
+        static JoinKey So(SigKind k, uint j, uint so) => new(k, j, so);
+
+        // On connect: what a panel is sent when it attaches (the snapshot WebPanelSession and the CIP server send).
+        Assert.Eventually(() => panel.FeedbackSnapshot().GetValueOrDefault(So(SigKind.Serial, 1, 4)) as string == "Wall plate", "names set at start-up");
+        var snap = panel.FeedbackSnapshot();
+        Assert.Equal("Podium", snap.GetValueOrDefault(So(SigKind.Serial, 1, 3)) as string, "item 1 name goes to smart object 3, not 2");
+        Assert.Equal(true, snap.GetValueOrDefault(So(SigKind.Digital, 2, 3)), "item 1 visible (tied to 1)");
+        Assert.Equal(false, snap.GetValueOrDefault(So(SigKind.Digital, 2, 4)), "item 2 not visible yet");
+        Assert.Equal(false, snap.GetValueOrDefault(So(SigKind.Digital, 1, 3)), "item 1 not selected");
+        Assert.True(!snap.ContainsKey(So(SigKind.Serial, 1, 2)), "nothing lands on the list's own ID");
+
+        // On change: the program changes a value and the panel is told.
+        var rt = p.Slot(1).Runtime!;
+        Assert.True(rt.TrySetSignal($"#{Vis2}", true) && rt.TrySetSignal($"#{Name1}", "Laptop"), "debugger sets");
+        Assert.Eventually(() => panel.GetFeedback(So(SigKind.Digital, 2, 4)) is true, "item 2 becomes visible");
+        Assert.Eventually(() => panel.GetFeedback(So(SigKind.Serial, 1, 3)) as string == "Laptop", "item 1 renamed");
+
+        // Presses: List.aItem[1].Select (smart object 4, join 1) reaches the program and its Selected follows.
+        panel.ReceiveInput(So(SigKind.Digital, 1, 4), true);
+        Assert.Eventually(() => panel.GetFeedback(So(SigKind.Digital, 1, 4)) is true, "item 2 press reaches the program");
+        Assert.Equal(false, panel.GetFeedback(So(SigKind.Digital, 1, 3)), "item 1 untouched");
+        panel.ReceiveInput(So(SigKind.Digital, 1, 4), false);
+        Assert.Eventually(() => panel.GetFeedback(So(SigKind.Digital, 1, 4)) is false, "release");
+        panel.ReceiveInput(So(SigKind.Digital, 1, 3), true);
+        Assert.Eventually(() => rt.GetSignals().First(x => x.Name == $"#{Sel1}").Value is true, "item 1 press drives its signal");
+
+        // The tools' view: with the CH5 project's contract, the joins are listed by contract name.
+        var ch5 = new Ch5Panels(p.DataDirectory);
+        var ms = new MemoryStream();
+        using (var z = new ZipArchive(ms, ZipArchiveMode.Create, true))
+            foreach (var (n, c) in new[] { ("index.html", "<html></html>"), ("config/contract.cse2j", TestContract) })
+                using (var w = new StreamWriter(z.CreateEntry(n).Open())) w.Write(c);
+        ms.Position = 0;
+        ch5.Install(1, 3, ms, "ui.ch5z");
+        var joins = ContractSignals.List(p.Slot(1), ch5);
+        var name = joins.Single(j => j.Signal == "IPID03.in.so3.s1");
+        Assert.Equal("Test.List.aItem[0].Name", name.Contract, "contract name of so3 s1");
+        Assert.Equal("Laptop", name.Value as string, "its value");
+        Assert.Equal("Test.List.aItem[0].Select", joins.Single(j => j.Signal == "IPID03.out.so3.d1").Contract, "event named");
+        Assert.Equal(true, joins.Single(j => j.Signal == "IPID03.out.so3.d1").Value, "the press is held");
+        var text = ContractSignals.Describe(p.Slot(1), ch5, 3);
+        Assert.True(text.Contains("List.aItem[1].Visible = on") && text.Contains("List.aItem[0].Name = \"Laptop\""), "panel text lists values: " + text);
+    }
+
     [Test]
     public static void Logic_triggered_by_the_constant_1_fires_once_at_start()
     {
