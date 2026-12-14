@@ -5,16 +5,42 @@ public static class McpInstructions
 {
     public const string Text = """
         OpenVP is a virtual Crestron-style control processor. It runs SIMPL# Pro programs (.cpz/.dll) and SIMPL Windows programs (.lpz/.smw)
-        in up to 10 slots. These tools let you test a program the way a person at a touch panel would.
+        in up to 10 slots. These tools let you test a program the way a person at a touch panel would, and see what it does to the devices it controls.
 
         Typical test loop:
-        1. list_slots to see what is loaded. load_program to load a freshly built program (path on the OpenVP computer), or control_slot restart for a clean start.
-        2. list_controls to see every button, slider and text field on the program's panel (the same controls as the web console's generated panel).
-        3. press_button / set_value to use them. Each returns the control's feedback before and after, every signal that changed, log lines and exceptions.
-        4. wait_for_signal to assert a value that arrives later (ramps, delays). read_signals, read_log and get_exceptions to look closer.
-        5. test_all_buttons for a quick smoke test of every button; replay_recording to run a recording made in the console as a regression test.
+        1. list_slots to see what is loaded. load_program loads a freshly built program from a path on the OpenVP computer; if you don't run on that
+           computer, use upload_program (base64) or load_program_from_url (a release or CI artifact link). check_compatibility first gives the
+           Will run / Will partly run / Won't run verdict; get_unsupported lists what a loaded program uses that OpenVP doesn't implement.
+        2. control_slot restart for a clean start, or snapshot_state once and restore_state before each test (mode reload for programs that keep
+           state in toggles or variables; read differences and notRestored in the result).
+        3. list_controls to see every button, slider and text field on the program's panel.
+        4. press_button / set_value to use them. Each returns the control's feedback before and after, every signal that changed, log lines and exceptions.
+        5. wait_for_signal to assert a value that arrives later. read_signals, read_log and get_exceptions to look closer.
+        6. test_all_buttons for a quick smoke test; replay_recording runs a recording as a regression test (start_recording / stop_recording make one).
 
-        Presses are real: whatever the program drives (serial ports, relays, other slots over EISC) reacts. Don't press buttons on a slot that runs a live system
-        unless the user asked you to. A slot locked in the console ("live event") refuses changes.
+        Devices: list_ports (keep its mark), press, then expect_port_tx with the command (e.g. INPUT HDMI2\r) and sinceMark asserts what the program sent;
+        read_port_traffic shows TX/RX. With no real device, create_simulator from a profile (projector, display, dsp, switcher) or JSON rules and
+        attach_simulator to the program's COM port; for a program that connects to a device's IP, a tcp simulator plus add_redirect to sim:<id>.
+        send_port_rx fakes a device reply on a COM port. get_simulator_state / set_simulator_state read and change what the fake device holds.
+
+        Failure handling: inject_fault on a simulator (offline, delay, drop, garbage, disconnect, refuse_connections) or an EISC ('eisc:XX', down),
+        press, check the program's feedback and exceptions, then clear_faults (or give durationMs) and check it recovers. list_faults shows what's active.
+
+        Time: for long delays or time-of-day logic use advance_clock or set_clock (scale, dateTime) instead of waiting. get_clock lists which timers follow
+        the virtual clock; plain DateTime.Now, Thread.Sleep and Task.Delay inside SIMPL# code don't.
+
+        Debugging: find_signals for exact names and where a signal is used, explain_signal for why it has its value (the driving symbol and which inputs are
+        the reason), trace_signals (take a mark, act, then since=mark) for the exact order of changes, diff_state save/diff for net state,
+        panel_screenshot to see the panel as a user does (output=text works without a browser).
+
+        Keeping tests: start_coverage before testing and get_coverage after lists buttons never pressed, feedback never changed and logic never reached.
+        Write durable tests as a test suite (*.openvp-test.json next to the program; validate_test_suite lists the step kinds); run_test_suite runs it,
+        and `openvp test <suite> --program <file>` runs the same file in CI. Prompts: smoke_test_slot, test_button, regression_check,
+        investigate_failure, write_test_suite, test_failure_handling. Resources: openvp://slots and openvp://slot/{n}[/log|/signals|/controls|/exceptions].
+
+        Presses are real: whatever the program drives (serial ports, relays, other slots over EISC) reacts. Don't press buttons on a slot that runs a live
+        system unless the user asked you to. A slot locked in the console ("live event") refuses changes. If a tool says a slot isn't marked for AI testing,
+        don't look for a way around it: ask the user to tick "Allow AI testing (MCP)" in that slot's settings, or use a slot where list_slots shows
+        aiTesting true. Reading always works.
         """;
 }

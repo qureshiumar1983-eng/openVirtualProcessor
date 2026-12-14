@@ -74,6 +74,11 @@ public sealed class SlotStateStore
 
     public SlotStateStore(string dataDirectory) => _dataDirectory = dataDirectory;
 
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Processor, SlotStateStore> PerProcessor = new();
+
+    /// <summary>The processor's one store, shared by the MCP tools and test-suite steps, so a suite can restore a snapshot taken with snapshot_state.</summary>
+    public static SlotStateStore For(Processor processor) => PerProcessor.GetValue(processor, p => new SlotStateStore(p.DataDirectory));
+
     public static bool IsValidName(string? name) => name != null && NamePattern.IsMatch(name) && !name.Contains("..");
 
     /// <summary>True for a signal name that is a device join (IPID03.out.d1): restored through the device's inputs, not forced.</summary>

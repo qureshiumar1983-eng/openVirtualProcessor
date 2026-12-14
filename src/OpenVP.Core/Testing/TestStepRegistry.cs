@@ -36,11 +36,12 @@ public sealed class TestStepRegistry
     /// <summary>The registry the runner, the MCP tools and the CLI use unless given another. Starts with the built-in kinds.</summary>
     public static TestStepRegistry Default { get; } = WithBuiltIns();
 
-    /// <summary>A registry with only the built-in step kinds (press, set, wait, expect, expectLog, expectNoExceptions, restart, replay).</summary>
+    /// <summary>A registry with the built-in step kinds: press, set, wait, expect, expectLog, expectNoExceptions, restart, replay, and the device, fault, clock and state kinds in <see cref="DeviceSteps"/>.</summary>
     public static TestStepRegistry WithBuiltIns()
     {
         var r = new TestStepRegistry();
         foreach (var k in BuiltInSteps.All) r.Register(k);
+        foreach (var k in DeviceSteps.All) r.Register(k);
         return r;
     }
 

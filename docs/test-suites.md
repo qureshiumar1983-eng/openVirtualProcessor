@@ -47,6 +47,14 @@ A step is one object. Its kind is the one property named after a step kind; the 
 | `{ "expectNoExceptions": true }` | | Fail if the program threw an exception nothing caught since the test started |
 | `{ "restart": true }` | | Reload the program from its file and start it |
 | `{ "replay": "<recording>" }` | `fast` (true), `includeEisc` (true), `timeoutSeconds` (120) | Replay a [recording](../README.md#record-and-replay) and fail on any difference. The recording is an id or name in the slot, or a `.json` file relative to the suite |
+| `{ "expectPortTx": "<port>", "text": "…" }` | `regex` (false), `ignoreCase` (false), `timeoutMs` (2000) | Wait until the program sends the text on a COM port (`COM-01`, `IP-ID-11/Slot-08/COM-01`) or socket (`socket:3`) since the test started. Escapes `\r \n \xNN` work. A second `expectPortTx` on the same port only looks at what was sent after the first one matched |
+| `{ "sendPortRx": "<port>", "text": "…" }` | `settleMs` (100) | Give the program text on a COM port as if the device sent it (a reply, or an unsolicited message). Needs the Simulator permission |
+| `{ "injectFault": "<simulator>", "kind": "…" }` | `delayMs`, `jitterMs`, `percent`, `seed`, `mode`, `text`, `durationMs` | Make a [simulator](../README.md#device-simulators) misbehave (`offline`, `delay`, `drop`, `garbage`, `disconnect`, `refuse_connections`), or take an EISC down (`"eisc:XX"`, kind `down`). Faults stay until `clearFaults` or `durationMs`, also between tests |
+| `{ "clearFaults": "<simulator>" }` | `kind` | Remove faults from a simulator, bring `"eisc:XX"` back up, or `"all"` for everything in the slot |
+| `{ "setClock": "fast", "scale": 10 }` | `scale`, `dateTime` | Run the slot's [clock](../README.md#virtual-clock) faster (`fast`), set the date and time (`date`, with `dateTime`), both (`set`), or go back to real time (`reset`). Not reset between tests |
+| `{ "advanceClock": 90000 }` | `settleMs` (200) | Jump the clock ahead by this many ms, firing due timers in order: skip a warm-up instead of waiting |
+| `{ "snapshotState": "<name>" }` | | Save the slot's running state (inputs, signals, NVRAM and User files, simulator state) in memory. Needs the Snapshot permission |
+| `{ "restoreState": "<name>" }` | `mode` (`live`), `settleMs` (300) | Put the slot back to a state saved with `snapshotState` or the `snapshot_state` tool. `mode: "reload"` restarts the program with the saved files first, for programs that keep state in toggles or variables. Needs the Simulator permission |
 
 A **control** is what `list_controls` shows: a control id (`IPID03.d10`), its label, or a signal name (`toggle_press`). For `expect`, a control's feedback signal is checked. **Values** are `true`/`false` (or `1`/`0`) for digital, `0`-`65535` or `"50%"` for analog, and text for serial.
 
