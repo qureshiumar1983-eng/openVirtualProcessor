@@ -89,7 +89,7 @@ public sealed partial class LpzRuntime : IProgramRuntime, IProgramGraphSource, I
         _pkg = pkg;
         _store = new NvramStore(Path.Combine(slot.Directory, "nvram.json"));
         // One OS timer for the whole slot; due timers reach the slot thread in one post (see TimerSet).
-        _timers = new TimerSet(() => slot.Dispatcher, () => _running, e => slot.Log("Error", $"Unhandled exception in program: {e}"));
+        _timers = new TimerSet(() => slot.Dispatcher, () => _running, e => slot.Log("Error", $"Unhandled exception in program: {e}"), slot.Clock);
         var count = Math.Max(2, pkg.Logic.MaxSignal + 1);
         _dig = new bool[count];
         _ana = new ushort[count];

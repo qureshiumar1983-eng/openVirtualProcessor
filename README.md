@@ -176,6 +176,7 @@ A **simulator** is a fake device that answers a program's COM port or TCP/UDP co
 - **State, live.** A simulator keeps its state (power, input, level, ...) and the **Simulators** tab shows it, updating as the program talks to it. Click a value to change it; **Reset state** puts the starting values back. State is kept while OpenVP runs and the starting values are saved with the simulator.
 - **Rules.** **Edit rules…** is a rule editor: *when received* matches `PWR ON\r` (literal, or a regular expression, optionally ignoring case), *reply* `PWR=1\r` *after* 50 ms, and *set state* `power=1`. Matching is against what has arrived so far, so a command split across packets or two commands in one packet both work; the matched text is used up. Of several rules matching, the one whose match starts first wins, then the first in the list. Escapes in rules and replies are `\r \n \t \0 \\` and `\xNN`. In a reply, **`{1}`** is a regular expression capture group, **`{name}`** is a state value (and `{vol:D3}` formats a number: `D3` zero-pads, `X2` is hex); in a *set state* value, `{vol}+5` is worked out (`+`, `-`, `*` on whole numbers), and names can use captures too (`{1}.vol` sets `Mic1.vol` when group 1 is `Mic1`). **Try** on a simulator sends a message to a copy of it with its current state and shows what would be sent and after how long, without touching the real state or the program.
 - **On its own.** A simulator can send **timed messages** (every N ms while it runs, to everyone connected) and **connect messages** (when a TCP/UDP client talks to it for the first time, or when the program opens the COM port).
+- **Faults.** To test that a program retries, times out and shows "offline", a simulator can be made to misbehave (MCP `inject_fault`): `offline` (no replies, what it is sent is ignored; a TCP simulator also drops new connections), `delay` (extra ms on every reply, with optional random jitter), `drop` (a percentage of replies, with a seed to drop the same ones each run), `garbage` (replace, corrupt or truncate replies), `disconnect` (close the TCP/UDP clients now, once; a SIMPL# `TCPClient` sees `BROKEN_REMOTELY`) and `refuse_connections` (a TCP simulator stops listening and listens again on the same port when cleared). An EISC's links can be taken `down` too: its links to other slots and any [remote EISC](#remote-eisc) link on it go offline and carry no joins, and both sides resync when it comes back. A fault can clear itself after a set time; `clear_faults` removes them, and **Reset state** clears a simulator's faults. Faults are not saved. The Simulators tab shows active faults as red badges, and `GET /api/slots/{n}/simulators` lists them in `faults`.
 - **Saved per slot.** Simulators, network redirects and the [IP ID remap](#ip-id-remap) are saved in the slot's folder (`data/program01/devices/`: `simulators.json`, `redirects.json`, `ipremap.json`) and included in the slot's snapshots, so rolling back restores them with the program. They are kept when a program is unloaded. At most 20 simulators per slot. The engine is `SimEngine` in `OpenVP.Core`, with unit tests.
 
 ### COM terminal
@@ -383,6 +384,12 @@ Before OpenVP loads a program into a slot that already has one, it saves a **sna
 
 **Roll back** puts the slot back as it was: the running program is unloaded, the program files, NVRAM and User folders are replaced with the snapshot's, and the program is loaded again (and started, if it was running). The current state is saved first as a `before roll back` snapshot, so a roll back can be undone. Rolling back stops "reload when the file changes" for the slot. The Room ID (`slot.json`) isn't saved or restored. Snapshots are in `data/snapshots/slotNN/`.
 
+### State snapshots
+
+The snapshots above are of program files. A **state snapshot** is of what a running program has: every device input join (what panels and EISCs last sent), every named signal value, the NVRAM and User files (plus `nvram.json`, where SIMPL Windows keeps permanent values) and each device simulator's state. They are taken and restored through [MCP](#testing-with-an-ai-assistant-mcp) (`snapshot_state`, `restore_state`), so an assistant can put a room back to a known point before each test. They are kept in memory until OpenVP restarts; with `save` they are also written to `data/programNN/state/<name>.json` and found again after a restart.
+
+A restore says exactly what it put back and lists the signals that still differ. **live** (the default) keeps the program running: files are written back (and files added since removed), simulator state is set, each device input is driven back to its saved value as a panel would, and the named signals that still differ are forced. A forced signal doesn't change a logic symbol's own memory (a toggle, interlock or counter) or SIMPL+ and SIMPL# variables, so the next press can act on the old memory. **reload** restarts the program from its file with the saved files in place (including `nvram.json`), then sets simulator state and re-drives the inputs: everything the program builds from its files and inputs comes back consistently, and what it keeps only in memory starts from its start-up values. Taking one needs the Snapshot permission; restoring needs Signal (and Operate for reload, Files and Simulator for those parts).
+
 ### Backups and export
 
 **Tools → Backups** in the console's top bar (or `/backup.html`) has three tabs. The logic is in `OpenVP.Core.Ops` (`ProcessorExporter`, `ProcessorImporter`, `BackupService`), with unit tests and tests against real servers.
@@ -427,6 +434,12 @@ Every program loaded into a slot is kept as a **version** in `data/versions/slot
 - **Time zone and daylight saving.** Times are the processor's local time zone (the container's `TZ`, shown at the top of the page). When the clocks go **forward**, a time that doesn't exist (02:30 on the night 02:00 becomes 03:00) runs once, just after the gap. When they go **back**, a time that happens twice (01:30) runs the first time only, except a schedule whose hour field is a wildcard (`0 * * * *`, `*/15 * * * *`), which keeps running every hour or quarter hour through the repeated hour.
 - **Runs missed while OpenVP wasn't running** (stopped, or the computer asleep): by default a missed run is **skipped** and the history says so ("OpenVP wasn't running at 03:00, so this run was skipped"), because restarting a slot at 10:00 for a 03:00 job is usually worse than missing it. Tick *run once if OpenVP wasn't running* on a schedule and it runs **once, when OpenVP starts**, if the missed time was within the last 24 hours (labelled "missed" in the history); several missed times count as one. A run counts as missed when it is more than two minutes late. Turning a schedule back on doesn't catch up. The daily backup always runs once when missed.
 - A schedule that is still running when its next time comes is skipped for that time. A failed run (a slot with no program, an unknown signal, a path that isn't there) is a Warning `schedule.failed` [alert](#alerts) for that schedule, cleared by its next good run. Runs go to the activity feed as **auto**.
+
+### Virtual clock
+
+Each slot has its own clock. Until it is changed it is the computer's clock, and timers wait exactly as long as they are told. Through [MCP](#testing-with-an-ai-assistant-mcp) a test can change it: `set_clock` with a **scale** runs it faster (at 10, a 90 s projector warm-up delay takes 9 s; 0.1 to 1000, and timers already waiting speed up too), with a **dateTime** sets the date and time the program sees (to test time-of-day logic), and `reset` goes back to real time. `advance_clock` jumps ahead at once and fires every timer that comes due on the way, in order, letting the program run each one before the next (a delay that ends starts a one-shot, which fires too if it falls inside the jump). The clock stays set across program reloads until it is reset; `get_clock` shows it.
+
+What follows the clock: SIMPL Windows and compiled-program logic timers (Delay, One Shots, Pulse Stretcher, Debounce, Oscillator, Stepper, ramps and every other symbol timer) and the Clock Driver; SIMPL+ `WAIT` (and pause, resume, retime), `Delay`, `Pulse`, `GetTicks` and the date and time functions; SIMPL# `CTimer`, `CrestronEnvironment.GetLocalTime`, `GetTickCount`, `Sleep` and `CrestronThread.Thread.Sleep`; and device simulator reply delays and timed messages. What doesn't: plain .NET calls inside SIMPL# code (`DateTime.Now`, `Stopwatch`, `Thread.Sleep`, `Task.Delay`, `System.Threading.Timer`), network timeouts, [schedules](#schedules) and recordings. Setting the clock needs the Signal permission.
 
 ### Push to other machines
 
@@ -481,6 +494,33 @@ Extra feedback is only a warning, unless the device also ends in a different sta
 
 Download a recording to keep it with a project, and Upload it into any slot (it gets a new ID); the IP IDs and signal names must match the program. Nothing else may press, force or drive the slot's panels during a replay, or the result will show it.
 
+### Test suites
+
+A test suite is a JSON file (`*.openvp-test.json`) kept with the program's source: what to press, and what the program should do in answer. It runs from the command line for CI, and over MCP with `run_test_suite`, so a test an AI assistant worked out once can run after every change without it.
+
+```jsonc
+{
+  "name": "Room",
+  "program": "bin/Room.cpz",              // relative to the suite file
+  "setup": [ { "restart": true } ],       // before every test: a freshly loaded program
+  "tests": [
+    { "name": "Power on", "steps": [
+      { "press": "Power On" },
+      { "expect": "power_fb", "value": true, "timeoutMs": 2000 },
+      { "expectNoExceptions": true } ] }
+  ]
+}
+```
+
+Each step is one object named by its kind: `press`, `set`, `wait`, `expect` (wait for a value, like `wait_for_signal`), `expectLog` (text or `/regex/`), `expectNoExceptions`, `restart`, `replay` (a [recording](#record-and-replay) by id, name or file), and steps that reach past the panel: `expectPortTx` and `sendPortRx` (what the program sends to a device, and a device's reply), `injectFault` and `clearFaults` ([simulator](#device-simulators) and EISC faults), `setClock` and `advanceClock` (the [virtual clock](#virtual-clock)), `snapshotState` and `restoreState` ([state snapshots](#state-snapshots)). Controls are the ids, labels or signal names `list_controls` shows. A test stops at its first failed step and is PASS, FAIL or ERROR, with the step, expected and actual values, and the log lines and exceptions from that test. [docs/test-suites.md](docs/test-suites.md) has every step and option, a worked example against the samples and how to add a step kind; [docs/test-suite.schema.json](docs/test-suite.schema.json) is the schema. `samples/SimplWindows/SampleProgram.openvp-test.json` is an example.
+
+```bash
+openvp test tests/Room.openvp-test.json --program bin/Room.cpz --slot 1 --junit results.xml
+# from a source checkout: dotnet run --project src/OpenVP.Server -- test ...
+```
+
+`openvp test` loads the program into a processor inside the command, with a temporary data folder and no web server, ports or panels, runs the suite, prints a summary and writes JUnit XML with `--junit`. Other options: `--filter <text>` (tests whose name contains it), `--timeout <s>`, `--data <dir>`, `--verbose` (print the program's log). It exits 0 when every test passed, 1 when one failed and 2 when the suite couldn't run (a missing file, a mistake in the suite, a program that won't load). The docs have a GitHub Actions example.
+
 ### Testing with an AI assistant (MCP)
 
 OpenVP is an [MCP](https://modelcontextprotocol.io) server at `/mcp`, so an AI assistant such as Claude Code or Claude Desktop can test a program the way a person at a touch panel would. It can load a freshly built program, press each button on its panel, set sliders and text, and check what the program did. With Claude Code on the computer OpenVP runs on:
@@ -489,12 +529,16 @@ OpenVP is an [MCP](https://modelcontextprotocol.io) server at `/mcp`, so an AI a
 claude mcp add --transport http openvp http://localhost:8080/mcp
 ```
 
-Then ask, for example, *"load bin/Room.cpz into slot 1, press every button on panel 03 and tell me which ones do nothing"*, or *"press Source 2 and check the projector input feedback comes on within 2 seconds"*. From another computer, add `--header "Authorization: Bearer <access key or API token>"`. Use your server's port if it isn't 8080.
+Then ask, for example, *"load bin/Room.cpz into slot 1, press every button on panel 03 and tell me which ones do nothing"*, or *"press Source 2 and check the projector input feedback comes on within 2 seconds"*. From another computer, add `--header "Authorization: Bearer <access key or API token>"`. Use your server's port if it isn't 8080. `load_program` takes a path on the OpenVP computer, so it only works when the assistant runs there; from anywhere else (an assistant in the cloud, on your laptop) it uses `upload_program` or `load_program_from_url`.
 
 | Tool | What it does |
 |---|---|
 | `list_slots`, `get_slot` | What's loaded in each slot, its state and its panels |
 | `load_program` | Load a `.cpz`, `.dll`, `.lpz` or `.smw` from a path on the OpenVP computer (only when the assistant runs on that computer) |
+| `upload_program` | Load a program sent in the call (base64), with its `.sig`, `.openvp.json` sidecar, the `.lpz` behind a `.smw`, extra DLLs and `.pdb`. Works from any computer; same path as the console's upload (snapshot, Undo, version, activity entry). Up to 64 MB for all files together |
+| `load_program_from_url` | Download a program, or a `.zip` of its files, from an http(s) address (a GitHub release asset, a CI artifact) and load it the same way. Takes an optional bearer token, which goes to that address only and is never logged |
+| `check_compatibility` | The *Will run* / *Will partly run* / *Won't run* verdict and reasons the console shows before loading, for a program sent as base64, a URL or a path, without loading it |
+| `get_unsupported` | What the program in a slot uses that OpenVP doesn't implement yet, with the slot's compatibility report |
 | `control_slot` | Start, stop or restart a slot (restart gives a clean start between test runs) |
 | `list_controls` | Every button, slider and text field on the slot's [generated panel](#panels), with the signal each drives and the one its feedback comes from |
 | `press_button` | Press and release a button, wait for the program to settle, and report the feedback before and after, every signal that changed in order (brief pulses included), log lines and exceptions |
@@ -503,10 +547,36 @@ Then ask, for example, *"load bin/Room.cpz into slot 1, press every button on pa
 | `test_all_buttons` | Smoke test: press every button (or those matching a search, such as `IPID03`) and list the ones that did nothing visible, logged an error or threw |
 | `read_signals`, `read_log`, `get_exceptions`, `run_console_command` | Look closer |
 | `list_recordings`, `replay_recording` | Run a [recording](#record-and-replay) as a regression test and get PASS or FAIL with the differences |
+| `inject_fault` | Make a [simulator](#device-simulators) misbehave (`offline`, `delay`, `drop`, `garbage`, `disconnect`, `refuse_connections`) or take an EISC's links `down`, optionally for a set time, to test that the program copes |
+| `clear_faults`, `list_faults` | Remove injected faults (one, a target's, or all in a slot) and list the active ones with each slot's simulators |
+| `start_coverage`, `get_coverage`, `stop_coverage` | [Test coverage](#coverage): which buttons were never pressed, which feedback and signals never changed and, for SIMPL Windows programs, which logic symbols never ran, each with what to press to reach it |
+| `explain_signal` | Why a signal has its value: the symbol that drives it, its inputs now and which of them are the reason (*the AND is low because input 2 is low*), walked back a few symbols, plus the chain of changes from the trace. For SIMPL# it gives the join and who last set it |
+| `trace_signals` | The signal changes since a mark or in the last N ms, with times, values and the symbol behind each. Every call returns a new mark, so *what changed since my mark?* is one call. Recording starts on first use and stops after 15 minutes without a call |
+| `diff_state` | Save a named checkpoint of every signal's value and diff against it later (or two checkpoints): changed, appeared, disappeared. Kept in memory, 20 per slot |
+| `find_signals` | Search signal names, debugger notes and (SIMPL Windows) symbol names and comments; each signal comes with the symbols that drive it and read it |
+| `panel_screenshot` | A PNG of the panel as a person sees it (the uploaded smart-graphics or CH5 project, else the generated panel), with its feedback, and the panel as text. Needs Chrome, Edge or Chromium on the OpenVP computer (found by itself, or set `OpenVP:ScreenshotBrowser` to its path; `off` to never use one); without one you get the text and why. The browser gets a fresh profile and the caller's own sign-in |
+| `start_recording`, `stop_recording` | Record presses and the feedback they cause as a baseline for later replays |
+| `run_test_suite`, `validate_test_suite` | Run a saved [test suite](#test-suites) (inline JSON or a file on the OpenVP computer) and get PASS, FAIL or ERROR per test, or check one without running it |
+| `list_ports` | The COM ports, IR ports and sockets the program has open, and where each goes (a simulator, a redirect, a serial device server, or nowhere), with the current traffic `mark` |
+| `read_port_traffic` | What the program sent (TX) and received (RX) on a COM port or socket, or all of them, with `\r`/`\xNN` escapes and optional hex, since a `mark` or a time |
+| `send_port_rx` | Give the program text on a COM port as if the device sent it (like the [COM terminal](#com-terminal)'s *Send as RX*), and report what the program did |
+| `expect_port_tx` | Wait until the program sends a literal or regular expression on a port: a test assertion with pass/fail, the match, and what was sent instead |
+| `list_simulators`, `create_simulator`, `update_simulator`, `delete_simulator` | [Device simulators](#device-simulators): from a built-in profile or with rules given as JSON |
+| `attach_simulator`, `detach_simulator` | Attach a simulator to a COM port or a local TCP/UDP listener, or switch it off and keep it |
+| `get_simulator_state`, `set_simulator_state`, `reset_simulator` | A simulator's live state and recent activity; change it, or put the starting values back |
+| `list_redirects`, `add_redirect`, `remove_redirect` | [Network redirects](#network-redirects), so a program that connects to a device's address reaches a simulator |
+| `snapshot_state`, `restore_state`, `list_state_snapshots`, `delete_state_snapshot` | Save the running state of a slot under a name and put it back before each test ([state snapshots](#state-snapshots)) |
+| `get_clock`, `set_clock`, `advance_clock` | Run the slot's [clock](#virtual-clock) faster, set the date it reports, or jump ahead firing every timer due on the way |
+
+**Testing device control.** Every device tool returns `mark`, a number that grows with every piece of COM and socket traffic in OpenVP. Keep it before a press and pass it as `sinceMark`, so only what came after counts: *"list_ports, press Source 2, expect_port_tx `INPUT HDMI2\r` on COM-01 since the mark, then wait for the input feedback"*. Simulators and redirects made over MCP are the same as ones made in the console (saved per slot, in snapshots, listed in the activity feed marked `(MCP)`). Managing them, and `send_port_rx`, need the Simulator permission, like their REST twins; `send_port_rx` also respects a [slot lock](#slot-lock-and-presence).
 
 **Presses are real.** Whatever the program drives (serial ports, relays, IR, other slots over EISC) reacts, as if someone pressed the button on a panel. Point the assistant at a test slot, not one running a live room; a [locked](#slot-lock-and-presence) slot refuses presses and loads.
 
-**Sign-in and permissions** are the same as the [REST API](#rest-api). Each tool checks what its REST twin needs: reading needs View, pressing needs Signal, start and stop need Operate, loading needs LoadProgram, and so on. A read-only [API token](#api-tokens) can look but not press; a token limited to some slots sees only those. Everything an assistant changes is in the activity feed and the audit log like any other change, and presses, starts, stops and restarts are marked `(MCP)`. Pages on other sites can't call `/mcp`. To turn it off: `OpenVP:McpEnabled=false`.
+**Test slots.** On an OpenVP that runs live rooms, set `OpenVP:McpRequireTestSlot=true`. Then an assistant can only change slots you've marked as safe: tick **Allow AI testing (MCP)** in the slot's settings (or `PUT /api/slots/{n}/settings` with `{"mcpTesting": true}`, which needs LoadProgram, like the other slot settings). On any other slot, every tool that changes something (press, set, load, start, stop, restart, replay, console commands) is refused with a message telling the assistant to ask you to tick the box; reading signals, the log, controls and exceptions still works. No MCP tool can tick it. `list_slots` shows each slot's `aiTesting`. The box is saved in `slot.json`, so it survives restarts and goes into backups and exports. A [locked](#slot-lock-and-presence) slot still refuses changes even when it's marked. The setting is off by default, so existing setups work as before.
+
+**Prompts and resources.** OpenVP also offers ready-made test plans as MCP prompts (in Claude Code they appear as slash commands): `smoke_test_slot`, `regression_check`, `test_button`, `investigate_failure`, `write_test_suite` (explore a program and write a saved [test suite](#test-suites) for it) and `test_failure_handling` (make a device misbehave and check the program copes). Each takes a slot and returns a short plan that names the tools to use. Read-only resources a client can attach to a conversation: `openvp://slots`, and per slot `openvp://slot/{n}`, `/log`, `/signals`, `/controls` and `/exceptions`. They show what the matching tools show, with the same permissions and slot limits.
+
+**Sign-in and permissions** are the same as the [REST API](#rest-api). Each tool checks what its REST twin needs: reading needs View, pressing needs Signal, start and stop need Operate, loading and `check_compatibility` need LoadProgram, and so on. A read-only [API token](#api-tokens) can look but not press; a token limited to some slots sees only those. Everything an assistant changes is in the activity feed and the audit log like any other change, and presses, starts, stops, restarts, uploads and URL loads are marked `(MCP)`. Pages on other sites can't call `/mcp`. To turn it off: `OpenVP:McpEnabled=false`.
 
 For unit tests of the C# in a SIMPL# program, the assistant runs the project's own tests as usual (`dotnet test`). The MCP tools test the program running in OpenVP, from the panel's side.
 
@@ -536,6 +606,20 @@ Click **Open debugger** in the console (or go to `/debugger.html?slot=N`; add `&
 A slot pays for none of this unless it is switched on: with no watch, condition, detector, tracking or open debugger, `ProgramSlot.TraceWanted` stays false and the runtimes take the untraced path.
 
 Each window shows only its own slot, so you can open one per slot and two people can debug two programs on the same processor at once. For SIMPL# slots the signals are device joins, named like `IPID03.out.d1` (panel press) and `IPID03.in.s5` (feedback).
+
+### Coverage
+
+Coverage answers *"which parts of this program did my testing never exercise?"*. Start it on a slot, test the program (by hand on a panel, with the MCP tools, or by replaying a [recording](#record-and-replay)), then read the report:
+
+- **Summary**: the share of signals that changed, of buttons, sliders and text fields on the [generated panel](#generated-panel) that were pressed or set, of feedback that changed, and of digitals seen both high and low.
+- **Never pressed**: each control nobody pressed or set, with the id to pass to `press_button` or `set_value`.
+- **Feedback never changed** and **signals never changed**, and **digitals one way** (went high but never low, or the reverse).
+- **SIMPL Windows programs** (`.smw`, `.lpz`): each logic symbol counts as *evaluated* once one of its inputs changed, and as covered once one of its outputs changed. The report lists symbols that never ran and symbols that ran but never changed an output, grouped by the folder or macro they sit in, with their inputs, what drives each input, and the panel controls upstream to press to reach them. It also lists inputs to the logic that nothing ever drove. Symbols with only constant inputs act once at program start and aren't counted.
+- **SIMPL# programs**: coverage is per signal and panel join, not per line of code. OpenVP only knows the joins the program or a panel has used, so a join nobody has touched yet isn't listed.
+
+Counters per signal: changes, writes, first and last change time, high and low seen, and how many different values an analog or serial took (up to 64). Coverage listens to the same change stream as the debugger, so it costs nothing while off and about what an open debugger costs while on. It keeps counting across a program restart (the report says so); start again with *reset* for a clean count.
+
+From an AI assistant: `start_coverage`, `get_coverage` (filter with `section`, `search` and `max`) and `stop_coverage`. Over REST: see `/api/slots/{n}/coverage` in the [REST API](#rest-api) table. Starting and stopping need the Signal permission and are refused on a [locked](#slot-lock-and-presence) slot; reading needs View.
 
 ### Log
 
@@ -964,6 +1048,9 @@ kubectl port-forward svc/openvp-openvp 8080:8080     # then open http://localhos
 | `OpenVP:SlotSpinMicroseconds` | `0` | After a slot's queue runs dry, its thread keeps polling for this many µs (max 10,000) before it sleeps, which skips the ~60 µs wake-up for the next event. Costs CPU while idle (see `docs/performance-plan.md`); leave at 0 unless a device streams tight request/response traffic |
 | `OpenVP:CipEnabled` / `CipPort` | `true` / `41794` | CIP listener |
 | `OpenVP:McpEnabled` | `true` | The [MCP server](#testing-with-an-ai-assistant-mcp) at `/mcp` for AI assistants (same sign-in and permissions as the REST API) |
+| `OpenVP:McpRequireTestSlot` | `false` | MCP tools may only change (press, set, load, start, stop, replay, console) slots ticked **Allow AI testing (MCP)** in their settings; reading still works everywhere. Turn it on for any OpenVP that runs live rooms. See [test slots](#testing-with-an-ai-assistant-mcp) |
+| `OpenVP:McpUploadMaxMB` | `64` | Most an MCP `upload_program` or `load_program_from_url` may bring, all files together, in MB (1-512) |
+| `OpenVP:McpUrlLoad` | `public` | Where MCP `load_program_from_url` may download from. `public`: internet addresses only. `any`: also this computer and private networks (a CI server on your LAN). `off`: no URL loading. Link-local and cloud metadata addresses (`169.254.0.0/16`, `fe80::/10`) are always refused. The address is checked on every connection, redirects included; downloads don't go through a proxy |
 | `OpenVP:CipLogPackets` | `false` (code default); `true` in the shipped `appsettings.json` | Hex-log CIP traffic. The shipped file turns it on while CIP is being validated against real panels; set it to `false` to stop |
 | `OpenVP:CipHeartbeatProbe` | `false` | Also send a CIP heartbeat request to each connected panel every 10 s and time the answer, for a live round trip in the rack view. Untested against real panels. Also a [Labs](#labs) switch; this key keeps working and switches it on |
 | `OpenVP:Labs:<id>` | | `true` or `false` fixes a [Labs](#labs) feature on or off (`remote-eisc`, `plugins`, `cip-heartbeat-probe`) and locks its switch. Without it the switch on the Labs page decides (all off) |
@@ -1004,7 +1091,7 @@ Every endpoint needs a credential except the [public ones](#public-endpoints) (s
 | POST | `/api/slots/{n}/start` · `stop` · `restart` | Start (a slot in Error is loaded again) · stop · load again from its file and start |
 | POST | `/api/slots/{n}/unload` | Unloads; returns the slot plus `undo: {snapshot, start}` (a snapshot taken first; restore it with `{"start": ...}` to undo) |
 | POST | `/api/slots/bulk` | `{"slots":[1,2],"action":"start"}` (or `stop`, `restart`, `unload`)`; one result per slot (`ok`, `error`, `undo`) |
-| PUT | `/api/slots/{n}/settings` | Any of `name`, `color` (`#3b82f6`), `autostart`, `startOrder`, `startDelaySeconds`, `cwsPublic` (let anyone call the slot's [CWS server](#simpl-network-and-web-apis) with no sign-in) and `crash` (`mode` of `stop`, `restart` or `limited`, plus `maxRestarts`, `windowMinutes`, `stuckSeconds`, `faultOnUnhandled`); saved in `slot.json`. `null` clears name, colour and start order |
+| PUT | `/api/slots/{n}/settings` | Any of `name`, `color` (`#3b82f6`), `autostart`, `startOrder`, `startDelaySeconds`, `cwsPublic` (let anyone call the slot's [CWS server](#simpl-network-and-web-apis) with no sign-in), `mcpTesting` (let an AI assistant change the slot over [MCP](#testing-with-an-ai-assistant-mcp) when `OpenVP:McpRequireTestSlot` is on) and `crash` (`mode` of `stop`, `restart` or `limited`, plus `maxRestarts`, `windowMinutes`, `stuckSeconds`, `faultOnUnhandled`); saved in `slot.json`. `null` clears name, colour and start order |
 | GET · DELETE | `/api/recent` · `/api/recent/{id}` | The last 10 programs loaded · remove one |
 | POST | `/api/slots/{n}/program/recent/{id}` | Load a recent program into the slot (from its path, local only, or from the kept copy) |
 | GET | `/api/trash` | What can still be undone (kept 24 hours) |
@@ -1019,6 +1106,8 @@ Every endpoint needs a credential except the [public ones](#public-endpoints) (s
 | GET · PUT | `/api/slots/{n}/monitor` | Oscillation detector and never-changed settings (`oscillation`, `maxChangesPerBurst`, `oscillationChanges`, `oscillationWindowMs`, `trackChanges`), whether it is listening, and the recent alerts · change any of them |
 | DELETE | `/api/slots/{n}/monitor/alerts` | Forget the alerts |
 | GET · POST | `/api/slots/{n}/never-changed` · `never-changed/reset` | Signals that haven't changed since tracking was reset (`tracking`, `since`, `total`, `signals`) · set the reset point to now |
+| GET | `/api/slots/{n}/coverage` | The [coverage](#coverage) report (`summary`, `neverPressed`, `feedbackNeverChanged`, `signalsNeverChanged`, `digitalsOneWay`, `symbolsNeverEvaluated`, `symbolsOutputsNeverChanged`, `inputsNeverDriven`, `symbolGroups`, `counts`, `notes`). Query: `section` (all, summary, controls, signals, symbols), `search`, `max` (default 200), `includeCovered` |
+| POST | `/api/slots/{n}/coverage/start` · `coverage/stop` | Start coverage (body `{"reset": true}` clears earlier counts) · stop it; both return the summary. Need Signal |
 | GET | `/api/slots/{n}/bookmarks` | `{program, starred, notes}` for the loaded program's name |
 | PUT | `/api/slots/{n}/bookmarks/star` · `bookmarks/note` | `{"signal":"Vol","starred":true}` · `{"signal":"Vol","note":"max 50000"}` (empty note removes it) |
 | GET · POST | `/api/slots/{n}/traces` | List saved traces · save one: the body is a trace as JSON or CSV (the debugger posts what it shows), `?name=` names it. A file from the export is accepted as is |

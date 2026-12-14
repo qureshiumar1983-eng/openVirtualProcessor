@@ -11,7 +11,8 @@ namespace Crestron.SimplSharp
     {
         private readonly CTimerCallbackFunction _callback;
         private readonly object _userObject;
-        private Timer _timer;
+        private Timer _timer;            // without a slot (outside OpenVP)
+        private OpenVP.Core.ClockTimer _clockTimer; // in a slot: follows the slot's clock (real time unless a test changed it)
         private long _repeat;
         private readonly object _gate = new object();
         private readonly OpenVP.Core.ProgramSlot _slot;
@@ -29,7 +30,12 @@ namespace Crestron.SimplSharp
             _repeat = repeatPeriod;
             _slot = OpenVPBridge.Slot;
             _slot?.Metrics.TimerCreated();
-            _timer = new Timer(Fire, null, Normalize(dueTime), Normalize(repeatPeriod));
+            if (_slot != null)
+            {
+                _clockTimer = _slot.Clock.CreateTimer(() => Fire(null));
+                _clockTimer.Change(Normalize(dueTime), Normalize(repeatPeriod));
+            }
+            else _timer = new Timer(Fire, null, Normalize(dueTime), Normalize(repeatPeriod));
             OpenVPBridge.Track(this);
         }
 
@@ -45,7 +51,8 @@ namespace Crestron.SimplSharp
             {
                 if (Disposed) return;
                 _repeat = repeatPeriod;
-                _timer.Change(Normalize(dueTime), Normalize(repeatPeriod));
+                if (_clockTimer != null) _clockTimer.Change(Normalize(dueTime), Normalize(repeatPeriod));
+                else _timer.Change(Normalize(dueTime), Normalize(repeatPeriod));
             }
         }
 
@@ -53,7 +60,9 @@ namespace Crestron.SimplSharp
         {
             lock (_gate)
             {
-                if (!Disposed) _timer.Change(Timeout.Infinite, Timeout.Infinite);
+                if (Disposed) return;
+                if (_clockTimer != null) _clockTimer.Change(Timeout.Infinite, Timeout.Infinite);
+                else _timer.Change(Timeout.Infinite, Timeout.Infinite);
             }
         }
 
@@ -63,7 +72,8 @@ namespace Crestron.SimplSharp
             {
                 if (Disposed) return;
                 Disposed = true;
-                _timer.Dispose();
+                _clockTimer?.Dispose();
+                _timer?.Dispose();
             }
             _slot?.Metrics.TimerDisposed();
             OpenVPBridge.Untrack(this);
@@ -175,7 +185,7 @@ namespace Crestron.SimplSharpPro.CrestronThread
         /// <summary>.NET 8 cannot abort threads; this interrupts the thread if it is waiting.</summary>
         public void Abort() { ThreadState = eThreadStates.ThreadAborting; _thread.Interrupt(); }
 
-        public static void Sleep(int ms) => System.Threading.Thread.Sleep(ms);
+        public static void Sleep(int ms) { if (OpenVPBridge.Slot is { } slot) slot.Clock.Sleep(ms); else System.Threading.Thread.Sleep(ms); }
 
         public void Dispose() { }
     }

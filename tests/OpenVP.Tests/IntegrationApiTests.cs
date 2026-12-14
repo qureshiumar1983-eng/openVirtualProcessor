@@ -60,7 +60,7 @@ public static class IntegrationApiTests
             return ((int)r.StatusCode, j, text);
         }
         public object Value(string name) => P.Slot(1).Runtime!.GetSignals().First(s => s.Name == name).Value;
-        public void Dispose() { try { App.StopAsync().GetAwaiter().GetResult(); } catch { } Http.Dispose(); }
+        public void Dispose() { try { App.StopAsync().GetAwaiter().GetResult(); } catch { } try { App.DisposeAsync().AsTask().GetAwaiter().GetResult(); } catch { } Http.Dispose(); }
     }
 
     [Test]

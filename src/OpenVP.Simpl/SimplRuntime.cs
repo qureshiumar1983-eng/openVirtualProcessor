@@ -135,7 +135,7 @@ public sealed partial class SimplRuntime : IProgramRuntime, IProgramGraphSource
         _library = library;
         _options = options;
         // One OS timer for the whole slot; due timers reach the slot thread in one post (see TimerSet).
-        _timers = new TimerSet(() => slot.Dispatcher, () => _running, e => slot.Log("Error", $"Unhandled exception in program: {e}"));
+        _timers = new TimerSet(() => slot.Dispatcher, () => _running, e => slot.Log("Error", $"Unhandled exception in program: {e}"), slot.Clock);
         _store = new NvramStore(Path.Combine(slot.Directory, "nvram.json"));
         foreach (var problem in library.Problems) slot.Log("Warning", problem);
 

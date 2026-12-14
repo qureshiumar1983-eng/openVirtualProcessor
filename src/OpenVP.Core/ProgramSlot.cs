@@ -36,8 +36,11 @@ public sealed class ProgramSlot : IDisposable
         Hub = new SignalHub(this);
         _dispatcher = NewDispatcher();
         LoadSettings();
-        Io = new SlotIo(this);
+        Io = new SlotIo(this, Clock.Sim);
     }
+
+    /// <summary>The slot's clock: real time unless a test speeds it up, sets its date or advances it (see <see cref="SlotClock"/>).</summary>
+    public SlotClock Clock { get; } = new();
 
     /// <summary>Lets integrations (MQTT, webhooks, OSC, Art-Net, the REST stream) hear about chosen signals; costs nothing until one subscribes.</summary>
     public SignalHub Hub { get; }

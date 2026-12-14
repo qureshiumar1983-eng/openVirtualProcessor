@@ -28,13 +28,24 @@ public sealed class SimHost : IDisposable
     private long _in, _out;
     private SimDef _def;
     private bool _comActive;
+    private readonly ISimClock _clock;
+    private bool _refusing;
 
     internal SimHost(SlotIo io, SimDef def, ISimClock? clock)
     {
         _io = io;
         _def = def;
-        Engine = new SimEngine(def, Send, clock);
+        _clock = clock ?? RealSimClock.Instance;
+        Engine = new SimEngine(def, Out, clock);
+        Engine.StateReset += () => Faults.Clear();
+        Faults.Changed += ApplyFaults;
     }
+
+    /// <summary>Faults put on this simulator to test how the program copes (offline, delay, drop, garbage, refusing connections).
+    /// Runtime state only: not saved, and cleared when the state is reset.</summary>
+    public SimFaultSet Faults { get; } = new();
+    /// <summary>A TCP simulator that stopped listening because of a <c>refuse_connections</c> fault; it keeps its port for when it comes back.</summary>
+    public bool Refusing => _refusing;
 
     public SimDef Def => _def;
     internal void SetDef(SimDef d) => _def = d;
@@ -66,7 +77,7 @@ public sealed class SimHost : IDisposable
             if (!_def.Enabled) return;
             switch (_def.Kind)
             {
-                case "tcp": StartTcp(); break;
+                case "tcp": StartTcp(); ApplyFaults(); break;
                 case "udp": StartUdp(); break;
                 case "com":
                     if (_io.Ports.Find(_def.Com) is { Open: true } ch && MatchesCom(ch.Key)) ComOpened();
@@ -114,6 +125,7 @@ public sealed class SimHost : IDisposable
     {
         lock (_gate)
         {
+            _refusing = false;
             _cts?.Cancel(); _cts = null;
             try { _tcp?.Stop(); } catch { }
             try { _udp?.Dispose(); } catch { }
@@ -143,7 +155,13 @@ public sealed class SimHost : IDisposable
         Engine.Disconnected(0);
     }
 
-    internal void ComTx(string text) { if (_comActive) { Interlocked.Add(ref _in, text.Length); Engine.Receive(0, text); } }
+    internal void ComTx(string text)
+    {
+        if (!_comActive) return;
+        Interlocked.Add(ref _in, text.Length);
+        if (Faults.IsOffline) { Engine.Log("fault", $"offline: ignored {SimText.Escape(text)}"); return; }
+        Engine.Receive(0, text);
+    }
 
     // ---------------------------------------------------------------- sockets
 
@@ -154,6 +172,12 @@ public sealed class SimHost : IDisposable
             TcpClient c;
             try { c = await l.AcceptTcpClientAsync(ct); }
             catch { break; }
+            if (Faults.IsOffline || Faults.IsRefusing)
+            {
+                Engine.Log("fault", $"{(Faults.IsOffline ? "offline" : "refusing connections")}: dropped a new connection");
+                try { c.Client.LingerState = new LingerOption(true, 0); c.Dispose(); } catch { }
+                continue;
+            }
             var conn = new Conn { Id = Interlocked.Increment(ref _nextConn), Tcp = c };
             c.NoDelay = true;
             _conns[conn.Id] = conn;
@@ -173,6 +197,7 @@ public sealed class SimHost : IDisposable
                 var n = await stream.ReadAsync(buf, ct);
                 if (n == 0) break;
                 Interlocked.Add(ref _in, n);
+                if (Faults.IsOffline) { Engine.Log("fault", $"offline: ignored {n} bytes"); continue; }
                 Engine.Receive(conn.Id, Encoding.Latin1.GetString(buf, 0, n));
             }
         }
@@ -192,7 +217,9 @@ public sealed class SimHost : IDisposable
             UdpReceiveResult r;
             try { r = await u.ReceiveAsync(ct); }
             catch { break; }
+            if (Faults.IsOffline) { Interlocked.Add(ref _in, r.Buffer.Length); Engine.Log("fault", $"offline: ignored {r.Buffer.Length} bytes"); continue; }
             var conn = _conns.Values.FirstOrDefault(c => c.Udp != null && c.Udp.Equals(r.RemoteEndPoint));
+            if (conn == null && Faults.IsRefusing) { Engine.Log("fault", $"refusing: ignored a datagram from new client {r.RemoteEndPoint}"); continue; }
             if (conn == null)
             {
                 conn = new Conn { Id = Interlocked.Increment(ref _nextConn), Udp = r.RemoteEndPoint };
@@ -202,6 +229,67 @@ public sealed class SimHost : IDisposable
             }
             Interlocked.Add(ref _in, r.Buffer.Length);
             Engine.Receive(conn.Id, Encoding.Latin1.GetString(r.Buffer));
+        }
+    }
+
+    /// <summary>The engine's output, through the active faults: dropped, changed or held back.</summary>
+    private void Out(int connection, string text)
+    {
+        var plan = Faults.Plan(text);
+        if (plan.Why != null) Engine.Log("fault", plan.Drop ? $"{plan.Why}: not sent {SimText.Escape(text)}" : $"{plan.Why}: {SimText.Escape(plan.Text)}");
+        if (plan.Drop) return;
+        if (plan.DelayMs <= 0) Send(connection, plan.Text);
+        else _clock.After(plan.DelayMs, () => Send(connection, plan.Text));
+    }
+
+    /// <summary>
+    /// Closes every client now, once: TCP connections are closed (the program sees the device hang up) and UDP clients are forgotten
+    /// (the next datagram is a new client). Not for a COM simulator. Returns how many were closed.
+    /// </summary>
+    public int DisconnectClients()
+    {
+        if (_def.Kind == "com") throw new ArgumentException("A COM simulator has no clients to disconnect. Use the offline fault instead.");
+        var all = _conns.Values.ToList();
+        foreach (var c in all)
+        {
+            _conns.TryRemove(c.Id, out _);
+            try { c.Tcp?.Dispose(); } catch { }
+            if (c.Udp != null) Engine.Disconnected(c.Id);
+        }
+        Engine.Log("fault", $"disconnected {all.Count} client{(all.Count == 1 ? "" : "s")}");
+        return all.Count;
+    }
+
+    /// <summary>A fault came or went: a TCP simulator stops listening while it refuses connections and listens again on the same port after.</summary>
+    private void ApplyFaults()
+    {
+        lock (_gate)
+        {
+            if (_def.Kind != "tcp") return;
+            if (Faults.IsRefusing && _tcp != null)
+            {
+                try { _tcp.Stop(); } catch { }
+                _tcp = null;
+                _refusing = true;
+                Engine.Log("fault", $"refusing connections: stopped listening on 127.0.0.1:{ListenPort}");
+            }
+            else if (!Faults.IsRefusing && _refusing)
+            {
+                _refusing = false;
+                if (ListenPort == 0 || _cts == null) return;
+                try
+                {
+                    _tcp = new TcpListener(IPAddress.Loopback, ListenPort);
+                    _tcp.Start();
+                    _ = AcceptLoop(_tcp, _cts.Token);
+                    Engine.Log("fault", $"listening again on 127.0.0.1:{ListenPort}");
+                }
+                catch (Exception e)
+                {
+                    Error = $"Couldn't listen again on 127.0.0.1:{ListenPort}: {e.Message}";
+                    _tcp = null; ListenPort = 0;
+                }
+            }
         }
     }
 
@@ -232,7 +320,7 @@ public sealed class SimHost : IDisposable
         }
     }
 
-    public void Dispose() { Stop(); Engine.Dispose(); }
+    public void Dispose() { Stop(); Engine.Dispose(); Faults.Dispose(); }
 }
 
 /// <summary>
@@ -340,7 +428,7 @@ public sealed class SlotSimulators : IDisposable
 
     /// <summary>Where a <c>sim:ID</c> redirect target listens, if it does.</summary>
     internal (string Host, int Port)? Endpoint(string idOrName) =>
-        Find(idOrName) is { Listening: true } h ? ("127.0.0.1", h.ListenPort) : null;
+        Find(idOrName) is { } h && (h.Listening || h.Refusing) && h.ListenPort > 0 ? ("127.0.0.1", h.ListenPort) : null;
 
     public void StartAll() { foreach (var h in All) h.Start(); }
 

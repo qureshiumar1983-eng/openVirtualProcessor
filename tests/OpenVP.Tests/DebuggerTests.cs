@@ -879,7 +879,7 @@ public static class DebuggerTests
             Assert.True(withProgram.Contains("program-files/nvram/secret.txt") && withProgram.Contains("program-files/user/u.txt"), "and its NVRAM and User files");
             Assert.True(!withProgram.Any(n => n.Contains("apikey")), "but never the access key");
         }
-        finally { app.StopAsync().GetAwaiter().GetResult(); }
+        finally { app.StopAsync().GetAwaiter().GetResult(); app.DisposeAsync().AsTask().GetAwaiter().GetResult(); }
     }
 
     private static string GraphTestsLpz()

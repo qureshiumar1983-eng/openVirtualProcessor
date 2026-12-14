@@ -218,6 +218,6 @@ public static class CwsTests
             foreach (var path in new[] { "/cws/1/api/devices/1", "/cws/1", "/cws/1/" })
                 Assert.Equal(404, (int)h.GetAsync($"http://127.0.0.1:{tunnel}{path}").Result.StatusCode, "tunnel port: " + path);
         }
-        finally { app.StopAsync().GetAwaiter().GetResult(); try { Directory.Delete(dir, true); } catch { } }
+        finally { app.StopAsync().GetAwaiter().GetResult(); app.DisposeAsync().AsTask().GetAwaiter().GetResult(); try { Directory.Delete(dir, true); } catch { } }
     }
 }

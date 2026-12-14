@@ -164,6 +164,7 @@ public static class OpenVpServer
         // Same sign-in and permissions as the REST API. Stateless, so each tool call runs inside its own HTTP request and sees its caller.
         var mcpEnabled = cfg.GetValue("McpEnabled", true);
         var mcp = new OpenVP.Server.Mcp.McpBridge(processor, authz);
+        mcp.RequireTestSlot = cfg.GetValue("McpRequireTestSlot", false);   // MCP may only change slots marked "Allow AI testing (MCP)"
         if (mcpEnabled)
         {
             builder.Services.AddHttpContextAccessor();
@@ -174,7 +175,9 @@ public static class OpenVpServer
                 o.ServerInstructions = OpenVP.Server.Mcp.McpInstructions.Text;
             })
                 .WithHttpTransport(o => o.Stateless = true)
-                .WithTools<OpenVP.Server.Mcp.OpenVpTools>();
+                .WithTools<OpenVP.Server.Mcp.OpenVpTools>()
+                .WithPrompts<OpenVP.Server.Mcp.OpenVpPrompts>()
+                .WithResources<OpenVP.Server.Mcp.OpenVpResources>();
         }
 
         var app = builder.Build();
@@ -266,6 +269,9 @@ public static class OpenVpServer
             startOrder = s.Settings.StartOrder ?? s.Number,
             startDelaySeconds = s.Settings.StartDelaySeconds,
             cwsPublic = s.Settings.CwsPublic,
+            mcpTesting = s.Settings.McpTesting,
+            mcpTestingAllowed = mcp.AllowsTesting(s),
+            mcpRequireTestSlot = mcp.RequireTestSlot,
             cws = s.Io.Cws.Paths,
             crash = CrashDto(s),
             remembered = s.Settings.Program is { } m ? new { source = m.Source, file = m.File, path = m.FilePath, running = m.Running, watch = m.Watch } : null,
@@ -867,6 +873,25 @@ public static class OpenVpServer
             mcp.Start = async n => { await uploadLocks[n - 1].WaitAsync(); try { StartSlot(n); } finally { uploadLocks[n - 1].Release(); } };
             mcp.Stop = StopSlot;
             mcp.Restart = async n => { await uploadLocks[n - 1].WaitAsync(); try { RestartSlot(n); } finally { uploadLocks[n - 1].Release(); } };
+            // Upload over MCP (Mcp/OpenVpTools.Upload.cs): the console's upload (Install), the pre-load check (/api/check) and the slot's compatibility text.
+            mcp.MaxUploadBytes = Math.Clamp(cfg.GetValue("McpUploadMaxMB", 64), 1, 512) * 1024L * 1024;
+            mcp.UrlLoad = cfg["McpUrlLoad"] ?? "public";
+            mcp.LoadFiles = async (n, files, start, who) =>
+            {
+                await uploadLocks[n - 1].WaitAsync();
+                try
+                {
+                    StopWatching(n);
+                    var result = Install(n, files, start, who: who, logAs: null, how: "upload");
+                    if (result is IStatusCodeHttpResult { StatusCode: 200 }) return null;
+                    var value = (result as IValueHttpResult)?.Value;
+                    return value?.GetType().GetProperty("error")?.GetValue(value) as string ?? "the program didn't load (see the slot's log).";
+                }
+                finally { uploadLocks[n - 1].Release(); }
+            };
+            mcp.CheckFiles = async files => (await CheckFiles(files) as IValueHttpResult)?.Value ?? new { error = "The check gave no answer." };
+            mcp.CompatText = CompatText;
+            mcp.RestartWith = async (n, between) => { await uploadLocks[n - 1].WaitAsync(); try { crash.ClearHistory(n); SlotStateStore.Reload(processor, n, between); processor.Slot(n).RememberRunning(true); } finally { uploadLocks[n - 1].Release(); } };
             app.MapMcp("/mcp");
         }
 
@@ -1246,6 +1271,7 @@ public static class OpenVpServer
         });
 
         DebugEndpoints.Map(app, slotApi, processor, activity, sl => SummaryDto(SummaryOf(sl)), CompatText, Who);
+        CoverageEndpoints.Map(slotApi, processor, (c, a, t, sl) => Note(c, a, t, sl));
 
         // ------------------------------------------------------------------ slot files (\NVRAM and \USER)
 

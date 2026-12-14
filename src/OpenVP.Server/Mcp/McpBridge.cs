@@ -27,11 +27,31 @@ public sealed class McpBridge(Processor processor, Authz authz)
     /// <summary>Adds an entry to the activity feed (and so the audit log): (action, text, slot).</summary>
     public Action<string, string, int?>? Note { get; set; }
 
+    // Upload, URL load and the compatibility check (OpenVpTools.Upload.cs).
+    /// <summary>Load a program from files sent in the call, exactly as the console's upload does: (slot, files with the program first, start, who) → null when it loaded, else why not. Adds no activity entry; the tool does.</summary>
+    public Func<int, IReadOnlyList<(string Name, byte[] Data)>, bool, string, Task<string?>>? LoadFiles { get; set; }
+    /// <summary>The verdict the console shows before loading (POST /api/check) for these files, program first. Loads nothing.</summary>
+    public Func<IReadOnlyList<(string Name, byte[] Data)>, Task<object>>? CheckFiles { get; set; }
+    /// <summary>The slot's compatibility report as text (GET /api/slots/{n}/compat).</summary>
+    public Func<ProgramSlot, string>? CompatText { get; set; }
+    /// <summary>Most bytes one upload or download may hold, all files together (<c>OpenVP:McpUploadMaxMB</c>, default 64).</summary>
+    public long MaxUploadBytes { get; set; } = 64L * 1024 * 1024;
+    /// <summary><c>OpenVP:McpUrlLoad</c>: <c>public</c> (default), <c>any</c> or <c>off</c>. See OpenVpTools.Upload.cs.</summary>
+    public string UrlLoad { get; set; } = "public";
+    /// <summary>Named runtime-state snapshots (snapshot_state, restore_state), in memory with optional files under data/programNN/state.</summary>
+    public SlotStateStore States => _states ??= SlotStateStore.For(Processor);
+    private SlotStateStore? _states;
+    /// <summary>Restart a slot with a step while nothing runs: (slot, between) unloads, runs between, loads and starts, with the server's own restart bookkeeping.</summary>
+    public Func<int, Action, Task>? RestartWith { get; set; }
+
     /// <summary>
     /// The caller may do this, or an <see cref="McpException"/> that the client shows as the tool's error. Same rules as the REST
     /// endpoint with the same job (see PolicyTable): the permission, a slot the account may use, and a slot lock if the endpoint honours one.
+    /// Then, when <see cref="RequireTestSlot"/> is on, the test-slot rule: anything that changes a slot (any permission but View, or
+    /// <paramref name="locks"/>) needs the slot marked "Allow AI testing (MCP)". <paramref name="changes"/> overrides that guess for a tool
+    /// that needs a permission other than View but changes nothing (false), or reads with View but still changes something (true).
     /// </summary>
-    public Principal Require(Perm perm, int? slot = null, bool locks = false)
+    public Principal Require(Perm perm, int? slot = null, bool locks = false, bool? changes = null)
     {
         var p = Principal.Current ?? throw new McpException("OpenVP couldn't tell who is calling. Send the access key or an API token as 'Authorization: Bearer ...'.");
         if (!p.Has(perm))
@@ -52,7 +72,26 @@ public sealed class McpBridge(Processor processor, Authz authz)
                 Authz.Denied($"lock:{p.LockId}:mcp:{n}", "lock.denied", $"{p.Display} tried an MCP tool but slot {n} is locked by {l.By}", p.ActivityUser ?? p.Name, p.Ip, n);
                 throw new McpException(SlotLocks.Message(l));
             }
+            if ((changes ?? (locks || perm != Perm.View)) && !AllowsTesting(Processor.Slot(n)))
+            {
+                Authz.Denied($"mcptest:{p.LockId}:{n}", "permission.denied", $"{p.Display} tried an MCP tool on slot {n}, which isn't marked for AI testing", p.ActivityUser ?? p.Name, p.Ip, n);
+                throw new McpException(NotATestSlot(n));
+            }
         }
         return p;
     }
+
+    // ------------------------------------------------------------------ test slots (OpenVP:McpRequireTestSlot)
+
+    /// <summary>OpenVP:McpRequireTestSlot: MCP tools may only change slots the user marked "Allow AI testing (MCP)".</summary>
+    public bool RequireTestSlot { get; set; }
+
+    /// <summary>Whether MCP tools may change this slot now: always when <see cref="RequireTestSlot"/> is off, else only when it is marked for testing.</summary>
+    public bool AllowsTesting(ProgramSlot s) => !RequireTestSlot || s.Settings.McpTesting;
+
+    /// <summary>The refusal an assistant gets on a slot that isn't marked for testing: what to ask the user, and that it can't do it itself.</summary>
+    public static string NotATestSlot(int n) =>
+        $"Slot {n} isn't marked for AI testing, so OpenVP won't let an MCP client change it (presses are real: relays, serial ports and IR react). " +
+        $"Ask the user to tick \"Allow AI testing (MCP)\" in slot {n}'s settings in the OpenVP web console if this slot is safe to test on, or use a slot that is marked " +
+        "(list_slots shows which). You can't change this setting yourself. Reading the slot (signals, log, controls) still works.";
 }

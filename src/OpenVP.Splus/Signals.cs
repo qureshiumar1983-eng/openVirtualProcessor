@@ -261,18 +261,28 @@ namespace Crestron.Logos.SplusObjects
         public string Name { get; }
         public string WaitName => Name;
         internal SplusObject.WaitFunction Callback;
-        internal System.Threading.Timer Timer;
+        /// <summary>The pending timer: a System.Threading.Timer, or a ClockTimer on the slot's clock (see <see cref="SlotClock"/>).</summary>
+        internal IDisposable Timer;
         internal readonly System.Threading.ManualResetEventSlim Done = new System.Threading.ManualResetEventSlim(false);
         private long _due;
         private long _remainingMs = -1;
+
+        private SlotClock Clock => Owner?.Slot?.Clock;
+        private long NowMs => Clock is { } c ? (long)c.NowMs() : Environment.TickCount64;
 
         internal void Start(int ticks)
         {
             Timer?.Dispose();
             var ms = Math.Max(0, ticks) * 10L;
-            _due = Environment.TickCount64 + ms;
+            _due = NowMs + ms;
             _remainingMs = -1;
-            Timer = new System.Threading.Timer(_ => Owner.RunWait(this), null, ms, System.Threading.Timeout.Infinite);
+            if (Clock is { } clock)
+            {
+                var t = clock.CreateTimer(() => Owner.RunWait(this));
+                Timer = t;
+                t.Change(ms, System.Threading.Timeout.Infinite);
+            }
+            else Timer = new System.Threading.Timer(_ => Owner.RunWait(this), null, ms, System.Threading.Timeout.Infinite);
         }
 
         public void RemoveFromList() => Owner?.RemoveWait(this);
@@ -281,7 +291,7 @@ namespace Crestron.Logos.SplusObjects
         {
             if (_remainingMs >= 0) return;
             Timer?.Dispose();
-            _remainingMs = Math.Max(0, _due - Environment.TickCount64);
+            _remainingMs = Math.Max(0, _due - NowMs);
         }
         public void Resume()
         {

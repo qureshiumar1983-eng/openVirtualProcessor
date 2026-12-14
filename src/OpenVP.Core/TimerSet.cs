@@ -19,7 +19,7 @@ namespace OpenVP.Core;
 /// already queued in the batch on its way to the slot thread. <see cref="CancelAll"/> drops everything
 /// pending or queued.
 /// </summary>
-public sealed class TimerSet : IDisposable
+public sealed class TimerSet : IDisposable, IClockListener
 {
     private const int Pending = 0, Queued = 1, Done = 2, Cancelled = 3;
     private const long Disarmed = long.MaxValue;
@@ -32,6 +32,7 @@ public sealed class TimerSet : IDisposable
     private readonly Func<SlotDispatcher>? _dispatcher;
     private readonly Func<bool>? _accept;
     private readonly Action<Exception>? _onError;
+    private readonly SlotClock? _clock;
     private readonly Stack<List<Entry>> _spareBatches = new();
     private Timer? _timer;
 
@@ -51,11 +52,15 @@ public sealed class TimerSet : IDisposable
     /// thread. A function, because a slot gets a new dispatcher when it loads a program, after the runtime is built.</param>
     /// <param name="accept">Asked before each callback runs; false skips it (the program has stopped).</param>
     /// <param name="onError">Gets an exception a callback threw; the rest of the batch still runs.</param>
-    public TimerSet(Func<SlotDispatcher> dispatcher, Func<bool>? accept = null, Action<Exception>? onError = null)
+    /// <param name="clock">The slot's clock: due times are its virtual milliseconds and the OS timer waits at its speed
+    /// (see <see cref="SlotClock"/>). Without one, the computer's monotonic clock.</param>
+    public TimerSet(Func<SlotDispatcher> dispatcher, Func<bool>? accept = null, Action<Exception>? onError = null, SlotClock? clock = null)
     {
         _dispatcher = dispatcher;
         _accept = accept;
         _onError = onError;
+        _clock = clock;
+        clock?.Register(this);
     }
 
     /// <summary>Timers armed and not yet fired or disposed.</summary>
@@ -130,16 +135,42 @@ public sealed class TimerSet : IDisposable
             _timer?.Dispose();
             _timer = null;
         }
+        _clock?.Unregister(this);
     }
 
-    private double NowMs() => (Stopwatch.GetTimestamp() - _t0) * ToMs;
+    private double NowMs() => _clock?.NowMs() ?? (Stopwatch.GetTimestamp() - _t0) * ToMs;
+
+    // ------------------------------------------------------------------ the slot clock (IClockListener)
+
+    double? IClockListener.NextDueMs { get { lock (_gate) return _count > 0 ? _heap[0].Due : null; } }
+
+    /// <summary>The clock's speed or time changed: set the OS timer again for the earliest entry.</summary>
+    void IClockListener.ClockChanged()
+    {
+        lock (_gate)
+        {
+            if (_disposed || _count == 0) return;
+            ArmFor(_heap[0].Due, NowMs());
+        }
+    }
+
+    /// <summary>Deliver everything due by the clock now, as a wake of the OS timer would.</summary>
+    bool IClockListener.FireDue()
+    {
+        int before;
+        lock (_gate) { if (_disposed || _count == 0 || _heap[0].Due > NowMs()) return false; before = _batches; }
+        Wake();
+        return Volatile.Read(ref _batches) != before;
+    }
 
     // ------------------------------------------------------------------ the OS timer (all under _gate)
 
     private void ArmFor(long dueMs, double nowMs)
     {
         _armedDue = dueMs;
-        var wait = Math.Clamp((long)Math.Ceiling(dueMs - nowMs), 0, MaxDueMs);
+        var ahead = dueMs - nowMs;
+        if (_clock != null) ahead /= _clock.Scale; // virtual ms to real ms (exactly the same at speed 1)
+        var wait = Math.Clamp((long)Math.Ceiling(ahead), 0, MaxDueMs);
         _timer ??= new Timer(static s => ((TimerSet)s!).Wake(), this, Timeout.Infinite, Timeout.Infinite);
         _timer.Change(wait, Timeout.Infinite);
     }

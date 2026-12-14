@@ -1,0 +1,183 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OpenVP test suite (*.openvp-test.json)",
+  "description": "Tests for a control program running in OpenVP. Run with `openvp test <file>` or the MCP tool run_test_suite. See docs/test-suites.md. Comments (//) and trailing commas are allowed in the file.",
+  "type": "object",
+  "required": ["tests"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "name": { "type": "string", "description": "The suite's name. Default: the file name." },
+    "description": { "type": "string" },
+    "program": { "type": "string", "description": "The program to load (.cpz, .dll, .lpz, .smw), relative to this file. The CLI's --program overrides it." },
+    "slot": { "type": "integer", "minimum": 1, "description": "The slot to test. Default 1." },
+    "setup": { "type": "array", "items": { "$ref": "#/$defs/step" }, "description": "Steps run before every test, usually [{ \"restart\": true }]." },
+    "tests": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "steps"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "description": "Unique within the suite." },
+          "description": { "type": "string" },
+          "skip": { "description": "true (or a reason) to skip the test.", "type": ["boolean", "string"] },
+          "steps": { "type": "array", "items": { "$ref": "#/$defs/step" } }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "control": { "type": "string", "description": "A control id, label or signal name, as list_controls shows." },
+    "value": { "type": ["boolean", "number", "string"], "description": "true/false (or 1/0) for digital, 0-65535 or \"50%\" for analog, text for serial." },
+    "step": {
+      "description": "One step: an object with exactly one step-kind property. Kinds registered by OpenVP features beyond the built-in ones are allowed too, so this schema only checks the built-in kinds' shape.",
+      "type": "object",
+      "minProperties": 1,
+      "anyOf": [
+        { "$ref": "#/$defs/press" }, { "$ref": "#/$defs/set" }, { "$ref": "#/$defs/wait" }, { "$ref": "#/$defs/expect" },
+        { "$ref": "#/$defs/expectLog" }, { "$ref": "#/$defs/expectNoExceptions" }, { "$ref": "#/$defs/restart" }, { "$ref": "#/$defs/replay" },
+        { "$ref": "#/$defs/expectPortTx" }, { "$ref": "#/$defs/sendPortRx" }, { "$ref": "#/$defs/injectFault" }, { "$ref": "#/$defs/clearFaults" }, { "$ref": "#/$defs/setClock" }, { "$ref": "#/$defs/advanceClock" }, { "$ref": "#/$defs/snapshotState" }, { "$ref": "#/$defs/restoreState" },
+        { "$ref": "#/$defs/otherKind" }
+      ]
+    },
+    "press": {
+      "description": "Press and release a button.",
+      "type": "object", "required": ["press"], "additionalProperties": false,
+      "properties": {
+        "press": { "$ref": "#/$defs/control" },
+        "holdMs": { "type": "integer", "minimum": 0, "maximum": 60000, "default": 100 },
+        "settleMs": { "type": "integer", "minimum": 0, "maximum": 60000, "default": 50 },
+        "name": { "type": "string" }, "comment": { "type": "string" }
+      }
+    },
+    "set": {
+      "description": "Set a slider, text field or digital and leave it there.",
+      "type": "object", "required": ["set", "value"], "additionalProperties": false,
+      "properties": {
+        "set": { "$ref": "#/$defs/control" },
+        "value": { "$ref": "#/$defs/value" },
+        "settleMs": { "type": "integer", "minimum": 0, "maximum": 60000, "default": 50 },
+        "name": { "type": "string" }, "comment": { "type": "string" }
+      }
+    },
+    "wait": {
+      "description": "Wait a fixed number of ms.",
+      "type": "object", "required": ["wait"], "additionalProperties": false,
+      "properties": { "wait": { "type": "integer", "minimum": 0, "maximum": 600000 }, "name": { "type": "string" }, "comment": { "type": "string" } }
+    },
+    "expect": {
+      "description": "Wait until a signal has a value; fail with the actual value when the time runs out.",
+      "type": "object", "required": ["expect", "value"], "additionalProperties": false,
+      "properties": {
+        "expect": { "$ref": "#/$defs/control" },
+        "value": { "$ref": "#/$defs/value" },
+        "timeoutMs": { "type": "integer", "minimum": 0, "maximum": 60000, "default": 2000 },
+        "name": { "type": "string" }, "comment": { "type": "string" }
+      }
+    },
+    "expectLog": {
+      "description": "Wait until the slot log has a line containing the text (case-insensitive), or matching /regex/, since the test started.",
+      "type": "object", "required": ["expectLog"], "additionalProperties": false,
+      "properties": {
+        "expectLog": { "type": "string" },
+        "level": { "enum": ["Info", "Notice", "Warning", "Error"], "description": "That level or worse." },
+        "timeoutMs": { "type": "integer", "minimum": 0, "maximum": 60000, "default": 1000 },
+        "name": { "type": "string" }, "comment": { "type": "string" }
+      }
+    },
+    "expectNoExceptions": {
+      "description": "Fail if the program threw an uncaught exception since the test started.",
+      "type": "object", "required": ["expectNoExceptions"], "additionalProperties": false,
+      "properties": { "expectNoExceptions": { "const": true }, "name": { "type": "string" }, "comment": { "type": "string" } }
+    },
+    "restart": {
+      "description": "Reload the program from its file and start it.",
+      "type": "object", "required": ["restart"], "additionalProperties": false,
+      "properties": { "restart": { "const": true }, "name": { "type": "string" }, "comment": { "type": "string" } }
+    },
+    "replay": {
+      "description": "Replay a recording (id, name, or a .json file relative to the suite) and fail on any difference.",
+      "type": "object", "required": ["replay"], "additionalProperties": false,
+      "properties": {
+        "replay": { "type": "string" },
+        "fast": { "type": "boolean", "default": true },
+        "includeEisc": { "type": "boolean", "default": true },
+        "timeoutSeconds": { "type": "integer", "minimum": 1, "maximum": 600, "default": 120 },
+        "name": { "type": "string" }, "comment": { "type": "string" }
+      }
+    },
+    "expectPortTx": {
+      "description": "Wait until the program sends text on a COM port or socket since the test started (or since that port's last expectPortTx match).",
+      "type": "object", "required": ["expectPortTx", "text"], "additionalProperties": false,
+      "properties": {
+        "expectPortTx": { "type": "string", "description": "COM-01, IP-ID-11/Slot-08/COM-01 or socket:N (see list_ports)." },
+        "text": { "type": "string", "description": "Literal text (escapes \\r \\n \\xNN), or a regular expression when regex is true." },
+        "regex": { "type": "boolean", "default": false }, "ignoreCase": { "type": "boolean", "default": false },
+        "timeoutMs": { "type": "integer", "minimum": 0, "maximum": 60000, "default": 2000 },
+        "name": { "type": "string" }, "comment": { "type": "string" }
+      }
+    },
+    "sendPortRx": {
+      "description": "Give the program text on a COM port as if the device sent it.",
+      "type": "object", "required": ["sendPortRx", "text"], "additionalProperties": false,
+      "properties": {
+        "sendPortRx": { "type": "string" }, "text": { "type": "string" },
+        "settleMs": { "type": "integer", "minimum": 0, "maximum": 60000, "default": 100 },
+        "name": { "type": "string" }, "comment": { "type": "string" }
+      }
+    },
+    "injectFault": {
+      "description": "Make a simulator (id or name) or an EISC (eisc:XX) misbehave until clearFaults or durationMs.",
+      "type": "object", "required": ["injectFault", "kind"], "additionalProperties": false,
+      "properties": {
+        "injectFault": { "type": "string" },
+        "kind": { "enum": ["offline", "delay", "drop", "garbage", "disconnect", "refuse_connections", "down"] },
+        "delayMs": { "type": "integer", "minimum": 0, "maximum": 60000 }, "jitterMs": { "type": "integer", "minimum": 0, "maximum": 60000 },
+        "percent": { "type": "integer", "minimum": 0, "maximum": 100 }, "seed": { "type": "integer" },
+        "mode": { "enum": ["replace", "corrupt", "truncate"] }, "text": { "type": "string" },
+        "durationMs": { "type": "integer", "minimum": 1 },
+        "name": { "type": "string" }, "comment": { "type": "string" }
+      }
+    },
+    "clearFaults": {
+      "description": "Remove faults from a simulator, bring an EISC (eisc:XX) back up, or clear everything in the slot (all).",
+      "type": "object", "required": ["clearFaults"], "additionalProperties": false,
+      "properties": { "clearFaults": { "type": "string" }, "kind": { "type": "string" }, "name": { "type": "string" }, "comment": { "type": "string" } }
+    },
+    "setClock": {
+      "description": "Change the slot's clock: fast (scale), date (dateTime), set (either or both) or reset.",
+      "type": "object", "required": ["setClock"], "additionalProperties": false,
+      "properties": {
+        "setClock": { "enum": ["fast", "date", "set", "reset"] },
+        "scale": { "type": "number", "minimum": 0.1, "maximum": 1000 },
+        "dateTime": { "type": "string", "description": "ISO date and time, e.g. 2026-12-24T18:00:00." },
+        "name": { "type": "string" }, "comment": { "type": "string" }
+      }
+    },
+    "advanceClock": {
+      "description": "Jump the slot's clock ahead by this many ms, firing due timers in order.",
+      "type": "object", "required": ["advanceClock"], "additionalProperties": false,
+      "properties": { "advanceClock": { "type": "integer", "minimum": 1, "maximum": 604800000 }, "settleMs": { "type": "integer", "minimum": 0, "maximum": 10000 }, "name": { "type": "string" }, "comment": { "type": "string" } }
+    },
+    "snapshotState": {
+      "description": "Save the slot's running state under a name (in memory).",
+      "type": "object", "required": ["snapshotState"], "additionalProperties": false,
+      "properties": { "snapshotState": { "type": "string" }, "name": { "type": "string" }, "comment": { "type": "string" } }
+    },
+    "restoreState": {
+      "description": "Put the slot back to a saved state; mode reload restarts the program with the saved files first.",
+      "type": "object", "required": ["restoreState"], "additionalProperties": false,
+      "properties": { "restoreState": { "type": "string" }, "mode": { "enum": ["live", "reload"] }, "settleMs": { "type": "integer", "minimum": 0, "maximum": 10000 }, "name": { "type": "string" }, "comment": { "type": "string" } }
+    },
+    "otherKind": {
+      "description": "A step kind added by another OpenVP feature. OpenVP itself checks it (validate_test_suite, or the CLI before running).",
+      "type": "object",
+      "not": { "anyOf": [
+        { "required": ["press"] }, { "required": ["set"] }, { "required": ["wait"] }, { "required": ["expect"] },
+        { "required": ["expectLog"] }, { "required": ["expectNoExceptions"] }, { "required": ["restart"] }, { "required": ["replay"] },
+        { "required": ["expectPortTx"] }, { "required": ["sendPortRx"] }, { "required": ["injectFault"] }, { "required": ["clearFaults"] }, { "required": ["setClock"] }, { "required": ["advanceClock"] }, { "required": ["snapshotState"] }, { "required": ["restoreState"] }
+      ] }
+    }
+  }
+}

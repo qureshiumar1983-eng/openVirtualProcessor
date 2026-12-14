@@ -35,6 +35,8 @@ public static class DeviceEndpoints
         matched = h.Engine.Matched,
         unmatched = h.Engine.Unmatched,
         state = h.Engine.State.OrderBy(k => k.Key, StringComparer.OrdinalIgnoreCase).ToDictionary(k => k.Key, k => k.Value),
+        faults = h.Faults.Describe(),
+        refusing = h.Refusing,
         rules = full ? h.Def.Rules : null,
         unsolicited = full ? h.Def.Unsolicited : null,
         onConnect = full ? h.Def.OnConnect : null,

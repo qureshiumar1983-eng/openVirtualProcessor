@@ -72,7 +72,7 @@ public sealed class OpsTestServer : IDisposable
         if (!r.IsSuccessStatusCode) throw new Exception("load failed: " + r.Content.ReadAsStringAsync().GetAwaiter().GetResult());
     }
 
-    public void Dispose() { try { App.StopAsync().GetAwaiter().GetResult(); } catch { } Http.Dispose(); try { Directory.Delete(Dir, true); } catch { } }
+    public void Dispose() { try { App.StopAsync().GetAwaiter().GetResult(); } catch { } try { App.DisposeAsync().AsTask().GetAwaiter().GetResult(); } catch { } Http.Dispose(); try { Directory.Delete(Dir, true); } catch { } }
 
     /// <summary>A self-signed certificate for 127.0.0.1 written to a .pfx file. Returns the path, password and the certificate's SHA-256 fingerprint.</summary>
     public static (string Pfx, string Password, string Fingerprint) SelfSigned()
