@@ -482,6 +482,33 @@ Extra feedback is only a warning, unless the device also ends in a different sta
 
 Download a recording to keep it with a project, and Upload it into any slot (it gets a new ID); the IP IDs and signal names must match the program. Nothing else may press, force or drive the slot's panels during a replay, or the result will show it.
 
+### Test suites
+
+A test suite is a JSON file (`*.openvp-test.json`) kept with the program's source: what to press, and what the program should do in answer. It runs from the command line for CI, and over MCP with `run_test_suite`, so a test an AI assistant worked out once can run after every change without it.
+
+```jsonc
+{
+  "name": "Room",
+  "program": "bin/Room.cpz",              // relative to the suite file
+  "setup": [ { "restart": true } ],       // before every test: a freshly loaded program
+  "tests": [
+    { "name": "Power on", "steps": [
+      { "press": "Power On" },
+      { "expect": "power_fb", "value": true, "timeoutMs": 2000 },
+      { "expectNoExceptions": true } ] }
+  ]
+}
+```
+
+Each step is one object named by its kind: `press`, `set`, `wait`, `expect` (wait for a value, like `wait_for_signal`), `expectLog` (text or `/regex/`), `expectNoExceptions`, `restart` and `replay` (a [recording](#record-and-replay) by id, name or file). Controls are the ids, labels or signal names `list_controls` shows. A test stops at its first failed step and is PASS, FAIL or ERROR, with the step, expected and actual values, and the log lines and exceptions from that test. [docs/test-suites.md](docs/test-suites.md) has every step and option, a worked example against the samples and how to add a step kind; [docs/test-suite.schema.json](docs/test-suite.schema.json) is the schema. `samples/SimplWindows/SampleProgram.openvp-test.json` is an example.
+
+```bash
+openvp test tests/Room.openvp-test.json --program bin/Room.cpz --slot 1 --junit results.xml
+# from a source checkout: dotnet run --project src/OpenVP.Server -- test ...
+```
+
+`openvp test` loads the program into a processor inside the command, with a temporary data folder and no web server, ports or panels, runs the suite, prints a summary and writes JUnit XML with `--junit`. Other options: `--filter <text>` (tests whose name contains it), `--timeout <s>`, `--data <dir>`, `--verbose` (print the program's log). It exits 0 when every test passed, 1 when one failed and 2 when the suite couldn't run (a missing file, a mistake in the suite, a program that won't load). The docs have a GitHub Actions example.
+
 ### Testing with an AI assistant (MCP)
 
 OpenVP is an [MCP](https://modelcontextprotocol.io) server at `/mcp`, so an AI assistant such as Claude Code or Claude Desktop can test a program the way a person at a touch panel would. It can load a freshly built program, press each button on its panel, set sliders and text, and check what the program did. With Claude Code on the computer OpenVP runs on:
@@ -516,6 +543,8 @@ Then ask, for example, *"load bin/Room.cpz into slot 1, press every button on pa
 | `diff_state` | Save a named checkpoint of every signal's value and diff against it later (or two checkpoints): changed, appeared, disappeared. Kept in memory, 20 per slot |
 | `find_signals` | Search signal names, debugger notes and (SIMPL Windows) symbol names and comments; each signal comes with the symbols that drive it and read it |
 | `panel_screenshot` | A PNG of the panel as a person sees it (the uploaded smart-graphics or CH5 project, else the generated panel), with its feedback, and the panel as text. Needs Chrome, Edge or Chromium on the OpenVP computer (found by itself, or set `OpenVP:ScreenshotBrowser` to its path; `off` to never use one); without one you get the text and why. The browser gets a fresh profile and the caller's own sign-in |
+| `start_recording`, `stop_recording` | Record presses and the feedback they cause as a baseline for later replays |
+| `run_test_suite`, `validate_test_suite` | Run a saved [test suite](#test-suites) (inline JSON or a file on the OpenVP computer) and get PASS, FAIL or ERROR per test, or check one without running it |
 
 **Presses are real.** Whatever the program drives (serial ports, relays, IR, other slots over EISC) reacts, as if someone pressed the button on a panel. Point the assistant at a test slot, not one running a live room; a [locked](#slot-lock-and-presence) slot refuses presses and loads.
 
