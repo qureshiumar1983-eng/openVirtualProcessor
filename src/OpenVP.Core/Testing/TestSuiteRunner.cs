@@ -90,6 +90,7 @@ public static class TestSuiteRunner
         var tests = suite.Matching(options.Filter).ToList();
         if (slot.Runtime == null) result.Error = $"Slot {slot.Number} has no program. Load one first.";
         else if (tests.Count == 0) result.Error = string.IsNullOrWhiteSpace(options.Filter) ? "The suite has no tests." : $"No test name contains \"{options.Filter}\".";
+        else if (LoadPanels(suite, slot, options) is { } panelError) result.Error = panelError;
         else
         {
             foreach (var test in tests)
@@ -111,6 +112,37 @@ public static class TestSuiteRunner
         result.Program = slot.Runtime?.ProgramName ?? result.Program;
         result.DurationMs = sw.ElapsedMilliseconds;
         return result;
+    }
+
+    /// <summary>
+    /// Loads the suite's <see cref="TestSuite.Panels"/> into the slot (smart graphics for .vtz, .c3p, .xml and .json, CH5 for .ch5z), replacing
+    /// what was loaded for those IP IDs. Returns why it couldn't, or null.
+    /// </summary>
+    public static string? LoadPanels(TestSuite suite, ProgramSlot slot, TestRunOptions options)
+    {
+        foreach (var p in suite.Panels)
+        {
+            if (!options.AllowFiles) return "The suite loads panel projects from files, but this run can't read files from the OpenVP computer. Load the panels first (load_panel, or Panels in the web console) and remove \"panels\" from the suite.";
+            var dir = options.BaseDirectory ?? suite.BaseDirectory;
+            if (!Path.IsPathFullyQualified(p.Path) && dir == null) return $"The panel \"{p.Path}\" is relative, but the suite wasn't read from a file. Give a full path.";
+            var file = Path.IsPathFullyQualified(p.Path) ? p.Path : Path.GetFullPath(Path.Combine(dir!, p.Path));
+            if (!File.Exists(file)) return $"There's no panel project at {file} (panel for IP ID {p.IpId:X2}).";
+            try
+            {
+                using var f = File.OpenRead(file);
+                if (file.EndsWith(".ch5z", StringComparison.OrdinalIgnoreCase) || file.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                {
+                    new SmartGraphicsStore(slot.Processor.DataDirectory).Remove(slot.Number, p.IpId);
+                    new Ch5Panels(slot.Processor.DataDirectory).Install(slot.Number, p.IpId, f, Path.GetFileNameWithoutExtension(file));
+                }
+                else new SmartGraphicsStore(slot.Processor.DataDirectory).Install(slot.Number, p.IpId, f, Path.GetFileName(file));
+            }
+            catch (Exception e) when (e is Ch5Exception or IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or System.Text.Json.JsonException)
+            {
+                return $"Couldn't load the panel project {Path.GetFileName(file)} for IP ID {p.IpId:X2}: {e.Message}";
+            }
+        }
+        return null;
     }
 
     private static string Cancelled(TestRunOptions o, CancellationToken outer) =>

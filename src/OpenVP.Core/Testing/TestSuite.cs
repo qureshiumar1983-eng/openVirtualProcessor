@@ -20,13 +20,15 @@ public sealed class TestSuite
     /// <summary>The program to load, relative to the suite file (CLI, and run_test_suite with loadProgram).</summary>
     public string? Program { get; init; }
     public int? Slot { get; init; }
+    /// <summary>Panel projects loaded into the slot before any test runs, so panel steps (pressPanel, expectPanel) have a project to work on.</summary>
+    public IReadOnlyList<TestSuitePanel> Panels { get; init; } = Array.Empty<TestSuitePanel>();
     public IReadOnlyList<TestStep> Setup { get; init; } = Array.Empty<TestStep>();
     public IReadOnlyList<TestCase> Tests { get; init; } = Array.Empty<TestCase>();
     /// <summary>The folder of the suite file, for relative paths in it; null for a suite given as text.</summary>
     public string? BaseDirectory { get; init; }
 
     private static readonly JsonDocumentOptions DocOptions = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
-    private static readonly HashSet<string> SuiteKeys = new(StringComparer.Ordinal) { "$schema", "name", "description", "program", "slot", "setup", "tests" };
+    private static readonly HashSet<string> SuiteKeys = new(StringComparer.Ordinal) { "$schema", "name", "description", "program", "slot", "panels", "setup", "tests" };
     private static readonly HashSet<string> TestKeys = new(StringComparer.Ordinal) { "name", "description", "steps", "skip" };
 
     /// <summary>Reads a suite file. Relative paths in it (program, replay files) are taken from its folder.</summary>
@@ -57,6 +59,7 @@ public sealed class TestSuite
                 if (sl.ValueKind != JsonValueKind.Number || !sl.TryGetInt32(out var n) || n < 1) throw new TestSuiteFormatException("\"slot\" is a slot number, 1 or more.");
                 slot = n;
             }
+            var panels = root.TryGetProperty("panels", out var pa) ? ParsePanels(pa) : Array.Empty<TestSuitePanel>();
             var setup = root.TryGetProperty("setup", out var su) ? Steps(su, "setup") : Array.Empty<TestStep>();
             if (!root.TryGetProperty("tests", out var ts) || ts.ValueKind != JsonValueKind.Array) throw new TestSuiteFormatException("The suite needs \"tests\": an array of { \"name\", \"steps\" }.");
             var tests = new List<TestCase>();
@@ -75,7 +78,7 @@ public sealed class TestSuite
             }
             return new TestSuite
             {
-                Name = name, Description = Str(root, "description", "suite"), Program = Str(root, "program", "suite"), Slot = slot,
+                Name = name, Description = Str(root, "description", "suite"), Program = Str(root, "program", "suite"), Slot = slot, Panels = panels,
                 Setup = setup, Tests = tests, BaseDirectory = baseDirectory
             };
         }
@@ -89,6 +92,30 @@ public sealed class TestSuite
         if (!e.TryGetProperty(key, out var v) || v.ValueKind == JsonValueKind.Null) return null;
         if (v.ValueKind != JsonValueKind.String) throw new TestSuiteFormatException($"\"{key}\" in {where} must be text.");
         return v.GetString();
+    }
+
+    private static IReadOnlyList<TestSuitePanel> ParsePanels(JsonElement e)
+    {
+        const string Shape = "\"panels\" is an array of { \"ipId\": \"03\", \"path\": \"Room.vtz\" }";
+        if (e.ValueKind != JsonValueKind.Array) throw new TestSuiteFormatException(Shape + ".");
+        var list = new List<TestSuitePanel>();
+        var i = 0;
+        foreach (var p in e.EnumerateArray())
+        {
+            i++;
+            if (p.ValueKind != JsonValueKind.Object) throw new TestSuiteFormatException($"Panel {i}: {Shape}.");
+            foreach (var k in p.EnumerateObject())
+                if (k.Name is not ("ipId" or "path")) throw new TestSuiteFormatException($"Unknown property \"{k.Name}\" in panel {i}. Allowed: ipId, path.");
+            var ip = Str(p, "ipId", $"panel {i}");
+            var path = Str(p, "path", $"panel {i}");
+            if (string.IsNullOrWhiteSpace(ip) || string.IsNullOrWhiteSpace(path)) throw new TestSuiteFormatException($"Panel {i} needs \"ipId\" (two hex digits) and \"path\" (a .vtz, .c3p, .openvp-sg.json or .ch5z file, relative to the suite).");
+            uint id;
+            try { id = PanelUi.ParseIpId(ip); }
+            catch (PanelUiException ex) { throw new TestSuiteFormatException($"\"ipId\" in panel {i}: {ex.Message}"); }
+            if (list.Any(x => x.IpId == id)) throw new TestSuiteFormatException($"Two panels are for IP ID {id:X2}.");
+            list.Add(new TestSuitePanel(id, path));
+        }
+        return list;
     }
 
     private static IReadOnlyList<TestStep> Steps(JsonElement e, string where)
@@ -110,6 +137,9 @@ public sealed class TestSuite
     public IEnumerable<TestCase> Matching(string? filter) =>
         string.IsNullOrWhiteSpace(filter) ? Tests : Tests.Where(t => t.Name.Contains(filter.Trim(), StringComparison.OrdinalIgnoreCase));
 }
+
+/// <summary>A panel project a suite loads for an IP ID before its tests: <c>{ "ipId": "03", "path": "Room.vtz" }</c>, the path relative to the suite file.</summary>
+public sealed record TestSuitePanel(uint IpId, string Path);
 
 public sealed class TestCase
 {
