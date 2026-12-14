@@ -15,7 +15,7 @@ public sealed partial class OpenVpTools
 {
     [McpServerTool(Name = "run_test_suite", Title = "Run a test suite")]
     [Description("Runs a saved test suite (the *.openvp-test.json format, see validate_test_suite) against a slot's program and returns PASS/FAIL/ERROR per test with the failing step, expected vs actual, duration, and log lines and exceptions from that test. "
-        + "Each test runs the suite's setup steps, then its own steps, and stops at its first failed step. Step kinds: press, set, wait, expect, expectLog, expectNoExceptions, restart, replay. "
+        + "Each test runs the suite's setup steps, then its own steps, and stops at its first failed step. Step kinds: press, set, wait, expect, expectLog, expectNoExceptions, restart, replay, and for the real loaded panel project pressPanel, setPanel, expectPanel, expectPanelPage (see validate_test_suite for all of them). "
         + "Write a suite for behaviour you've checked by hand so it can be run again after every change, and saved next to the program for CI (openvp test). Presses are real, like press_button.")]
     public async Task<object> RunTestSuite(
         [Description("Slot number, 1-based. Default: the suite's \"slot\", else 1.")] int? slot = null,
@@ -34,6 +34,12 @@ public sealed partial class OpenVpTools
         var kinds = s0.Setup.Concat(s0.Matching(test).SelectMany(t => t.Steps)).Select(st => st.KindIn(TestStepRegistry.Default)).Distinct();
         foreach (var perm in kinds.Select(k => k.Permission).OfType<Perm>().Distinct()) bridge.Require(perm, n, locks: true);
         var local = http.HttpContext is { } ctx && ApiAuth.IsDirectLocal(ctx);
+        if (s0.Panels.Count > 0)
+        {
+            // "panels" replaces the slot's panel projects for those IP IDs, which is loading, not pressing.
+            bridge.Require(Perm.LoadProgram, n, locks: true);
+            if (!local) throw new McpException("The suite loads panel projects from files (\"panels\"), which only works when the MCP client runs on the computer OpenVP runs on. Load the panels with load_panel and remove \"panels\" from the suite.");
+        }
         if (loadProgram)
         {
             bridge.Require(Perm.LoadProgram, n, locks: true);

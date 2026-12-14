@@ -16,6 +16,9 @@ The format is checked by [test-suite.schema.json](test-suite.schema.json); point
   "name": "SIMPL Windows sample",
   "program": "SampleProgram.smw",      // relative to this file; optional
   "slot": 1,                           // optional, default 1
+  "panels": [                          // optional: panel projects to load first, for the panel steps
+    { "ipId": "03", "path": "Room.vtz" }
+  ],
   "setup": [ { "restart": true } ],    // run before every test
   "tests": [
     {
@@ -54,9 +57,43 @@ A step is one object. Its kind is the one property named after a step kind; the 
 | `{ "setClock": "fast", "scale": 10 }` | `scale`, `dateTime` | Run the slot's [clock](../README.md#virtual-clock) faster (`fast`), set the date and time (`date`, with `dateTime`), both (`set`), or go back to real time (`reset`). Not reset between tests |
 | `{ "advanceClock": 90000 }` | `settleMs` (200) | Jump the clock ahead by this many ms, firing due timers in order: skip a warm-up instead of waiting |
 | `{ "snapshotState": "<name>" }` | | Save the slot's running state (inputs, signals, NVRAM and User files, simulator state) in memory. Needs the Snapshot permission |
+| `{ "pressPanel": "<label>" }` | `page`, `ipId`, `item`, `holdMs` (100), `settleMs` (50) | Press and release a control of the [loaded panel project](#testing-the-real-panel) by its label or id (`p1.3`), like a touch. `item` presses a list item (1-based) |
+| `{ "setPanel": "<label>", "value": … }` | `page`, `ipId`, `settleMs` (50) | Send a value from a panel slider (`0`-`65535` or `"50%"`) or text entry (text) |
+| `{ "expectPanel": "<label>", "on": true }` | `page`, `ipId`, `on`, `level`, `text`, `textContains`, `visible`, `timeoutMs` (2000) | Wait until the panel control shows every field given (feedback, level as a number or `"50%"`, text, visibility); fail saying what it shows instead |
+| `{ "expectPanelPage": "<page>" }` | `ipId`, `timeoutMs` (2000) | Wait until a page (its page join high) or subpage (its visibility join high) shows; fail naming what shows instead |
 | `{ "restoreState": "<name>" }` | `mode` (`live`), `settleMs` (300) | Put the slot back to a state saved with `snapshotState` or the `snapshot_state` tool. `mode: "reload"` restarts the program with the saved files first, for programs that keep state in toggles or variables. Needs the Simulator permission |
 
 A **control** is what `list_controls` shows: a control id (`IPID03.d10`), its label, or a signal name (`toggle_press`). For `expect`, a control's feedback signal is checked. **Values** are `true`/`false` (or `1`/`0`) for digital, `0`-`65535` or `"50%"` for analog, and text for serial.
+
+## Testing the real panel
+
+`press` and `expect` work on the signals of the program. The panel steps work on the panel project as the designer drew it (a `.vtz`, `.c3p` or `.openvp-sg.json` loaded for an IP ID), so a suite reads like a walkthrough of the touch panel and catches a button wired to the wrong join. A control is its label (`"Projector On"`) or id (`p1.2`), as `list_panel_controls` shows; `page` narrows the search when a label is on several pages, and `ipId` picks the panel when the slot has more than one. A press goes to the program's device at that IP ID, as a touch would.
+
+`"panels"` loads the projects into the slot before any test runs (paths relative to the suite file), so the suite runs the same from `openvp test`, `run_test_suite` (which then needs the LoadProgram permission and a client on the OpenVP computer) or your own code. Without it, the steps use whatever panel project is loaded for the slot already.
+
+```jsonc
+{
+  "name": "Room panel",
+  "program": "bin/Release/net8.0/SmartObjectProgram.dll",
+  "panels": [ { "ipId": "03", "path": "SmartObjectPanel.openvp-sg.json" } ],
+  "setup": [ { "restart": true } ],
+  "tests": [
+    { "name": "Projector", "steps": [
+      { "pressPanel": "Projector On" },
+      { "expectPanel": "Projector On", "on": true } ] },
+    { "name": "Sources and back", "steps": [
+      { "pressPanel": "Sources" },
+      { "expectPanelPage": "Sources" },
+      { "pressPanel": "Home", "page": "Sources" },
+      { "expectPanelPage": "Home" } ] },
+    { "name": "Volume", "steps": [
+      { "setPanel": "Volume", "value": "50%" },
+      { "expectPanel": "Volume", "level": "50%" } ] }
+  ]
+}
+```
+
+A failure says what the panel shows: `p1.2 button "Projector On" shows on=false (expected true) (waited 2000 ms).` When the project is loaded at validation time (`validate_test_suite` against the slot), unknown labels and pages, and checks a control can't show (`on` for a button without feedback), are reported before anything runs, with the labels that look alike; otherwise they are checked when the step runs. The full walkthrough of the sample panel is [samples/SmartObjectProgram/SmartObjectProgram.openvp-test.json](../samples/SmartObjectProgram/SmartObjectProgram.openvp-test.json).
 
 ## Results
 
