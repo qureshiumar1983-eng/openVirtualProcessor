@@ -27,6 +27,12 @@ public sealed class McpBridge(Processor processor, Authz authz)
     /// <summary>Adds an entry to the activity feed (and so the audit log): (action, text, slot).</summary>
     public Action<string, string, int?>? Note { get; set; }
 
+    /// <summary>Named runtime-state snapshots (snapshot_state, restore_state), in memory with optional files under data/programNN/state.</summary>
+    public SlotStateStore States => _states ??= new SlotStateStore(Processor.DataDirectory);
+    private SlotStateStore? _states;
+    /// <summary>Restart a slot with a step while nothing runs: (slot, between) unloads, runs between, loads and starts, with the server's own restart bookkeeping.</summary>
+    public Func<int, Action, Task>? RestartWith { get; set; }
+
     /// <summary>
     /// The caller may do this, or an <see cref="McpException"/> that the client shows as the tool's error. Same rules as the REST
     /// endpoint with the same job (see PolicyTable): the permission, a slot the account may use, and a slot lock if the endpoint honours one.

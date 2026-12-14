@@ -867,6 +867,7 @@ public static class OpenVpServer
             mcp.Start = async n => { await uploadLocks[n - 1].WaitAsync(); try { StartSlot(n); } finally { uploadLocks[n - 1].Release(); } };
             mcp.Stop = StopSlot;
             mcp.Restart = async n => { await uploadLocks[n - 1].WaitAsync(); try { RestartSlot(n); } finally { uploadLocks[n - 1].Release(); } };
+            mcp.RestartWith = async (n, between) => { await uploadLocks[n - 1].WaitAsync(); try { crash.ClearHistory(n); SlotStateStore.Reload(processor, n, between); processor.Slot(n).RememberRunning(true); } finally { uploadLocks[n - 1].Release(); } };
             app.MapMcp("/mcp");
         }
 

@@ -383,6 +383,12 @@ Before OpenVP loads a program into a slot that already has one, it saves a **sna
 
 **Roll back** puts the slot back as it was: the running program is unloaded, the program files, NVRAM and User folders are replaced with the snapshot's, and the program is loaded again (and started, if it was running). The current state is saved first as a `before roll back` snapshot, so a roll back can be undone. Rolling back stops "reload when the file changes" for the slot. The Room ID (`slot.json`) isn't saved or restored. Snapshots are in `data/snapshots/slotNN/`.
 
+### State snapshots
+
+The snapshots above are of program files. A **state snapshot** is of what a running program has: every device input join (what panels and EISCs last sent), every named signal value, the NVRAM and User files (plus `nvram.json`, where SIMPL Windows keeps permanent values) and each device simulator's state. They are taken and restored through [MCP](#testing-with-an-ai-assistant-mcp) (`snapshot_state`, `restore_state`), so an assistant can put a room back to a known point before each test. They are kept in memory until OpenVP restarts; with `save` they are also written to `data/programNN/state/<name>.json` and found again after a restart.
+
+A restore says exactly what it put back and lists the signals that still differ. **live** (the default) keeps the program running: files are written back (and files added since removed), simulator state is set, each device input is driven back to its saved value as a panel would, and the named signals that still differ are forced. A forced signal doesn't change a logic symbol's own memory (a toggle, interlock or counter) or SIMPL+ and SIMPL# variables, so the next press can act on the old memory. **reload** restarts the program from its file with the saved files in place (including `nvram.json`), then sets simulator state and re-drives the inputs: everything the program builds from its files and inputs comes back consistently, and what it keeps only in memory starts from its start-up values. Taking one needs the Snapshot permission; restoring needs Signal (and Operate for reload, Files and Simulator for those parts).
+
 ### Backups and export
 
 **Tools → Backups** in the console's top bar (or `/backup.html`) has three tabs. The logic is in `OpenVP.Core.Ops` (`ProcessorExporter`, `ProcessorImporter`, `BackupService`), with unit tests and tests against real servers.
@@ -503,6 +509,7 @@ Then ask, for example, *"load bin/Room.cpz into slot 1, press every button on pa
 | `test_all_buttons` | Smoke test: press every button (or those matching a search, such as `IPID03`) and list the ones that did nothing visible, logged an error or threw |
 | `read_signals`, `read_log`, `get_exceptions`, `run_console_command` | Look closer |
 | `list_recordings`, `replay_recording` | Run a [recording](#record-and-replay) as a regression test and get PASS or FAIL with the differences |
+| `snapshot_state`, `restore_state`, `list_state_snapshots`, `delete_state_snapshot` | Save the running state of a slot under a name and put it back before each test ([state snapshots](#state-snapshots)) |
 
 **Presses are real.** Whatever the program drives (serial ports, relays, IR, other slots over EISC) reacts, as if someone pressed the button on a panel. Point the assistant at a test slot, not one running a live room; a [locked](#slot-lock-and-presence) slot refuses presses and loads.
 
