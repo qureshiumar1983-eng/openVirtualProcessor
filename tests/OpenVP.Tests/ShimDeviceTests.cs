@@ -3,6 +3,7 @@ using Crestron.SimplSharpPro.DM.Streaming;
 using Crestron.SimplSharpPro.UI;
 using OpenVP.Core;
 using OpenVP.SimplSharp;
+using OpenVP.SimplSharpHost;
 
 namespace OpenVP.Tests;
 
@@ -147,6 +148,164 @@ public static class ShimDeviceTests
         Assert.Equal(eDeviceRegistrationUnRegistrationFailureReason.Failure, dup.RegistrationFailureReason, "with a reason");
         rx.UnRegister();
         Assert.True(s.Slot.FindDevice(0x21) == null, "unregistering removes it from the IP table");
+    }
+
+    [Test]
+    public static void Dm_matrix_switchers_route_and_report()
+    {
+        using var s = new AsSlot();
+        Crestron.SimplSharpPro.DM.HdMdNxM4kzE hd = new Crestron.SimplSharpPro.DM.HdMd8x84kzE(0x0A, s.Cs);
+        Crestron.SimplSharpPro.DM.Switch sw = hd;
+        var outputs = new List<(uint, int)>(); var inputs = new List<(uint, int)>(); var system = new List<int>();
+        sw.DMOutputChange += (_, a) => outputs.Add((a.Number, a.EventId));
+        sw.DMInputChange += (_, a) => inputs.Add((a.Number, a.EventId));
+        sw.DMSystemChange += (_, a) => system.Add(a.EventId);
+        s.Slot.Dispatcher.Invoke(() => Assert.Equal(eDeviceRegistrationUnRegistrationResponse.Success, sw.Register(), "registers"));
+        s.Flush();
+        Assert.Equal("HD-MD8X8-4KZ-E", s.Slot.FindDevice(0x0A)!.Type, "in the IP table");
+        Assert.True(sw.IsOnline, "online");
+        Assert.True(sw.NumberOfInputs == 8 && sw.NumberOfOutputs == 8 && sw.Inputs.Count == 8 && sw.Outputs.Count == 8, "8x8");
+        Assert.True(ReferenceEquals(hd.HdmiInputs[3], sw.Inputs[3]) && ReferenceEquals(hd.HdmiOutputs[2], sw.Outputs[2]), "HdmiInputs are the same inputs");
+        Assert.True(sw.Outputs[1].VideoOutFeedback == null, "nothing routed at first");
+
+        sw.Outputs[1].VideoOut = sw.Inputs[3];
+        Assert.True(ReferenceEquals(sw.Inputs[3], sw.Outputs[1].VideoOutFeedback), "the route is reported back");
+        Assert.True(ReferenceEquals(sw.Inputs[3], sw.Outputs[1].AudioOutFeedback), "audio follows video");
+        Assert.True(ReferenceEquals(sw.Inputs[3], sw.Outputs[1].VideoOut), "VideoOut reads what was asked");
+        sw.VideoEnter.BoolValue = true; // accepted, nothing more to do
+        s.Flush();
+        Assert.True(outputs.Contains((1, Crestron.SimplSharpPro.DM.DMOutputEventIds.VideoOutEventId)), "DMOutputChange for the video route");
+        Assert.True(outputs.Contains((1, Crestron.SimplSharpPro.DM.DMOutputEventIds.AudioOutEventId)), "and the audio route");
+        Assert.Equal((ushort)3, s.Slot.FindDevice(0x0A)!.GetInput(new JoinKey(SigKind.Analog, 1)), "the IP table shows the route");
+
+        sw.EnableAudioBreakaway.BoolValue = true;
+        Assert.True(sw.EnableAudioBreakawayFeedback.BoolValue, "breakaway on");
+        sw.Outputs[1].VideoOut = sw.Inputs[5];
+        Assert.True(sw.Outputs[1].VideoOutFeedback?.Number == 5 && sw.Outputs[1].AudioOutFeedback?.Number == 3, "audio stays with breakaway on");
+        sw.Outputs[1].AudioOut = sw.Inputs[6];
+        Assert.Equal(6u, sw.Outputs[1].AudioOutFeedback!.Number, "audio routed on its own");
+        sw.Outputs[1].VideoOut = null;
+        Assert.True(sw.Outputs[1].VideoOutFeedback == null, "null clears the route");
+        var other = new Crestron.SimplSharpPro.DM.HdMd4x44kzE(0x0B, s.Cs);
+        sw.Outputs[2].VideoOut = other.Inputs[1];
+        Assert.True(sw.Outputs[2].VideoOutFeedback == null && s.Logged("belongs to another switcher"), "another switcher's input is refused");
+
+        sw.Inputs[2].Name.StringValue = "Laptop";
+        Assert.Equal("Laptop", sw.Inputs[2].NameFeedback.StringValue, "the name is kept");
+        Assert.True(!sw.Inputs[4].VideoDetectedFeedback.BoolValue, "no source at first");
+        s.Slot.FindDevice(0x0A)!.ReceiveInput(new JoinKey(SigKind.Digital, 4), true); // plug a source in from the IP table
+        s.Slot.FindDevice(0x0A)!.ReceiveInput(new JoinKey(SigKind.Analog, 7), (ushort)2); // a front-panel switch
+        s.Flush();
+        Assert.True(sw.Inputs[4].VideoDetectedFeedback.BoolValue, "a source set in the IP table is detected");
+        Assert.True(inputs.Contains((4, Crestron.SimplSharpPro.DM.DMInputEventIds.VideoDetectedEventId)), "with DMInputChange");
+        Assert.Equal(2u, sw.Outputs[7].VideoOutFeedback!.Number, "a route set in the IP table is reported");
+        Assert.True(outputs.Contains((7, Crestron.SimplSharpPro.DM.DMOutputEventIds.VideoOutEventId)), "with DMOutputChange");
+        Assert.True(system.Contains(Crestron.SimplSharpPro.DM.DMSystemEventIds.AudioBreakawayEventId), "DMSystemChange for breakaway");
+
+        var dm = new Crestron.SimplSharpPro.DM.DmMd16x16(0x0C, s.Cs);
+        Assert.True(dm.NumberOfInputs == 16 && dm.Outputs.Count == 16, "DM-MD16X16 is 16x16");
+        Assert.True(new Crestron.SimplSharpPro.DM.DmMd8x8(0x0D, s.Cs).Inputs.Count == 8, "DM-MD8X8 is 8x8");
+        sw.UnRegister();
+        Assert.True(s.Slot.FindDevice(0x0A) == null, "unregistering removes it");
+    }
+
+    [Test]
+    public static void Dm_receivers_bring_their_ports()
+    {
+        using var s = new AsSlot();
+        var sw = new Crestron.SimplSharpPro.DM.DmMd8x8(0x0A, s.Cs);
+        var standalone = new Crestron.SimplSharpPro.DM.Endpoints.Receivers.DmRmcScalerC(0x31, s.Cs);
+        var onOutput = new Crestron.SimplSharpPro.DM.Endpoints.Receivers.DmRmcScalerC(sw.Outputs[3]);
+        s.Slot.Dispatcher.Invoke(() =>
+        {
+            Assert.Equal(eDeviceRegistrationUnRegistrationResponse.Success, sw.Register(), "switcher registers");
+            Assert.Equal(eDeviceRegistrationUnRegistrationResponse.Success, standalone.Register(), "standalone receiver registers");
+            Assert.Equal(eDeviceRegistrationUnRegistrationResponse.Success, onOutput.Register(), "receiver on an output registers");
+        });
+        s.Flush();
+        Assert.Equal("DM-RMC-SCALER-C", s.Slot.FindDevice(0x31)!.Type, "a standalone receiver is in the IP table");
+        Assert.True(standalone.IsOnline && onOutput.IsOnline, "both online");
+        Assert.True(sw.Outputs[3].EndpointOnlineFeedback.BoolValue, "the switcher output sees its endpoint");
+        Assert.True(standalone.ComPorts[1].Registered, "its COM port is registered with it");
+        Assert.Equal(eDeviceRegistrationUnRegistrationResponse.DeviceAlreadyRegistered, standalone.ComPorts[1].Register(), "registering it again says so");
+        Assert.Equal(1, standalone.NumberOfIROutputPorts, "one IR port");
+        onOutput.ComPorts[1].Send("PWR ON\r");
+        var channel = s.Slot.Io.Ports.Find("DM-0A-OUT-03/COM-01");
+        Assert.True(channel != null && channel.Traffic.Since().Any(t => t.Text == "PWR ON\r"), "the receiver's COM port on the output carries the text");
+        Assert.True(s.Slot.Io.Ports.Find("IP-ID-31/COM-01") != null, "a standalone receiver's port is named by its IP ID");
+        s.Slot.Dispatcher.Invoke(() => onOutput.UnRegister());
+        s.Flush();
+        Assert.True(!sw.Outputs[3].EndpointOnlineFeedback.BoolValue, "endpoint gone");
+    }
+
+    [Test]
+    public static void Partition_sensor_is_simulated()
+    {
+        using var s = new AsSlot();
+        var gls = new Crestron.SimplSharpPro.GeneralIO.GlsPartCn(0x97, s.Cs);
+        var events = new List<int>();
+        gls.BaseEvent += (_, a) => events.Add(a.EventId);
+        s.Slot.Dispatcher.Invoke(() => Assert.Equal(eDeviceRegistrationUnRegistrationResponse.Success, gls.Register(), "registers"));
+        s.Flush();
+        Assert.True(gls.IsOnline && gls.EnableFeedback.BoolValue, "online and enabled");
+        Assert.True(gls.PartitionSensedFeedback.BoolValue && !gls.PartitionNotSensedFeedback.BoolValue, "starts with the partition closed");
+        s.Slot.FindDevice(0x97)!.ReceiveInput(new JoinKey(SigKind.Digital, 1), false);
+        s.Flush();
+        Assert.True(!gls.PartitionSensedFeedback.BoolValue && gls.PartitionNotSensedFeedback.BoolValue, "opened from the IP table");
+        Assert.True(events.Contains(Crestron.SimplSharpPro.GeneralIO.GlsPartCn.PartitionSensedFeedbackEventId)
+            && events.Contains(Crestron.SimplSharpPro.GeneralIO.GlsPartCn.PartitionNotSensedFeedbackEventId), "BaseEvent for both");
+        var start = gls.SensitivityFeedback.UShortValue;
+        gls.IncreaseSensitivity();
+        Assert.Equal((ushort)(start + 1), gls.SensitivityFeedback.UShortValue, "sensitivity up");
+        gls.Sensitivity.UShortValue = 50;
+        Assert.Equal((ushort)10, gls.SensitivityFeedback.UShortValue, "kept within 1-10");
+
+        // A Cresnet ID that an IP device already uses still works, without a row in the IP table.
+        new Tsw1070(0x05, s.Cs).Register();
+        var shared = new Crestron.SimplSharpPro.GeneralIO.GlsPartCn(0x05, s.Cs);
+        s.Slot.Dispatcher.Invoke(() => Assert.Equal(eDeviceRegistrationUnRegistrationResponse.Success, shared.Register(), "registers on a shared ID"));
+        s.Flush();
+        Assert.True(shared.IsOnline && shared.PartitionSensedFeedback.BoolValue, "and works");
+        Assert.True(s.Logged("without a row in the IP table"), "the log says why it isn't in the IP table");
+    }
+
+    [Test]
+    public static void Nvx_hdmi_inputs_report_sync()
+    {
+        using var s = new AsSlot();
+        DmNvx36x nvx = new DmNvx360(0x41, s.Cs);
+        DmNvx35x n35 = new DmNvx350(0x42, s.Cs);
+        Assert.True(nvx.HdmiIn.Count == 2 && n35.HdmiIn.Count == 2, "two HDMI inputs");
+        Assert.Equal(1, new DmNvxE30(0x43, s.Cs).HdmiIn.Count, "an E30 has one");
+        Assert.Equal(0, new DmNvxD30(0x44, s.Cs).HdmiIn.Count, "a D30 none");
+        var events = new List<(int, uint)>();
+        nvx.BaseEvent += (_, a) => events.Add((a.EventId, a.Index));
+        s.Slot.Dispatcher.Invoke(() => nvx.Register());
+        s.Flush();
+        Crestron.SimplSharpPro.DeviceSupport.Hdmi hdmi = nvx.HdmiIn[2];
+        Assert.True(!hdmi.SyncDetectedFeedback.BoolValue, "no source at first");
+        s.Slot.FindDevice(0x41)!.ReceiveInput(new JoinKey(SigKind.Digital, 2), true);
+        s.Flush();
+        Assert.True(hdmi.SyncDetectedFeedback.BoolValue, "sync set in the IP table");
+        Assert.True(events.Contains((Dm100xStrBase.HdmiInputSyncEventId, 2u)), "BaseEvent with the input number");
+    }
+
+    [Test]
+    public static void Com_ports_are_crestron_devices()
+    {
+        using var s = new AsSlot();
+        Crestron.SimplSharpProInternal.CrestronDevice port = s.Cs.ComPorts[1];
+        Crestron.SimplSharpProInternal.DeviceBasis basis = port;
+        Assert.Equal(eDeviceRegistrationUnRegistrationResponse.Success, port.Register(), "registers");
+        Assert.Equal(eDeviceRegistrationUnRegistrationFailureReason.NoFailure, basis.DeviceRegistrationFailureReason, "no failure");
+        Assert.Equal(eDeviceRegistrationUnRegistrationResponse.DeviceAlreadyRegistered, port.Register(), "twice");
+        Assert.True(port.IsOnline, "a registered port is online");
+        Assert.True(CompatScanner.HasMethod(typeof(Crestron.SimplSharpProInternal.CrestronDevice), "get_DeviceRegistrationFailureReason", [],
+            "Crestron.SimplSharpPro.eDeviceRegistrationUnRegistrationFailureReason", true, 0), "programs bind DeviceRegistrationFailureReason on CrestronDevice");
+        Assert.True(CompatScanner.HasMethod(typeof(DmNvxBaseClass), "get_HdmiIn", [],
+            "Crestron.SimplSharpPro.CrestronCollection`1<Crestron.SimplSharpPro.DeviceSupport.HdmiInWithColorSpaceMode>", true, 0), "and HdmiIn on DmNvxBaseClass");
+        port.UnRegister();
+        Assert.True(!port.Registered, "unregisters");
     }
 
     [Test]

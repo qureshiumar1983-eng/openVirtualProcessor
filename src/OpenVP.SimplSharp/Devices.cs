@@ -162,8 +162,18 @@ namespace Crestron.SimplSharpProInternal
 {
     using Crestron.SimplSharpPro;
 
-    /// <summary>Base of devices a program creates itself and registers (IR ports, DM endpoints).</summary>
-    public abstract class CrestronDevice : GenericDevice
+    /// <summary>Base of the devices a program creates and registers itself (<see cref="CrestronDevice"/>).</summary>
+    public abstract class DeviceBasis : GenericDevice
+    {
+        protected DeviceBasis(uint id, string description) : base(id, description) { }
+
+        /// <summary>Why the last Register() failed (<see cref="eDeviceRegistrationUnRegistrationFailureReason.NoFailure"/> when it didn't).
+        /// The same value as <see cref="GenericBase.RegistrationFailureReason"/>.</summary>
+        public eDeviceRegistrationUnRegistrationFailureReason DeviceRegistrationFailureReason => RegistrationFailureReason;
+    }
+
+    /// <summary>Base of devices a program creates itself and registers (COM and IR ports, DM switchers and endpoints).</summary>
+    public abstract class CrestronDevice : DeviceBasis
     {
         protected CrestronDevice(uint id, string description) : base(id, description) { }
 

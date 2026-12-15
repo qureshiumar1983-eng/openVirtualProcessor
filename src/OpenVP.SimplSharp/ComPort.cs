@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using Crestron.SimplSharpProInternal;
 using OpenVP.Core;
 using OpenVP.SimplSharp;
 
@@ -60,7 +61,7 @@ namespace Crestron.SimplSharpPro
     /// slot's COM terminal and answered by a device simulator attached to the port ("COM-01" ...), if there is one. Received text
     /// arrives on <see cref="SerialDataReceived"/> on the slot's thread.
     /// </summary>
-    public class ComPort : IDisposable
+    public class ComPort : CrestronDevice, IDisposable
     {
         /// <summary>Baud rates. The values are flags, as in compiled programs (9600 is 256, 19200 is 1024, 115200 is 65536),
         /// not the rate itself; the log reads the rate from the name.</summary>
@@ -96,9 +97,8 @@ namespace Crestron.SimplSharpPro
 
         /// <param name="key">The port's path, as comports.json and simulators name it (<c>COM-01</c>, <c>IP-ID-11/COM-01</c>).</param>
         /// <param name="label">How the log and the COM terminal name it.</param>
-        internal ComPort(uint number, string key, string label)
+        internal ComPort(uint number, string key, string label) : base(number, label)
         {
-            ID = number;
             Key = key;
             Label = label;
             Name = $"COM port {number}";
@@ -107,11 +107,9 @@ namespace Crestron.SimplSharpPro
 
         internal string Label { get; }
 
-        public uint ID { get; }
-        public string Name { get; }
-        public bool Registered { get; private set; }
-        public string RegistrationFailureReason { get; private set; }
         internal string Key { get; }
+
+        public override bool IsOnline => Registered;
         public ComPortSpec Spec => _spec;
 
         public event ComPortDataReceivedEvent SerialDataReceived;
@@ -144,23 +142,16 @@ namespace Crestron.SimplSharpPro
             return $"{baud} {(int)s.DataBits}{parity}{(int)s.StopBits} {proto}";
         }
 
-        public eDeviceRegistrationUnRegistrationResponse Register()
+        // Register() answers DeviceAlreadyRegistered for a port that is already registered (GenericBase).
+        protected override eDeviceRegistrationUnRegistrationResponse OnRegister()
         {
-            if (Registered) return eDeviceRegistrationUnRegistrationResponse.DeviceAlreadyRegistered;
             var slot = OpenVPBridge.Slot;
-            if (slot == null) { RegistrationFailureReason = "no slot"; return eDeviceRegistrationUnRegistrationResponse.Failure; }
+            if (slot == null) return eDeviceRegistrationUnRegistrationResponse.Failure;
             _channel = slot.Io.Ports.Open(Key, Label, Received);
-            Registered = true;
             return eDeviceRegistrationUnRegistrationResponse.Success;
         }
 
-        public eDeviceRegistrationUnRegistrationResponse UnRegister()
-        {
-            if (!Registered) return eDeviceRegistrationUnRegistrationResponse.DeviceNotRegistered;
-            Registered = false;
-            OpenVPBridge.Slot?.Io.Ports.Close(Key);
-            return eDeviceRegistrationUnRegistrationResponse.Success;
-        }
+        protected override void OnUnregister() => OpenVPBridge.Slot?.Io.Ports.Close(Key);
 
         private void Received(string text)
         {
