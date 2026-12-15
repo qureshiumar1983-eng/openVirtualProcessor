@@ -304,6 +304,8 @@ public static class ShimDeviceTests
             "Crestron.SimplSharpPro.eDeviceRegistrationUnRegistrationFailureReason", true, 0), "programs bind DeviceRegistrationFailureReason on CrestronDevice");
         Assert.True(CompatScanner.HasMethod(typeof(DmNvxBaseClass), "get_HdmiIn", [],
             "Crestron.SimplSharpPro.CrestronCollection`1<Crestron.SimplSharpPro.DeviceSupport.HdmiInWithColorSpaceMode>", true, 0), "and HdmiIn on DmNvxBaseClass");
+        Assert.True(CompatScanner.HasMethod(typeof(Crestron.SimplSharpPro.DM.Switch), "get_NumberOfOutputs", [], "int", true, 0)
+            && CompatScanner.HasMethod(typeof(Crestron.SimplSharpPro.DM.Switch), "get_NumberOfInputs", [], "int", true, 0), "Switch.NumberOfInputs/Outputs are int");
         port.UnRegister();
         Assert.True(!port.Registered, "unregisters");
     }

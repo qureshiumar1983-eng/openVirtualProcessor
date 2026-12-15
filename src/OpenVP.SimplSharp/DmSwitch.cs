@@ -194,8 +194,8 @@ namespace Crestron.SimplSharpPro.DM
 
         internal Switch(uint ipId, CrestronControlSystem cs, string model, uint inputs, uint outputs) : base(ipId, model, cs)
         {
-            NumberOfInputs = inputs;
-            NumberOfOutputs = outputs;
+            InputCount = inputs;
+            OutputCount = outputs;
             Inputs = new CrestronCollection<DMInput>();
             Outputs = new CrestronCollection<DMOutput>();
             for (uint i = 1; i <= inputs; i++)
@@ -223,8 +223,11 @@ namespace Crestron.SimplSharpPro.DM
         internal virtual DMInput CreateInput(uint number) => new DMInput(this, number);
         internal virtual DMOutput CreateOutput(uint number) => new DMOutput(this, number);
 
-        public uint NumberOfInputs { get; }
-        public uint NumberOfOutputs { get; }
+        internal uint InputCount { get; }
+        internal uint OutputCount { get; }
+
+        public int NumberOfInputs => (int)InputCount;
+        public int NumberOfOutputs => (int)OutputCount;
 
         /// <summary>The inputs, from 1.</summary>
         public CrestronCollection<DMInput> Inputs { get; }
@@ -247,12 +250,12 @@ namespace Crestron.SimplSharpPro.DM
         public BoolInputSig EnableUSBBreakaway { get; }
         public BoolOutputSig EnableUSBBreakawayFeedback { get; }
 
-        internal override string Help => $"In the IP table: digital 1-{NumberOfInputs} plug a source into an input, analog 1-{NumberOfOutputs} route an output as from the front panel";
+        internal override string Help => $"In the IP table: digital 1-{InputCount} plug a source into an input, analog 1-{OutputCount} route an output as from the front panel";
 
         internal DMInput InputOrNull(object number)
         {
             var n = (ushort)number;
-            return n >= 1 && n <= NumberOfInputs ? Inputs[n] : null;
+            return n >= 1 && n <= InputCount ? Inputs[n] : null;
         }
 
         /// <summary>A program set an output's VideoOut, AudioOut or USBRoutedTo.</summary>
@@ -268,13 +271,13 @@ namespace Crestron.SimplSharpPro.DM
 
         internal override void Requested(JoinKey key, object value)
         {
-            if (key.Kind == SigKind.Analog && key.Join >= 1 && key.Join <= 200 + NumberOfOutputs)
+            if (key.Kind == SigKind.Analog && key.Join >= 1 && key.Join <= 200 + OutputCount)
             {
                 var kind = key.Join > 200 ? "USB" : key.Join > 100 ? "audio" : "video";
                 var output = key.Join > 200 ? key.Join - 200 : key.Join > 100 ? key.Join - 100 : key.Join;
-                if (output < 1 || output > NumberOfOutputs) return;
+                if (output < 1 || output > OutputCount) return;
                 var input = (ushort)value;
-                if (input > NumberOfInputs)
+                if (input > InputCount)
                 {
                     OpenVPBridge.Log("Warning", $"{Label}: there is no input {input}; output {output} {kind} route ignored");
                     return;
@@ -292,7 +295,7 @@ namespace Crestron.SimplSharpPro.DM
                 Report(key, value);
                 return;
             }
-            if (key.Kind == SigKind.Serial && (key.Join is >= 1 && key.Join <= NumberOfInputs || key.Join > 100 && key.Join <= 100 + NumberOfOutputs))
+            if (key.Kind == SigKind.Serial && (key.Join is >= 1 && key.Join <= InputCount || key.Join > 100 && key.Join <= 100 + OutputCount))
                 Report(key, value); // names are kept and reported back
             // VideoEnter, AudioEnter, USBEnter: routes already took effect.
         }
@@ -301,31 +304,31 @@ namespace Crestron.SimplSharpPro.DM
         {
             if (key.Kind == SigKind.Analog)
             {
-                if (key.Join >= 1 && key.Join <= NumberOfOutputs)
+                if (key.Join >= 1 && key.Join <= OutputCount)
                 {
                     // A route set from the IP table (a front-panel switch) takes the audio along too, unless breakaway is on.
                     if (!(bool)GetReported(AudioBreakawayJoin)) Report(AudioRouteJoin(key.Join), value);
                     RaiseOutput(key.Join, DMOutputEventIds.VideoOutEventId);
                 }
-                else if (key.Join > 100 && key.Join <= 100 + NumberOfOutputs) RaiseOutput(key.Join - 100, DMOutputEventIds.AudioOutEventId);
-                else if (key.Join > 200 && key.Join <= 200 + NumberOfOutputs) RaiseOutput(key.Join - 200, DMOutputEventIds.UsbRoutedToEventId);
+                else if (key.Join > 100 && key.Join <= 100 + OutputCount) RaiseOutput(key.Join - 100, DMOutputEventIds.AudioOutEventId);
+                else if (key.Join > 200 && key.Join <= 200 + OutputCount) RaiseOutput(key.Join - 200, DMOutputEventIds.UsbRoutedToEventId);
             }
             else if (key.Kind == SigKind.Digital)
             {
                 if (key == AudioBreakawayJoin) DMSystemChange?.Invoke(this, new DMSystemEventArgs(DMSystemEventIds.AudioBreakawayEventId));
                 else if (key == UsbBreakawayJoin) DMSystemChange?.Invoke(this, new DMSystemEventArgs(DMSystemEventIds.USBBreakawayEventId));
-                else if (key.Join >= 1 && key.Join <= NumberOfInputs)
+                else if (key.Join >= 1 && key.Join <= InputCount)
                 {
                     OpenVPBridge.Log("Info", $"{Label}: input {key.Join} {((bool)value ? "has a source (video detected)" : "lost its source")}");
                     RaiseInput(key.Join, DMInputEventIds.VideoDetectedEventId);
                 }
-                else if (key.Join > 100 && key.Join <= 100 + NumberOfInputs) RaiseInput(key.Join - 100, DMInputEventIds.EndpointOnlineEventId);
-                else if (key.Join > 200 && key.Join <= 200 + NumberOfOutputs) RaiseOutput(key.Join - 200, DMOutputEventIds.EndpointOnlineEventId);
+                else if (key.Join > 100 && key.Join <= 100 + InputCount) RaiseInput(key.Join - 100, DMInputEventIds.EndpointOnlineEventId);
+                else if (key.Join > 200 && key.Join <= 200 + OutputCount) RaiseOutput(key.Join - 200, DMOutputEventIds.EndpointOnlineEventId);
             }
             else
             {
-                if (key.Join >= 1 && key.Join <= NumberOfInputs) RaiseInput(key.Join, DMInputEventIds.NameFeedbackEventId);
-                else if (key.Join > 100 && key.Join <= 100 + NumberOfOutputs) RaiseOutput(key.Join - 100, DMOutputEventIds.NameFeedbackEventId);
+                if (key.Join >= 1 && key.Join <= InputCount) RaiseInput(key.Join, DMInputEventIds.NameFeedbackEventId);
+                else if (key.Join > 100 && key.Join <= 100 + OutputCount) RaiseOutput(key.Join - 100, DMOutputEventIds.NameFeedbackEventId);
             }
         }
 
@@ -335,7 +338,7 @@ namespace Crestron.SimplSharpPro.DM
         /// <summary>A DM endpoint on an output came online or went offline.</summary>
         internal void OutputEndpointOnline(uint output, bool online)
         {
-            if (output >= 1 && output <= NumberOfOutputs) Report(OutputEndpointJoin(output), online);
+            if (output >= 1 && output <= OutputCount) Report(OutputEndpointJoin(output), online);
         }
     }
 
