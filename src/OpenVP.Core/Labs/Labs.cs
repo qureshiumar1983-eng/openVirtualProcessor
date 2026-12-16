@@ -11,7 +11,7 @@ public sealed record LabFeature(string Id, string Name, string Description, stri
 
 public static class LabsCatalog
 {
-    public const string RemoteEisc = "remote-eisc", Plugins = "plugins", CipHeartbeatProbe = "cip-heartbeat-probe";
+    public const string RemoteEisc = "remote-eisc", Plugins = "plugins", CipHeartbeatProbe = "cip-heartbeat-probe", CipDeviceProbe = "cip-device-probe";
 
     public static readonly IReadOnlyList<LabFeature> All =
     [
@@ -24,6 +24,9 @@ public static class LabsCatalog
         new(CipHeartbeatProbe, "CIP heartbeat probe",
             "Measures a CIP panel's round-trip time continuously from its heartbeats, so the rack view shows live latency instead of only the figure from the connect handshake.",
             "Untested against real panels. Applies to panels that connect after you switch it on.", LegacyKey: "CipHeartbeatProbe"),
+        new(CipDeviceProbe, "CIP device probe",
+            "Connect OUT to a real Crestron processor (CP4, RMC4, ...) as a device at an IP ID, record every join the processor's program sends that device, and send feedback joins back. Use it to map a device's join layout by watching your own processor drive it. Started from the CIP device probe page, the REST API or the MCP tools.",
+            "Untested against real processors: the device sign-on is provisional and a processor may answer it in ways OpenVP does not understand yet (those frames are recorded raw). Plain CIP only, so run the processor unsecured. The probe sends whatever feedback you give it to the processor's program, so use a test program, not a live system."),
     ];
 }
 

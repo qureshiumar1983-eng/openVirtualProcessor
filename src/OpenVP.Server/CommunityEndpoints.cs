@@ -8,6 +8,7 @@ using OpenVP.Core.Ops;
 using OpenVP.Core.Plugins;
 using OpenVP.Core.Security;
 using OpenVP.Lpz;
+using OpenVP.Panels;
 using OpenVP.Simpl;
 using OpenVP.SimplSharpHost;
 
@@ -27,6 +28,7 @@ public sealed class CommunityServices
     public required Func<HttpContext, string> Who { get; init; }
     public required Func<int, bool> Visible { get; init; }
     public required string ExamplesDirectory { get; init; }
+    public required CipProbeManager CipProbes { get; init; }
 }
 
 /// <summary>
@@ -46,6 +48,7 @@ public static class CommunityEndpoints
         MapPlugins(app, s);
         MapCompat(app, s);
         MapExamples(app, s);
+        MapCipProbes(app, s);
     }
 
     // =================================================================== Labs
@@ -63,6 +66,66 @@ public static class CommunityEndpoints
             catch (InvalidOperationException e) { return Error(409, e.Message); }
             s.Activity.Add("labs", $"{(en.GetBoolean() ? "Switched on" : "Switched off")} the Labs feature “{f.Name}”", null, s.Who(ctx));
             return Results.Ok(new { features = s.Labs.List() });
+        });
+    }
+
+    // =================================================================== CIP device probe (Labs: cip-device-probe)
+
+    private static void MapCipProbes(WebApplication app, CommunityServices s)
+    {
+        const string Off = "The CIP device probe is switched off in Labs.";
+        var probes = s.CipProbes;
+
+        app.MapGet("/api/cip-probes", () => new { labsOn = probes.Enabled, maxProbes = CipProbeManager.MaxProbes, probes = probes.List() });
+
+        app.MapPost("/api/cip-probes", async (HttpContext ctx, JsonElement body) =>
+        {
+            if (!probes.Enabled) return Error(409, Off);
+            if (body.ValueKind != JsonValueKind.Object) return Error(400, "Send {\"host\": \"192.168.1.10\", \"ipId\": \"11\"} (port, signOn and waitSeconds are optional).");
+            string Str(string n) => body.TryGetProperty(n, out var v) ? (v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : v.ToString()) : "";
+            var port = Str("port") is { Length: > 0 } ps ? (int.TryParse(ps, out var pn) ? pn : -1) : 41794;
+            if (!CipProbeManager.TryIpId(Str("ipId"), out var ipId)) return Error(400, "The IP ID must be hex 03-FE, as in the program (for example 11).");
+            var signOn = Str("signOn").ToLowerInvariant();
+            if (signOn is not ("" or "long" or "short")) return Error(400, "signOn is long (frame 0x01, the default) or short (frame 0x0A).");
+            var wait = double.TryParse(Str("waitSeconds"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var ws) ? Math.Clamp(ws, 0, 30) : 5;
+            try
+            {
+                var p = await probes.StartAsync(Str("host"), port, ipId, signOn != "short", s.Who(ctx), TimeSpan.FromSeconds(wait));
+                s.Activity.Add("cip.probe", $"Started CIP device probe {p.Id}: signed on to {p.Host}:{p.Port} as IP ID {p.IpId} ({p.State})", null, s.Who(ctx));
+                return Results.Json(p);
+            }
+            catch (ArgumentException e) { return Error(400, e.Message); }
+            catch (InvalidOperationException e) { return Error(409, e.Message); }
+        });
+
+        app.MapGet("/api/cip-probes/{id}", (string id, HttpContext ctx) =>
+        {
+            long since = long.TryParse(ctx.Request.Query["since"], out var sv) ? Math.Max(0, sv) : 0;
+            int max = int.TryParse(ctx.Request.Query["max"], out var mv) ? mv : 500;
+            var r = probes.Records(id, since, max);
+            return r == null ? Error(404, "There's no such probe.") : Results.Json(r);
+        });
+
+        app.MapPost("/api/cip-probes/{id}/joins", async (string id, HttpContext ctx, JsonElement body) =>
+        {
+            if (probes.Get(id) == null) return Error(404, "There's no such probe.");
+            if (body.ValueKind != JsonValueKind.Object) return Error(400, "Send {\"kind\": \"digital\", \"join\": 3, \"value\": \"true\"} (smartObject is optional).");
+            string Str(string n) => body.TryGetProperty(n, out var v) ? (v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : v.ToString()) : "";
+            if (!CipProbeManager.TryJoin(Str("kind"), Str("join"), Str("smartObject"), out var key, out var err)) return Error(400, err!);
+            if (!CipProbeManager.TryValue(key.Kind, body.TryGetProperty("value", out var vv) ? (vv.ValueKind == JsonValueKind.String ? vv.GetString() : vv.ToString().ToLowerInvariant()) : null, out var value, out err))
+                return Error(400, err!);
+            try { await probes.SendJoin(id, key, value); }
+            catch (KeyNotFoundException e) { return Error(404, e.Message); }
+            catch (InvalidOperationException e) { return Error(409, e.Message); }
+            return Results.Json(new { sent = key.ToString(), value });
+        });
+
+        app.MapDelete("/api/cip-probes/{id}", (string id, HttpContext ctx) =>
+        {
+            var p = probes.Get(id);
+            if (p == null || !probes.Remove(id)) return Error(404, "There's no such probe.");
+            s.Activity.Add("cip.probe", $"Stopped and removed CIP device probe {p.Id} ({p.Host}:{p.Port}, IP ID {p.IpId}, {p.Records} records)", null, s.Who(ctx));
+            return Results.Ok();
         });
     }
 

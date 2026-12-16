@@ -571,6 +571,7 @@ Then ask, for example, *"load bin/Room.cpz into slot 1, press every button on pa
 | `list_redirects`, `add_redirect`, `remove_redirect` | [Network redirects](#network-redirects), so a program that connects to a device's address reaches a simulator |
 | `snapshot_state`, `restore_state`, `list_state_snapshots`, `delete_state_snapshot` | Save the running state of a slot under a name and put it back before each test ([state snapshots](#state-snapshots)) |
 | `get_clock`, `set_clock`, `advance_clock` | Run the slot's [clock](#virtual-clock) faster, set the date it reports, or jump ahead firing every timer due on the way |
+| `list_cip_probes`, `start_cip_probe`, `read_cip_probe`, `send_cip_probe_join`, `stop_cip_probe` | Admin, Labs. The [CIP device probe](#cip-device-probe): sign on to a real Crestron processor as a device, read the joins its program sends, answer with feedback joins |
 
 **Testing device control.** Every device tool returns `mark`, a number that grows with every piece of COM and socket traffic in OpenVP. Keep it before a press and pass it as `sinceMark`, so only what came after counts: *"list_ports, press Source 2, expect_port_tx `INPUT HDMI2\r` on COM-01 since the mark, then wait for the input feedback"*. Simulators and redirects made over MCP are the same as ones made in the console (saved per slot, in snapshots, listed in the activity feed marked `(MCP)`). Managing them, and `send_port_rx`, need the Simulator permission, like their REST twins; `send_port_rx` also respects a [slot lock](#slot-lock-and-presence).
 
@@ -881,6 +882,7 @@ The per-slot view is still there: the log lists what each program is missing, an
 | Remote EISC | `remote-eisc` | [Link an EISC to an EISC on another OpenVP](#remote-eisc) |
 | Plugins | `plugins` | [Load plugins](#plugins) from `data/plugins/` |
 | CIP heartbeat probe | `cip-heartbeat-probe` | Live CIP round-trip measurement (same as the older `OpenVP:CipHeartbeatProbe=true`, which still works) |
+| CIP device probe | `cip-device-probe` | [Sign on to a real processor as a device](#cip-device-probe) and record how its program drives it |
 
 A deployment can fix a switch in the configuration instead: `OpenVP:Labs:<id>=true` (or `false`) overrides the file and locks the switch on the page, and `OpenVP:CipHeartbeatProbe=true` keeps switching the probe on, so existing setups behave exactly as before.
 
@@ -895,6 +897,16 @@ Joins flow both ways between an EISC on this OpenVP and an EISC on another OpenV
 - **Loops**: a value that arrives is only ever applied as an input, never sent back by the link. A serial that equals the one that just arrived is not returned for 150 ms, and a join that changes more than 200 times a second in either direction is paused for 3 seconds with a warning in the slot log, so two programs that feed each other can't flood the network.
 - Each end identifies itself with an instance id (`data/instance-id.txt`), so linking an OpenVP to itself is refused.
 - `GET/POST /api/eisc-links`, `PUT/DELETE /api/eisc-links/{id}` are Admin. Deleting a push target removes its links. Plain `http` carries the token and every join unencrypted; use https across networks you don't trust.
+
+### CIP device probe
+
+The reverse of OpenVP's CIP server: OpenVP connects **out** to a real Crestron processor (CP4, RMC4, …) over plain CIP and signs on as a **device** at an IP ID, the way a real device such as a DM-NVX does. A program on that processor that declares a device at that IP ID then drives it, so you can map a device's join layout by watching your own processor drive it, without the device and without decompiling anything. Everything is Admin only, and nothing connects while the Labs switch is off.
+
+- **CIP device probe** (`/cipprobe.html`, linked from Labs): the processor's address, the port (41794), the IP ID and the sign-on form (**long**, frame `0x01`, or **short**, frame `0x0A`). A probe is *registered* (the processor accepted the sign-on), *connecting*, *refused*, *ended* (the processor closed the connection) or *failed* (couldn't connect, with the reason).
+- **Records**: every join the processor sends (`d3`, `a2`, `s1`, `so5.d1` with its value), every feedback join sent back, and every frame or sub-packet OpenVP doesn't recognise, as hex. Those unknowns are the clues to the device handshake, which is **provisional**: how a real device identifies itself to the processor beyond the panel-style sign-on is not known yet. **Command joins** lists each join the processor has driven with its latest value. Each probe keeps its last 50,000 records; up to 8 probes are kept, and **Export JSON** saves one.
+- **Send feedback**: a digital, analog or serial join (optionally on a smart object) to the processor, as the device would. It reaches the real program, so use a test program, not a live system.
+- Plain CIP only: run the processor unsecured (no secure CIP / TLS). Switching the feature off in Labs disconnects and removes every probe.
+- `GET/POST /api/cip-probes`, `GET/DELETE /api/cip-probes/{id}` and `POST /api/cip-probes/{id}/joins` are Admin. The [MCP](#testing-with-an-ai-assistant-mcp) tools `start_cip_probe`, `read_cip_probe`, `send_cip_probe_join`, `stop_cip_probe` and `list_cip_probes` do the same, so an assistant can walk through a device's joins one change at a time.
 
 ### Plugins
 
@@ -1057,7 +1069,7 @@ kubectl port-forward svc/openvp-openvp 8080:8080     # then open http://localhos
 | `OpenVP:McpUrlLoad` | `public` | Where MCP `load_program_from_url` may download from. `public`: internet addresses only. `any`: also this computer and private networks (a CI server on your LAN). `off`: no URL loading. Link-local and cloud metadata addresses (`169.254.0.0/16`, `fe80::/10`) are always refused. The address is checked on every connection, redirects included; downloads don't go through a proxy |
 | `OpenVP:CipLogPackets` | `false` (code default); `true` in the shipped `appsettings.json` | Hex-log CIP traffic. The shipped file turns it on while CIP is being validated against real panels; set it to `false` to stop |
 | `OpenVP:CipHeartbeatProbe` | `false` | Also send a CIP heartbeat request to each connected panel every 10 s and time the answer, for a live round trip in the rack view. Untested against real panels. Also a [Labs](#labs) switch; this key keeps working and switches it on |
-| `OpenVP:Labs:<id>` | | `true` or `false` fixes a [Labs](#labs) feature on or off (`remote-eisc`, `plugins`, `cip-heartbeat-probe`) and locks its switch. Without it the switch on the Labs page decides (all off) |
+| `OpenVP:Labs:<id>` | | `true` or `false` fixes a [Labs](#labs) feature on or off (`remote-eisc`, `plugins`, `cip-heartbeat-probe`, `cip-device-probe`) and locks its switch. Without it the switch on the Labs page decides (all off) |
 | `OpenVP:ExamplesDirectory` | `examples` next to the server | Where the [example programs](#examples) are read from |
 | `OpenVP:ApiKey` | (generated) | Access key for the console and API; `off` disables it. See [Security](#security) |
 | `OpenVP:LocalRequiresKey` | `false` | Require the key (or a login) from localhost too, even before any user exists. With users, the exemption is also a setting on the Security page (on by default; see [Security](#requests-from-this-computer-localhost)) |
@@ -1233,6 +1245,9 @@ Every endpoint needs a credential except the [public ones](#public-endpoints) (s
 | GET · PUT | `/api/labs` · `/api/labs/{id}` | The [Labs](#labs) features with `enabled`, `warning`, `forcedBy` · Admin: `{"enabled":true}` |
 | GET · POST | `/api/eisc-links` | Admin. [Remote EISC](#remote-eisc) links with their live `status`, incoming links and push targets · add `{"name","targetId","localSlot","localIpId","remoteSlot","remoteIpId","enabled"}` |
 | PUT · DELETE | `/api/eisc-links/{id}` | Admin. Change · remove a link |
+| GET · POST | `/api/cip-probes` | Admin. The [CIP device probes](#cip-device-probe) and whether the Labs switch is on · start one: `{"host","port","ipId","signOn":"long"\|"short","waitSeconds"}` (409 while off) |
+| GET · DELETE | `/api/cip-probes/{id}` | Admin. A probe's records after `?since=` (at most `?max=`, default 500), its command joins and log · disconnect and remove it |
+| POST | `/api/cip-probes/{id}/joins` | Admin. Send a feedback join: `{"kind":"digital","join":3,"value":true}` (or `"join":"so5.a2"`; `smartObject` optional) |
 | WS | `/ws/eisc?slot=N&ipid=XX` | The link socket the other OpenVP connects to. Needs scope `eisc-link` (or Admin); 404 while Remote EISC is off in Labs; 403 outside the token's slots; 409 if the IP ID isn't an EISC |
 | GET | `/api/plugins` | [Plugins](#plugins) found, with permissions asked, status, commands, routes, recent log |
 | POST | `/api/plugin-admin/{name}/enable` · `disable` | Admin. `{"permissions":[...]}` must list every permission the plugin asks for |
@@ -1280,6 +1295,7 @@ If a program fails with "needs Crestron assemblies OpenVP has no facade for: X",
 - The rest of the SIMPL logic library, and confirming the *documented* symbols' pins and codes with the symbol survey (see [docs/symbols.md](docs/symbols.md))
 - Confirm IP ID storage from real `.smw` files
 - Validate CIP against real touch panels; remote EISC has only been tested between two OpenVP servers (Labs), not against a real processor or a real EISC
+- Try the [CIP device probe](#cip-device-probe) against a real processor: confirm the device sign-on, work out any handshake frames it records, and map a first device (DM-NVX) one join at a time
 - **Run compiled SIMPL Windows programs (`.lpz`) directly** so every program works, with or without its source. Progress:
   - [x] Read the package, IP table, compiled logic (`.bin`) and signal names (`.sig`). Checked against 101 real programs; see [docs/lpz-format.md](docs/lpz-format.md)
   - [x] **Inspect .lpz** in the web console: what's in a program and how much of it OpenVP can run

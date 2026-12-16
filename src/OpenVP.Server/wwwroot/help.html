@@ -78,6 +78,7 @@
     <a href="#compat">Compatibility</a>
     <a href="#labs">Labs</a>
     <a href="#remote-eisc">Remote EISC</a>
+    <a href="#cip-device-probe">CIP device probe</a>
     <a href="#plugins">Plugins</a>
     <input type="search" id="find" placeholder="Find a button…" autocomplete="off">
   </nav>
@@ -926,7 +927,7 @@
   <p class="muted">Experimental features. Everyone can see the page; only an Admin can switch them. All are off by default and may change.</p>
   <dl>
     <dt>A switch</dt><dd>Turns one feature on or off at once (no restart). The setting is kept in <code>data/labs.json</code>. <code>OpenVP:Labs:&lt;feature&gt;</code> in the configuration overrides it and locks the switch. The older <code>OpenVP:CipHeartbeatProbe=true</code> still switches the CIP heartbeat probe on.</dd>
-    <dt>Remote EISC · Plugins · CIP heartbeat probe</dt><dd>The three features today. Each card says what it does, what may go wrong and links to its page.</dd>
+    <dt>Remote EISC · Plugins · CIP heartbeat probe · CIP device probe</dt><dd>The four features today. Each card says what it does, what may go wrong and links to its page.</dd>
   </dl>
 </section>
 
@@ -937,6 +938,18 @@
     <dt><span class="b">Add link…</span></dt><dd>This machine's slot and EISC IP ID, the other machine (a push target whose key is an API token with scope <b>eisc-link</b>), and its slot and EISC IP ID. This machine opens the connection.</dd>
     <dt>State</dt><dd><b>connected</b>, <b>reconnecting</b> (it tries again after 1 s, then 2, 4 … up to 30 s), <b>waiting for the EISC</b> (nothing with that IP ID in that slot yet) or <b>problem</b> (refused token, no such EISC there, a link to itself). Latency is measured with a ping every 5 seconds. Every connection starts by sending every join both ways, so a reconnect brings both sides up to date.</dd>
     <dt>Incoming</dt><dd>Links other OpenVPs opened to an EISC here. They show in the rack view and in the IP table as <b>Remote EISC</b> clients.</dd>
+  </dl>
+</section>
+
+<section id="cip-device-probe">
+  <h2>CIP device probe</h2>
+  <p class="muted">A Labs feature: OpenVP connects out to a real Crestron processor as a device at an IP ID and records how the processor's program drives it, so you can map a device's join layout without the device. Admin only.</p>
+  <dl>
+    <dt><span class="b">Start probe</span></dt><dd>The processor's address, the port (41794, plain CIP), the IP ID the device is declared at in the running program, and the sign-on form (<b>long</b>, frame 0x01, or <b>short</b>, frame 0x0A; try the other if the processor doesn't answer). Up to 8 probes are kept; starting a ninth removes the oldest one that has ended.</dd>
+    <dt>State</dt><dd><b>registered</b> (the processor accepted the sign-on), <b>connecting</b> (connected, no answer yet), <b>refused</b> (the processor said no: check the IP ID and that the program is running), <b>ended</b> (the processor closed the connection, or it was stopped) or <b>failed</b> (it could not connect: wrong address, port closed, or a processor in secured mode).</dd>
+    <dt>Command joins · Records</dt><dd>Every join the processor sends the device (← cmd), every feedback join sent back (→ fb), and every frame OpenVP did not recognise, as hex. Those unknown frames are how the device handshake will be worked out. Each probe keeps its last 50,000 records. <span class="b">Export JSON</span> saves them.</dd>
+    <dt><span class="b">Send feedback</span></dt><dd>Sends a digital, analog or serial join (optionally on a smart object) to the processor, as the device would. It reaches the real program: use a test program, not a live system.</dd>
+    <dt>MCP</dt><dd><code>list_cip_probes</code>, <code>start_cip_probe</code>, <code>read_cip_probe</code>, <code>send_cip_probe_join</code> and <code>stop_cip_probe</code> do the same for an AI assistant, with an Admin token.</dd>
   </dl>
 </section>
 
