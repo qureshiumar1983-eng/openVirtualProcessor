@@ -45,7 +45,7 @@ public static class CipDeviceClientTests
 
         var seen = new List<CipDeviceRecord>();
         using var client = new CipDeviceClient("127.0.0.1", port, 0x11, longSignOn: true) { HeartbeatInterval = TimeSpan.Zero };
-        client.FrameReceived += r => { lock (seen) seen.Add(r); };
+        client.Recorded += r => { lock (seen) seen.Add(r); };
 
         var result = client.StartAsync().GetAwaiter().GetResult();
         Assert.Equal(Cip.ConnectResult.Accepted, result, "sign-on accepted");
@@ -61,7 +61,7 @@ public static class CipDeviceClientTests
         client.SendAnalog(2, 7).GetAwaiter().GetResult();
 
         proc.GetAwaiter().GetResult();
-        Assert.True(seen.Count >= 2, "FrameReceived fired for the commands");
+        Assert.True(seen.Count >= 2, "Recorded fired for the commands");
     }
 
     [Test]

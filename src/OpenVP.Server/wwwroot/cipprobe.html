@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="openvp-theme.css">
+<link rel="stylesheet" href="openvp-skins.css">
+<link rel="stylesheet" href="openvp-ops.css">
+<script src="openvp-theme.js"></script>
+<title>OpenVP CIP device probe</title>
+<style>
+  td.wrap { overflow-wrap:anywhere; }
+  .mono, td.hex { font:12px ui-monospace, Menlo, Consolas, monospace; }
+  td.hex { overflow-wrap:anywhere; color:var(--dim); }
+  tr.sel td { background:var(--sel, rgba(127,127,127,.12)); }
+  .split { display:grid; grid-template-columns:minmax(220px, 1fr) 2fr; gap:12px; align-items:start; }
+  @media (max-width:800px) { .split { grid-template-columns:1fr; } }
+  .recs { max-height:60vh; overflow:auto; }
+  .recs table { width:100%; }
+  pre.log { max-height:220px; overflow:auto; margin:0; font:12px ui-monospace, Menlo, Consolas, monospace; white-space:pre-wrap; }
+  .dir-in { color:var(--accent); } .dir-out { color:var(--ok); }
+  .steps { margin:4px 0 4px 1.2em; padding:0; } .steps li { margin:2px 0; }
+  .toolbar { display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; }
+</style>
+</head>
+<body>
+<header>
+  <h1>CIP device probe</h1>
+  <span id="saved" role="status" aria-live="polite"></span>
+  <span class="sp"></span>
+  <span id="who-chip"></span>
+  <button class="theme-btn" data-theme-toggle></button>
+  <a href="labs.html">Labs</a>
+  <a href="/">Console</a>
+  <a href="help.html#cip-device-probe" target="openvp-help">Help</a>
+</header>
+<main>
+  <div id="fail" class="note" role="alert" hidden></div>
+  <div id="off" class="note" hidden><b>The CIP device probe is switched off in Labs</b>, so no probe can start. An Admin can switch it on in <a href="labs.html">Labs</a>.</div>
+
+  <div class="card">
+    <h2>Start a probe</h2>
+    <p class="muted">OpenVP connects <b>out</b> to a real Crestron processor (CP4, RMC4, …) over plain CIP and signs on as a device at an IP ID, the way a real device such as a DM-NVX does. The program on that processor then drives it: every join it sends is recorded below, and you can answer with feedback joins. Use a test program, with the processor unsecured.</p>
+    <form id="start-form" class="form" onsubmit="return false" autocomplete="off">
+      <label>Processor address<input id="host" class="mono" maxlength="253" placeholder="192.168.1.10" required></label>
+      <label>Port<input id="port" type="number" min="1" max="65535" value="41794"></label>
+      <label>IP ID (hex)<input id="ipid" class="mono" maxlength="4" placeholder="11" required></label>
+      <label>Sign-on<select id="signon"><option value="long">long (frame 0x01)</option><option value="short">short (frame 0x0A)</option></select></label>
+    </form>
+    <div class="row" style="justify-content:flex-start"><button class="primary" id="start" data-perm="Admin">Start probe</button><span class="muted" id="start-msg" style="margin-left:10px"></span></div>
+  </div>
+
+  <div class="card">
+    <h2>Probes</h2>
+    <div class="scroll-x"><table id="tbl" class="cards"><thead><tr><th>#</th><th>Processor</th><th>IP ID</th><th>State</th><th>Records</th><th>Command joins</th><th>Started</th><th></th></tr></thead><tbody></tbody></table></div>
+    <div id="empty" class="muted" hidden>No probes. Start one above.</div>
+  </div>
+
+  <div id="detail" hidden>
+    <div class="card">
+      <h2 id="d-title">Probe</h2>
+      <p class="muted" id="d-state"></p>
+      <div class="split">
+        <div class="stack">
+          <h3 style="margin:0">Command joins <span class="muted" id="cj-count"></span></h3>
+          <p class="muted" style="margin:0">Every join the processor has driven, with its latest value: the device's command surface so far.</p>
+          <div class="recs" style="max-height:40vh"><table class="cards" id="cj"><thead><tr><th>Join</th><th>Value</th></tr></thead><tbody></tbody></table></div>
+          <h3 style="margin:8px 0 0">Send feedback</h3>
+          <p class="muted" style="margin:0">Device → processor, as the real device would.</p>
+          <form id="fb-form" class="form" onsubmit="return false" autocomplete="off">
+            <label>Kind<select id="fb-kind"><option value="digital">digital</option><option value="analog">analog</option><option value="serial">serial</option></select></label>
+            <label>Join<input id="fb-join" type="number" min="1" max="65535" value="1"></label>
+            <label>Smart object<input id="fb-so" type="number" min="0" max="65535" placeholder="none"></label>
+            <label>Value<input id="fb-value" class="mono" placeholder="true / 0-65535 / text"></label>
+          </form>
+          <div class="row" style="justify-content:flex-start"><button class="primary small" id="fb-send" data-perm="Admin">Send</button><span class="err" id="fb-err" role="alert" style="margin-left:10px"></span></div>
+        </div>
+        <div class="stack">
+          <div class="toolbar">
+            <h3 style="margin:0">Records <span class="muted" id="rec-count"></span></h3>
+            <span class="sp" style="flex:1"></span>
+            <input id="filter" class="mono" placeholder="filter (d3, s, hex…)" style="width:12em" aria-label="Filter records">
+            <label class="inline"><input type="checkbox" id="unknown-only"> only unknown frames</label>
+            <label class="inline"><input type="checkbox" id="follow" checked> follow</label>
+            <button class="small" id="pause">Pause</button>
+            <button class="small" id="clear-view" title="Clear this view (the probe keeps its records)">Clear view</button>
+            <button class="small" id="export">Export JSON</button>
+          </div>
+          <div class="recs" id="recs-box"><table class="cards" id="recs"><thead><tr><th>#</th><th>Time</th><th>Dir</th><th>Frame</th><th>Join</th><th>Value / bytes</th></tr></thead><tbody></tbody></table></div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Log</h2>
+      <p class="muted">The sign-on steps, the processor's answer, and every frame or sub-packet OpenVP did not recognise. Those unknowns are the clues to how a device identifies itself.</p>
+      <pre class="log" id="log"></pre>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>How to map a device</h2>
+    <ol class="steps">
+      <li>On your processor, run a <b>test program</b> that declares the device at an IP ID (for example a <code>DmNvx</code> at IP ID 11). Leave the processor unsecured: this probe speaks plain CIP only.</li>
+      <li>Start a probe with the processor's address and that IP ID. <b>registered</b> means the processor accepted the sign-on. If it stays <b>connecting</b>, look at the log for unknown frames and try the other sign-on form.</li>
+      <li>Change <b>one</b> thing in the program at a time (a property, a method call, a panel button that drives it) and see which join arrives and with what value.</li>
+      <li>Send a feedback join and see which property or event in the program changes. Export the records as JSON to keep what you found.</li>
+    </ol>
+    <p class="muted">The same probe is available to an AI assistant over MCP (<code>start_cip_probe</code>, <code>read_cip_probe</code>, <code>send_cip_probe_join</code>, <code>stop_cip_probe</code>), so it can walk through the joins for you. Everything here needs an Admin.</p>
+  </div>
+</main>
+<dialog id="cf-dlg" aria-labelledby="cf-title"><form method="dialog" id="cf-form">
+  <h2 id="cf-title"></h2><div id="cf-text" style="white-space:pre-wrap"></div>
+  <div class="row"><button type="button" data-close>Cancel</button><button value="ok" id="cf-ok" class="primary">OK</button></div>
+</form></dialog>
+<script src="openvp-auth.js"></script>
+<script src="openvp-ops.js"></script>
+<script>
+"use strict";
+openvpAuth.init();
+wireDialogs();
+const STATE = { registered: ["ok", "registered"], connecting: ["info", "connecting"], starting: ["info", "starting"], refused: ["err", "refused"], ended: ["", "ended"], failed: ["err", "failed"] };
+const MAX_VIEW = 5000;
+let list = null, selected = null, since = 0, view = [], paused = false, commandJoins = [], logLines = [], lastProbe = null;
+
+function drawList() {
+  $("#off").hidden = list.labsOn;
+  $("#empty").hidden = list.probes.length > 0; $("#tbl").hidden = list.probes.length === 0;
+  const tb = $("#tbl tbody"); tb.innerHTML = "";
+  for (const p of list.probes) {
+    const [cls, label] = STATE[p.state] || ["", p.state];
+    const tr = document.createElement("tr");
+    if (p.id === selected) tr.className = "sel";
+    tr.innerHTML = `<td data-l="#">${esc(p.id)}</td><td class="mono wrap" data-l="Processor">${esc(p.host)}:${p.port}</td><td class="mono" data-l="IP ID">${esc(p.ipId)} <span class="muted">${esc(p.signOn)}</span></td>
+      <td class="wrap" data-l="State">${pill(cls, label)}${p.ended ? `<br><span class="muted">${esc(p.ended)}</span>` : ""}</td>
+      <td class="num" data-l="Records">${num(p.records)}</td><td class="num" data-l="Command joins">${num(p.commandJoins)}</td>
+      <td data-l="Started">${esc(when(p.started))}<br><span class="muted">${esc(p.startedBy || "")}</span></td><td class="act"></td>`;
+    const act = tr.querySelector(".act");
+    const btn = (text, title, fn, extra = "", perm = true) => { const b = document.createElement("button"); b.textContent = text; b.title = title; b.className = "small " + extra; if (perm) b.setAttribute("data-perm", "Admin"); b.onclick = fn; act.appendChild(b); act.append(" "); };
+    btn("View", "Show this probe's records", () => select(p.id), "", false);
+    btn("Remove", "Disconnect this probe and delete its records", async () => {
+      if (!await confirmBox("Remove this probe?", `Probe ${p.id} (${p.host}, IP ID ${p.ipId}) is disconnected and its ${p.records} records are deleted. Export them first if you need them.`, "Remove", true)) return;
+      try { await api("/api/cip-probes/" + encodeURIComponent(p.id), "DELETE"); if (selected === p.id) select(null); flash("Removed"); } catch (e) { fail(e.message); }
+      loadList();
+    }, "danger");
+    tb.appendChild(tr);
+  }
+  openvpAuth.apply();
+}
+
+function select(id) {
+  selected = id; since = 0; view = []; commandJoins = []; logLines = []; lastProbe = null; $("#rec-count").textContent = "";
+  $("#recs tbody").innerHTML = ""; $("#detail").hidden = !id;
+  if (list) drawList();
+  if (id) pollRecords();
+}
+
+function shown(r) {
+  if ($("#unknown-only").checked && r.join) return false;
+  const f = $("#filter").value.trim().toLowerCase();
+  if (!f) return true;
+  return [r.join, r.value, r.hex, r.frameType, r.direction].some(x => x && String(x).toLowerCase().includes(f));
+}
+function recRow(r) {
+  const tr = document.createElement("tr");
+  const dir = r.direction === "from-processor" ? `<span class="dir-in" title="The processor sent this to the device">← cmd</span>` : `<span class="dir-out" title="Feedback this probe sent to the processor">→ fb</span>`;
+  const t = new Date(r.time);
+  tr.innerHTML = `<td class="num" data-l="#">${r.seq}</td><td class="mono" data-l="Time">${pad(t.getHours())}:${pad(t.getMinutes())}:${pad(t.getSeconds())}.${pad(t.getMilliseconds(), 3)}</td><td data-l="Dir">${dir}</td><td class="mono" data-l="Frame">${esc(r.frameType)}</td>
+    <td class="mono" data-l="Join">${r.join ? `<b>${esc(r.join)}</b>` : pill("warn", "unknown")}</td>${r.join ? `<td class="mono wrap" data-l="Value">${esc(r.value)}</td>` : `<td class="hex" data-l="Bytes">${esc(r.hex)}</td>`}`;
+  return tr;
+}
+function redrawRecords() {
+  const tb = $("#recs tbody"); tb.innerHTML = "";
+  const frag = document.createDocumentFragment();
+  for (const r of view) if (shown(r)) frag.appendChild(recRow(r));
+  tb.appendChild(frag);
+  if ($("#follow").checked) $("#recs-box").scrollTop = $("#recs-box").scrollHeight;
+}
+function drawDetail(page) {
+  const p = page.probe, [cls, label] = STATE[p.state] || ["", p.state];
+  $("#d-title").innerHTML = `Probe ${esc(p.id)} · <span class="mono">${esc(p.host)}:${p.port}</span> · IP ID <span class="mono">${esc(p.ipId)}</span> ${pill(cls, label)}`;
+  $("#d-state").textContent = p.ended ? `Ended: ${p.ended}` : p.state === "registered" ? "The processor accepted the sign-on. Make its program drive the device." : p.state === "connecting" ? "Connected; waiting for the processor to accept the sign-on." : "";
+  commandJoins = page.commandJoins; logLines = page.log;
+  $("#cj-count").textContent = `(${commandJoins.length})`;
+  $("#cj tbody").innerHTML = commandJoins.map(j => `<tr><td class="mono" data-l="Join"><b>${esc(j.join)}</b></td><td class="mono wrap" data-l="Value">${esc(j.value)}</td></tr>`).join("") || `<tr><td colspan="2" class="muted">None yet.</td></tr>`;
+  const lg = $("#log"), atEnd = lg.scrollTop + lg.clientHeight >= lg.scrollHeight - 4;
+  lg.textContent = logLines.join("\n"); if (atEnd) lg.scrollTop = lg.scrollHeight;
+  lastProbe = p; drawCount();
+}
+function drawCount() {
+  if (!lastProbe) return;
+  $("#rec-count").textContent = `(${num(lastProbe.records)} recorded${view.length < lastProbe.records ? `, ${num(view.length)} in this view` : ""}${paused ? ", paused" : ""})`;
+}
+
+let polling = false;
+async function pollRecords() {
+  if (!selected || polling) return;
+  polling = true;
+  const id = selected;
+  try {
+    let more = true, added = [];
+    while (more && id === selected) {
+      const page = await api(`/api/cip-probes/${encodeURIComponent(id)}?since=${since}&max=1000`);
+      if (id !== selected) break;
+      since = page.next; added.push(...page.records); more = page.records.length === 1000;
+      if (!more) drawDetail(page);
+    }
+    if (added.length && !paused) {
+      view.push(...added);
+      if (view.length > MAX_VIEW) { view = view.slice(view.length - MAX_VIEW); redrawRecords(); }
+      else { const tb = $("#recs tbody"), frag = document.createDocumentFragment(); for (const r of added) if (shown(r)) frag.appendChild(recRow(r)); tb.appendChild(frag); if ($("#follow").checked) $("#recs-box").scrollTop = $("#recs-box").scrollHeight; }
+    } else if (added.length && paused) view.push(...added);
+    drawCount();
+  } catch (e) { if (e.status === 404) { select(null); loadList(); } else fail(e.message); }
+  finally { polling = false; }
+}
+
+async function loadList() { try { list = await api("/api/cip-probes"); drawList(); } catch (e) { fail(e.message); } }
+
+$("#start").onclick = async () => {
+  const body = { host: $("#host").value.trim(), port: +$("#port").value || 41794, ipId: $("#ipid").value.trim(), signOn: $("#signon").value, waitSeconds: 5 };
+  if (!body.host || !body.ipId) { fail("Enter the processor's address and the IP ID."); return; }
+  $("#start").disabled = true; $("#start-msg").textContent = "Connecting…";
+  try {
+    const p = await api("/api/cip-probes", "POST", body);
+    $("#start-msg").textContent = `Probe ${p.id}: ${p.state}${p.ended ? " (" + p.ended + ")" : ""}`;
+    await loadList(); select(p.id);
+  } catch (e) { $("#start-msg").textContent = ""; fail(e.message); }
+  finally { $("#start").disabled = false; openvpAuth.apply(); }
+};
+
+$("#fb-send").onclick = async () => {
+  $("#fb-err").textContent = "";
+  const body = { kind: $("#fb-kind").value, join: +$("#fb-join").value, value: $("#fb-value").value };
+  if ($("#fb-so").value) body.smartObject = +$("#fb-so").value;
+  try { const r = await api(`/api/cip-probes/${encodeURIComponent(selected)}/joins`, "POST", body); flash(`Sent ${r.sent} = ${r.value}`); pollRecords(); }
+  catch (e) { $("#fb-err").textContent = e.message; }
+};
+$("#fb-kind").onchange = () => { $("#fb-value").placeholder = { digital: "true or false", analog: "0-65535", serial: "text" }[$("#fb-kind").value]; };
+$("#fb-kind").onchange();
+
+$("#filter").oninput = redrawRecords;
+$("#unknown-only").onchange = redrawRecords;
+$("#pause").onclick = () => { paused = !paused; $("#pause").textContent = paused ? "Resume" : "Pause"; if (!paused) { if (view.length > MAX_VIEW) view = view.slice(view.length - MAX_VIEW); redrawRecords(); } drawCount(); };
+$("#clear-view").onclick = () => { view = []; redrawRecords(); drawCount(); };
+$("#export").onclick = async () => {
+  if (!selected) return;
+  try {
+    let s = 0, all = [], page;
+    do { page = await api(`/api/cip-probes/${encodeURIComponent(selected)}?since=${s}&max=5000`); all.push(...page.records); s = page.next; } while (page.records.length === 5000);
+    const out = { exported: new Date().toISOString(), probe: page.probe, commandJoins: page.commandJoins, log: page.log, records: all };
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: "application/json" }));
+    a.download = `cip-probe-${page.probe.ipId}-${page.probe.host.replace(/[^\w.-]/g, "_")}.json`; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    flash(`Exported ${num(all.length)} records`);
+  } catch (e) { fail(e.message); }
+};
+
+(async () => {
+  await loadList();
+  if (list && list.probes.length) select(list.probes[list.probes.length - 1].id);
+  setInterval(() => { if (!$("#cf-dlg").open) loadList(); }, 2000);
+  setInterval(pollRecords, 1000);
+})();
+document.addEventListener("openvp-me", () => openvpAuth.apply());
+</script>
+</body>
+</html>

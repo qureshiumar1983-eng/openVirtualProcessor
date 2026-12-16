@@ -75,23 +75,27 @@ public sealed class CipDeviceClient : IAsyncDisposable, IDisposable
     /// <summary>The processor's answer to the sign-on, once it has replied.</summary>
     public Cip.ConnectResult ConnectResult { get; private set; } = Cip.ConnectResult.Unknown;
 
-    /// <summary>Raised for every frame received from the processor (decoded joins and unrecognised frames alike).</summary>
-    public event Action<CipDeviceRecord>? FrameReceived;
+    /// <summary>Raised for every record: each frame from the processor (decoded joins and unrecognised frames alike) and each
+    /// feedback join this client sends. Raised on the thread that made the record; keep handlers short.</summary>
+    public event Action<CipDeviceRecord>? Recorded;
+
+    /// <summary>True from <see cref="StartAsync"/> until the connection ends or the client is disposed.</summary>
+    public bool Running => _loop is { IsCompleted: false };
+
+    /// <summary>Why the connection ended (the processor closed it, a network error, or it was stopped); null while it runs.</summary>
+    public string? EndReason { get; private set; }
 
     /// <summary>Everything seen so far, oldest first: joins the processor sent, feedback this client sent, and raw unknown frames.</summary>
     public IReadOnlyList<CipDeviceRecord> Records => _records.ToArray();
 
-    /// <summary>The joins the processor has driven at least once (its command surface), with the latest value of each.</summary>
-    public IReadOnlyDictionary<JoinKey, object> CommandJoinsSeen
-    {
-        get
-        {
-            var map = new Dictionary<JoinKey, object>();
-            foreach (var r in _records)
-                if (r.FromProcessor && r.Key is { } k && r.Value is { } v) map[k] = v;
-            return map;
-        }
-    }
+    /// <summary>The joins the processor has driven at least once (its command surface), with the latest value of each. Kept as the
+    /// frames arrive, so a join stays listed after its record has been dropped from <see cref="Records"/>.</summary>
+    public IReadOnlyDictionary<JoinKey, object> CommandJoinsSeen => new Dictionary<JoinKey, object>(_commands);
+
+    /// <summary>How many distinct joins the processor has driven.</summary>
+    public int CommandJoinCount => _commands.Count;
+
+    private readonly ConcurrentDictionary<JoinKey, object> _commands = new();
 
     /// <summary>Connect and run until disposed or the connection drops. Resolves to the connect result, or throws if the connection fails.</summary>
     public Task<Cip.ConnectResult> StartAsync()
@@ -113,18 +117,25 @@ public sealed class CipDeviceClient : IAsyncDisposable, IDisposable
 
             while (!ct.IsCancellationRequested)
             {
-                if (await _transport.ReadPacketAsync(ct) is not var (type, payload)) { Log("processor closed the connection"); break; }
+                if (await _transport.ReadPacketAsync(ct) is not var (type, payload)) { EndReason = "the processor closed the connection"; Log(EndReason); break; }
                 Handle(type, payload);
             }
         }
-        catch (OperationCanceledException) { }
-        catch (Exception e) when (e is SocketException or IOException or ObjectDisposedException)
+        catch (OperationCanceledException) { EndReason ??= "stopped"; }
+        catch (Exception e) when (ct.IsCancellationRequested && e is SocketException or IOException or ObjectDisposedException)
         {
-            Log($"connection ended: {e.GetType().Name}: {e.Message}");
+            EndReason ??= "stopped"; // closing the socket to stop fails the read in flight: that is the stop, not an error
+        }
+        catch (Exception e)
+        {
+            // A refused or dropped connection, or a packet this client could not handle: say so rather than end silently.
+            EndReason = $"{e.GetType().Name}: {e.Message}";
+            Log($"connection ended: {EndReason}");
             _registered.TrySetException(e);
         }
         finally
         {
+            EndReason ??= "stopped";
             _registered.TrySetResult(ConnectResult);
             try { _transport?.Close(); } catch { }
             tcp.Dispose();
@@ -164,20 +175,20 @@ public sealed class CipDeviceClient : IAsyncDisposable, IDisposable
         {
             var unknown = new List<(byte sub, byte[] raw)>();
             var joins = Cip.Decode(type, payload, unknown);
-            foreach (var (key, value) in joins) Record(new CipDeviceRecord(DateTimeOffset.Now, true, type, key, value, Hex(payload)));
+            foreach (var (key, value) in joins) Record(true, type, key, value, Hex(payload));
             foreach (var (sub, raw) in unknown)
             {
                 Log($"unknown sub-packet {sub:X2} in frame {type:X2}: {Hex(raw)}");
-                Record(new CipDeviceRecord(DateTimeOffset.Now, true, type, null, null, Hex(raw)));
+                Record(true, type, null, null, Hex(raw));
             }
             if (joins.Count == 0 && unknown.Count == 0)
-                Record(new CipDeviceRecord(DateTimeOffset.Now, true, type, null, null, Hex(payload)));
+                Record(true, type, null, null, Hex(payload));
             return;
         }
 
         // A frame type the panel path never saw. This is the interesting part for the device handshake: record and log it.
         Log($"unknown frame type {type:X2}: {Hex(payload)}");
-        Record(new CipDeviceRecord(DateTimeOffset.Now, true, type, null, null, Hex(payload)));
+        Record(true, type, null, null, Hex(payload));
     }
 
     private async Task SendSignOnAsync()
@@ -213,7 +224,7 @@ public sealed class CipDeviceClient : IAsyncDisposable, IDisposable
     public async Task SendJoin(JoinKey key, object value)
     {
         await SendRawAsync(Cip.Encode(key, value));
-        Record(new CipDeviceRecord(DateTimeOffset.Now, false, key.Kind == SigKind.Serial ? Cip.SerialData : Cip.Data, key, value, ""));
+        Record(false, key.Kind == SigKind.Serial ? Cip.SerialData : Cip.Data, key, value, "");
     }
 
     private async Task SendRawAsync(byte[] packet)
@@ -226,12 +237,39 @@ public sealed class CipDeviceClient : IAsyncDisposable, IDisposable
         finally { _writeLock.Release(); }
     }
 
-    private void Record(CipDeviceRecord r)
+    // Sequence numbers are handed out and records queued under one lock, so the queue is always in Seq order and a poller
+    // asking for "everything after N" can never skip a record that a second thread numbered first but queued later.
+    private readonly object _recordGate = new();
+    private long _seq;
+
+    private void Record(bool fromProcessor, byte type, JoinKey? key, object? value, string hex)
     {
-        _records.Enqueue(r);
-        while (_records.Count > MaxRecords && _records.TryDequeue(out _)) { }
-        FrameReceived?.Invoke(r);
+        CipDeviceRecord r;
+        lock (_recordGate)
+        {
+            r = new CipDeviceRecord(++_seq, DateTimeOffset.Now, fromProcessor, type, key, value, hex);
+            _records.Enqueue(r);
+            if (fromProcessor && key is { } k && value is { } v) _commands[k] = v;
+            while (_records.Count > MaxRecords && _records.TryDequeue(out _)) { }
+        }
+        Recorded?.Invoke(r);
     }
+
+    /// <summary>The records after <paramref name="since"/> (a <see cref="CipDeviceRecord.Seq"/>), oldest first, at most <paramref name="max"/>.</summary>
+    public IReadOnlyList<CipDeviceRecord> RecordsSince(long since, int max = int.MaxValue)
+    {
+        var list = new List<CipDeviceRecord>();
+        foreach (var r in _records)
+        {
+            if (r.Seq <= since) continue;
+            list.Add(r);
+            if (list.Count >= max) break;
+        }
+        return list;
+    }
+
+    /// <summary>The sequence number of the newest record (0 before the first).</summary>
+    public long LastSeq { get { lock (_recordGate) return _seq; } }
 
     private void Log(string message) => _log?.Invoke($"[CIP device IP ID {_ipId:X2}] {message}");
 
@@ -252,13 +290,14 @@ public sealed class CipDeviceClient : IAsyncDisposable, IDisposable
 }
 
 /// <summary>
-/// One frame seen by a <see cref="CipDeviceClient"/>. <paramref name="FromProcessor"/> true is a frame the processor sent
+/// One frame seen by a <see cref="CipDeviceClient"/>. <paramref name="Seq"/> counts up from 1 per client, in order, so a poller can
+/// ask for everything after the last one it saw (<see cref="CipDeviceClient.RecordsSince"/>). <paramref name="FromProcessor"/> true is a frame the processor sent
 /// the device (a command, or an unrecognised frame); false is feedback this client sent back. For a decoded join
 /// <paramref name="Key"/> and <paramref name="Value"/> are set; for a raw/unknown frame they are null and
 /// <paramref name="Hex"/> holds the bytes.
 /// </summary>
 public readonly record struct CipDeviceRecord(
-    DateTimeOffset Time, bool FromProcessor, byte FrameType, JoinKey? Key, object? Value, string Hex)
+    long Seq, DateTimeOffset Time, bool FromProcessor, byte FrameType, JoinKey? Key, object? Value, string Hex)
 {
     public override string ToString()
     {
