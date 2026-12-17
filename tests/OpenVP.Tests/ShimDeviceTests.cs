@@ -1,7 +1,12 @@
+using System.Net;
+using System.Net.Sockets;
+using System.Reflection;
 using Crestron.SimplSharpPro;
+using Crestron.SimplSharpPro.DM.Cards;
 using Crestron.SimplSharpPro.DM.Streaming;
 using Crestron.SimplSharpPro.UI;
 using OpenVP.Core;
+using OpenVP.Panels;
 using OpenVP.SimplSharp;
 using OpenVP.SimplSharpHost;
 
@@ -35,6 +40,17 @@ public static class ShimDeviceTests
         Assert.Equal(3, (int)eSfpVideoSourceTypes.Stream, "stream source");
         Assert.Equal(1, (int)eDeviceMode.Transmitter, "transmitter");
         Assert.Equal(0, (int)eDeviceMode.Receiver, "receiver");
+        // As the processor sent them to OpenVP's CIP device probe signed on as a DM-NVX-360.
+        Assert.Equal(11, (int)eSfpVideoSourceTypes.Usbc1, "USB-C 1 video");
+        Assert.Equal(12, (int)eSfpVideoSourceTypes.Usbc2, "USB-C 2 video");
+        var audio = new (DmNvxControl.eAudioSource v, int n)[]
+        {
+            (DmNvxControl.eAudioSource.Automatic, 0), (DmNvxControl.eAudioSource.Input1, 1), (DmNvxControl.eAudioSource.Input2, 2),
+            (DmNvxControl.eAudioSource.AnalogAudio, 3), (DmNvxControl.eAudioSource.PrimaryStreamAudio, 4), (DmNvxControl.eAudioSource.SecondaryStreamAudio, 5),
+            (DmNvxControl.eAudioSource.DanteAes67Audio, 6), (DmNvxControl.eAudioSource.Bts, 7), (DmNvxControl.eAudioSource.Usbc1, 11),
+            (DmNvxControl.eAudioSource.Usbc2, 12), (DmNvxControl.eAudioSource.eArc, 21)
+        };
+        foreach (var (v, n) in audio) Assert.Equal(n, (int)v, "NVX audio source " + v);
     }
 
     [Test]
@@ -103,6 +119,8 @@ public static class ShimDeviceTests
         Crestron.SimplSharpPro.DM.Cards.DmcStrControl strControl = rx.Control; // programs compile multicast against the base class
         strControl.MulticastAddress.StringValue = "239.8.0.2";
         Assert.Equal("239.8.0.2", strControl.MulticastAddressFeedback.StringValue, "multicast address through DmcStrControl");
+        Assert.Equal("239.8.0.2", s.Slot.FindDevice(0x21)!.GetFeedback(new JoinKey(SigKind.Serial, 4)), "sent on serial 4, as the processor sends it");
+        Assert.Equal("239.8.0.2", s.Slot.FindDevice(0x21)!.GetInput(new JoinKey(SigKind.Serial, 4)), "and reported on serial 4");
         Assert.True(new Tsw1070(0x05, s.Cs).ConnectedIpList.Count == 0, "nothing connected to an unregistered device");
         Crestron.SimplSharp.ErrorLog.Error("Audio source 4: slot 4 is taken");
         Crestron.SimplSharp.CrestronConsole.PrintLine("plain console line");
@@ -116,6 +134,8 @@ public static class ShimDeviceTests
         Assert.Equal(url, rx.Control.ServerUrlFeedback.StringValue, "the receiver takes the stream");
         rx.Control.VideoSource = eSfpVideoSourceTypes.Stream;
         Assert.Equal(eSfpVideoSourceTypes.Stream, rx.Control.VideoSourceFeedback, "video source");
+        Assert.Equal((object)(ushort)3, s.Slot.FindDevice(0x21)!.GetFeedback(new JoinKey(SigKind.Analog, 51)), "sent on analog 51");
+        Assert.Equal(eSfpVideoSourceTypes.Stream, rx.Control.ActiveVideoSourceFeedback, "the active source (analog 52) follows");
         s.Flush();
         Assert.True(events >= 1, "feedback changes raise BaseEvent");
         Assert.Equal(url, s.Slot.FindDevice(0x21)!.GetInput(new JoinKey(SigKind.Serial, 1)), "the IP table shows the reported stream");
@@ -124,6 +144,7 @@ public static class ShimDeviceTests
         Assert.Equal(eDeviceMode.Receiver, rx.Control.DeviceModeFeedback, "a D30 stays a receiver");
         both.Control.DeviceMode = eDeviceMode.Receiver;
         Assert.Equal(eDeviceMode.Receiver, both.Control.DeviceModeFeedback, "a 360 becomes a receiver");
+        Assert.Equal((object)(ushort)0, s.Slot.FindDevice(0x22)!.GetFeedback(new JoinKey(SigKind.Analog, 1)), "device mode on analog 1");
         Assert.Equal("", both.Control.ServerUrlFeedback.StringValue, "and stops reporting its own stream");
         both.Control.DeviceMode = eDeviceMode.Transmitter;
         Assert.True(both.Control.ServerUrlFeedback.StringValue.StartsWith("rtsp://"), "back to transmitter");
@@ -282,12 +303,167 @@ public static class ShimDeviceTests
         nvx.BaseEvent += (_, a) => events.Add((a.EventId, a.Index));
         s.Slot.Dispatcher.Invoke(() => nvx.Register());
         s.Flush();
-        Crestron.SimplSharpPro.DeviceSupport.Hdmi hdmi = nvx.HdmiIn[2];
-        Assert.True(!hdmi.SyncDetectedFeedback.BoolValue, "no source at first");
-        s.Slot.FindDevice(0x41)!.ReceiveInput(new JoinKey(SigKind.Digital, 2), true);
+        var dev = s.Slot.FindDevice(0x41)!;
+        Crestron.SimplSharpPro.DeviceSupport.Hdmi hdmi1 = nvx.HdmiIn[1], hdmi2 = nvx.HdmiIn[2];
+        Assert.True(!hdmi1.SyncDetectedFeedback.BoolValue && !hdmi2.SyncDetectedFeedback.BoolValue, "no source at first");
+        Assert.True(dev.UsesComponents, "an NVX's IP table entry takes component joins");
+
+        dev.ReceiveInput(new JoinKey(SigKind.Digital, 1) { Component = "c04" }, true); // HdmiIn[1] is component 04 (observed)
         s.Flush();
-        Assert.True(hdmi.SyncDetectedFeedback.BoolValue, "sync set in the IP table");
-        Assert.True(events.Contains((Dm100xStrBase.HdmiInputSyncEventId, 2u)), "BaseEvent with the input number");
+        Assert.True(hdmi1.SyncDetectedFeedback.BoolValue, "c04.d1 is HDMI 1's sync");
+        Assert.True(!hdmi2.SyncDetectedFeedback.BoolValue, "not HDMI 2's");
+        Assert.True(events.Contains((Dm100xStrBase.HdmiInputSyncEventId, 1u)), "BaseEvent with the input number");
+
+        dev.ReceiveInput(new JoinKey(SigKind.Digital, 1) { Component = "c05" }, true); // HdmiIn[2]: c05 is a guess, not observed
+        s.Flush();
+        Assert.True(hdmi2.SyncDetectedFeedback.BoolValue, "c05.d1 is HDMI 2's sync");
+        Assert.True(events.Contains((Dm100xStrBase.HdmiInputSyncEventId, 2u)), "BaseEvent for input 2");
+
+        events.Clear();
+        dev.ReceiveInput(new JoinKey(SigKind.Digital, 2), true); // OpenVP's old sync join for HDMI 2: now just a device join
+        s.Flush();
+        Assert.True(hdmi2.SyncDetectedFeedback.BoolValue && events.SequenceEqual([(Dm100xStrBase.FeedbackChangeEventId, 0u)]), "d2 raises the generic event: " + string.Join(",", events));
+        Assert.True(OpenVP.SimplSharpHost.DeviceSignals.TrySet(s.Slot, "IPID41.out.c04.d1", false), "the debugger name sets it too");
+        s.Flush();
+        Assert.True(!hdmi1.SyncDetectedFeedback.BoolValue, "HDMI 1 lost sync");
+    }
+
+    [Test]
+    public static void Nvx_control_members_use_the_observed_joins()
+    {
+        using var s = new AsSlot();
+        var nvx = new DmNvx360(0x45, s.Cs);
+        var events = new List<int>();
+        nvx.BaseEvent += (_, a) => events.Add(a.EventId);
+        s.Slot.Dispatcher.Invoke(() => nvx.Register());
+        s.Flush();
+        var dev = s.Slot.FindDevice(0x45)!;
+        var sent = new List<(JoinKey, object)>();
+        dev.FeedbackChanged += (_, k, v) => { lock (sent) sent.Add((k, v)); };
+        var c = nvx.Control;
+        JoinKey D(uint n) => new(SigKind.Digital, n);
+        JoinKey A(uint n) => new(SigKind.Analog, n);
+        JoinKey S(uint n) => new(SigKind.Serial, n);
+
+        Assert.True(c.DeviceReadyFeedback.BoolValue, "a simulated endpoint is ready (d4)");
+        Assert.True(c.StartFeedback.BoolValue && !c.StopFeedback.BoolValue, "a transmitter starts out streaming");
+        c.Stop();
+        Assert.True(sent.SequenceEqual([(D(2), (object)true), (D(2), false)]), "Stop() is a pulse on d2: " + string.Join(", ", sent));
+        Assert.True(!c.StartFeedback.BoolValue && c.StopFeedback.BoolValue, "stopped (d1/d2 feedback)");
+        sent.Clear();
+        c.Start();
+        Assert.True(sent.SequenceEqual([(D(1), (object)true), (D(1), false)]), "Start() is a pulse on d1");
+        Assert.True(c.StartFeedback.BoolValue && !c.StopFeedback.BoolValue, "started");
+
+        Assert.True(c.AudioUnmutedFeedback.BoolValue && !c.AudioMutedFeedback.BoolValue, "unmuted at first");
+        sent.Clear();
+        c.AudioMute();
+        Assert.True(sent.SequenceEqual([(D(6), (object)true), (D(6), false)]), "AudioMute() is a pulse on d6");
+        Assert.True(c.AudioMutedFeedback.BoolValue && !c.AudioUnmutedFeedback.BoolValue, "muted (d6/d7 feedback)");
+        c.AudioUnmute();
+        Assert.True(sent.Skip(2).SequenceEqual([(D(7), (object)true), (D(7), false)]), "AudioUnmute() is a pulse on d7");
+        Assert.True(!c.AudioMutedFeedback.BoolValue && c.AudioUnmutedFeedback.BoolValue, "unmuted");
+
+        c.Name.StringValue = "Lobby TX";
+        Assert.Equal("Lobby TX", dev.GetFeedback(S(101)), "Name on s101");
+        Assert.Equal("Lobby TX", c.NameFeedback.StringValue, "and reported back");
+
+        c.AudioSource = DmNvxControl.eAudioSource.AnalogAudio;
+        Assert.Equal((object)(ushort)3, dev.GetFeedback(A(61)), "AudioSource on a61");
+        Assert.Equal(DmNvxControl.eAudioSource.AnalogAudio, c.AudioSource, "read back");
+        Assert.Equal(DmNvxControl.eAudioSource.AnalogAudio, c.AudioSourceFeedback, "reported on a61");
+        Assert.Equal(DmNvxControl.eAudioSource.AnalogAudio, c.ActiveAudioSourceFeedback, "active on a62");
+        DmfXx4kSfpControl card = c;
+        card.AudioSource = eSfpAudioSourceTypes.Analog;
+        Assert.Equal((object)(ushort)2, dev.GetFeedback(A(61)), "the hidden base AudioSource uses a61 too");
+
+        c.VideoSource = eSfpVideoSourceTypes.Usbc1;
+        Assert.Equal((object)(ushort)11, dev.GetFeedback(A(51)), "VideoSource on a51");
+        Assert.Equal(eSfpVideoSourceTypes.Usbc1, c.ActiveVideoSourceFeedback, "active video source on a52");
+
+        s.Flush();
+        events.Clear();
+        dev.ReceiveInput(S(2), "Stream started");
+        dev.ReceiveInput(A(1), (ushort)0);
+        dev.ReceiveInput(A(51), (ushort)2);
+        dev.ReceiveInput(S(4), "239.1.2.3");
+        dev.ReceiveInput(S(1), "rtsp://elsewhere/live.sdp");
+        s.Flush();
+        Assert.Equal("Stream started", c.StatusTextFeedback.StringValue, "StatusTextFeedback on s2");
+        Assert.True(events.SequenceEqual([Dm100xStrBase.FeedbackChangeEventId, Dm100xStrBase.DeviceModeChangeEventId, Dm100xStrBase.VideoSourceChangeEventId,
+            Dm100xStrBase.StreamChangeEventId, Dm100xStrBase.StreamChangeEventId]), "BaseEvent IDs by join: " + string.Join(",", events));
+
+        // Programs bind each member on the class the SDK declares it on.
+        const BindingFlags Own = BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly;
+        Assert.True(typeof(DmcStrControl).GetMethod("Start", Own) != null && typeof(DmcStrControl).GetProperty("StopFeedback", Own) != null, "Start/Stop on DmcStrControl");
+        Assert.True(typeof(DmcStriControl).GetProperty("StatusTextFeedback", Own)?.PropertyType == typeof(StringOutputSig), "StatusTextFeedback on DmcStriControl");
+        Assert.True(typeof(DmRmc100StrControl).GetMethod("AudioMute", Own) != null && typeof(DmRmc100StrControl).BaseType == typeof(DmcStriControl), "DmRmc100StrControl sits under DmcStriControl");
+        Assert.True(typeof(DmfXx4kSfpControl).BaseType == typeof(DmRmc100StrControl) && typeof(DmfXx4kSfpControl).GetProperty("NameFeedback", Own) != null, "DmfXx4kSfpControl under it, with Name");
+        Assert.True(typeof(DmfXx4kSfpControl).GetProperty("AudioSource", Own)?.PropertyType == typeof(eSfpAudioSourceTypes), "the card's AudioSource");
+        Assert.True(typeof(DmNvxControl).GetProperty("AudioSource", Own)?.PropertyType == typeof(DmNvxControl.eAudioSource), "hidden by the NVX's own");
+        Assert.True(typeof(DmNvxControl).GetProperty("DeviceReadyFeedback", Own) != null && typeof(DmNvxControl).GetProperty("ActiveVideoSourceFeedback", Own) != null, "and its feedback");
+    }
+
+    [Test]
+    public static void A_real_nvx_signing_on_over_cip_takes_over_from_the_simulation()
+    {
+        using var s = new AsSlot();
+        var nvx = new DmNvx360(0x51, s.Cs);
+        var online = new List<bool>(); var events = new List<(int, uint)>();
+        nvx.OnlineStatusChange += (_, a) => { lock (online) online.Add(a.DeviceOnLine); };
+        nvx.BaseEvent += (_, a) => { lock (events) events.Add((a.EventId, a.Index)); };
+        s.Slot.Dispatcher.Invoke(() => nvx.Register());
+        s.Flush();
+        var dev = s.Slot.FindDevice(0x51)!;
+        Assert.True(nvx.IsOnline && dev.Connections.Single().Transport == "Simulated NVX", "simulated until a real one connects");
+
+        using var server = new CipServer(s.Proc, 0, IPAddress.Loopback);
+        server.Start();
+        using var client = new TcpClient();
+        client.Connect(IPAddress.Loopback, server.Port);
+        var net = client.GetStream();
+        net.ReadTimeout = 3000;
+        Read(net); // who are you
+        net.Write(Cip.Frame(Cip.ConnectRequest, 0x00, 0x00, 0x00, 0x00, 0x00, 0x51, 0x40, 0xFF, 0xFF, 0xF1, 0x01));
+        Assert.Equal(Cip.ConnectResponse, Read(net).type, "connect response");
+        Assert.Eventually(() => dev.Connections.Count == 1 && dev.Connections[0].Transport == "CIP", "the simulation's connection left");
+        s.Flush();
+        Assert.True(nvx.IsOnline, "still online: the real device attached first");
+        lock (online) Assert.True(online.SequenceEqual([true]), "no offline blip: " + string.Join(",", online));
+        Assert.True(s.Logged("a real device connected"), "the log says so");
+
+        // The program's request goes to the device; the simulation doesn't answer it any more.
+        nvx.Control.VideoSource = eSfpVideoSourceTypes.Hdmi2;
+        var got = false;
+        for (var i = 0; i < 20 && !got; i++)
+        {
+            var (type, payload) = Read(net);
+            got = Cip.Decode(type, payload, components: true).Any(j => j.key == new JoinKey(SigKind.Analog, 51) && j.value is (ushort)2);
+        }
+        Assert.True(got, "VideoSource went to the device as a51 = 2");
+        Assert.Equal(eSfpVideoSourceTypes.Hdmi1, nvx.Control.VideoSourceFeedback, "nothing answers for the device");
+
+        // The device's feedback, including a component join, drives the program.
+        net.Write(Cip.Encode(new JoinKey(SigKind.Analog, 51), (ushort)2));
+        net.Write(Cip.Encode(new JoinKey(SigKind.Digital, 1) { Component = "c04" }, true));
+        Assert.Eventually(() => nvx.Control.VideoSourceFeedback == eSfpVideoSourceTypes.Hdmi2, "a51 feedback from the device");
+        Assert.Eventually(() => nvx.HdmiIn[1].SyncDetectedFeedback.BoolValue, "c04.d1 from the device: HDMI 1 has sync");
+        s.Flush();
+        lock (events) Assert.True(events.Contains((Dm100xStrBase.HdmiInputSyncEventId, 1u)) && events.Contains((Dm100xStrBase.VideoSourceChangeEventId, 0u)), "BaseEvents for both");
+
+        client.Close();
+        Assert.Eventually(() => !nvx.IsOnline, "offline when the real device goes");
+        s.Flush();
+        lock (online) Assert.True(online.SequenceEqual([true, false]), "the program sees it go offline");
+    }
+
+    private static (byte type, byte[] payload) Read(NetworkStream net)
+    {
+        var h = new byte[3];
+        net.ReadExactly(h);
+        var payload = new byte[(h[1] << 8) | h[2]];
+        net.ReadExactly(payload);
+        return (h[0], payload);
     }
 
     [Test]

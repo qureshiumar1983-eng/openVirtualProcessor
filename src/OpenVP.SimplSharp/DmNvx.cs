@@ -9,30 +9,61 @@ namespace Crestron.SimplSharpPro.DM.Streaming
     /// <summary>Whether a configurable NVX endpoint (DM-NVX-36x, 35x, 38x) encodes or decodes.</summary>
     public enum eDeviceMode { Receiver = 0, Transmitter = 1 }
 
-    /// <summary>What an NVX endpoint shows or sends.</summary>
-    public enum eSfpVideoSourceTypes { Disable = 0, Hdmi1 = 1, Hdmi2 = 2, Stream = 3 }
+    /// <summary>What an NVX endpoint shows or sends. Values as the processor sends them (DM-NVX-360, observed with the CIP device probe).</summary>
+    public enum eSfpVideoSourceTypes { Disable = 0, Hdmi1 = 1, Hdmi2 = 2, Stream = 3, Usbc1 = 11, Usbc2 = 12 }
+
+    /// <summary>The audio source of a streaming card (<see cref="DmfXx4kSfpControl.AudioSource"/>). An NVX uses
+    /// <see cref="DmNvxControl.eAudioSource"/> instead.</summary>
+    public enum eSfpAudioSourceTypes { Disable = 0, Digital = 1, Analog = 2 }
 
     /// <summary>
-    /// Base of the DM streaming endpoints. OpenVP has no real endpoints to talk to, so each one is simulated: once registered it
-    /// appears in the IP table at its IP ID, comes online, and answers what the program asks for the way the hardware does (a
-    /// transmitter reports its stream URL; a receiver takes the URL it's given and reports it back). Requests and feedback are the
-    /// device's joins in the IP table and debugger: serial 1 the stream URL, serial 2 the multicast address, analog 1 the video
-    /// source, analog 2 the device mode (these numbers are OpenVP's own). Its COM port is a virtual port named
+    /// Base of the DM streaming endpoints. When no real endpoint is connected, each one is simulated: once registered it appears in
+    /// the IP table at its IP ID, comes online, and answers what the program asks for the way the hardware does (a transmitter
+    /// reports its stream URL; a receiver takes the URL it's given and reports it back). Requests and feedback are the device's
+    /// joins in the IP table and debugger, numbered as a 4-series processor numbers them for a DM-NVX-360 (observed with the CIP
+    /// device probe, docs/devices/dm-nvx-joins.md): serial 1 the stream URL, serial 4 the multicast address, analog 1 the device
+    /// mode, analog 51 the video source, <c>c04.d1</c> HDMI input 1's sync. Its COM port is a virtual port named
     /// <c>IP-ID-xx/COM-01</c>, like the processor's.
+    /// <para>A real endpoint that signs on over CIP at the IP ID takes over: the simulation stops answering and its connection
+    /// leaves, so the program sees the real device's feedback, and its offline state when it disconnects.</para>
     /// </summary>
     public abstract class Dm100xStrBase : CrestronDevice, Crestron.SimplSharpPro.ISigOwner
     {
-        internal static readonly JoinKey StreamUrl = new JoinKey(SigKind.Serial, 1);
-        internal static readonly JoinKey Multicast = new JoinKey(SigKind.Serial, 2);
-        internal static readonly JoinKey VideoSourceJoin = new JoinKey(SigKind.Analog, 1);
-        internal static readonly JoinKey ModeJoin = new JoinKey(SigKind.Analog, 2);
+        // Device joins. The same number carries the request (processor → device) and the feedback (device → processor).
+        internal static readonly JoinKey StartJoin = new JoinKey(SigKind.Digital, 1);           // Start() pulse; StartFeedback
+        internal static readonly JoinKey StopJoin = new JoinKey(SigKind.Digital, 2);            // Stop() pulse; StopFeedback
+        internal static readonly JoinKey DeviceReadyJoin = new JoinKey(SigKind.Digital, 4);     // DeviceReadyFeedback
+        internal static readonly JoinKey MuteJoin = new JoinKey(SigKind.Digital, 6);            // AudioMute() pulse; AudioMutedFeedback
+        internal static readonly JoinKey UnmuteJoin = new JoinKey(SigKind.Digital, 7);          // AudioUnmute() pulse; AudioUnmutedFeedback
+        internal static readonly JoinKey ModeJoin = new JoinKey(SigKind.Analog, 1);             // DeviceMode
+        internal static readonly JoinKey VideoSourceJoin = new JoinKey(SigKind.Analog, 51);     // VideoSource
+        internal static readonly JoinKey ActiveVideoSourceJoin = new JoinKey(SigKind.Analog, 52); // ActiveVideoSourceFeedback
+        internal static readonly JoinKey AudioSourceJoin = new JoinKey(SigKind.Analog, 61);     // AudioSource
+        internal static readonly JoinKey ActiveAudioSourceJoin = new JoinKey(SigKind.Analog, 62); // ActiveAudioSourceFeedback
+        internal static readonly JoinKey StreamUrl = new JoinKey(SigKind.Serial, 1);            // ServerUrl
+        internal static readonly JoinKey StatusTextJoin = new JoinKey(SigKind.Serial, 2);       // StatusTextFeedback
+        internal static readonly JoinKey Multicast = new JoinKey(SigKind.Serial, 4);            // MulticastAddress
+        internal static readonly JoinKey NameJoin = new JoinKey(SigKind.Serial, 101);           // Name
 
-        /// <summary>BaseEvent IDs this simulation raises (OpenVP's own numbers). An HDMI input's sync change carries the input number
-        /// in <see cref="BaseEventArgs.Index"/>.</summary>
-        public const int StreamChangeEventId = 1, VideoSourceChangeEventId = 2, DeviceModeChangeEventId = 3, HdmiInputSyncEventId = 4;
+        /// <summary>BaseEvent IDs (OpenVP's own numbers), chosen by the join that changed: a1 device mode, a51 video source, s1 and
+        /// s4 the stream, an HDMI input's sync (with the input number in <see cref="BaseEventArgs.Index"/>), and
+        /// <see cref="FeedbackChangeEventId"/> for any other feedback.</summary>
+        public const int StreamChangeEventId = 1, VideoSourceChangeEventId = 2, DeviceModeChangeEventId = 3, HdmiInputSyncEventId = 4, FeedbackChangeEventId = 5;
 
-        /// <summary>Digital join n: HDMI input n has sync (OpenVP's own numbering). Set it in the IP table to plug in a source.</summary>
-        internal static JoinKey HdmiSyncJoin(uint input) => new JoinKey(SigKind.Digital, input);
+        /// <summary>HDMI input n's component path. HdmiIn[1] is component 04 (observed). HdmiIn[2]'s component was never observed:
+        /// <c>c05</c> is a guess (UNVERIFIED) until a real two-input NVX is checked.</summary>
+        internal static string HdmiInComponent(uint input) => $"c{3 + input:X2}";
+
+        /// <summary>HDMI input n's sync: digital 1 of its component (<c>c04.d1</c> for HDMI 1). Set it in the IP table to plug in a source.</summary>
+        internal static JoinKey HdmiSyncJoin(uint input) => new JoinKey(SigKind.Digital, 1) { Component = HdmiInComponent(input) };
+
+        /// <summary>The input number whose sync <paramref name="key"/> is, or 0.</summary>
+        private static uint HdmiInputOf(JoinKey key)
+        {
+            if (key.Kind != SigKind.Digital || key.Join != 1 || key.SmartObject != 0 || key.Component is not { Length: 3 } c || c[0] != 'c') return 0;
+            if (!uint.TryParse(c.Substring(1), System.Globalization.NumberStyles.HexNumber, null, out var id)) return 0;
+            return id >= 4 && id <= 5 ? id - 3 : 0;
+        }
 
         private readonly CrestronControlSystem _cs;
         private readonly System.Collections.Generic.Dictionary<JoinKey, object> _requested = new System.Collections.Generic.Dictionary<JoinKey, object>();
@@ -40,6 +71,7 @@ namespace Crestron.SimplSharpPro.DM.Streaming
         private CrestronCollection<ComPort> _comPorts;
         private JoinDevice _device;
         private DeviceConnection _connection;
+        private volatile bool _real;
 
         protected Dm100xStrBase(uint ipId, CrestronControlSystem cs, string model, eDeviceMode defaultMode, bool modeSelectable)
             : base(ipId, model)
@@ -58,6 +90,9 @@ namespace Crestron.SimplSharpPro.DM.Streaming
 
         internal bool ModeSelectable { get; }
         internal eDeviceMode Mode { get; private set; }
+
+        /// <summary>True once a real endpoint signed on at this IP ID: the simulation no longer answers.</summary>
+        internal bool RealDeviceConnected => _real;
 
         public int NumberOfComPorts => 1;
 
@@ -88,12 +123,14 @@ namespace Crestron.SimplSharpPro.DM.Streaming
         {
             if (ID < 3 || ID > 0xFE) return eDeviceRegistrationUnRegistrationResponse.InvalidId;
             var slot = OpenVPBridge.RequireSlot;
-            if (slot.FindDevice(ID) is { } taken)
+            // A real endpoint that connected before the program registered it waits in the IP table as a placeholder; that's ours.
+            if (slot.FindDevice(ID) is { } taken && !taken.Type.StartsWith("Panel (waiting", StringComparison.Ordinal))
             {
                 OpenVPBridge.Log("Warning", $"{Model} IP ID {ID:X2} not registered: the IP ID is already used by {taken.Type}");
                 return eDeviceRegistrationUnRegistrationResponse.Failure;
             }
             _device = slot.RegisterDevice(ID, Model, string.IsNullOrEmpty(Description) || Description == Model ? Model + " (simulated)" : Description);
+            _device.UsesComponents = true;
             lock (_feedback)
             {
                 foreach (var p in _requested) _device.SetFeedback(p.Key, p.Value);
@@ -101,11 +138,17 @@ namespace Crestron.SimplSharpPro.DM.Streaming
             }
             _device.InputReceived += OnInputFromDevice;
             _device.OnlineChanged += OnDeviceOnline;
+            _device.ConnectionAttached += OnConnectionAttached;
             foreach (var port in ComPorts) port.Register();
+            _connection = new DeviceConnection("Simulated NVX");
+            if (_device.ConnectionCount > 0)
+            {
+                TakeOver(_device.Connections[0]);
+                return eDeviceRegistrationUnRegistrationResponse.Success;
+            }
             OpenVPBridge.Log("Info", $"{Model} IP ID {ID:X2} registered: simulated {(Mode == eDeviceMode.Transmitter ? "transmitter" : "receiver")}, comes online now");
             // Online after the program's own setup has run, as a real endpoint connects a moment after registration.
-            _connection = new DeviceConnection("Simulated NVX");
-            OpenVPBridge.Post(() => _device?.AttachConnection(_connection));
+            OpenVPBridge.Post(() => { if (!_real) _device?.AttachConnection(_connection); });
             return eDeviceRegistrationUnRegistrationResponse.Success;
         }
 
@@ -115,27 +158,51 @@ namespace Crestron.SimplSharpPro.DM.Streaming
             if (_device == null) return;
             _device.InputReceived -= OnInputFromDevice;
             _device.OnlineChanged -= OnDeviceOnline;
+            _device.ConnectionAttached -= OnConnectionAttached;
             if (_connection != null) _device.DetachConnection(_connection);
             OpenVPBridge.Slot?.UnregisterDevice(ID);
             _device = null;
+            _real = false;
         }
 
         private void OnDeviceOnline(JoinDevice dev, bool online) => OpenVPBridge.Post(() => RaiseOnline(online));
 
-        /// <summary>Someone set a feedback value from outside (a test panel at this IP ID): tell the program, as hardware would.</summary>
+        private void OnConnectionAttached(JoinDevice dev, DeviceConnection conn)
+        {
+            if (ReferenceEquals(conn, _connection) || _real) return;
+            TakeOver(conn);
+        }
+
+        /// <summary>A real endpoint signed on: stop simulating. It attached before the simulation leaves, so the device stays online.</summary>
+        private void TakeOver(DeviceConnection real)
+        {
+            _real = true;
+            var dev = _device;
+            if (dev == null) return;
+            if (dev.Description.EndsWith(" (simulated)", StringComparison.Ordinal)) dev.Description = Model;
+            dev.DetachConnection(_connection);
+            OpenVPBridge.Log("Info", $"{Model} IP ID {ID:X2}: a real device connected ({real.Summary}); the simulation stops and the program now gets the device's own feedback");
+        }
+
+        /// <summary>A feedback value arrived: from the real endpoint, from the simulation, or set by hand in the IP table. Tell the program, as hardware would.</summary>
         private void OnInputFromDevice(JoinDevice dev, JoinKey key, object value)
         {
             lock (_feedback) _feedback[key] = value;
-            if (key.Kind == SigKind.Digital)
+            var input = HdmiInputOf(key);
+            if (input != 0)
             {
-                OpenVPBridge.Log("Info", $"{Model} IP ID {ID:X2}: HDMI input {key.Join} {((bool)value ? "has sync" : "lost sync")}");
-                OpenVPBridge.Post(() => RaiseBaseEvent(HdmiInputSyncEventId, key.Join));
+                OpenVPBridge.Log("Info", $"{Model} IP ID {ID:X2}: HDMI input {input} {((bool)value ? "has sync" : "lost sync")}");
+                OpenVPBridge.Post(() => RaiseBaseEvent(HdmiInputSyncEventId, input));
                 return;
             }
             OpenVPBridge.Post(() => RaiseBaseEvent(EventFor(key)));
         }
 
-        private static int EventFor(JoinKey key) => key == VideoSourceJoin ? VideoSourceChangeEventId : key == ModeJoin ? DeviceModeChangeEventId : StreamChangeEventId;
+        private static int EventFor(JoinKey key) =>
+            key == ModeJoin ? DeviceModeChangeEventId
+            : key == VideoSourceJoin ? VideoSourceChangeEventId
+            : key == StreamUrl || key == Multicast ? StreamChangeEventId
+            : FeedbackChangeEventId;
 
         // ---- ISigOwner: requests are what the program sets, feedback what the endpoint reports.
 
@@ -147,13 +214,21 @@ namespace Crestron.SimplSharpPro.DM.Streaming
 
         internal object Reported(JoinKey key) { lock (_feedback) return _feedback.TryGetValue(key, out var v) ? v : SigValue.Default(key.Kind); }
 
-        /// <summary>The program asked for something: store it, then answer as the simulated endpoint.</summary>
+        /// <summary>A method such as Start(): sent as a pulse, true then false straight away, as the processor sends it.</summary>
+        internal void Pulse(JoinKey key)
+        {
+            Request(key, true);
+            Request(key, false);
+        }
+
+        /// <summary>The program asked for something: store it and send it to the endpoint; when simulated, answer as the endpoint.</summary>
         internal void Request(JoinKey key, object value)
         {
             value = SigValue.Coerce(key.Kind, value);
             lock (_feedback) _requested[key] = value;
             _device?.SetFeedback(key, value);
             if (OpenVPBridge.Slot is { TraceWanted: true } slot) slot.Trace($"IPID{ID:X2}.in.{key}", key.Kind, value, "program");
+            if (_real) return; // the real endpoint answers for itself
 
             if (key == ModeJoin)
             {
@@ -185,7 +260,31 @@ namespace Crestron.SimplSharpPro.DM.Streaming
                 if (Mode == eDeviceMode.Receiver) Report(Multicast, value);
             }
             else if (key == VideoSourceJoin)
+            {
                 Report(VideoSourceJoin, value);
+                Report(ActiveVideoSourceJoin, value);
+            }
+            else if (key == AudioSourceJoin)
+            {
+                Report(AudioSourceJoin, value);
+                Report(ActiveAudioSourceJoin, value);
+            }
+            else if (key == NameJoin)
+                Report(NameJoin, value);
+            else if (key.Kind == SigKind.Digital && (bool)value)
+            {
+                // Methods act on the rising edge of their pulse.
+                if (key == StartJoin || key == StopJoin)
+                {
+                    Report(StartJoin, key == StartJoin);
+                    Report(StopJoin, key == StopJoin);
+                }
+                else if (key == MuteJoin || key == UnmuteJoin)
+                {
+                    Report(MuteJoin, key == MuteJoin);
+                    Report(UnmuteJoin, key == UnmuteJoin);
+                }
+            }
         }
 
         /// <summary>The simulated endpoint reports a value (only when it changes, as feedback does).</summary>
@@ -207,10 +306,15 @@ namespace Crestron.SimplSharpPro.DM.Streaming
         {
             lock (_feedback)
             {
+                var tx = Mode == eDeviceMode.Transmitter;
                 _feedback[ModeJoin] = (ushort)Mode;
-                _feedback[VideoSourceJoin] = (ushort)(Mode == eDeviceMode.Transmitter ? eSfpVideoSourceTypes.Hdmi1 : eSfpVideoSourceTypes.Stream);
-                _feedback[StreamUrl] = Mode == eDeviceMode.Transmitter ? OwnStreamUrl : string.Empty;
-                _feedback[Multicast] = Mode == eDeviceMode.Transmitter ? OwnMulticast : string.Empty;
+                _feedback[VideoSourceJoin] = _feedback[ActiveVideoSourceJoin] = (ushort)(tx ? eSfpVideoSourceTypes.Hdmi1 : eSfpVideoSourceTypes.Stream);
+                _feedback[StreamUrl] = tx ? OwnStreamUrl : string.Empty;
+                _feedback[Multicast] = tx ? OwnMulticast : string.Empty;
+                _feedback[DeviceReadyJoin] = SigValue.True;
+                _feedback[StartJoin] = SigValue.Box(tx);
+                _feedback[StopJoin] = SigValue.Box(!tx);
+                _feedback[UnmuteJoin] = SigValue.True;
             }
         }
     }
@@ -235,7 +339,8 @@ namespace Crestron.SimplSharpPro.DM.Streaming
         public DmNvxControl Control { get; }
 
         /// <summary>The HDMI inputs (1-based; a decoder has none). No source is plugged in until you set the input's sync in the IP table:
-        /// digital join 1 for HDMI 1, 2 for HDMI 2. The program then gets BaseEvent <see cref="Dm100xStrBase.HdmiInputSyncEventId"/>.</summary>
+        /// <c>c04.d1</c> for HDMI 1, <c>c05.d1</c> for HDMI 2 (unverified, see <see cref="Dm100xStrBase.HdmiInComponent"/>). The program
+        /// then gets BaseEvent <see cref="Dm100xStrBase.HdmiInputSyncEventId"/> with the input number.</summary>
         public CrestronCollection<Crestron.SimplSharpPro.DeviceSupport.HdmiInWithColorSpaceMode> HdmiIn { get; }
     }
 
@@ -269,31 +374,99 @@ namespace Crestron.SimplSharpPro.DM.Streaming
         internal DmNvxD3x(uint ipId, CrestronControlSystem cs, string model) : base(ipId, cs, model, eDeviceMode.Receiver, false, 0) { }
     }
 
-    /// <summary>Video source settings of a streaming endpoint.</summary>
-    public class DmfXx4kSfpControl : DmcStriControl
+    /// <summary>Audio mute of a streaming endpoint, on top of the stream settings (<see cref="DmcStriControl"/>).</summary>
+    public class DmRmc100StrControl : DmcStriControl
     {
-        internal DmfXx4kSfpControl(Dm100xStrBase owner) : base(owner) { }
+        internal DmRmc100StrControl(Dm100xStrBase owner) : base(owner)
+        {
+            AudioMutedFeedback = new BoolOutputSig(owner, Dm100xStrBase.MuteJoin.Join);
+            AudioUnmutedFeedback = new BoolOutputSig(owner, Dm100xStrBase.UnmuteJoin.Join);
+        }
+
+        /// <summary>Mutes the audio (sent as a pulse on digital 6).</summary>
+        public void AudioMute() => Endpoint.Pulse(Dm100xStrBase.MuteJoin);
+        /// <summary>Unmutes the audio (sent as a pulse on digital 7).</summary>
+        public void AudioUnmute() => Endpoint.Pulse(Dm100xStrBase.UnmuteJoin);
+
+        public BoolOutputSig AudioMutedFeedback { get; }
+        public BoolOutputSig AudioUnmutedFeedback { get; }
+    }
+
+    /// <summary>Video and audio source and name of a streaming endpoint.</summary>
+    public class DmfXx4kSfpControl : DmRmc100StrControl
+    {
+        internal DmfXx4kSfpControl(Dm100xStrBase owner) : base(owner)
+        {
+            Name = new StringInputSig(owner, Dm100xStrBase.NameJoin.Join);
+            NameFeedback = new StringOutputSig(owner, Dm100xStrBase.NameJoin.Join);
+        }
 
         public eSfpVideoSourceTypes VideoSource
         {
+            get => (eSfpVideoSourceTypes)(ushort)Endpoint.Requested(Dm100xStrBase.VideoSourceJoin);
             set => Endpoint.Request(Dm100xStrBase.VideoSourceJoin, (ushort)value);
         }
 
         public eSfpVideoSourceTypes VideoSourceFeedback => (eSfpVideoSourceTypes)(ushort)Endpoint.Reported(Dm100xStrBase.VideoSourceJoin);
+
+        /// <summary>The audio source. OpenVP sends it on analog 61, the join an NVX uses for <see cref="DmNvxControl.AudioSource"/>
+        /// (which hides this one); what this property sends on other devices was not observed.</summary>
+        public eSfpAudioSourceTypes AudioSource
+        {
+            get => (eSfpAudioSourceTypes)(ushort)Endpoint.Requested(Dm100xStrBase.AudioSourceJoin);
+            set => Endpoint.Request(Dm100xStrBase.AudioSourceJoin, (ushort)value);
+        }
+
+        public eSfpAudioSourceTypes AudioSourceFeedback => (eSfpAudioSourceTypes)(ushort)Endpoint.Reported(Dm100xStrBase.AudioSourceJoin);
+
+        /// <summary>The endpoint's name (serial 101).</summary>
+        public StringInputSig Name { get; }
+        public StringOutputSig NameFeedback { get; }
     }
 
-    /// <summary>The NVX settings: stream URL and multicast address (from <see cref="DmcStriControl"/>), video source and device mode.</summary>
+    /// <summary>The NVX settings: stream URL, multicast address and Start/Stop (from <see cref="DmcStriControl"/>), mute, video and
+    /// audio source, device mode.</summary>
     public class DmNvxControl : DmfXx4kSfpControl
     {
-        internal DmNvxControl(Dm100xStrBase owner) : base(owner) { }
+        /// <summary>An NVX's audio source. Values as the processor sends them (DM-NVX-360, observed with the CIP device probe).</summary>
+        public enum eAudioSource
+        {
+            Automatic = 0, NoAudioSelected = 0, AudioFollowsVideo = 0,
+            Input1 = 1, Input2 = 2, AnalogAudio = 3, PrimaryStreamAudio = 4, SecondaryStreamAudio = 5, DmNaxAudio = 5,
+            DanteAes67Audio = 6, Bts = 7, Usbc1 = 11, Usbc2 = 12, eArc = 21
+        }
+
+        internal DmNvxControl(Dm100xStrBase owner) : base(owner)
+        {
+            DeviceReadyFeedback = new BoolOutputSig(owner, Dm100xStrBase.DeviceReadyJoin.Join);
+        }
+
+        /// <summary>True once the endpoint has started up (digital 4).</summary>
+        public BoolOutputSig DeviceReadyFeedback { get; }
 
         /// <summary>Transmitter or receiver. Only the configurable models (36x, 35x, 38x) change; the others keep their mode.</summary>
         public eDeviceMode DeviceMode
         {
+            get => (eDeviceMode)(ushort)Endpoint.Requested(Dm100xStrBase.ModeJoin);
             set => Endpoint.Request(Dm100xStrBase.ModeJoin, (ushort)value);
         }
 
         public eDeviceMode DeviceModeFeedback => (eDeviceMode)(ushort)Endpoint.Reported(Dm100xStrBase.ModeJoin);
+
+        /// <summary>The source the endpoint is showing (analog 52), which <see cref="DmfXx4kSfpControl.VideoSourceFeedback"/> may differ from.</summary>
+        public eSfpVideoSourceTypes ActiveVideoSourceFeedback => (eSfpVideoSourceTypes)(ushort)Endpoint.Reported(Dm100xStrBase.ActiveVideoSourceJoin);
+
+        /// <summary>The audio source (analog 61).</summary>
+        public new eAudioSource AudioSource
+        {
+            get => (eAudioSource)(ushort)Endpoint.Requested(Dm100xStrBase.AudioSourceJoin);
+            set => Endpoint.Request(Dm100xStrBase.AudioSourceJoin, (ushort)value);
+        }
+
+        public new eAudioSource AudioSourceFeedback => (eAudioSource)(ushort)Endpoint.Reported(Dm100xStrBase.AudioSourceJoin);
+
+        /// <summary>The audio source in use (analog 62).</summary>
+        public eAudioSource ActiveAudioSourceFeedback => (eAudioSource)(ushort)Endpoint.Reported(Dm100xStrBase.ActiveAudioSourceJoin);
     }
 
     // Models. Encoders (E) are always transmitters, decoders (D) always receivers; the others can be either.
@@ -313,7 +486,7 @@ namespace Crestron.SimplSharpPro.DM.Cards
 {
     using Crestron.SimplSharpPro.DM.Streaming;
 
-    /// <summary>Stream settings every streaming endpoint has: the multicast address, requested and reported.</summary>
+    /// <summary>Stream settings every streaming endpoint has: the multicast address (serial 4) and Start/Stop (digital 1 and 2).</summary>
     public class DmcStrControl
     {
         internal DmcStrControl(Dm100xStrBase owner)
@@ -321,26 +494,40 @@ namespace Crestron.SimplSharpPro.DM.Cards
             Endpoint = owner;
             MulticastAddress = new StringInputSig(owner, Dm100xStrBase.Multicast.Join);
             MulticastAddressFeedback = new StringOutputSig(owner, Dm100xStrBase.Multicast.Join);
+            StartFeedback = new BoolOutputSig(owner, Dm100xStrBase.StartJoin.Join);
+            StopFeedback = new BoolOutputSig(owner, Dm100xStrBase.StopJoin.Join);
         }
 
         internal Dm100xStrBase Endpoint { get; }
 
         public StringInputSig MulticastAddress { get; }
         public StringOutputSig MulticastAddressFeedback { get; }
+
+        /// <summary>Starts the stream (sent as a pulse on digital 1).</summary>
+        public void Start() => Endpoint.Pulse(Dm100xStrBase.StartJoin);
+        /// <summary>Stops the stream (sent as a pulse on digital 2).</summary>
+        public void Stop() => Endpoint.Pulse(Dm100xStrBase.StopJoin);
+
+        public BoolOutputSig StartFeedback { get; }
+        public BoolOutputSig StopFeedback { get; }
     }
 
-    /// <summary>Stream settings of a streaming endpoint: the stream (server) URL, and the multicast address (<see cref="DmcStrControl"/>).</summary>
+    /// <summary>Stream settings of a streaming endpoint: the stream (server) URL and status text, and the multicast address and
+    /// Start/Stop (<see cref="DmcStrControl"/>).</summary>
     public class DmcStriControl : DmcStrControl
     {
         internal DmcStriControl(Dm100xStrBase owner) : base(owner)
         {
             ServerUrl = new StringInputSig(owner, Dm100xStrBase.StreamUrl.Join);
             ServerUrlFeedback = new StringOutputSig(owner, Dm100xStrBase.StreamUrl.Join);
+            StatusTextFeedback = new StringOutputSig(owner, Dm100xStrBase.StatusTextJoin.Join);
         }
 
         /// <summary>A receiver's source stream (set it to a transmitter's <see cref="ServerUrlFeedback"/>); empty stops it.</summary>
         public StringInputSig ServerUrl { get; }
         /// <summary>A transmitter's own stream URL, or the stream a receiver is showing.</summary>
         public StringOutputSig ServerUrlFeedback { get; }
+        /// <summary>The endpoint's stream status as text (serial 2). The simulation leaves it empty; a real endpoint fills it in.</summary>
+        public StringOutputSig StatusTextFeedback { get; }
     }
 }
