@@ -742,6 +742,12 @@ The sweep sent each component join and recorded which property of the component 
 | s1 | serial | `SourceReceive.StatisticsNumberOfVideoPacketsReceivedFeedback` |
 | s2 | serial | `SourceReceive.StatisticsNumberOfVideoPacketsDroppedFeedback` |
 
+## Used by OpenVP
+
+OpenVP's SIMPL# shim (`src/OpenVP.SimplSharp/DmNvx.cs`) simulates DM-NVX endpoints on these joins, and a real NVX that signs on over CIP at the IP ID takes over from the simulation. It uses: s1 `ServerUrl`, s2 `StatusTextFeedback`, s4 `MulticastAddress`, s101 `Name`, a1 `DeviceMode`, a51/a52 `VideoSource` and `ActiveVideoSourceFeedback`, a61/a62 `AudioSource` and `ActiveAudioSourceFeedback`, d1/d2 `Start()`/`Stop()` and their feedback, d4 `DeviceReadyFeedback`, d6/d7 `AudioMute()`/`AudioUnmute()` and their feedback, and `c04.d1` `HdmiIn[1].SyncDetectedFeedback`.
+
+**Not verified:** `HdmiIn[2]`'s component ID was never observed (the sweep only reached `HdmiIn[1]`, component `04`). OpenVP assumes `c05`, the next ID, so `c05.d1` is its sync. Check it against a real two-input NVX (DM-NVX-35x/36x/38x) before relying on it.
+
 ## Unknown frames
 
 The probe recorded no unknown frame: nothing on connect, and none while idle. In the sweep run, 2 command frames stayed undecoded. Both are `ComPorts[1].TransmitString`, sent as sub-packet 0x12 in a 0x05 frame: `0B 12 00 73 31 34 35 2D 74 65 73 74` carried "s145-test". Byte 2 looks like the port and the rest is the text; the probe does not decode this form yet. The full record list (676 records) is in the probe's JSON export, kept with the test program outside the repo.
