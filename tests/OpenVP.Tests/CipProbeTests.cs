@@ -144,6 +144,52 @@ public static class CipProbeTests
         Assert.True(!CipProbeManager.TryValue(SigKind.Analog, "70000", out _, out _) && !CipProbeManager.TryValue(SigKind.Digital, "maybe", out _, out _), "out of range refused");
     }
 
+    // Sub-packets an RMC4 sent OpenVP's probe signed on as a DM-NVX-360 (tools/CipProbeSweep runs, docs/devices/dm-nvx-joins.md).
+    private static List<(JoinKey key, object value)> DecodeDevice(byte type, string subPacketsHex, List<(byte, byte[])>? unknown = null) =>
+        Cip.Decode(type, Convert.FromHexString("0000" + subPacketsHex), unknown, components: true);
+
+    [Test]
+    public static void Component_sub_packets_decode_as_component_joins_for_a_device_but_not_for_a_panel()
+    {
+        var a = DecodeDevice(Cip.Data, "08200105140000040B");                       // SourceTransmit.RtspPort = 1035
+        Assert.Equal("c01.a1", a.Single().key.ToString(), "one-byte component, analog");
+        Assert.Equal((ushort)1035, (ushort)a.Single().value, "analog value");
+
+        var d = DecodeDevice(Cip.Data, "06200103000280");                            // SourceTransmit.ResetStatistics, low
+        Assert.True(d.Single().key == new JoinKey(SigKind.Digital, 3) { Component = "c01" } && !(bool)d.Single().value, "digital low");
+
+        var n = DecodeDevice(Cip.Data, "0B2012082001051400630463");                  // DmNaxRouting.DmNaxTransmit.TxCompensation
+        Assert.Equal("c12.c01.a100", n.Single().key.ToString(), "nested components");
+
+        var x = DecodeDevice(Cip.Data, "0941000003E803007E84");                      // XioRouting.EnableNaxAudioFollowsVideo, low
+        Assert.Equal("x3E8.d1151", x.Single().key.ToString(), "four-byte component, digital");
+
+        var s = DecodeDevice(Cip.SerialData, "0015351200113521000D3400CC03733132382D74657374"); // DmNaxReceive.SessionName
+        Assert.Equal("c12.c21.s205", s.Single().key.ToString(), "nested serial in an extended frame");
+        Assert.Equal("s128-test", (string)s.Single().value, "serial text");
+
+        var unknown = new List<(byte, byte[])>();
+        Assert.Equal(0, Cip.Decode(Cip.Data, Convert.FromHexString("000008200105140000040B"), unknown).Count, "a panel does not decode components");
+        Assert.Equal((byte)0x20, unknown.Single().Item1, "... it reports them as unknown, as before");
+    }
+
+    [Test]
+    public static void Component_joins_encode_to_the_bytes_the_processor_sends()
+    {
+        static string Sub(byte[] frame) => Convert.ToHexString(frame[5..]); // after type, length and the two zero bytes
+        Assert.Equal("08200105140000040B", Sub(Cip.Encode(new JoinKey(SigKind.Analog, 1) { Component = "c01" }, (ushort)1035)), "analog");
+        Assert.Equal("06200103000280", Sub(Cip.Encode(new JoinKey(SigKind.Digital, 3) { Component = "c01" }, false)), "digital");
+        Assert.Equal("0B2012082001051400630463", Sub(Cip.Encode(new JoinKey(SigKind.Analog, 100) { Component = "c12.c01" }, (ushort)1123)), "nested");
+        Assert.Equal("0941000003E803007E84", Sub(Cip.Encode(new JoinKey(SigKind.Digital, 1151) { Component = "x3E8" }, false)), "four-byte");
+        var serial = Cip.Encode(new JoinKey(SigKind.Serial, 205) { Component = "c12.c21" }, "s128-test");
+        Assert.Equal(Cip.SerialData, serial[0], "serial goes in an extended frame");
+        Assert.Equal("0015351200113521000D3400CC03733132382D74657374", Sub(serial), "nested serial");
+
+        Assert.True(CipProbeManager.TryJoin(null, "C6.a21", null, out var k, out _) && k == new JoinKey(SigKind.Analog, 21) { Component = "c06" }, "short form, written as decoded");
+        Assert.True(CipProbeManager.TryJoin("digital", "1151", null, out k, out _, "x3e8") && k.ToString() == "x3E8.d1151", "component given apart");
+        Assert.True(!CipProbeManager.TryJoin(null, "c100.d1", null, out _, out var err) && err!.Contains("component"), "one-byte ID over FF refused");
+    }
+
     [Test]
     public static void Manager_reports_refused_and_failed_connections_and_stops_everything_when_switched_off()
     {

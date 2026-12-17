@@ -123,8 +123,8 @@ public sealed class CipProbeManager : IAsyncDisposable, IDisposable
         if (!_probes.TryGetValue(id, out var p)) return null;
         var c = p.Client;
         var recs = c?.RecordsSince(since, Math.Clamp(max, 1, 5000)) ?? [];
-        var commands = c?.CommandJoinsSeen.OrderBy(kv => kv.Key.Kind).ThenBy(kv => kv.Key.SmartObject).ThenBy(kv => kv.Key.Join)
-            .Select(kv => new CipProbeJoin(kv.Key.ToString(), kv.Key.Kind.ToString(), kv.Key.Join, kv.Key.SmartObject, Show(kv.Value))).ToList() ?? [];
+        var commands = c?.CommandJoinsSeen.OrderBy(kv => kv.Key.Component, StringComparer.Ordinal).ThenBy(kv => kv.Key.Kind).ThenBy(kv => kv.Key.SmartObject).ThenBy(kv => kv.Key.Join)
+            .Select(kv => new CipProbeJoin(kv.Key.ToString(), kv.Key.Kind.ToString(), kv.Key.Join, kv.Key.SmartObject, kv.Key.Component, Show(kv.Value))).ToList() ?? [];
         return new CipProbeRecords(Info(p), recs.Select(View).ToList(), recs.Count > 0 ? recs[^1].Seq : since, c?.LastSeq ?? 0, commands, p.Log.ToArray());
     }
 
@@ -147,23 +147,26 @@ public sealed class CipProbeManager : IAsyncDisposable, IDisposable
 
     /// <summary>
     /// A join from its parts as typed: <paramref name="kind"/> digital/analog/serial (or d/a/s), <paramref name="join"/> 1-65535, and an optional
-    /// <paramref name="smartObject"/> (blank or 0 for the device's own joins). <paramref name="join"/> may also be the short form "d3", "a2" or "so5.s1",
+    /// <paramref name="smartObject"/> (blank or 0 for the device's own joins), and an optional <paramref name="component"/> path ("c04", "c12.c01",
+    /// "x3E8") for a join of one of the device's components. <paramref name="join"/> may also be the short form "d3", "a2", "so5.s1" or "c06.a21",
     /// with <paramref name="kind"/> left blank.
     /// </summary>
-    public static bool TryJoin(string? kind, string? join, string? smartObject, out JoinKey key, out string? error)
+    public static bool TryJoin(string? kind, string? join, string? smartObject, out JoinKey key, out string? error, string? component = null)
     {
         key = default;
         error = null;
         kind = (kind ?? "").Trim();
         join = (join ?? "").Trim();
         smartObject = (smartObject ?? "").Trim();
+        component = string.IsNullOrWhiteSpace(component) ? null : component.Trim();
         if (kind.Length == 0)
         {
-            var m = System.Text.RegularExpressions.Regex.Match(join, @"^(?:so(\d+)\.)?([das])(\d+)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-            if (!m.Success) { error = "Give the join's kind (digital, analog or serial) and number, or the short form d3, a2, s1 or so5.d1."; return false; }
-            kind = m.Groups[2].Value;
-            join = m.Groups[3].Value;
-            if (m.Groups[1].Success) smartObject = m.Groups[1].Value;
+            var m = System.Text.RegularExpressions.Regex.Match(join, @"^((?:[cx][0-9a-f]+\.)+)?(?:so(\d+)\.)?([das])(\d+)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            if (!m.Success) { error = "Give the join's kind (digital, analog or serial) and number, or the short form d3, a2, s1, so5.d1 or c06.a21."; return false; }
+            kind = m.Groups[3].Value;
+            join = m.Groups[4].Value;
+            if (m.Groups[2].Success) smartObject = m.Groups[2].Value;
+            if (m.Groups[1].Success) component = m.Groups[1].Value.TrimEnd('.');
         }
         SigKind k;
         try { k = JoinKey.ParseKind(kind); }
@@ -171,7 +174,11 @@ public sealed class CipProbeManager : IAsyncDisposable, IDisposable
         if (!uint.TryParse(join, NumberStyles.None, CultureInfo.InvariantCulture, out var n) || n is < 1 or > 65535) { error = "The join number must be 1-65535."; return false; }
         uint so = 0;
         if (smartObject.Length > 0 && (!uint.TryParse(smartObject, NumberStyles.None, CultureInfo.InvariantCulture, out so) || so > 65535)) { error = "The smart object ID must be 0-65535."; return false; }
-        key = new JoinKey(k, n, so);
+        List<(uint id, bool four)>? path = null;
+        if (component != null && (path = Cip.ParseComponent(component)) == null)
+        { error = "A component path is one or more of cNN (hex, 00-FF) or xNNNN (hex), joined by dots: c04, c12.c01, x3E8."; return false; }
+        // "c4" and "C04" name the same component as "c04": write each segment the way the decoder does.
+        key = new JoinKey(k, n, so) { Component = path is null ? null : string.Join(".", path.Select(s => s.four ? $"x{s.id:X}" : $"c{s.id:X2}")) };
         return true;
     }
 
@@ -228,7 +235,7 @@ public sealed class CipProbeManager : IAsyncDisposable, IDisposable
     }
 
     private static CipProbeRecord View(CipDeviceRecord r) => new(r.Seq, r.Time, r.FromProcessor ? "from-processor" : "to-processor", $"{r.FrameType:X2}",
-        r.Key?.ToString(), r.Key?.Kind.ToString(), r.Key?.Join, r.Key?.SmartObject, r.Value is null ? null : Show(r.Value), r.Key == null ? r.Hex : null);
+        r.Key?.ToString(), r.Key?.Kind.ToString(), r.Key?.Join, r.Key?.SmartObject, r.Key?.Component, r.Value is null ? null : Show(r.Value), r.Key == null ? r.Hex : null);
 
     private static string Show(object v) => v switch { bool b => b ? "true" : "false", IFormattable f => f.ToString(null, CultureInfo.InvariantCulture), _ => v.ToString() ?? "" };
 
@@ -247,12 +254,12 @@ public sealed record CipProbeInfo(string Id, string Host, int Port, string IpId,
     DateTimeOffset Started, string StartedBy, long Records, int CommandJoins);
 
 /// <summary>One recorded frame. <paramref name="Direction"/> is from-processor (a command the processor sent) or to-processor (feedback the
-/// probe sent). A decoded join has <paramref name="Join"/> ("d3", "s1", "so5.a2") and <paramref name="Value"/>; an unrecognised frame has <paramref name="Hex"/>.</summary>
+/// probe sent). A decoded join has <paramref name="Join"/> ("d3", "s1", "so5.a2", a component's "c04.s1") and <paramref name="Value"/>; an unrecognised frame has <paramref name="Hex"/>.</summary>
 public sealed record CipProbeRecord(long Seq, DateTimeOffset Time, string Direction, string FrameType, string? Join, string? Kind, uint? Number,
-    uint? SmartObject, string? Value, string? Hex);
+    uint? SmartObject, string? Component, string? Value, string? Hex);
 
 /// <summary>A join the processor has driven, with its latest value.</summary>
-public sealed record CipProbeJoin(string Join, string Kind, uint Number, uint SmartObject, string Value);
+public sealed record CipProbeJoin(string Join, string Kind, uint Number, uint SmartObject, string? Component, string Value);
 
 /// <summary>A page of a probe's records. Ask again with <paramref name="Next"/> as <c>since</c> for the ones after.</summary>
 public sealed record CipProbeRecords(CipProbeInfo Probe, IReadOnlyList<CipProbeRecord> Records, long Next, long Last,

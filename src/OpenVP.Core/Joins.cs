@@ -11,7 +11,14 @@ public readonly record struct JoinKey(SigKind Kind, uint Join)
 
     public uint SmartObject { get; init; }
 
-    public override string ToString() => SmartObject == 0 ? $"{KindLetter(Kind)}{Join}" : $"so{SmartObject}.{KindLetter(Kind)}{Join}";
+    /// <summary>
+    /// For a join of a component inside a device (a DM-NVX's HDMI input, its stream settings), the component's path as seen on CIP,
+    /// outermost first: "c04" (a one-byte component ID), "x3E8" (a four-byte one), nested "c12.c01". Null for the device's own joins.
+    /// </summary>
+    public string? Component { get; init; }
+
+    public override string ToString() =>
+        (Component is null ? "" : Component + ".") + (SmartObject == 0 ? "" : $"so{SmartObject}.") + $"{KindLetter(Kind)}{Join}";
 
     public static char KindLetter(SigKind k) => k switch
     {

@@ -109,9 +109,9 @@ public static class CommunityEndpoints
         app.MapPost("/api/cip-probes/{id}/joins", async (string id, HttpContext ctx, JsonElement body) =>
         {
             if (probes.Get(id) == null) return Error(404, "There's no such probe.");
-            if (body.ValueKind != JsonValueKind.Object) return Error(400, "Send {\"kind\": \"digital\", \"join\": 3, \"value\": \"true\"} (smartObject is optional).");
+            if (body.ValueKind != JsonValueKind.Object) return Error(400, "Send {\"kind\": \"digital\", \"join\": 3, \"value\": \"true\"} (smartObject and component, such as \"c06\", are optional).");
             string Str(string n) => body.TryGetProperty(n, out var v) ? (v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : v.ToString()) : "";
-            if (!CipProbeManager.TryJoin(Str("kind"), Str("join"), Str("smartObject"), out var key, out var err)) return Error(400, err!);
+            if (!CipProbeManager.TryJoin(Str("kind"), Str("join"), Str("smartObject"), out var key, out var err, Str("component"))) return Error(400, err!);
             if (!CipProbeManager.TryValue(key.Kind, body.TryGetProperty("value", out var vv) ? (vv.ValueKind == JsonValueKind.String ? vv.GetString() : vv.ToString().ToLowerInvariant()) : null, out var value, out err))
                 return Error(400, err!);
             try { await probes.SendJoin(id, key, value); }
