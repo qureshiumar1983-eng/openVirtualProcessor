@@ -739,7 +739,8 @@ internal sealed class CipSession
             return;
         }
         var unknown = new List<(byte sub, byte[] raw)>();
-        foreach (var (key, value) in Cip.Decode(type, payload, unknown))
+        // A device with components (a DM-NVX) sends their feedback wrapped in component sub-packets; a panel never does.
+        foreach (var (key, value) in Cip.Decode(type, payload, unknown, components: _device?.UsesComponents == true))
         {
             if (_device == null) break;
             Interlocked.Increment(ref _conn.JoinsIn);
