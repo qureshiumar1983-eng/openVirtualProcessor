@@ -15,27 +15,6 @@ A component's joins travel inside a component sub-packet; the path is how the pr
 
 | Path | Component in the SDK |
 |---|---|
-| HdmiIn[1] | ? |
-| SourceTransmit | ? |
-| HdmiIn[1].StreamCec | ? |
-| Network | ? |
-| XioRouting | ? |
-| DmNaxRouting | ? |
-| DmNaxRouting.DmNaxTransmit | ? |
-| DmNaxRouting.DmNaxReceive | ? |
-| UsbInput | ? |
-| UsbInput.UsbHotKey | ? |
-| PreviewImage | ? |
-| PreviewImage.PreviewImages | ? |
-| TestPatternGenerator | ? |
-| ComPorts[1] | ? |
-| TextProperties | ? |
-| HdmiOut | ? |
-| HdmiOut.AutomaticPowerSetting | ? |
-| HdmiOut.BackgroundImage | ? |
-| HdmiOut.VideoAttributes | ? |
-| HdmiOut.StreamCec | ? |
-| SourceReceive | ? |
 | c04 | `HdmiIn[1]` |
 | c01 | `SourceTransmit` |
 | c0F | `Network` |

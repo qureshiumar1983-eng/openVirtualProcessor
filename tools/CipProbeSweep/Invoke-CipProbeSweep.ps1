@@ -348,7 +348,6 @@ $fbNone = @(foreach ($ck in $tested.Keys) {
 })
 # Which SDK component each CIP component path is, from the properties seen on it in both directions.
 $compNames = [ordered]@{}
-foreach ($t in $toDevice.Values) { if ($t.join -match '^(.+)\.[das]\d+$' -and $t.property -match '^(.+)\.[^.]+$') { $compNames[$matches[1]] = $null } }
 foreach ($t in $toDevice.Values) { if ($t.join -match '^(.+)\.[das]\d+$') { $cp = $matches[1]; if ($t.property -match '^(.+)\.[^.]+$' -and -not $compNames[$cp]) { $compNames[$cp] = $matches[1] } } }
 foreach ($fd in $fromDevice.Values) { if ($fd.component -and -not $compNames[$fd.component] -and $fd.properties[0] -match '^(.+)\.[^.]+$') { $compNames[$fd.component] = $matches[1] } }
 $unknown = @($all | Where-Object { $_.direction -eq 'from-processor' -and -not $_.join -and -not $commandSeqs.ContainsKey([string]$_.seq) } | ForEach-Object { [ordered]@{ seq = $_.seq; time = $_.time; frame = $_.frameType; hex = $_.hex } })
