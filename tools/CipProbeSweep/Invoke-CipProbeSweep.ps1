@@ -34,6 +34,8 @@ param(
   [int[]]$Analog = @(1..120 + 200..220),
   [int[]]$Serial = @(1..120),
   [int]$Limit = 0,
+  [string[]]$Components,
+  [int]$Passes = 3,
   [string]$Skip = 'Reboot|Dispose|Register|Restore|Factory|Device\.Description$|Device\.EndpointName$',
   [switch]$SkipBuild,
   [switch]$SkipLoad,
@@ -158,23 +160,34 @@ function Drain { $out = New-Object Collections.Generic.List[string]; $l = $null;
 function Send([string]$c) { $null = Drain; $con.StandardInput.WriteLine($c); $con.StandardInput.Flush() }
 # Ask the program for its log lines after $script:logLast until no new line has come for one poll (at most 6 s).
 $script:logLast = 0
-function ProgramLogSettle([int]$firstWaitMs = 500) {
-  $got = New-Object Collections.Generic.List[string]; $t0 = Get-Date
+function ProgramLogSettle([int]$firstWaitMs = 500, [int]$minMs = 0) {
+  $got = New-Object Collections.Generic.List[string]; $t0 = Get-Date; $quiet = 0
   Start-Sleep -Milliseconds $firstWaitMs
   while ($true) {
-    Send "pslog $($script:logLast)"; Start-Sleep -Milliseconds 700
+    Send "pslog $($script:logLast)"; Start-Sleep -Milliseconds 350   # at most 20 lines a call: loop until quiet
     $new = 0
     foreach ($l in @(Drain)) {
       if ($l -notmatch '^LOG (\d+) [\d:.]+ (.*)$') { continue }
-      $script:logLast = [math]::Max($script:logLast, [int]$matches[1])
+      $num = [int]$matches[1]; if ($num -le $script:logLast) { continue }   # replayed again, or left over from an earlier read
+      $script:logLast = $num
       if ($matches[2] -match '^CMD pslog ') { continue }
       $got.Add($matches[2]); $new++
     }
-    if ($new -eq 0 -or ((Get-Date) - $t0).TotalSeconds -ge 6) { break }
+    if ($new -eq 0) { $quiet++ } else { $quiet = 0 }
+    $age = ((Get-Date) - $t0).TotalMilliseconds
+    if (($quiet -ge $(if ($minMs -gt 0) { 2 } else { 1 }) -and $age -ge $minMs) -or $age -ge [math]::Max(6000, $minMs + 4000)) { break }
   }
   , $got.ToArray()
 }
-$null = ProgramLogSettle 0
+# Start after what the program logged before this run: ask where its log is now ("=> last=N") rather than read it all.
+# The console may not take the first command yet: ask until it answers.
+$script:logLast = -1
+for ($try = 0; $try -lt 10 -and $script:logLast -lt 0; $try++) {
+  Send 'pslog 2147483647'; Start-Sleep 2
+  foreach ($l in @(Drain)) { if ($l -match '(?:^|\s)last=(\d+)\s*$') { $script:logLast = [int]$matches[1] } }
+}
+if ($script:logLast -lt 0) { throw 'the processor console did not answer pslog' }
+Say "program log starts after line $($script:logLast)"
 
 $commands = New-Object Collections.Generic.List[object]
 $feedback = New-Object Collections.Generic.List[object]
@@ -211,24 +224,66 @@ try {
       $k++; if ($k % 25 -eq 0) { Say "  $k/$($tests.Count)" }
     }
     Save 'commands.json' $commands.ToArray()
-    $null = ProgramLogSettle 300
+    $null = ProgramLogSettle 300 4000   # let late events from the last commands drain
   }
 
   # ---- feedback sweep ---------------------------------------------------------------------------------------------
+  # Targets: the device's own joins, then every component the command sweep saw (or -Components). Analog and serial joins
+  # go in batches, each join with a value that names it (analog 1000 + join, serial fb<join>), and a change in the program
+  # is matched to its join by that value. Digitals go 16 at a time; only a batch that changed something is tried one by one.
   if ($Phases -contains 'feedback') {
-    $tests = New-Object Collections.Generic.List[object]
-    foreach ($j in $Digital) { $tests.Add(@{ kind = 'digital'; join = $j; value = $true }); $tests.Add(@{ kind = 'digital'; join = $j; value = $false }) }
-    foreach ($j in $Analog) { $tests.Add(@{ kind = 'analog'; join = $j; value = 1000 + $j }); $tests.Add(@{ kind = 'analog'; join = $j; value = 0 }) }
-    foreach ($j in $Serial) { $tests.Add(@{ kind = 'serial'; join = $j; value = "fb$j" }); $tests.Add(@{ kind = 'serial'; join = $j; value = '' }) }
-    if ($Limit -gt 0 -and $tests.Count -gt $Limit) { $tests = $tests.GetRange(0, $Limit) }
-    Say "feedback sweep: $($tests.Count) tests"
-    $k = 0
-    foreach ($t in $tests) {
-      $err = $null
-      try { $null = Api POST "$api/joins" $t } catch { $err = $_.Exception.Message }
-      $lines = ProgramLogSettle 400
-      $feedback.Add([ordered]@{ kind = $t.kind; join = $t.join; value = $t.value; error = $err; printed = $lines })
-      $k++; if ($k % 50 -eq 0) { Say "  $k/$($tests.Count)" }
+    $targets = New-Object Collections.Generic.List[object]
+    $targets.Add([ordered]@{ component = $null; digital = $Digital; analog = $Analog; serial = $Serial })
+    $compMax = [ordered]@{}
+    foreach ($c in $commands) { foreach ($x in $c.records) { if ($x.join -match '^(.+)\.[das](\d+)$') { $compMax[$matches[1]] = [math]::Max([int]$compMax[$matches[1]], [int]$matches[2]) } } }
+    if ($Components) { $compMax = [ordered]@{}; foreach ($cp in $Components) { $compMax[$cp] = 0 } }
+    foreach ($cp in $compMax.Keys) { $top = [math]::Max(120, $compMax[$cp] + 40); $targets.Add([ordered]@{ component = $cp; digital = 1..$top; analog = 1..$top; serial = 1..$top }) }
+    if ($Limit -gt 0) { $targets = @($targets | Select-Object -First 2 | ForEach-Object { [ordered]@{ component = $_.component; digital = 1..$Limit; analog = 1..$Limit; serial = 1..$Limit } }) }
+    Say "feedback sweep: $($targets.Count) targets ($((@($targets | ForEach-Object { if ($_.component) { $_.component } else { 'device' } })) -join ', '))"
+
+    # A new start each run: the processor forgets the values on reconnect but the program keeps them, so a value repeated from an earlier run changes nothing.
+    $script:tagN = Get-Random -Minimum 0 -Maximum 9000
+    function NextTag([string]$kind) { $script:tagN++; if ($kind -eq 'analog') { 1000 + $script:tagN } else { "fb$($script:tagN)" } }
+    function SendBatch($comp, [string]$kind, $items) {
+      foreach ($it in $items) {
+        $b = @{ kind = $kind; join = $it.join; value = $it.value }; if ($comp) { $b.component = $comp }
+        Start-Sleep -Milliseconds 20   # do not flood the processor
+        try { $null = Api POST "$api/joins" $b } catch { Say "  send $comp $kind $($it.join) failed: $($_.Exception.Message)" }
+      }
+    }
+    function Observe($comp, [string]$kind, $items) {
+      # Clear each join first, so a tag that happens to equal the value already held still shows as a change.
+      if ($kind -ne 'digital') { SendBatch $comp $kind @($items | ForEach-Object { @{ join = $_.join; value = $(if ($kind -eq 'analog') { 0 } else { '' }) } }); Start-Sleep -Milliseconds 1500 }   # a clear and a tag back to back: the program sometimes sees only the clear
+      SendBatch $comp $kind $items
+      $lines = ProgramLogSettle 500 2500
+      $feedback.Add([ordered]@{ component = $comp; kind = $kind; sent = @($items); printed = $lines })
+      $lines
+    }
+    foreach ($t in $targets) {
+      $c = $t.component
+      # The processor now and then drops a component update (about one in eight in tests), so analog and serial go three times,
+      # each with new tags; a join counts if any pass changed a property.
+      foreach ($kind in @('analog', 'serial') * $Passes) {
+        $joins = @($t[$kind]); $size = 40
+        for ($i = 0; $i -lt $joins.Count; $i += $size) {
+          $items = @($joins[$i..([math]::Min($i + $size, $joins.Count) - 1)] | ForEach-Object { @{ join = $_; value = (NextTag $kind) } })
+          $null = Observe $c $kind $items
+        }
+      }
+      $joins = @($t.digital); $size = 16
+      for ($i = 0; $i -lt $joins.Count; $i += $size) {
+        $batch = @($joins[$i..([math]::Min($i + $size, $joins.Count) - 1)])
+        SendBatch $c 'digital' @($batch | ForEach-Object { @{ join = $_; value = $true } })
+        $lines = ProgramLogSettle 500 2500
+        SendBatch $c 'digital' @($batch | ForEach-Object { @{ join = $_; value = $false } })
+        $null = ProgramLogSettle 300 2500
+        if (-not @($lines | Where-Object { $_ -match ' -> true$' }).Count) { continue }
+        foreach ($j in $batch) {
+          $null = Observe $c 'digital' @(@{ join = $j; value = $true })
+          SendBatch $c 'digital' @(@{ join = $j; value = $false }); $null = ProgramLogSettle 300 2500
+        }
+      }
+      Say "  $(if ($c) { $c } else { 'device' }) done"
     }
     Save 'feedback.json' $feedback.ToArray()
   }
@@ -242,7 +297,6 @@ finally {
 $all = New-Object Collections.Generic.List[object]; $since = 0
 do { $r = Api GET "$api`?since=$since&max=5000" $null; foreach ($x in @($r.records | Where-Object { $_ })) { $all.Add($x) }; $since = $r.last } while (@($r.records).Count -ge 5000)
 Save 'probe-export.json' ([ordered]@{ exported = (Get-Date).ToString('o'); probe = $r.probe; commandJoins = $r.commandJoins; log = $r.log; records = $all.ToArray() })
-$plog = Rmc 'pslog 0'; $plog | Out-File (Join-Path $raw 'program-log.txt') -Encoding utf8
 if (-not $KeepProbe) { $null = Api DELETE $api $null; Say 'probe removed' }
 
 # ---- analyse --------------------------------------------------------------------------------------------------------
@@ -255,7 +309,7 @@ foreach ($c in $commands) {
     if ($x.dir -ne 'from-processor') { continue }
     if ($x.join) {
       $key = "$($c.path)|$($x.join)"
-      if (-not $toDevice.Contains($key)) { $toDevice[$key] = [ordered]@{ property = $c.path; join = $x.join; kind = ([string]$x.kind).ToLower(); values = New-Object Collections.Generic.List[object] } }
+      if (-not $toDevice.Contains($key)) { $toDevice[$key] = [ordered]@{ property = $c.path; join = $x.join; component = $(if ($x.join -match '^(.+)\.[das]\d+$') { $matches[1] } else { $null }); kind = ([string]$x.kind).ToLower(); values = New-Object Collections.Generic.List[object] } }
       $toDevice[$key].values.Add([ordered]@{ set = $c.value; wire = $x.value })
     } else { $toDeviceRaw.Add([ordered]@{ property = $c.path; set = $c.value; frame = $x.frame; hex = $x.hex }) }
   }
@@ -264,26 +318,39 @@ $failed = @{}
 foreach ($c in $commands) { foreach ($s in $c.said) { if ($s -match 'failed: (.*)$') { $failed[$c.path] = $matches[1] } } }
 $none = @($seenPaths.Keys | Where-Object { -not $seenPaths[$_] } | ForEach-Object { [ordered]@{ property = $_; note = $failed[$_] } })
 
-$fromDevice = [ordered]@{}; $fbNone = [ordered]@{ digital = @(); analog = @(); serial = @() }
-$byJoin = [ordered]@{}
-foreach ($f in $feedback) { $key = "$($f.kind)|$($f.join)"; if (-not $byJoin.Contains($key)) { $byJoin[$key] = @() }; $byJoin[$key] += , $f }
-foreach ($key in $byJoin.Keys) {
-  $kind, $join = $key -split '\|'; $props = New-Object Collections.Generic.List[string]
-  foreach ($f in $byJoin[$key]) {
-    foreach ($l in $f.printed) {
-      if ($l -notmatch '^\s*(\S+): (.*) -> (.*)$') { continue }
-      $p = $matches[1]; $new = $matches[3]
-      $hit = switch ($kind) {
-        'digital' { ($f.value -and $new -eq 'true') }
-        'analog' { $f.value -ne 0 -and ($new -eq "$($f.value)" -or $new -match "\($($f.value)\)$") }
-        'serial' { $f.value -ne '' -and $new -eq ('"' + $f.value + '"') }
-      }
-      if ($hit -and -not $props.Contains($p)) { $props.Add($p) }
-    }
-  }
-  if ($props.Count) { $fromDevice[$key] = [pscustomobject][ordered]@{ join = "$($kind.Substring(0,1))$join"; kind = $kind; number = [int]$join; properties = $props.ToArray() } }
-  else { $fbNone[$kind] += [int]$join }
+$fromDevice = [ordered]@{}; $tested = [ordered]@{}
+# Analog and serial tags are unique for the whole run, so a change printed late (in a later observation) still finds its join.
+$tags = @{}
+foreach ($f in $feedback) { if ($f.kind -ne 'digital') { foreach ($s in $f.sent) { $tags["$($s.value)"] = @{ component = $f.component; kind = $f.kind; join = $s.join } } } }
+function AddHit($comp, $kind, $join, $p) {
+  $jn = $(if ($comp) { "$comp." } else { '' }) + "$($kind.Substring(0,1))$join"
+  if (-not $fromDevice.Contains($jn)) { $fromDevice[$jn] = [pscustomobject][ordered]@{ join = $jn; component = $comp; kind = $kind; number = [int]$join; properties = New-Object Collections.Generic.List[string] } }
+  if (-not $fromDevice[$jn].properties.Contains($p)) { $fromDevice[$jn].properties.Add($p) }
 }
+foreach ($f in $feedback) {
+  $ck = if ($f.component) { $f.component } else { '' }
+  if (-not $tested.Contains($ck)) { $tested[$ck] = [ordered]@{ digital = @{}; analog = @{}; serial = @{} } }
+  foreach ($s in $f.sent) { $tested[$ck][$f.kind][[int]$s.join] = $true }
+  foreach ($l in $f.printed) {
+    if ($l -notmatch '^\s*(\S+): (.*) -> (.*)$') { continue }
+    $p = $matches[1]; $new = $matches[3]
+    if ($f.kind -eq 'digital') { if ($new -eq 'true') { foreach ($s in @($f.sent | Where-Object { $_.value })) { AddHit $f.component 'digital' $s.join $p } }; continue }
+    $v = if ($new -match '^"(fb\d+)"$') { $matches[1] } elseif ($new -match '\((\d+)\)$') { $matches[1] } else { $new }
+    if ($tags.ContainsKey($v)) { $t = $tags[$v]; AddHit $t.component $t.kind $t.join $p }
+  }
+}
+$fbNone = @(foreach ($ck in $tested.Keys) {
+  $o = [ordered]@{ component = $(if ($ck) { $ck } else { $null }) }
+  foreach ($kind in 'digital', 'analog', 'serial') {
+    $o[$kind] = @($tested[$ck][$kind].Keys | Where-Object { -not $fromDevice.Contains(($(if ($ck) { "$ck." } else { '' })) + "$($kind.Substring(0,1))$_") } | Sort-Object)
+  }
+  $o
+})
+# Which SDK component each CIP component path is, from the properties seen on it in both directions.
+$compNames = [ordered]@{}
+foreach ($t in $toDevice.Values) { if ($t.join -match '^(.+)\.[das]\d+$' -and $t.property -match '^(.+)\.[^.]+$') { $compNames[$matches[1]] = $null } }
+foreach ($t in $toDevice.Values) { if ($t.join -match '^(.+)\.[das]\d+$') { $cp = $matches[1]; if ($t.property -match '^(.+)\.[^.]+$' -and -not $compNames[$cp]) { $compNames[$cp] = $matches[1] } } }
+foreach ($fd in $fromDevice.Values) { if ($fd.component -and -not $compNames[$fd.component] -and $fd.properties[0] -match '^(.+)\.[^.]+$') { $compNames[$fd.component] = $matches[1] } }
 $unknown = @($all | Where-Object { $_.direction -eq 'from-processor' -and -not $_.join -and -not $commandSeqs.ContainsKey([string]$_.seq) } | ForEach-Object { [ordered]@{ seq = $_.seq; time = $_.time; frame = $_.frameType; hex = $_.hex } })
 
 $joinmap = [ordered]@{
@@ -297,7 +364,8 @@ $joinmap = [ordered]@{
   toDevice = @($toDevice.Values)
   toDeviceRaw = $toDeviceRaw.ToArray()
   toDeviceNone = $none
-  fromDevice = @($fromDevice.Values | Sort-Object @{ e = { switch ($_.kind) { 'digital' { 0 } 'analog' { 1 } default { 2 } } } }, @{ e = { $_.number } })
+  components = $compNames
+  fromDevice = @($fromDevice.Values | Sort-Object @{ e = { "$($_.component)" } }, @{ e = { switch ($_.kind) { 'digital' { 0 } 'analog' { 1 } default { 2 } } } }, @{ e = { $_.number } })
   fromDeviceNone = $fbNone
   unknownFrames = $unknown
 }

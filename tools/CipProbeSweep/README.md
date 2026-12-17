@@ -20,14 +20,16 @@ OpenVP's simulation of the device, plus a `report.md` generated from it.
 ```
 
 It asks for the processor's SSH login (not stored) and, the first time, to confirm the processor's SSH host key; pass
-`-HostKey SHA256:...` to skip that. A full run takes about an hour. Useful options:
+`-HostKey SHA256:...` to skip that. A full run of a DM-NVX takes one to two hours. Useful options:
 
 | Option | |
 |---|---|
 | `-Class`, `-IpId`, `-Slot` | Any SDK device class with a `(uint ipId, CrestronControlSystem)` constructor, its IP ID (hex), the program slot. |
 | `-Limit 12` | Only the first 12 tests of each sweep: a quick check that everything works. |
 | `-Phases commands` / `feedback` | Run one sweep only. |
-| `-Digital`, `-Analog`, `-Serial` | Feedback joins to send (default 1-120 and 200-220; serial 1-120). |
+| `-Digital`, `-Analog`, `-Serial` | The device's own feedback joins to send (default 1-120 and 200-220; serial 1-120). |
+| `-Components c01,c04` | Feedback for these components only (default: every component the command sweep saw, joins 1 to the highest seen + 40, at least 120). |
+| `-Passes 3` | How many times analog and serial feedback is sent (see below). |
 | `-SignOn long` / `short` | Force a sign-on form (default: long, then short if refused). |
 | `-SkipBuild`, `-SkipLoad` | Reuse the program already built or already loaded. |
 | `-ApiKey` | OpenVP Admin key, if this PC isn't localhost to OpenVP. |
@@ -38,7 +40,9 @@ It asks for the processor's SSH login (not stored) and, the first time, to confi
 
 - `joinmap.json`: processor → device joins (property, join, type, value set → value on the wire), frames the probe
   could not decode (hex), properties that sent nothing, device → processor joins (which property changed in the
-  program), joins that changed nothing, and any frame not caused by a command.
+  program), joins that changed nothing, the SDK component behind each component path, and any frame not caused by a
+  command. A component's join is written with its path: `c04.s1` is serial 1 of component 04, `c12.c01.a100` analog 100
+  of component 01 inside component 12, `x3E8.d1151` digital 1151 of the component with the four-byte ID 1000.
 - `report.md`: the same as tables. Regenerate it with `New-CipProbeReport.ps1 -JoinMap <path>`.
 - `raw/` (not committed): the probe export, the program's full log, every test with what was recorded, the session log.
 
@@ -50,7 +54,18 @@ It asks for the processor's SSH login (not stored) and, the first time, to confi
    `Reboot`, `Dispose` or registration methods.
 2. Command sweep: for each entry of `pslist` the script sets two values (or every enum value, up to 12) or calls the
    method, then waits until the probe has been quiet for two polls and records what arrived.
-3. Feedback sweep: each join is sent with a value that identifies it (analog 1000 + join, serial `fb<join>`, digital
-   true then false), and the program's log is read until it is quiet, so late events are still matched to the right join.
+3. Feedback sweep, for the device and then each component: analog and serial joins go in batches of 40, each cleared,
+   then sent a value no other join in the run gets (analog numbers, serial `fb<n>`), so a change printed late still
+   finds its join. Digitals go 16 at a time, true then false; a batch that changed something is retried one join at a
+   time. The program also re-reads every value each second, because some values change a moment after their event.
+
+Things learnt the hard way, kept in the script:
+
+- Events reach the program 1-3 s after the probe sends; the script waits for its log to be quiet for two reads.
+- The processor console cuts long replies, so `pslog` returns 20 lines at a time and the script pages through.
+- The processor forgets join values when the probe reconnects but the program keeps them, so values are new each run.
+- A join cleared and set back to back sometimes shows only the clear: the script waits 1.5 s between the two.
+- The processor now and then drops a component update (about one in eight). Analog and serial go three times
+  (`-Passes`); in tests that left about one join in fifty missed, so a join listed as changing nothing may be a miss.
 
 The test program uses only the SDK's public API. Nothing from Crestron documentation or assemblies is copied here.

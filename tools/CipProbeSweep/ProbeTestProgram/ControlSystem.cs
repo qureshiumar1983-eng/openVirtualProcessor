@@ -54,7 +54,14 @@ namespace ProbeTestProgram
 
         public override void InitializeSystem()
         {
-            try { if (_device != null) lock (_gate) Snapshot(); Print("ready " + Info()); }
+            try
+            {
+                if (_device != null) lock (_gate) Snapshot();
+                // Some feedback values change a moment after the event that announces them, so the event sees the old value. Look again
+                // every second and print what changed since, so no change is missed.
+                _poll = new CTimer(_ => Report("poll", ""), null, 1000, 1000);
+                Print("ready " + Info());
+            }
             catch (Exception e) { ErrorLog.Error("PSWEEP InitializeSystem: {0}", e); }
         }
 
@@ -165,10 +172,13 @@ namespace ProbeTestProgram
         {
             int.TryParse(arg, out var since);
             List<string> lines;
-            lock (_log) lines = _log.Where(l => int.Parse(l.Substring(0, l.IndexOf(' ')), CultureInfo.InvariantCulture) > since).ToList();
+            // The console drops output past a size, so give the oldest 20 lines after <since>; ask again from the last one shown for more.
+            lock (_log) lines = _log.Where(l => int.Parse(l.Substring(0, l.IndexOf(' ')), CultureInfo.InvariantCulture) > since).Take(20).ToList();
             foreach (var l in lines) CrestronConsole.PrintLine("LOG " + l);
             return "last=" + _logSeq;
         }
+
+        private CTimer _poll;
 
         private void Report(string evt, string args)
         {
@@ -176,6 +186,7 @@ namespace ProbeTestProgram
             {
                 List<string> changes;
                 lock (_gate) changes = Snapshot();
+                if (evt == "poll" && changes.Count == 0) return;
                 Print("EVENT " + evt + " " + args + (changes.Count == 0 ? " (no feedback changed)" : ""));
                 foreach (var c in changes) Print("  " + c);
             }

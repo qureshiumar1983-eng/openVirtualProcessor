@@ -24,7 +24,16 @@ L '| | |'; L '|---|---|'
 L "| Device class | ``$($m.device.class)`` at IP ID $($m.device.ipId), slot $($m.device.slot) |"
 L "| Processor | $($m.processor.address): $($m.processor.version) |"
 L "| Sign-on | $($m.signOn.used) ($($m.signOn.connectResult)); tried: $((@($m.signOn.tried) | ForEach-Object { "$($_.form) = $($_.state)" }) -join ', ') |"
-L "| Tests | $($m.tested.commands) commands, $($m.tested.feedback) feedback sends |"
+L "| Tests | $($m.tested.commands) commands, $($m.tested.feedback) feedback observations |"
+L
+if ($m.components -and @($m.components.PSObject.Properties).Count) {
+  L '## Components'
+  L
+  L 'A component''s joins travel inside a component sub-packet; the path is how the probe names it (cNN one-byte ID, xNNNN four-byte, nested with dots).'
+  L
+  L '| Path | Component in the SDK |'; L '|---|---|'
+  foreach ($p in $m.components.PSObject.Properties) { L "| $($p.Name) | $(if ($p.Value) { [string][char]96 + $p.Value + [string][char]96 } else { '?' }) |" }
+}
 L
 L "## Processor $arrow device"
 L
@@ -52,9 +61,10 @@ foreach ($f in @($m.fromDevice)) { $props = (@($f.properties) | ForEach-Object {
 L
 L 'Sent with no property change in the program:'
 L
-L "- digital: $(Ranges $m.fromDeviceNone.digital)"
-L "- analog: $(Ranges $m.fromDeviceNone.analog)"
-L "- serial: $(Ranges $m.fromDeviceNone.serial)"
+foreach ($n in @($m.fromDeviceNone)) {
+  $who = if ($n.component) { $n.component } else { 'device' }
+  L "- $who digital: $(Ranges $n.digital); analog: $(Ranges $n.analog); serial: $(Ranges $n.serial)"
+}
 L
 L '## Unknown frames not caused by a command'
 L
