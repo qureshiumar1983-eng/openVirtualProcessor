@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    SIMPL# Pro test program for the CIP probe sweep (see ../README.md). Declares one Ethernet device of any SDK class at an IP ID,
+    reports every event and feedback change, and adds console commands that set any property or call any method.
+    Not part of OpenVP.sln: it targets 4-series (.NET Framework 4.7.2) and needs the Crestron SDK NuGet package.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <OutputType>Library</OutputType>
+    <AssemblyName>ProbeTestProgram</AssemblyName>
+    <RootNamespace>ProbeTestProgram</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <Version>1.0.0</Version>
+    <RollForward></RollForward>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Crestron.SimplSharp.SDK.Program" Version="2.21.237" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+</Project>
