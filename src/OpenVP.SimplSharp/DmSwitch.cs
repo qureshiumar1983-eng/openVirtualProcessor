@@ -606,7 +606,7 @@ namespace Crestron.SimplSharpPro.DeviceSupport
         internal Hdmi(ISigOwner owner, uint number, JoinKey syncKey)
         {
             Number = number;
-            SyncDetectedFeedback = new BoolOutputSig(owner, syncKey.Join);
+            SyncDetectedFeedback = new BoolOutputSig(owner, syncKey.Join, syncKey.SmartObject) { Component = syncKey.Component };
         }
 
         /// <summary>The port number, from 1.</summary>

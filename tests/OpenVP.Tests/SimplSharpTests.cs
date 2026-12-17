@@ -105,7 +105,10 @@ public static class SimplSharpTests
         Assert.True(OpenVP.SimplSharpHost.DeviceSignals.TryParse("IPID03.out.d11", out var ip, out var input, out var key) && ip == 3 && input && key == new JoinKey(SigKind.Digital, 11), "a plain press");
         Assert.True(OpenVP.SimplSharpHost.DeviceSignals.TryParse("IPID1F.in.so2.s1", out ip, out input, out key) && ip == 0x1F && !input && key == new JoinKey(SigKind.Serial, 1, 2), "smart-object feedback");
         Assert.True(OpenVP.SimplSharpHost.DeviceSignals.TryParse("ipid05.OUT.SO12.a4", out ip, out input, out key) && ip == 5 && input && key == new JoinKey(SigKind.Analog, 4, 12), "any case");
-        foreach (var bad in new[] { "IPID03.out.so0.d1", "IPID03.out.x2.d1", "IPID03.up.d1", "IPID03.out.d0", "IPID03.out.q1", "IPIDZZ.out.d1", "IPID03.out.so2.d1.x", "toggle_press" })
+        Assert.True(OpenVP.SimplSharpHost.DeviceSignals.TryParse("IPID41.out.c04.d1", out ip, out input, out key) && ip == 0x41 && input
+            && key == new JoinKey(SigKind.Digital, 1) { Component = "c04" }, "a component join (an NVX's HDMI input)");
+        Assert.True(OpenVP.SimplSharpHost.DeviceSignals.TryParse("IPID41.in.C12.c1.x3e8.s5", out _, out _, out key) && key == new JoinKey(SigKind.Serial, 5) { Component = "c12.c01.x3E8" }, "nested, written the canonical way");
+        foreach (var bad in new[] { "IPID03.out.so0.d1", "IPID03.out.y2.d1", "IPID03.out.c100.d1", "IPID03.out.so2.c04.d1", "IPID03.up.d1", "IPID03.out.d0", "IPID03.out.q1", "IPIDZZ.out.d1", "IPID03.out.so2.d1.x", "toggle_press" })
             Assert.True(!OpenVP.SimplSharpHost.DeviceSignals.TryParse(bad, out _, out _, out _), "rejects " + bad);
     }
 }

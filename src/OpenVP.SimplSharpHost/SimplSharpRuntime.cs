@@ -255,24 +255,46 @@ public static class DeviceSignals
     }
 
     /// <summary>Read a name such as <c>IPID03.out.d1</c> or <c>IPID03.in.so2.a4</c>: the IP ID, whether it's the program's input
-    /// side (<c>out</c> of the panel), and the join with its smart-object ID (0 for the device's own joins).</summary>
+    /// side (<c>out</c> of the panel), and the join with its smart-object ID (0 for the device's own joins). A join of one of a
+    /// device's components has the component's path first, as <see cref="JoinKey.ToString"/> writes it: <c>IPID41.out.c04.d1</c>
+    /// (one-byte component IDs as <c>c</c> and two hex digits, four-byte ones as <c>x</c> and hex, nested <c>c12.c01</c>).</summary>
     public static bool TryParse(string name, out uint ipid, out bool input, out JoinKey key)
     {
         ipid = 0; input = false; key = default;
         var parts = name.Split('.');
-        if (parts.Length is not (3 or 4) || !parts[0].StartsWith("IPID", StringComparison.OrdinalIgnoreCase)) return false;
+        if (parts.Length < 3 || parts.Length > 12 || !parts[0].StartsWith("IPID", StringComparison.OrdinalIgnoreCase)) return false;
         if (!uint.TryParse(parts[0][4..], System.Globalization.NumberStyles.HexNumber, null, out ipid)) return false;
         if (parts[1].Equals("out", StringComparison.OrdinalIgnoreCase)) input = true;
         else if (!parts[1].Equals("in", StringComparison.OrdinalIgnoreCase)) return false;
         uint so = 0;
-        if (parts.Length == 4)
+        var middle = parts[2..^1];
+        var segments = new List<string>();
+        for (var i = 0; i < middle.Length; i++)
         {
-            var s = parts[2];
-            if (s.Length < 3 || !s.StartsWith("so", StringComparison.OrdinalIgnoreCase) || !uint.TryParse(s[2..], out so) || so == 0) return false;
+            var s = middle[i];
+            if (i == middle.Length - 1 && s.StartsWith("so", StringComparison.OrdinalIgnoreCase))
+            {
+                if (s.Length < 3 || !uint.TryParse(s[2..], out so) || so == 0) return false;
+            }
+            else if (ComponentSegment(s) is { } seg) segments.Add(seg);
+            else return false;
         }
         var j = parts[^1];
         if (j.Length < 2 || "dasDAS".IndexOf(j[0]) < 0 || !uint.TryParse(j[1..], out var join) || join == 0) return false;
-        key = new JoinKey(JoinKey.ParseKind(j[..1]), join, so);
+        key = new JoinKey(JoinKey.ParseKind(j[..1]), join, so) { Component = segments.Count == 0 ? null : string.Join(".", segments) };
         return true;
+    }
+
+    /// <summary>"c04" or "x3E8" in the canonical spelling (upper-case hex, two digits for a one-byte ID), or null.</summary>
+    private static string? ComponentSegment(string s)
+    {
+        if (s.Length < 2) return null;
+        var hex = System.Globalization.NumberStyles.HexNumber;
+        return char.ToLowerInvariant(s[0]) switch
+        {
+            'c' when s.Length <= 3 && byte.TryParse(s[1..], hex, null, out var b) => $"c{b:X2}",
+            'x' when s.Length <= 9 && uint.TryParse(s[1..], hex, null, out var x) => $"x{x:X}",
+            _ => null
+        };
     }
 }
