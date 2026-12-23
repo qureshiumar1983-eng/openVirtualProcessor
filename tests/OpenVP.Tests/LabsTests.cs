@@ -99,7 +99,8 @@ public static class LabsTests
     public static void Nothing_new_is_served_on_the_tunnel_port()
     {
         foreach (var path in new[] { "/ws/eisc", "/api/eisc-links", "/eisc.html", "/api/labs", "/labs.html", "/api/plugins", "/api/plugins/hello/greeting", "/api/plugins/hello/ui/index.html", "/api/plugin-admin/hello/enable",
-                                     "/plugins.html", "/api/compat", "/compat.html", "/api/report/draft", "/api/report/url", "/api/examples", "/api/examples/source-select/load", "/examples.html" })
+                                     "/plugins.html", "/api/compat", "/compat.html", "/api/report/draft", "/api/report/url", "/api/examples", "/api/examples/source-select/load", "/examples.html",
+                                     "/api/cip-probes", "/api/cip-probes/1", "/api/cip-probes/1/joins", "/cipprobe.html" })
             Assert.True(!TunnelGate.PathAllowed(path), path + " is not served on the tunnel port");
         Assert.True(TunnelGate.PathAllowed("/s/abc"), "shared panels still are");
         // A request on the tunnel port to the link socket is a plain 404 whatever its credentials.

@@ -470,6 +470,38 @@ public static class Cip
 
     /// <summary>The command byte of a <see cref="SubUpdateRequest"/> sub-packet: 00 asks for every join, 1D answers <see cref="EndOfJoinStatusQuery"/>.</summary>
     public const byte CommandUpdateRequest = 0x00, CommandEndOfJoinStatusResponse = 0x1D;
+
+    // ---- Device (slave) side: what OpenVP sends TO a processor when it is the device, not the processor ----
+    // The server side above answers a client; these build what a client sends, so OpenVP can connect out to a real
+    // processor as a device at an IP ID and observe how the processor drives it (see CipDeviceClient).
+
+    /// <summary>
+    /// A sign-on to send to a processor after its <see cref="WhoAreYou"/>, claiming an IP ID. Two forms are seen on the
+    /// wire (sources in <see cref="DecodeConnectIpId"/>): <paramref name="longForm"/> true builds the long 0x01 sign-on
+    /// ("00 00 00 00 00 [IPID] 40 FF FF F1 01"), which OpenVP's own server accepts; false builds the short 0x0A sign-on
+    /// apps and other processors send ("00 [IPID] A3 42 40 02 00 00 00 00"). Which form a real NVX uses is not yet
+    /// confirmed from hardware — the caller chooses, and the answer is part of the device-handshake experiment.
+    /// </summary>
+    public static byte[] ConnectRequestPacket(uint ipId, bool longForm = true) => longForm
+        ? Frame(ConnectRequest, 0x00, 0x00, 0x00, 0x00, 0x00, (byte)ipId, 0x40, 0xFF, 0xFF, 0xF1, 0x01)
+        : Frame(ConnectRequestAlt, 0x00, (byte)ipId, 0xA3, 0x42, 0x40, 0x02, 0x00, 0x00, 0x00, 0x00);
+
+    /// <summary>A heartbeat request (what a client sends; the peer answers with <see cref="HeartbeatResponse"/>).</summary>
+    public static byte[] HeartbeatRequestPacket() => Frame(HeartbeatRequest, 0x00, 0x00);
+
+    /// <summary>How a processor answered a <see cref="ConnectRequestPacket"/>.</summary>
+    public enum ConnectResult { Accepted, Refused, Unknown }
+
+    /// <summary>
+    /// Read a processor's <see cref="ConnectResponse"/>. OpenVP's own accept is "00 00 00 1F" (<see cref="ConnectOk"/>)
+    /// and its refusal "FF FF 02" (<see cref="ConnectRefused"/>): a leading 0x00 is an accept, a leading 0xFF a refusal,
+    /// anything else unknown and worth logging. Read against a real processor, adjust here if it answers differently.
+    /// </summary>
+    public static ConnectResult DecodeConnectResponse(byte type, ReadOnlySpan<byte> p)
+    {
+        if (type != ConnectResponse || p.Length == 0) return ConnectResult.Unknown;
+        return p[0] switch { 0x00 => ConnectResult.Accepted, 0xFF => ConnectResult.Refused, _ => ConnectResult.Unknown };
+    }
 }
 
 internal sealed class CipSession

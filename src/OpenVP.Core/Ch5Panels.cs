@@ -67,6 +67,32 @@ public sealed class Ch5Panels
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string file, DateTime stamp, Ch5Contract? contract)> _contracts = new();
+
+    /// <summary>
+    /// The project's Contract Editor contract (<c>config/contract.cse2j</c>, as ch5-cli packs it), or null when it has
+    /// none or the file can't be read. It names the smart-object joins the page uses (see <see cref="Ch5Contract"/>).
+    /// Read once per change of the file.
+    /// </summary>
+    public Ch5Contract? Contract(int slot, uint ipId)
+    {
+        var dir = DirFor(slot, ipId);
+        var file = Ch5Contract.FindFile(dir);
+        if (file == null) return null;
+        try
+        {
+            var stamp = File.GetLastWriteTimeUtc(file);
+            if (_contracts.TryGetValue(dir, out var known) && known.file == file && known.stamp == stamp) return known.contract;
+            Ch5Contract? c = null;
+            if (new FileInfo(file).Length <= 32L * 1024 * 1024)
+                try { c = Ch5Contract.Parse(File.ReadAllText(file), Path.GetFileNameWithoutExtension(file)); }
+                catch (JsonException) { }
+            _contracts[dir] = (file, stamp, c);
+            return c;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+    }
+
     public IReadOnlyList<Ch5Info> List()
     {
         var res = new List<Ch5Info>();

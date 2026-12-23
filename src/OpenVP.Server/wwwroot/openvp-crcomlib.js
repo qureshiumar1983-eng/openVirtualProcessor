@@ -70,6 +70,9 @@
 
   var directMap = {};        // "Csig.Room_On" -> { t, j, so }
   var contractNames = {};    // "Room1.Light.Press" -> { t, j, so }
+  // Contract Editor signals by direction: states are feedback the page subscribes to, events are what it publishes.
+  // A name can be both (with different joins), and the same name can exist for two types, so the keys are "<t>|<name>" and "<name>".
+  var stateNames = {}, eventNames = {};
   var contracts = [];        // kept for Name[i] lookups
 
   function keyOf(j, so) { return so ? "so" + so + "." + j : String(j); }
@@ -83,13 +86,21 @@
     return null;
   }
 
-  /** The join a signal name stands for, or null. The type the caller asked for is only a default; a contract or typed name decides its own. */
-  function resolve(type, name) {
+  /**
+   * The join a signal name stands for, or null. The type the caller asked for is only a default; a contract or typed name decides its own.
+   * dir is "state" (subscribeState, getState) or "event" (publishEvent): a Contract Editor name is looked up in that direction first.
+   */
+  function resolve(type, name, dir) {
     var s = String(name == null ? "" : name).trim();
     if (directMap[s]) return directMap[s];
     var r = parseJoinName(type, s);
     if (r && r.j > 0) return r;
+    var first = dir === "event" ? eventNames : stateNames, second = dir === "event" ? stateNames : eventNames;
+    if (first[type + "|" + s]) return first[type + "|" + s];
+    if (first[s]) return first[s];
     if (contractNames[s]) return contractNames[s];
+    if (second[type + "|" + s]) return second[type + "|" + s];
+    if (second[s]) return second[s];
     // Rooms[2].Light.Press: instance index times the contract's span for that type
     var m = /^(.*?)\[(\d+)\](.*)$/.exec(s);
     if (m) {
@@ -106,6 +117,7 @@
    * Register an OpenVP-format contract (see the header). Returns the number of names it added.
    */
   function registerContract(def) {
+    if (def && typeof def === "object" && Array.isArray(def.joins)) { contracts.push(def); return registerJoins(def.joins, def.name); }
     if (!def || typeof def !== "object" || !def.members) return 0;
     var members = def.members, count = 0;
     var span = def.span || {};
@@ -146,6 +158,8 @@
    * and is not checked against Crestron's own tool, so check a few names against your program.
    */
   function contractFromCse2j(json, name) {
+    var joins = joinsFromCse2j(json);
+    if (joins) return { name: name || cse2jName(json), joins: joins };
     var members = {}, counters = {};
     var root = json && (json.Objects || json.objects || json.Contract || json.contract || json);
     function typeOf(node) {
@@ -181,6 +195,75 @@
     return { name: name || (json && (json.ContractName || json.Name || json.name)) || "", members: members };
   }
 
+  function cse2jName(json) {
+    return (json && (json.contractName || json.contract_name || json.ContractName || json.Name || json.name)) || "";
+  }
+
+  /**
+   * The signals of a Contract Editor export in its own layout, or null if the file isn't laid out that way:
+   *   { "signals": { "states": { "boolean": { "3": { "1": "List.aItem[0].Selected" } }, "string": { ... }, "numeric": { ... } },
+   *                  "events": { "boolean": { "3": { "1": "List.aItem[0].Select" } } } } }
+   * Outer keys are smart-object IDs (the component's Control Join Id), inner keys joins. The name-first form
+   * ("List.aItem[0].Select": { "joinId": 1, "smartObjectId": 3 }, as Contract Editor writes events, or { "3": 1 }) is read too.
+   */
+  function joinsFromCse2j(json) {
+    if (!json || typeof json !== "object") return null;
+    var body = json.signals || json.Signals || json;
+    var TYPES = { boolean: "b", bool: "b", digital: "b", numeric: "n", number: "n", analog: "n", integer: "n", string: "s", serial: "s" };
+    var out = [], found = false;
+    function num(v) { var n = typeof v === "number" ? v : /^\d+$/.test(String(v)) ? +v : NaN; return n >= 0 ? n : null; }
+    function add(nm, t, so, j, dir) { if (typeof nm === "string" && nm && j > 0) out.push({ name: nm, type: t, so: so || 0, join: j, dir: dir }); }
+    ["states", "events"].forEach(function (d) {
+      var sec = body[d] || body[d.charAt(0).toUpperCase() + d.slice(1)];
+      if (!sec || typeof sec !== "object") return;
+      var dir = d === "events" ? "event" : "state";
+      Object.keys(sec).forEach(function (tk) {
+        var t = TYPES[tk.toLowerCase()], group = sec[tk];
+        if (!t || !group || typeof group !== "object") return;
+        found = true;
+        Object.keys(group).forEach(function (k) {
+          var v = group[k], so = num(k);
+          if (so != null) {
+            if (!v || typeof v !== "object") return;
+            Object.keys(v).forEach(function (jk) {
+              var j = num(jk), x = v[jk];
+              if (j != null) { if (Array.isArray(x)) x.forEach(function (nm) { add(nm, t, so, j, dir); }); else add(x, t, so, j, dir); }
+              else if (num(x) != null) add(jk, t, so, num(x), dir);
+            });
+          } else if (Array.isArray(v) && v.length === 2) add(k, t, num(v[0]), num(v[1]), dir);
+          else if (v && typeof v === "object") {
+            var j2 = num(v.joinId != null ? v.joinId : v.join != null ? v.join : v.Join);
+            if (j2 != null) add(k, t, num(v.smartObjectId != null ? v.smartObjectId : v.so != null ? v.so : v.id) || 0, j2, dir);
+            else Object.keys(v).forEach(function (sk) { if (num(sk) != null && num(v[sk]) != null) add(k, t, num(sk), num(v[sk]), dir); });
+          } else if (num(v) != null) add(k, t, 0, num(v), dir);
+        });
+      });
+    });
+    return found ? out : null;
+  }
+
+  /**
+   * Register contract signals with their direction: [{ name, type, so, join, dir: "state" | "event" }]. A state is what the
+   * page subscribes to, an event what it publishes. Names are also registered with the contract's name in front.
+   */
+  function registerJoins(list, contractName) {
+    var count = 0;
+    (list || []).forEach(function (x) {
+      var t = norm(x.type);
+      if (!(t in state) || !(x.join > 0)) return;
+      var table = x.dir === "event" ? eventNames : stateNames;
+      var r = { t: t, j: x.join | 0, so: x.so | 0, span: 0 };
+      [x.name, contractName && x.name.indexOf(contractName + ".") !== 0 ? contractName + "." + x.name : null].forEach(function (nm) {
+        if (!nm) return;
+        table[t + "|" + nm] = r;
+        if (!table[nm]) table[nm] = r;
+        count++;
+      });
+    });
+    retryPending();
+    return count;
+  }
+
   function mapSignals(map) {
     Object.keys(map || {}).forEach(function (name) {
       var r = parseJoinName("b", map[name]);
@@ -207,7 +290,11 @@
       } catch (e) { }
     }
     get("openvp-contract.json", function (j) { if (j.members) registerContract(j); if (j.signals) mapSignals(j.signals); });
-    get("contract.cse2j", function (j) { registerContract(contractFromCse2j(j)); });
+    // ch5-cli packs the Contract Editor export at config/contract.cse2j; older projects put it next to the page.
+    var gotCse2j = false;
+    function cse2j(j) { if (gotCse2j) return; gotCse2j = true; registerContract(contractFromCse2j(j)); }
+    get(cfg.contractUrl || "config/contract.cse2j", cse2j);
+    get("contract.cse2j", cse2j);
   }
 
   // ------------------------------------------------------------------ transport
@@ -324,7 +411,7 @@
 
   function retryPending() {
     pending = pending.filter(function (s) {
-      var r = resolve(s.type, s.name);
+      var r = resolve(s.type, s.name, "state");
       if (!r) return true;
       s.r = r; attach(s);
       return false;
@@ -341,7 +428,7 @@
         if (value && typeof value === "object" && "repeatdigital" in value) { type = "b"; value = !!value.repeatdigital; }
         else return;
       }
-      var r = resolve(type, signalName);
+      var r = resolve(type, signalName, "event");
       if (!r) { unresolved(type, signalName); return; }
       var t = r.t;
       if (t === "n") value = Math.max(0, Math.min(65535, Math.round(Number(value)) || 0));
@@ -356,7 +443,7 @@
       var id = "sub" + (nextId++);
       var s = { id: id, type: type, name: signalName, cb: callback, r: null };
       live[id] = s;
-      var r = resolve(type, signalName);
+      var r = resolve(type, signalName, "state");
       if (r) { s.r = r; attach(s); }
       else { pending.push(s); unresolved(type, signalName); }
       return id;
@@ -369,7 +456,7 @@
       if (s.key != null && subs[s.rt][s.key]) delete subs[s.rt][s.key][id];
     },
     getState: function (type, signalName) {
-      var r = resolve(norm(type), signalName);
+      var r = resolve(norm(type), signalName, "state");
       return r ? state[r.t][keyOf(r.j, r.so)] : undefined;
     },
     /** OpenVP extra: connection events ("open", "close", "hello", "offline", "latency", "unmapped"). */
@@ -377,8 +464,9 @@
     /** OpenVP extras for contracts and names (see the header). */
     registerContract: registerContract,
     contractFromCse2j: contractFromCse2j,
+    registerJoins: registerJoins,
     mapSignals: mapSignals,
-    resolve: function (type, name) { var r = resolve(norm(type), name); return r ? { type: r.t, join: r.j, smartObject: r.so } : null; },
+    resolve: function (type, name, dir) { var r = resolve(norm(type), name, dir || "state"); return r ? { type: r.t, join: r.j, smartObject: r.so } : null; },
     latency: latency,
     config: { ipid: ipid, slot: slot, room: room, url: url },
     // A few helpers CH5 projects call; there is no Crestron panel here, so these answer for a browser.

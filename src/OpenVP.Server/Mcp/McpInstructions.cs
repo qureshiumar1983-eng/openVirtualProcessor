@@ -36,6 +36,11 @@ public static class McpInstructions
         Failure handling: inject_fault on a simulator (offline, delay, drop, garbage, disconnect, refuse_connections) or an EISC ('eisc:XX', down),
         press, check the program's feedback and exceptions, then clear_faults (or give durationMs) and check it recovers. list_faults shows what's active.
 
+        Real Crestron devices (Labs "CIP device probe", Admin): start_cip_probe connects OUT to a real processor (CP4, RMC4) and signs on as a device at
+        an IP ID; read_cip_probe (pass next back as since) shows every join the processor's program sends that device and any frames OpenVP doesn't
+        understand yet (hex: clues to the device handshake); send_cip_probe_join answers with a feedback join; stop_cip_probe ends it. Use it to map a
+        device's join layout one change at a time. It talks to the user's real processor and program: only when the user asked, and on a test program.
+
         Time: for long delays or time-of-day logic use advance_clock or set_clock (scale, dateTime) instead of waiting. get_clock lists which timers follow
         the virtual clock; plain DateTime.Now, Thread.Sleep and Task.Delay inside SIMPL# code don't.
 

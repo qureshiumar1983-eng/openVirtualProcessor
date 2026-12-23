@@ -27,8 +27,12 @@ namespace Crestron.SimplSharpPro.DM.Streaming
         internal static readonly JoinKey VideoSourceJoin = new JoinKey(SigKind.Analog, 1);
         internal static readonly JoinKey ModeJoin = new JoinKey(SigKind.Analog, 2);
 
-        /// <summary>BaseEvent IDs this simulation raises (OpenVP's own numbers).</summary>
-        public const int StreamChangeEventId = 1, VideoSourceChangeEventId = 2, DeviceModeChangeEventId = 3;
+        /// <summary>BaseEvent IDs this simulation raises (OpenVP's own numbers). An HDMI input's sync change carries the input number
+        /// in <see cref="BaseEventArgs.Index"/>.</summary>
+        public const int StreamChangeEventId = 1, VideoSourceChangeEventId = 2, DeviceModeChangeEventId = 3, HdmiInputSyncEventId = 4;
+
+        /// <summary>Digital join n: HDMI input n has sync (OpenVP's own numbering). Set it in the IP table to plug in a source.</summary>
+        internal static JoinKey HdmiSyncJoin(uint input) => new JoinKey(SigKind.Digital, input);
 
         private readonly CrestronControlSystem _cs;
         private readonly System.Collections.Generic.Dictionary<JoinKey, object> _requested = new System.Collections.Generic.Dictionary<JoinKey, object>();
@@ -122,6 +126,12 @@ namespace Crestron.SimplSharpPro.DM.Streaming
         private void OnInputFromDevice(JoinDevice dev, JoinKey key, object value)
         {
             lock (_feedback) _feedback[key] = value;
+            if (key.Kind == SigKind.Digital)
+            {
+                OpenVPBridge.Log("Info", $"{Model} IP ID {ID:X2}: HDMI input {key.Join} {((bool)value ? "has sync" : "lost sync")}");
+                OpenVPBridge.Post(() => RaiseBaseEvent(HdmiInputSyncEventId, key.Join));
+                return;
+            }
             OpenVPBridge.Post(() => RaiseBaseEvent(EventFor(key)));
         }
 
@@ -190,6 +200,9 @@ namespace Crestron.SimplSharpPro.DM.Streaming
             if (_device != null) _device.ReceiveInput(key, value); // shows in the IP table, then raises BaseEvent via OnInputFromDevice
         }
 
+        /// <summary>Gives a join its starting value, so the IP table lists it from the start (before Register).</summary>
+        internal void Seed(JoinKey key, object value) { lock (_feedback) _feedback[key] = SigValue.Coerce(key.Kind, value); }
+
         private void ResetFeedback()
         {
             lock (_feedback)
@@ -206,12 +219,54 @@ namespace Crestron.SimplSharpPro.DM.Streaming
     public abstract class DmNvxBaseClass : Dm100xStrBase
     {
         protected DmNvxBaseClass(uint ipId, CrestronControlSystem cs, string model, eDeviceMode defaultMode, bool modeSelectable)
+            : this(ipId, cs, model, defaultMode, modeSelectable, defaultMode == eDeviceMode.Receiver && !modeSelectable ? 0u : 2u) { }
+
+        internal DmNvxBaseClass(uint ipId, CrestronControlSystem cs, string model, eDeviceMode defaultMode, bool modeSelectable, uint hdmiInputs)
             : base(ipId, cs, model, defaultMode, modeSelectable)
         {
             Control = new DmNvxControl(this);
+            HdmiIn = new CrestronCollection<Crestron.SimplSharpPro.DeviceSupport.HdmiInWithColorSpaceMode>();
+            for (uint i = 1; i <= hdmiInputs; i++) {
+                HdmiIn.Add(i, new Crestron.SimplSharpPro.DeviceSupport.HdmiInWithColorSpaceMode(this, i, HdmiSyncJoin(i)));
+                Seed(HdmiSyncJoin(i), false);
+            }
         }
 
         public DmNvxControl Control { get; }
+
+        /// <summary>The HDMI inputs (1-based; a decoder has none). No source is plugged in until you set the input's sync in the IP table:
+        /// digital join 1 for HDMI 1, 2 for HDMI 2. The program then gets BaseEvent <see cref="Dm100xStrBase.HdmiInputSyncEventId"/>.</summary>
+        public CrestronCollection<Crestron.SimplSharpPro.DeviceSupport.HdmiInWithColorSpaceMode> HdmiIn { get; }
+    }
+
+    /// <summary>The DM-NVX-35x family (350, 351, 352).</summary>
+    public abstract class DmNvx35x : DmNvxBaseClass
+    {
+        internal DmNvx35x(uint ipId, CrestronControlSystem cs, string model) : base(ipId, cs, model, eDeviceMode.Transmitter, true, 2) { }
+    }
+
+    /// <summary>The DM-NVX-36x family (360, 363).</summary>
+    public abstract class DmNvx36x : DmNvxBaseClass
+    {
+        internal DmNvx36x(uint ipId, CrestronControlSystem cs, string model) : base(ipId, cs, model, eDeviceMode.Transmitter, true, 2) { }
+    }
+
+    /// <summary>The DM-NVX-38x family (384, 385).</summary>
+    public abstract class DmNvx38x : DmNvxBaseClass
+    {
+        internal DmNvx38x(uint ipId, CrestronControlSystem cs, string model) : base(ipId, cs, model, eDeviceMode.Transmitter, true, 2) { }
+    }
+
+    /// <summary>The DM-NVX-E3x encoders (E30): always transmitters, one HDMI input.</summary>
+    public abstract class DmNvxE3x : DmNvxBaseClass
+    {
+        internal DmNvxE3x(uint ipId, CrestronControlSystem cs, string model) : base(ipId, cs, model, eDeviceMode.Transmitter, false, 1) { }
+    }
+
+    /// <summary>The DM-NVX-D3x decoders (D30): always receivers, no HDMI input.</summary>
+    public abstract class DmNvxD3x : DmNvxBaseClass
+    {
+        internal DmNvxD3x(uint ipId, CrestronControlSystem cs, string model) : base(ipId, cs, model, eDeviceMode.Receiver, false, 0) { }
     }
 
     /// <summary>Video source settings of a streaming endpoint.</summary>
@@ -242,16 +297,16 @@ namespace Crestron.SimplSharpPro.DM.Streaming
     }
 
     // Models. Encoders (E) are always transmitters, decoders (D) always receivers; the others can be either.
-    public class DmNvxE30 : DmNvxBaseClass { public DmNvxE30(uint ipId, CrestronControlSystem cs) : base(ipId, cs, "DM-NVX-E30", eDeviceMode.Transmitter, false) { } }
-    public class DmNvxE202g : DmNvxBaseClass { public DmNvxE202g(uint ipId, CrestronControlSystem cs) : base(ipId, cs, "DM-NVX-E20-2G", eDeviceMode.Transmitter, false) { } }
-    public class DmNvxD30 : DmNvxBaseClass { public DmNvxD30(uint ipId, CrestronControlSystem cs) : base(ipId, cs, "DM-NVX-D30", eDeviceMode.Receiver, false) { } }
-    public class DmNvx350 : DmNvxBaseClass { public DmNvx350(uint ipId, CrestronControlSystem cs) : base(ipId, cs, "DM-NVX-350", eDeviceMode.Transmitter, true) { } }
-    public class DmNvx351 : DmNvxBaseClass { public DmNvx351(uint ipId, CrestronControlSystem cs) : base(ipId, cs, "DM-NVX-351", eDeviceMode.Transmitter, true) { } }
-    public class DmNvx352 : DmNvxBaseClass { public DmNvx352(uint ipId, CrestronControlSystem cs) : base(ipId, cs, "DM-NVX-352", eDeviceMode.Transmitter, true) { } }
-    public class DmNvx360 : DmNvxBaseClass { public DmNvx360(uint ipId, CrestronControlSystem cs) : base(ipId, cs, "DM-NVX-360", eDeviceMode.Transmitter, true) { } }
-    public class DmNvx363 : DmNvxBaseClass { public DmNvx363(uint ipId, CrestronControlSystem cs) : base(ipId, cs, "DM-NVX-363", eDeviceMode.Transmitter, true) { } }
-    public class DmNvx384 : DmNvxBaseClass { public DmNvx384(uint ipId, CrestronControlSystem cs) : base(ipId, cs, "DM-NVX-384", eDeviceMode.Transmitter, true) { } }
-    public class DmNvx385 : DmNvxBaseClass { public DmNvx385(uint ipId, CrestronControlSystem cs) : base(ipId, cs, "DM-NVX-385", eDeviceMode.Transmitter, true) { } }
+    public class DmNvxE30 : DmNvxE3x { public DmNvxE30(uint ipId, CrestronControlSystem cs) : base(ipId, cs, "DM-NVX-E30") { } }
+    public class DmNvxE202g : DmNvxBaseClass { public DmNvxE202g(uint ipId, CrestronControlSystem cs) : base(ipId, cs, "DM-NVX-E20-2G", eDeviceMode.Transmitter, false, 1) { } }
+    public class DmNvxD30 : DmNvxD3x { public DmNvxD30(uint ipId, CrestronControlSystem cs) : base(ipId, cs, "DM-NVX-D30") { } }
+    public class DmNvx350 : DmNvx35x { public DmNvx350(uint ipId, CrestronControlSystem cs) : base(ipId, cs, "DM-NVX-350") { } }
+    public class DmNvx351 : DmNvx35x { public DmNvx351(uint ipId, CrestronControlSystem cs) : base(ipId, cs, "DM-NVX-351") { } }
+    public class DmNvx352 : DmNvx35x { public DmNvx352(uint ipId, CrestronControlSystem cs) : base(ipId, cs, "DM-NVX-352") { } }
+    public class DmNvx360 : DmNvx36x { public DmNvx360(uint ipId, CrestronControlSystem cs) : base(ipId, cs, "DM-NVX-360") { } }
+    public class DmNvx363 : DmNvx36x { public DmNvx363(uint ipId, CrestronControlSystem cs) : base(ipId, cs, "DM-NVX-363") { } }
+    public class DmNvx384 : DmNvx38x { public DmNvx384(uint ipId, CrestronControlSystem cs) : base(ipId, cs, "DM-NVX-384") { } }
+    public class DmNvx385 : DmNvx38x { public DmNvx385(uint ipId, CrestronControlSystem cs) : base(ipId, cs, "DM-NVX-385") { } }
 }
 
 namespace Crestron.SimplSharpPro.DM.Cards

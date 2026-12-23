@@ -154,7 +154,7 @@ public sealed partial class OpenVpTools(McpBridge bridge, IHttpContextAccessor h
     }
 
     [McpServerTool(Name = "read_signals", Title = "Read signals", ReadOnly = true, Idempotent = true)]
-    [Description("Reads the program's signals and their current values: panel joins (IPIDxx.in/out.d/a/s<join>) and, for SIMPL Windows programs, every named signal. Use it to check state after pressing buttons.")]
+    [Description("Reads the program's signals and their current values: panel joins (IPIDxx.in/out.d/a/s<join>), for SIMPL Windows programs every named signal, and the panels' smart-object / CH5 contract joins (IPIDxx.in.so<id>.d1 for feedback, IPIDxx.out.so<id>.d1 for presses), each with its contract name when the panel's CH5 project has a contract.cse2j. search matches contract names too, e.g. 'PresentInputs'. Use it to check state after pressing buttons.")]
     public object ReadSignals(
         [Description("Slot number, 1-based.")] int slot,
         [Description("Only signals whose name contains this text (case-insensitive).")] string? search = null,
@@ -163,11 +163,16 @@ public sealed partial class OpenVpTools(McpBridge bridge, IHttpContextAccessor h
     {
         bridge.Require(Perm.View, slot);
         var rt = P.Slot(slot).Runtime ?? throw new McpException($"Slot {slot} has no program.");
-        var list = rt.GetSignals()
-            .Where(x => search == null || x.Name.Contains(search, StringComparison.OrdinalIgnoreCase))
+        var known = new HashSet<string>(StringComparer.Ordinal);
+        var all = rt.GetSignals().Select(x => { known.Add(x.Name); return (x.Name, x.Kind, x.Value, Contract: (string?)null); }).ToList();
+        // Smart-object joins live on the panel device, not in the program's signal list (CH5 contract components are smart objects).
+        foreach (var j in ContractSignals.List(P.Slot(slot), new Ch5Panels(P.DataDirectory)))
+            if (known.Add(j.Signal)) all.Add((j.Signal, j.Key.Kind, j.Value, j.Contract));
+        var list = all
+            .Where(x => search == null || x.Name.Contains(search, StringComparison.OrdinalIgnoreCase) || (x.Contract?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false))
             .Where(x => !activeOnly || !SigValue.AreEqual(SigValue.Coerce(x.Kind, x.Value), SigValue.Default(x.Kind)))
             .ToList();
-        return new { slot, total = list.Count, truncated = list.Count > max, signals = list.Take(Math.Clamp(max, 1, 10_000)).Select(x => new { name = x.Name, kind = AutoPanel.KindName(x.Kind), value = x.Value }) };
+        return new { slot, total = list.Count, truncated = list.Count > max, signals = list.Take(Math.Clamp(max, 1, 10_000)).Select(x => new { name = x.Name, contract = x.Contract, kind = AutoPanel.KindName(x.Kind), value = x.Value }) };
     }
 
     [McpServerTool(Name = "wait_for_signal", Title = "Wait for a signal (assert)", ReadOnly = true)]
