@@ -278,7 +278,7 @@ public static class LpzRuntimeTests
         panel.ReceiveInput(D(2), false);
         panel.ReceiveInput(D(3), true);
         Assert.Eventually(() => (ushort)panel.GetFeedback(A(1)) == 7, "trigger 3 sets 7");
-        Assert.Equal("three", (string)panel.GetFeedback(S(1)), "serial form");
+        Assert.Eventually(() => (string)panel.GetFeedback(S(1)) == "three", "serial form: the same trigger sets s1 (it may land just after a1)");
         panel.ReceiveInput(D(3), false);
         panel.ReceiveInput(D(1), true);
         Assert.Eventually(() => (ushort)panel.GetFeedback(A(1)) == 5 && (string)panel.GetFeedback(S(1)) == "one", "trigger 1 sets 5 / one");
