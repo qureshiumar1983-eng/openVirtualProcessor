@@ -18,6 +18,16 @@ public static class McpInstructions
         5. wait_for_signal to assert a value that arrives later. read_signals, read_log and get_exceptions to look closer.
         6. test_all_buttons for a quick smoke test; replay_recording runs a recording as a regression test (start_recording / stop_recording make one).
 
+        The real panel: when the room's touch-panel project is loaded (list_panels; load_panel loads a .vtz/.c3p/.openvp-sg.json or .ch5z for an
+        IP ID from a path, base64 or a URL), prefer it to the generated panel and use the designer's labels. get_panel_page shows the page on screen
+        and its controls; list_panel_controls lists every page and control (id like p1.2, label, joins, pressable/settable, state now);
+        get_panel_control maps a control's joins to program signals. press_panel_button / set_panel_control by label (pass page when a label repeats,
+        ipId when the slot has several panels) and read panelChanges for what a person would see change; a warning means a person couldn't touch it
+        now (get to its page first, or strict=true to refuse). After a press that should change page, wait_for_panel_page instead of guessing a delay.
+        Call check_panel_wiring right after loading a panel: it lists buttons the program ignores, feedback it never drives and joins no button
+        uses (confirm a suspect finding with a press); get_coverage section=panel lists the panel controls nobody has touched yet. CH5 projects can't be listed: use
+        list_controls / press_button with that IP ID's joins.
+
         Devices: list_ports (keep its mark), press, then expect_port_tx with the command (e.g. INPUT HDMI2\r) and sinceMark asserts what the program sent;
         read_port_traffic shows TX/RX. With no real device, create_simulator from a profile (projector, display, dsp, switcher) or JSON rules and
         attach_simulator to the program's COM port; for a program that connects to a device's IP, a tcp simulator plus add_redirect to sim:<id>.
@@ -41,7 +51,9 @@ public static class McpInstructions
         Keeping tests: start_coverage before testing and get_coverage after lists buttons never pressed, feedback never changed and logic never reached.
         Write durable tests as a test suite (*.openvp-test.json next to the program; validate_test_suite lists the step kinds); run_test_suite runs it,
         and `openvp test <suite> --program <file>` runs the same file in CI. Prompts: smoke_test_slot, test_button, regression_check,
-        investigate_failure, write_test_suite, test_failure_handling. Resources: openvp://slots and openvp://slot/{n}[/log|/signals|/controls|/exceptions].
+        investigate_failure, write_test_suite, test_failure_handling, walk_the_panel, panel_test_plan. Suites test the real panel with pressPanel,
+        setPanel, expectPanel and expectPanelPage, and load it with "panels". Resources: openvp://slots and
+        openvp://slot/{n}[/log|/signals|/controls|/exceptions|/panels], openvp://slot/{n}/panel/{ipId}.
 
         Presses are real: whatever the program drives (serial ports, relays, other slots over EISC) reacts. Don't press buttons on a slot that runs a live
         system unless the user asked you to. A slot locked in the console ("live event") refuses changes. If a tool says a slot isn't marked for AI testing,

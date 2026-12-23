@@ -6,7 +6,8 @@
  *
  * Drawn: buttons (press, feedback, text from a serial join), text and text entry, sliders, gauges, lists, images, boxes and
  * pages/subpages as tabs. Anything else is a labelled placeholder. Joins: digital press/feedback, analog in/out, serial in/out;
- * smart objects use the so<id>.d<n> form. This is a viewer for trying a project against a program, not a copy of Crestron's renderer.
+ * smart objects use the so<id>.d<n> form. Navigation follows the program: a page's join going high shows that page, a subpage
+ * whose visibility join is high is drawn over the page showing, and an object's visibility/enable join hides or greys it out. This is a viewer for trying a project against a program, not a copy of Crestron's renderer.
  */
 (function (global) {
   "use strict";
@@ -20,7 +21,8 @@
     if (doc.getElementById("openvp-sg-css")) return;
     var s = el("style"); s.id = "openvp-sg-css";
     s.textContent =
-      ".sg-tabs{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}.sg-tabs button{font:inherit;padding:3px 10px;border:1px solid #8886;background:#8882;color:inherit;border-radius:6px;cursor:pointer}.sg-tabs button.on{border-color:#4c8dff;background:#4c8dff33}" +
+      ".sg-tabs{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}.sg-tabs button{font:inherit;padding:3px 10px;border:1px solid #8886;background:#8882;color:inherit;border-radius:6px;cursor:pointer}.sg-tabs button.on{border-color:#4c8dff;background:#4c8dff33}.sg-tabs button.vis{box-shadow:inset 0 -2px #2f9e6e}" +
+      ".sg-sub{position:absolute;background:#1b2027ee;border:1px solid #4c8dff;border-radius:6px}.sg-o.sg-off{opacity:.4;pointer-events:none}" +
       ".sg-view{position:relative;overflow:hidden}.sg-page{position:absolute;left:0;top:0;transform-origin:0 0;background:#0003;border:1px solid #8884}" +
       ".sg-o{position:absolute;box-sizing:border-box;font:14px system-ui,sans-serif;overflow:hidden}" +
       ".sg-btn{display:flex;align-items:center;justify-content:center;text-align:center;border:1px solid #8888;border-radius:8px;background:#8883;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:none;padding:0 6px}" +
@@ -105,6 +107,9 @@
         e = el("div", "sg-o sg-bad", o.detail || ("Not supported: " + (o.text || o.type))); pos(e, o);
     }
     e.dataset.name = o.name || "";
+    // A visibility join hides the object while low, an enable join greys it out and stops touches while low (as on a panel).
+    if (j.visibility) { e.style.visibility = "hidden"; sub("boolean", nm("d", so, j.visibility), function (v) { e.style.visibility = v ? "" : "hidden"; }); }
+    if (j.enable) { e.classList.add("sg-off"); sub("boolean", nm("d", so, j.enable), function (v) { e.classList.toggle("sg-off", !v); }); }
     return e;
   }
 
@@ -118,18 +123,35 @@
     var tabs = el("div", "sg-tabs");
     var view = el("div", "sg-view");
     root.append(tabs, view);
-    var current = null;
+    var current = null, shown = -1;
+    var nav = [], subVis = {}, layers = {};   // page/subpage join subscriptions; which subpages are visible; their drawn layers
 
+    function unsub(list) { list.forEach(function (s) { global.CrComLib.unsubscribeState(s[0], s[1], s[2]); }); }
     function show(i) {
-      subs.forEach(function (s) { global.CrComLib.unsubscribeState(s[0], s[1], s[2]); }); subs = [];
+      unsub(subs); subs = [];
+      Object.keys(layers).forEach(function (k) { unsub(layers[k].subs); }); layers = {};
       view.textContent = "";
       Array.prototype.forEach.call(tabs.children, function (b, k) { b.classList.toggle("on", k === i); });
+      shown = i;
       var p = pages[i]; if (!p) return;
       var page = el("div", "sg-page"); page.style.width = p.width + "px"; page.style.height = p.height + "px";
       (p.objects || []).forEach(function (o) { page.appendChild(build(o, opt, subs)); });
       view.appendChild(page);
       current = { page: page, p: p };
+      if (p.kind !== "subpage") Object.keys(subVis).forEach(function (k) { if (subVis[k]) layer(+k, true); });
       fit();
+    }
+    // A visible subpage is drawn over the page showing, centred, with its own subscriptions.
+    function layer(i, on) {
+      if (layers[i]) { unsub(layers[i].subs); layers[i].el.remove(); delete layers[i]; }
+      if (!on || !current || current.p.kind === "subpage") return;
+      var sp = pages[i], l = { el: el("div", "sg-sub"), subs: [] };
+      l.el.style.width = sp.width + "px"; l.el.style.height = sp.height + "px";
+      l.el.style.left = Math.max(0, (current.p.width - sp.width) / 2) + "px"; l.el.style.top = Math.max(0, (current.p.height - sp.height) / 2) + "px";
+      l.el.dataset.subpage = sp.name || "";
+      (sp.objects || []).forEach(function (o) { l.el.appendChild(build(o, opt, l.subs)); });
+      current.page.appendChild(l.el);
+      layers[i] = l;
     }
     function fit() {
       if (!current) return;
@@ -143,6 +165,16 @@
     });
     if (!pages.length) view.appendChild(el("div", "sg-rep", "This project has no pages OpenVP could read."));
     if (pages.length) show(0);
+    // Follow the program: a page whose join goes high is shown; a subpage whose visibility join is high is drawn over the page.
+    if (global.CrComLib) pages.forEach(function (p, i) {
+      if (!p.join) return;
+      var isSub = p.kind === "subpage";
+      nav.push(["boolean", "d" + p.join, global.CrComLib.subscribeState("boolean", "d" + p.join, function (v) {
+        if (tabs.children[i]) tabs.children[i].classList.toggle("vis", !!v);
+        if (isSub) { subVis[i] = !!v; if (pages[shown] && pages[shown].kind !== "subpage") layer(i, !!v); }
+        else if (v && shown !== i) show(i);
+      })]);
+    });
     var ro = global.ResizeObserver ? new global.ResizeObserver(fit) : null;
     if (ro) ro.observe(root); else global.addEventListener("resize", fit);
 
@@ -152,7 +184,7 @@
       var d = el("details", "sg-rep"); d.appendChild(el("summary", null, "What this view doesn't show (" + lines.length + ")"));
       var ul = el("ul"); lines.forEach(function (l) { ul.appendChild(el("li", null, l)); }); d.appendChild(ul); root.appendChild(d);
     }
-    return { destroy: function () { subs.forEach(function (s) { global.CrComLib.unsubscribeState(s[0], s[1], s[2]); }); if (ro) ro.disconnect(); root.textContent = ""; } };
+    return { destroy: function () { unsub(subs); unsub(nav); Object.keys(layers).forEach(function (k) { unsub(layers[k].subs); }); if (ro) ro.disconnect(); root.textContent = ""; } };
   }
 
   global.OpenVPSg = { mount: mount };

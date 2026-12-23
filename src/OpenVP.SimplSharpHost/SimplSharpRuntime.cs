@@ -53,7 +53,7 @@ public sealed class SimplSharpLoader : IProgramLoader
 }
 
 /// <summary>A SIMPL# Pro program running in one slot.</summary>
-public sealed class SimplSharpRuntime : IProgramRuntime, IProgramAnalysis
+public sealed partial class SimplSharpRuntime : IProgramRuntime, IProgramAnalysis
 {
     private readonly ProgramSlot _slot;
     private readonly string _programDll;

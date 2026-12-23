@@ -11,6 +11,13 @@ namespace SmartObjectProgram
     ///   press d1        toggles the object's feedback d1
     ///   analog a1       echoes to the object's a1 feedback
     ///   serial s1 in    echoes back upper-case on the object's s1
+    /// and plain joins that SmartObjectPanel.openvp-sg.json (the panel project the panel tests load) draws:
+    ///   press d10       toggles d10 ("Projector On")
+    ///   press d11       shows page "Sources" (page join d21 high, d20 low); press d12 goes back to "Home"
+    ///   press d13       toggles the "Lighting" subpage (visibility join d30)
+    ///   analog a10 in   echoes to a10 ("Volume")
+    ///   serial s10 in   echoes to s10 as "Room: ..." ("Room name" text entry)
+    ///   d99 ("Spare") and feedback d50 ("Warming") are never used, for the wiring check.
     /// </summary>
     public class ControlSystem : CrestronControlSystem
     {
@@ -31,6 +38,37 @@ namespace SmartObjectProgram
                 so.BooleanInput[1].BoolValue = false;
                 so.UShortInput[1].UShortValue = 0;
                 so.StringInput[1].StringValue = "ready";
+                panel.SigChange += OnPanelSig;
+                panel.BooleanInput[20].BoolValue = true;   // page "Home" shows at start
+                panel.BooleanInput[21].BoolValue = false;
+                panel.BooleanInput[30].BoolValue = false;
+                panel.BooleanInput[10].BoolValue = false;
+                panel.UShortInput[10].UShortValue = 0;
+                panel.StringInput[10].StringValue = "Room: ";
+            }
+        }
+
+        private static void OnPanelSig(BasicTriList panel, SigEventArgs args)
+        {
+            var sig = args.Sig;
+            switch (args.Event)
+            {
+                case eSigEvent.BoolChange when sig.BoolValue && sig.Number == 10:
+                    panel.BooleanInput[10].BoolValue = !panel.BooleanInput[10].BoolValue;
+                    break;
+                case eSigEvent.BoolChange when sig.BoolValue && (sig.Number == 11 || sig.Number == 12):
+                    panel.BooleanInput[20].BoolValue = sig.Number == 12;
+                    panel.BooleanInput[21].BoolValue = sig.Number == 11;
+                    break;
+                case eSigEvent.BoolChange when sig.BoolValue && sig.Number == 13:
+                    panel.BooleanInput[30].BoolValue = !panel.BooleanInput[30].BoolValue;
+                    break;
+                case eSigEvent.UShortChange when sig.Number == 10:
+                    panel.UShortInput[10].UShortValue = sig.UShortValue;
+                    break;
+                case eSigEvent.StringChange when sig.Number == 10:
+                    panel.StringInput[10].StringValue = "Room: " + sig.StringValue;
+                    break;
             }
         }
 

@@ -7,12 +7,20 @@ using System.Xml.Linq;
 
 namespace OpenVP.Core;
 
-/// <summary>The joins of one smart-graphics object. 0 = not set.</summary>
-public sealed record SgJoins(uint Press = 0, uint Feedback = 0, uint AnalogIn = 0, uint AnalogOut = 0, uint SerialIn = 0, uint SerialOut = 0, uint SmartObject = 0);
+/// <summary>
+/// The joins of one smart-graphics object. 0 = not set. <see cref="Visibility"/> is the digital join that shows the object (high = shown;
+/// 0 = always shown), <see cref="Enable"/> the one that enables it (high = enabled; 0 = always enabled).
+/// </summary>
+public sealed record SgJoins(uint Press = 0, uint Feedback = 0, uint AnalogIn = 0, uint AnalogOut = 0, uint SerialIn = 0, uint SerialOut = 0, uint SmartObject = 0,
+    uint Visibility = 0, uint Enable = 0);
 
 public sealed record SgObject(string Type, string Name, int X, int Y, int W, int H, string? Text, SgJoins Joins, string? Image, string? Detail, IReadOnlyList<string>? Items = null);
 
-public sealed record SgPage(string Name, string Kind, int Width, int Height, IReadOnlyList<SgObject> Objects);
+/// <summary>
+/// A page or subpage. <see cref="Join"/> is its digital join: for a page, the page-flip join the program drives high to show it; for a
+/// subpage, its visibility join (0 = none known).
+/// </summary>
+public sealed record SgPage(string Name, string Kind, int Width, int Height, IReadOnlyList<SgObject> Objects, uint Join = 0);
 
 /// <summary>What the importer understood and what it did not. <see cref="Unsupported"/> lines are shown to the person, never swallowed.</summary>
 public sealed record SgReport(string Format, IReadOnlyDictionary<string, int> Supported, IReadOnlyList<string> Unsupported, IReadOnlyList<string> Notes);
@@ -24,7 +32,8 @@ public sealed record SgInfo(int Slot, uint IpId, string Name, string Format, int
 /// <summary>
 /// Reads a touch-panel project (a VT Pro-e <c>.vtz</c>, a Crestron Core 3 UI <c>.c3p</c>, a bare XML/JSON file, or OpenVP's own
 /// <c>.openvp-sg.json</c>) into a small model the browser can draw: pages and subpages, buttons, text, images, sliders, gauges, lists
-/// and boxes, with their joins. Nothing here is Crestron code. The two Crestron formats are not publicly documented, so they are read
+/// and boxes, with their joins (including page-flip joins of pages, visibility joins of subpages and visibility/enable joins of objects).
+/// Nothing here is Crestron code. The two Crestron formats are not publicly documented, so they are read
 /// by looking for pages and objects with names, positions, sizes and join numbers in whatever XML or JSON the archive holds; a binary
 /// project file (the classic <c>.vtp</c> inside a <c>.vtz</c>) cannot be decoded and is reported as such. Everything not drawn is listed in the report.
 /// </summary>
@@ -302,13 +311,16 @@ public static class SmartGraphics
 
     private static SgJoins JoinsOf(Node n, string type)
     {
-        uint press = 0, fb = 0, ain = 0, aout = 0, sin = 0, sout = 0;
+        uint press = 0, fb = 0, ain = 0, aout = 0, sin = 0, sout = 0, vis = 0, en = 0;
         uint so = (uint)(Num(n, "smartobjectid", "soid", "smartobject", "objectid") ?? 0);
         foreach (var p in n.Props)
         {
             if (JoinProp(p) is not { } j) continue;
             var (v, k) = j;
-            if (k.Contains("serial") || k.Contains("text") || k.Contains("indirect") || k.Contains("label") || k.Contains("caption"))
+            // Visibility and enable come first: "DigitalVisibilityJoin" or "DigitalEnableJoin" would otherwise read as a press join.
+            if (k.Contains("visib") || k.Contains("visible") || k.Contains("show")) vis = vis == 0 ? v : vis;
+            else if (k.Contains("enable")) en = en == 0 ? v : en;
+            else if (k.Contains("serial") || k.Contains("text") || k.Contains("indirect") || k.Contains("label") || k.Contains("caption"))
             {
                 if (k.Contains("out") || k.Contains("entry") || k.Contains("send")) sout = sout == 0 ? v : sout;
                 else sin = sin == 0 ? v : sin;
@@ -325,7 +337,7 @@ public static class SmartGraphics
                 press = press == 0 ? v : press;
         }
         if (type is "gauge" && ain == 0 && aout != 0) { ain = aout; aout = 0; }
-        return new SgJoins(press, fb, ain, aout, sin, sout, so);
+        return new SgJoins(press, fb, ain, aout, sin, sout, so, vis, en);
     }
 
     private static SgObject? MakeObject(Node n, string type, Ctx ctx)
@@ -366,7 +378,8 @@ public static class SmartGraphics
                 Name = Pick(n, "name", "pagename", "title", "id") ?? Path.GetFileNameWithoutExtension(fileName),
                 Kind = cls,
                 Width = Num(n, "width", "w", "pagewidth", "screenwidth") ?? 0,
-                Height = Num(n, "height", "h", "pageheight", "screenheight") ?? 0
+                Height = Num(n, "height", "h", "pageheight", "screenheight") ?? 0,
+                Join = PageJoin(n, cls)
             };
             foreach (var c in n.Children) Walk(c, pb, ctx, fileName, depth + 1);
             if (pb.Objects.Count > 0 || cls == "page") ctx.Pages.Add(pb.Build());
@@ -398,16 +411,29 @@ public static class SmartGraphics
         foreach (var c in n.Children) Walk(c, page, ctx, fileName, depth + 1);
     }
 
+    /// <summary>
+    /// A page's page-flip join, or a subpage's visibility join, from whatever the export calls it ("PageFlipJoin", "PageJoin", "DigitalJoin",
+    /// "SubpageJoin", "VisibilityJoin", "ShowJoin", a plain "Join", ...). 0 when there is none. A guess from the names, not a documented format.
+    /// </summary>
+    private static uint PageJoin(Node n, string kind)
+    {
+        string[] pageKeys = ["pageflipjoin", "pageflip", "flipjoin", "pagejoin", "pagedigitaljoin", "digitalpagejoin", "digitaljoin", "showjoin", "join", "joinnumber", "digitaljoinnumber"];
+        string[] subKeys = ["subpagejoin", "subpagevisibilityjoin", "visibilityjoin", "digitalvisibilityjoin", "visiblejoin", "showjoin", "popupjoin", "subpagedigitaljoin", "digitaljoin", "join", "joinnumber", "digitaljoinnumber", "pagejoin"];
+        var v = Num(n, kind == "subpage" ? subKeys : pageKeys);
+        return v is > 0 and < 65536 ? (uint)v.Value : 0;
+    }
+
     internal sealed class PageBuilder
     {
         public string Name = "", Kind = "page";
         public int Width, Height;
+        public uint Join;
         public readonly List<SgObject> Objects = new();
         public SgPage Build()
         {
             var w = Width > 0 ? Width : Math.Max(320, Objects.Select(o => o.X + o.W).DefaultIfEmpty(0).Max());
             var h = Height > 0 ? Height : Math.Max(240, Objects.Select(o => o.Y + o.H).DefaultIfEmpty(0).Max());
-            return new SgPage(Name, Kind, w, h, Objects);
+            return new SgPage(Name, Kind, w, h, Objects, Join);
         }
     }
 
@@ -430,7 +456,7 @@ public static class SmartGraphics
                         objs.Add(d);
                         counts[d.Type] = counts.GetValueOrDefault(d.Type) + 1;
                     }
-                pages.Add(new SgPage(S(p, "name") ?? "Page", S(p, "kind") ?? "page", I(p, "width", 800), I(p, "height", 480), objs));
+                pages.Add(new SgPage(S(p, "name") ?? "Page", S(p, "kind") ?? "page", I(p, "width", 800), I(p, "height", 480), objs, (uint)Math.Max(0, I(p, "join", 0))));
             }
         return new SgProject(S(root, "name") ?? "", "OpenVP smart graphics (.openvp-sg.json)", pages, new SgReport("OpenVP smart graphics (.openvp-sg.json)", counts, [], []));
 

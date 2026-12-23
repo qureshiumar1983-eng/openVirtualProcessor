@@ -1,0 +1,33 @@
+{
+  "openvpSmartGraphics": 1,
+  "name": "Smart Object Room",
+  "pages": [
+    {
+      "name": "Home", "kind": "page", "width": 1024, "height": 600, "join": 20,
+      "objects": [
+        { "type": "text", "name": "Title", "text": "Conference Room", "x": 20, "y": 10, "w": 400, "h": 40, "joins": {} },
+        { "type": "button", "name": "btnProjector", "text": "Projector On", "x": 20, "y": 80, "w": 200, "h": 60, "joins": { "press": 10, "feedback": 10 } },
+        { "type": "button", "name": "btnSources", "text": "Sources", "x": 240, "y": 80, "w": 200, "h": 60, "joins": { "press": 11 } },
+        { "type": "button", "name": "btnLighting", "text": "Lighting", "x": 460, "y": 80, "w": 200, "h": 60, "joins": { "press": 13, "feedback": 30 } },
+        { "type": "slider", "name": "sldVolume", "text": "Volume", "x": 20, "y": 170, "w": 400, "h": 40, "joins": { "analogIn": 10, "analogOut": 10 } },
+        { "type": "text", "name": "txtRoom", "text": "Room name", "x": 20, "y": 230, "w": 400, "h": 40, "joins": { "serialIn": 10, "serialOut": 10 } },
+        { "type": "button", "name": "btnToggle", "text": "Toggle", "x": 20, "y": 300, "w": 200, "h": 60, "joins": { "press": 1, "feedback": 1, "smartObject": 2 } },
+        { "type": "button", "name": "btnSpare", "text": "Spare", "x": 240, "y": 300, "w": 200, "h": 60, "joins": { "press": 99 } },
+        { "type": "button", "name": "btnWarming", "text": "Warming", "x": 460, "y": 300, "w": 200, "h": 60, "joins": { "feedback": 50 } }
+      ]
+    },
+    {
+      "name": "Sources", "kind": "page", "width": 1024, "height": 600, "join": 21,
+      "objects": [
+        { "type": "text", "name": "Title", "text": "Sources", "x": 20, "y": 10, "w": 400, "h": 40, "joins": {} },
+        { "type": "button", "name": "btnHome", "text": "Home", "x": 20, "y": 80, "w": 200, "h": 60, "joins": { "press": 12 } }
+      ]
+    },
+    {
+      "name": "Lighting", "kind": "subpage", "width": 400, "height": 300, "join": 30,
+      "objects": [
+        { "type": "text", "name": "Title", "text": "Lighting", "x": 10, "y": 10, "w": 300, "h": 40, "joins": {} }
+      ]
+    }
+  ]
+}

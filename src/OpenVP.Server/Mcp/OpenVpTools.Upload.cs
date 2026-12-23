@@ -224,9 +224,33 @@ public sealed partial class OpenVpTools
     /// <summary>Downloads the address (guarded, capped, timed out) and turns it into the files to load, program first.</summary>
     private async Task<(List<(string Name, byte[] Data)> Files, string Host)> Fetch(string url, string? token, string? mainFile, string? fileName)
     {
+        var (data, served, uri) = await Download(url, token);
+
+        // The file's name: what the server says, else the address's last part, else what the caller said.
+        var name = new[] { served?.Trim('"', ' '), fileName, Uri.UnescapeDataString(uri.AbsolutePath.TrimEnd('/').Split('/').LastOrDefault() ?? "") }
+            .Select(x => x == null ? null : Path.GetFileName(x.Replace('\\', '/')))
+            .FirstOrDefault(x => !string.IsNullOrWhiteSpace(x) && (ProgramTypes.Contains(Path.GetExtension(x).ToLowerInvariant())));
+        if (name == null)
+        {
+            if (data.Length > 4 && data[0] == 'P' && data[1] == 'K') name = "download.zip";
+            else throw new McpException("Couldn't tell what kind of file that is from the address. Pass fileName (e.g. Room.cpz).");
+        }
+        name = SafeName(name, "file name");
+
+        if (name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) && Unzip(data, mainFile, limit: bridge.MaxUploadBytes) is { } bundle)
+            return (Arrange(bundle), uri.Host);
+        if (!string.IsNullOrWhiteSpace(mainFile) && !name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+            throw new McpException($"mainFile is for a .zip, and {name} isn't one.");
+        return (new List<(string, byte[])> { (name, data) }, uri.Host);
+    }
+
+    /// <summary>Downloads an http(s) address under OpenVP:McpUrlLoad's rules (guarded addresses, the upload limit, a 2-minute timeout):
+    /// the bytes, the file name the server gave (Content-Disposition) if any, and the address. Used for programs and panel projects alike.</summary>
+    private async Task<(byte[] Data, string? Served, Uri Uri)> Download(string url, string? token)
+    {
         var mode = (bridge.UrlLoad ?? "public").Trim().ToLowerInvariant();
         if (mode is "off" or "false" or "none")
-            throw new McpException("Loading from a URL is switched off on this server (OpenVP:McpUrlLoad=off). Send the file with upload_program instead.");
+            throw new McpException("Loading from a URL is switched off on this server (OpenVP:McpUrlLoad=off). Send the file as base64 instead (upload_program for a program, load_panel with contentBase64 for a panel project).");
         var allowPrivate = mode is "any" or "all" or "private";
         if (!Uri.TryCreate((url ?? "").Trim(), UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
             throw new McpException("Give an http:// or https:// address.");
@@ -276,23 +300,7 @@ public sealed partial class OpenVpTools
             catch (HttpRequestException e) { throw new McpException($"Couldn't download from {uri.Host}: {e.Message}"); }
         }
         if (data.Length == 0) throw new McpException($"{uri.Host} sent an empty file.");
-
-        // The file's name: what the server says, else the address's last part, else what the caller said.
-        var name = new[] { served?.Trim('"', ' '), fileName, Uri.UnescapeDataString(uri.AbsolutePath.TrimEnd('/').Split('/').LastOrDefault() ?? "") }
-            .Select(x => x == null ? null : Path.GetFileName(x.Replace('\\', '/')))
-            .FirstOrDefault(x => !string.IsNullOrWhiteSpace(x) && (ProgramTypes.Contains(Path.GetExtension(x).ToLowerInvariant())));
-        if (name == null)
-        {
-            if (data.Length > 4 && data[0] == 'P' && data[1] == 'K') name = "download.zip";
-            else throw new McpException("Couldn't tell what kind of file that is from the address. Pass fileName (e.g. Room.cpz).");
-        }
-        name = SafeName(name, "file name");
-
-        if (name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) && Unzip(data, mainFile, limit) is { } bundle)
-            return (Arrange(bundle), uri.Host);
-        if (!string.IsNullOrWhiteSpace(mainFile) && !name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
-            throw new McpException($"mainFile is for a .zip, and {name} isn't one.");
-        return (new List<(string, byte[])> { (name, data) }, uri.Host);
+        return (data, served, uri);
     }
 
     /// <summary>The program and its files from a .zip of them; null when it is a SIMPL# package to load as it is (no .cpz, .lpz or .smw in it and no mainFile).</summary>

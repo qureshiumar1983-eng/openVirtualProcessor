@@ -1,0 +1,74 @@
+{
+  "$schema": "../../docs/test-suite.schema.json",
+  "name": "Smart object room: the real panel",
+  "description": "Walks the panel project as a person would: press buttons by their labels, check what the panel shows. Build the sample first (dotnet build -c Release), then run: openvp test samples/SmartObjectProgram/SmartObjectProgram.openvp-test.json",
+  "program": "bin/Release/net8.0/SmartObjectProgram.dll",
+  // The panel project the steps below press and read, loaded for IP ID 03 (the program's XPanel) before any test runs.
+  "panels": [
+    { "ipId": "03", "path": "SmartObjectPanel.openvp-sg.json" }
+  ],
+  "setup": [
+    { "restart": true }
+  ],
+  "tests": [
+    {
+      "name": "Starts on Home with the projector off",
+      "steps": [
+        { "expectPanelPage": "Home" },
+        { "expectPanel": "Projector On", "on": false },
+        { "expectPanel": "Lighting", "on": false, "comment": "the Lighting button's feedback is the subpage's visibility join" }
+      ]
+    },
+    {
+      "name": "Projector on and off",
+      "steps": [
+        { "pressPanel": "Projector On" },
+        { "expectPanel": "Projector On", "on": true },
+        { "pressPanel": "Projector On" },
+        { "expectPanel": "Projector On", "on": false }
+      ]
+    },
+    {
+      "name": "Sources and back to Home",
+      "steps": [
+        { "pressPanel": "Sources" },
+        { "expectPanelPage": "Sources" },
+        { "pressPanel": "Home", "page": "Sources" },
+        { "expectPanelPage": "Home" }
+      ]
+    },
+    {
+      "name": "Lighting subpage opens and closes",
+      "steps": [
+        { "pressPanel": "Lighting" },
+        { "expectPanelPage": "Lighting" },
+        { "expectPanel": "Lighting", "page": "Home", "on": true },
+        { "pressPanel": "Lighting" },
+        { "expectPanel": "Lighting", "page": "Home", "on": false }
+      ]
+    },
+    {
+      "name": "Volume to 50%",
+      "steps": [
+        { "setPanel": "Volume", "value": "50%" },
+        { "expectPanel": "Volume", "level": "50%" }
+      ]
+    },
+    {
+      "name": "Room name",
+      "steps": [
+        { "setPanel": "Room name", "value": "Boardroom" },
+        { "expectPanel": "Room name", "text": "Room: Boardroom" },
+        { "expectPanel": "Room name", "textContains": "Boardroom" }
+      ]
+    },
+    {
+      "name": "Smart object toggle",
+      "steps": [
+        { "pressPanel": "Toggle" },
+        { "expectPanel": "Toggle", "on": true },
+        { "expectNoExceptions": true }
+      ]
+    }
+  ]
+}

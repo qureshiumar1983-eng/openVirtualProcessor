@@ -56,7 +56,7 @@ overrides:
       - zlib1g
       - ca-certificates
       - libssl3 | libssl3t64 | libssl1.1
-      - libicu76 | libicu74 | libicu72 | libicu70 | libicu67 | libicu66 | libicu63
+      - libicu78 | libicu77 | libicu76 | libicu74 | libicu72 | libicu70 | libicu67 | libicu66 | libicu63
     recommends:
       - git
   rpm:
