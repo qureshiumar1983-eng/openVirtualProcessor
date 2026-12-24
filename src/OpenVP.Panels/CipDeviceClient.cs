@@ -174,7 +174,7 @@ public sealed class CipDeviceClient : IAsyncDisposable, IDisposable
         if (type is Cip.Data or Cip.SerialData)
         {
             var unknown = new List<(byte sub, byte[] raw)>();
-            var joins = Cip.Decode(type, payload, unknown);
+            var joins = Cip.Decode(type, payload, unknown, components: true);
             foreach (var (key, value) in joins) Record(true, type, key, value, Hex(payload));
             foreach (var (sub, raw) in unknown)
             {

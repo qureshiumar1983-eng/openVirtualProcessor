@@ -159,6 +159,17 @@ public static class Cip
     public const byte SubSmartObject = 0x38;   // Smart Graphics: [object id:4 BE] then nested sub-packets (digital, analog)
     public const byte SubSmartObjectExt = 0x39; // same, inside an extended (0x12) frame, where serials travel
     public const byte SubDateTime = 0x08;
+    // A device's components (a DM-NVX's HDMI input, stream, network), as a processor sends a device's joins. Each wraps ordinary
+    // sub-packets, which then belong to that component, and they nest. Seen on the wire between an RMC4 and OpenVP's CIP device
+    // probe signed on as a DM-NVX-360 (docs/devices/dm-nvx-joins.md):
+    //   05 frame  [len] 20 [id]   [sub-packets]      e.g. 08 20 01 05 14 00 00 04 0B: component 01, analog 1 = 1035
+    //   05 frame  [len] 41 [id:4] [sub-packets]      e.g. 0B 41 00 00 03 E8 05 14 00 32 04 1C: component 1000, analog 51 = 1052
+    //   12 frame  [len:2] 35 [id]   [sub-packets]    serials, two-byte lengths as everywhere in 0x12 frames
+    //   12 frame  [len:2] 42 [id:4] [sub-packets]
+    public const byte SubComponent = 0x20;
+    public const byte SubComponentWide = 0x41;
+    public const byte SubComponentExt = 0x35;
+    public const byte SubComponentWideExt = 0x42;
 
     /// <summary>Longest serial string one CIP message can carry (its length byte also counts 4 header bytes).</summary>
     public const int MaxSerialBytes = 255 - 4;
@@ -264,7 +275,7 @@ public static class Cip
     // hardware: compare against a capture, and adjust here.
 
     /// <summary>Encode a join for the panel, or (fromPanel) as a panel would send it. Handles smart objects.</summary>
-    public static byte[] Encode(JoinKey key, object value, bool fromPanel = false) => key.Kind switch
+    public static byte[] Encode(JoinKey key, object value, bool fromPanel = false) => key.Component != null ? ComponentJoin(key, value) : key.Kind switch
     {
         SigKind.Digital => key.SmartObject != 0 ? SmartDigital(key.SmartObject, key.Join, (bool)value, fromPanel) : Digital(key.Join, (bool)value),
         SigKind.Analog => key.SmartObject != 0 ? SmartAnalog(key.SmartObject, key.Join, (ushort)value) : Analog(key.Join, (ushort)value),
@@ -318,6 +329,61 @@ public static class Cip
         return Frame(SerialData, p);
     }
 
+    /// <summary>
+    /// A component's join (<see cref="JoinKey.Component"/>), wrapped once per path segment, innermost last: digital and analog in a 0x05
+    /// frame, serial in a 0x12 frame. A smart object ID on the key is not used here.
+    /// </summary>
+    public static byte[] ComponentJoin(JoinKey key, object value)
+    {
+        var path = ParseComponent(key.Component) ?? throw new ArgumentException($"'{key.Component}' is not a component path such as c04, c12.c01 or x3E8.");
+        var j = key.Join - 1;
+        var wide = key.Kind == SigKind.Serial;
+        byte[] inner;
+        if (key.Kind == SigKind.Digital)
+            inner = [3, SubDigital, (byte)(j & 0xFF), (byte)((byte)((j >> 8) & 0x7F) | (byte)((bool)value ? 0x00 : 0x80))];
+        else if (key.Kind == SigKind.Analog)
+        {
+            var v = (ushort)value;
+            inner = [5, SubAnalog, (byte)(j >> 8), (byte)j, (byte)(v >> 8), (byte)v];
+        }
+        else
+        {
+            var text = Encoding.Latin1.GetBytes((string)value);
+            if (text.Length > MaxSerialBytes) text = text[..MaxSerialBytes];
+            var n = 4 + text.Length;
+            inner = [(byte)(n >> 8), (byte)n, SubSerialMarker, (byte)(j >> 8), (byte)j, 0x03, .. text];
+        }
+        for (var s = path.Count - 1; s >= 0; s--)
+        {
+            var (id, four) = path[s];
+            byte[] head = four
+                ? [wide ? SubComponentWideExt : SubComponentWide, (byte)(id >> 24), (byte)(id >> 16), (byte)(id >> 8), (byte)id]
+                : [wide ? SubComponentExt : SubComponent, (byte)id];
+            var n = head.Length + inner.Length;
+            if (!wide && n > 255) throw new ArgumentException("The component path is too deep for one CIP message.");
+            inner = wide ? [(byte)(n >> 8), (byte)n, .. head, .. inner] : [(byte)n, .. head, .. inner];
+        }
+        return Frame(wide ? SerialData : Data, [0x00, 0x00, .. inner]);
+    }
+
+    /// <summary>A component path ("c04", "c12.c01", "x3E8"): each segment's ID and whether it is the four-byte kind. Null if it isn't one.</summary>
+    public static List<(uint id, bool four)>? ParseComponent(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return null;
+        var list = new List<(uint, bool)>();
+        foreach (var seg in path.Split('.'))
+        {
+            if (seg.Length < 2 || char.ToLowerInvariant(seg[0]) is not ('c' or 'x')
+                || !uint.TryParse(seg.AsSpan(1), System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out var id)) return null;
+            var four = char.ToLowerInvariant(seg[0]) == 'x';
+            if (!four && id > 0xFF) return null;
+            list.Add((id, four));
+        }
+        return list.Count is > 0 and <= 8 ? list : null;
+    }
+
+    private static string AddSegment(string? path, string seg) => path is null ? seg : path + "." + seg;
+
     /// <summary>The first join in a message from a panel, or null if it holds none. See <see cref="Decode"/>.</summary>
     public static (JoinKey key, object value)? DecodeJoin(byte type, ReadOnlySpan<byte> p)
     {
@@ -329,17 +395,21 @@ public static class Cip
     /// Decode every join in one message from a panel (a sub-packet can pack several joins, and smart-object
     /// sub-packets nest the ordinary ones). Sub-types that are neither joins nor known housekeeping are added
     /// to <paramref name="unknown"/> (sub-type and the sub-packet bytes), so the caller can log them.
+    /// With <paramref name="components"/>, a device's component sub-packets (<see cref="SubComponent"/> and its kin) are decoded too,
+    /// as joins with <see cref="JoinKey.Component"/> set; without it (panels) they are unknown, as before.
     /// </summary>
-    public static List<(JoinKey key, object value)> Decode(byte type, ReadOnlySpan<byte> p, List<(byte sub, byte[] raw)>? unknown = null)
+    public static List<(JoinKey key, object value)> Decode(byte type, ReadOnlySpan<byte> p, List<(byte sub, byte[] raw)>? unknown = null, bool components = false)
     {
         var joins = new List<(JoinKey, object)>();
         if ((type == Data || type == SerialData) && p.Length > 2)
-            Walk(type == SerialData, p[2..], 0, joins, unknown, 0);
+            Walk(type == SerialData, p[2..], 0, null, components, joins, unknown, 0);
         return joins;
     }
 
+    private static JoinKey Key(SigKind kind, uint join, uint so, string? comp) => new JoinKey(kind, join, so) { Component = comp };
+
     // Sub-packets: [len][type][body], len counting the type byte; one length byte in 0x05 frames, two in 0x12.
-    private static void Walk(bool wide, ReadOnlySpan<byte> d, uint so, List<(JoinKey, object)> joins, List<(byte, byte[])>? unknown, int depth)
+    private static void Walk(bool wide, ReadOnlySpan<byte> d, uint so, string? comp, bool components, List<(JoinKey, object)> joins, List<(byte, byte[])>? unknown, int depth)
     {
         var h = wide ? 2 : 1;
         var i = 0;
@@ -356,37 +426,46 @@ public static class Cip
                 case SubDigital:
                 case SubDigitalAlt:
                     for (int k = 0; k + 1 < body.Length; k += 2)
-                        joins.Add((new JoinKey(SigKind.Digital, (uint)(((body[k + 1] & 0x7F) << 8) | body[k]) + 1, so), SigValue.Box((body[k + 1] & 0x80) == 0)));
+                        joins.Add((Key(SigKind.Digital, (uint)(((body[k + 1] & 0x7F) << 8) | body[k]) + 1, so, comp), SigValue.Box((body[k + 1] & 0x80) == 0)));
                     break;
                 case SubAnalog:
                     for (int k = 0; k + 3 < body.Length; k += 4)
-                        joins.Add((new JoinKey(SigKind.Analog, (uint)((body[k] << 8) | body[k + 1]) + 1, so), (ushort)((body[k + 2] << 8) | body[k + 3])));
+                        joins.Add((Key(SigKind.Analog, (uint)((body[k] << 8) | body[k + 1]) + 1, so, comp), (ushort)((body[k + 2] << 8) | body[k + 3])));
                     break;
                 case SubAnalogShort:
                     // Layouts as community WebXPanel clients describe them (siegeld/pycrestron protocol.py): the size says which.
-                    if (body.Length == 2) joins.Add((new JoinKey(SigKind.Analog, body[0] + 1u, so), (ushort)body[1]));
-                    else if (body.Length == 3) joins.Add((new JoinKey(SigKind.Analog, body[0] + 1u, so), (ushort)((body[1] << 8) | body[2])));
+                    if (body.Length == 2) joins.Add((Key(SigKind.Analog, body[0] + 1u, so, comp), (ushort)body[1]));
+                    else if (body.Length == 3) joins.Add((Key(SigKind.Analog, body[0] + 1u, so, comp), (ushort)((body[1] << 8) | body[2])));
                     else for (int k = 0; k + 3 < body.Length; k += 4)
-                        joins.Add((new JoinKey(SigKind.Analog, (uint)((body[k] << 8) | body[k + 1]) + 1, so), (ushort)((body[k + 2] << 8) | body[k + 3])));
+                        joins.Add((Key(SigKind.Analog, (uint)((body[k] << 8) | body[k + 1]) + 1, so, comp), (ushort)((body[k + 2] << 8) | body[k + 3])));
                     break;
                 case SubSerial when body.Length >= 3:
                     // A CH5 client sends one byte per character, or UTF-16LE with flag 0x04 when the sign-on answer said Unicode is supported.
-                    joins.Add((new JoinKey(SigKind.Serial, (uint)((body[0] << 8) | body[1]) + 1, so), (body[2] & 0x04) != 0 ? Encoding.Unicode.GetString(body[3..]) : Utf8OrLatin1(body[3..])));
+                    joins.Add((Key(SigKind.Serial, (uint)((body[0] << 8) | body[1]) + 1, so, comp), (body[2] & 0x04) != 0 ? Encoding.Unicode.GetString(body[3..]) : Utf8OrLatin1(body[3..])));
                     break;
                 case SubSerialMarker when body.Length >= 3:
                     // Flag 0x04 is UTF-16LE. Text split over several messages (start/end flags) isn't reassembled.
                     var raw = body[3..];
                     var text = (body[2] & 0x04) != 0 ? Encoding.Unicode.GetString(raw) : Encoding.Latin1.GetString(raw);
-                    joins.Add((new JoinKey(SigKind.Serial, (uint)((body[0] << 8) | body[1]) + 1, so), text));
+                    joins.Add((Key(SigKind.Serial, (uint)((body[0] << 8) | body[1]) + 1, so, comp), text));
                     break;
                 case SubSmartObject:
                 case SubSmartObjectExt:
                     if (body.Length >= 4 && depth == 0)
                     {
                         var id = ((uint)body[0] << 24) | ((uint)body[1] << 16) | ((uint)body[2] << 8) | body[3];
-                        Walk(wide, body[4..], id, joins, unknown, depth + 1);
+                        Walk(wide, body[4..], id, comp, components, joins, unknown, depth + 1);
                     }
                     else unknown?.Add((t, whole.ToArray()));
+                    break;
+                case SubComponent when components && !wide && body.Length >= 1 && depth < 8:
+                case SubComponentExt when components && wide && body.Length >= 1 && depth < 8:
+                    Walk(wide, body[1..], so, AddSegment(comp, $"c{body[0]:X2}"), components, joins, unknown, depth + 1);
+                    break;
+                case SubComponentWide when components && !wide && body.Length >= 4 && depth < 8:
+                case SubComponentWideExt when components && wide && body.Length >= 4 && depth < 8:
+                    var cid = ((uint)body[0] << 24) | ((uint)body[1] << 16) | ((uint)body[2] << 8) | body[3];
+                    Walk(wide, body[4..], so, AddSegment(comp, $"x{cid:X}"), components, joins, unknown, depth + 1);
                     break;
                 case SubUpdateRequest: // update request and end-of-update markers
                 case SubDateTime:
@@ -660,7 +739,8 @@ internal sealed class CipSession
             return;
         }
         var unknown = new List<(byte sub, byte[] raw)>();
-        foreach (var (key, value) in Cip.Decode(type, payload, unknown))
+        // A device with components (a DM-NVX) sends their feedback wrapped in component sub-packets; a panel never does.
+        foreach (var (key, value) in Cip.Decode(type, payload, unknown, components: _device?.UsesComponents == true))
         {
             if (_device == null) break;
             Interlocked.Increment(ref _conn.JoinsIn);

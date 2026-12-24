@@ -1,0 +1,2 @@
+# Raw recordings stay local; joinmap.json and report.md can be committed.
+runs/*/raw/

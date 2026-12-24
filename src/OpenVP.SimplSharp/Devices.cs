@@ -207,6 +207,10 @@ namespace Crestron.SimplSharpPro
 
         internal ISigOwner Owner { get; }
         internal uint SmartObject { get; }
+
+        /// <summary>For a join of one of the device's components (a DM-NVX's HDMI input), the component's CIP path, as in
+        /// <see cref="JoinKey.Component"/> ("c04"). Null for the device's own joins.</summary>
+        internal string Component { get; set; }
         public uint Number { get; }
         public eSigType Type { get; }
         public string Name { get; set; } = string.Empty;
@@ -221,7 +225,7 @@ namespace Crestron.SimplSharpPro
             eSigType.Bool => SigKind.Digital,
             eSigType.UShort => SigKind.Analog,
             _ => SigKind.Serial
-        }, Number, SmartObject);
+        }, Number, SmartObject) { Component = Component };
 
         public virtual bool BoolValue { get => false; set => throw new InvalidOperationException("This sig is read-only."); }
         public virtual ushort UShortValue { get => 0; set => throw new InvalidOperationException("This sig is read-only."); }

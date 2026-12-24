@@ -41,6 +41,13 @@ public sealed class JoinDevice
     public string Type { get; set; }
     public string Description { get; set; }
 
+    /// <summary>
+    /// True for a device whose joins include its components' joins (a DM-NVX: <c>c04.d1</c> is its first HDMI input's sync, see
+    /// <see cref="JoinKey.Component"/>). Set by the runtime that registers the device. A CIP client at this IP ID then has its
+    /// component sub-packets decoded as joins; for a panel they stay unknown sub-packets, as before.
+    /// </summary>
+    public bool UsesComponents { get; set; }
+
     /// <summary>True while at least one transport connection is attached.</summary>
     public bool Online => _connections > 0;
 
@@ -75,6 +82,9 @@ public sealed class JoinDevice
     public event Action<JoinDevice, JoinKey, object, InputSource>? InputObserved;
 
     public event Action<JoinDevice, bool>? OnlineChanged;
+
+    /// <summary>A client attached (raised after it is counted, so <see cref="Online"/> is already true). Any thread.</summary>
+    public event Action<JoinDevice, DeviceConnection>? ConnectionAttached;
 
     public object GetFeedback(JoinKey key) => _toDevice.TryGetValue(key, out var v) ? v : SigValue.Default(key.Kind);
 
@@ -146,6 +156,7 @@ public sealed class JoinDevice
             if (first) LastOnline = DateTimeOffset.Now;
         }
         if (first) OnlineChanged?.Invoke(this, true);
+        ConnectionAttached?.Invoke(this, client);
     }
 
     public void DetachConnection(DeviceConnection client)

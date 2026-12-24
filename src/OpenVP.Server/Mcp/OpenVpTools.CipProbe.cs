@@ -66,7 +66,7 @@ public sealed partial class OpenVpTools
     }
 
     [McpServerTool(Name = "read_cip_probe", Title = "Read a CIP device probe's records", ReadOnly = true)]
-    [Description("Reads what a CIP device probe recorded, oldest first: each join the processor sent the device (direction from-processor, with join like d3/a2/s1/so5.d1 and its value), each feedback join sent back (to-processor), and frames OpenVP didn't recognise (hex). Also returns commandJoins (every join the processor has driven, with its latest value: the device's command surface so far) and the probe's log (handshake steps, unknown frames). Pass 'next' back as since to read only newer records. Needs Admin.")]
+    [Description("Reads what a CIP device probe recorded, oldest first: each join the processor sent the device (direction from-processor, with join like d3/a2/s1/so5.d1, or c04.s1 for a join of one of the device's components, and its value), each feedback join sent back (to-processor), and frames OpenVP didn't recognise (hex). Also returns commandJoins (every join the processor has driven, with its latest value: the device's command surface so far) and the probe's log (handshake steps, unknown frames). Pass 'next' back as since to read only newer records. Needs Admin.")]
     public object ReadCipProbe(
         [Description("The probe's id (list_cip_probes).")] string id,
         [Description("Only records after this sequence number (the 'next' of the previous read); 0 for all.")] long since = 0,
@@ -78,17 +78,18 @@ public sealed partial class OpenVpTools
     }
 
     [McpServerTool(Name = "send_cip_probe_join", Title = "Send a feedback join from a CIP device probe")]
-    [Description("Sends one feedback join from the probe to the processor, as the real device would (device to processor): a digital (true/false), analog (0-65535) or serial (text) join, optionally on a smart object. Use it to find which join drives which feedback property in the program. It reaches the real program on the processor, so use a test program. Needs Admin and the Labs switch on.")]
+    [Description("Sends one feedback join from the probe to the processor, as the real device would (device to processor): a digital (true/false), analog (0-65535) or serial (text) join, optionally on a smart object or on one of the device's components (component path as the probe records it, e.g. c06 or c12.c01). Use it to find which join drives which feedback property in the program. It reaches the real program on the processor, so use a test program. Needs Admin and the Labs switch on.")]
     public async Task<object> SendCipProbeJoin(
         [Description("The probe's id (list_cip_probes).")] string id,
-        [Description("The join: its number with kind given, or the short form d3, a2, s1 or so5.d1.")] string join,
+        [Description("The join: its number with kind given, or the short form d3, a2, s1, so5.d1 or c06.a21.")] string join,
         [Description("The value: true/false (or 1/0) for digital, 0-65535 for analog, text for serial.")] string value,
         [Description("digital, analog or serial; leave out when join is in the short form.")] string? kind = null,
-        [Description("The smart object ID; leave out (or 0) for the device's own joins.")] uint smartObject = 0)
+        [Description("The smart object ID; leave out (or 0) for the device's own joins.")] uint smartObject = 0,
+        [Description("A component path (c04, c12.c01, x3E8) for a join of one of the device's components; leave out for the device's own joins.")] string? component = null)
     {
         bridge.Require(Perm.Admin);
         var m = Probes(needOn: true);
-        if (!CipProbeManager.TryJoin(kind, join, smartObject == 0 ? null : smartObject.ToString(System.Globalization.CultureInfo.InvariantCulture), out var key, out var err))
+        if (!CipProbeManager.TryJoin(kind, join, smartObject == 0 ? null : smartObject.ToString(System.Globalization.CultureInfo.InvariantCulture), out var key, out var err, component))
             throw new McpException(err!);
         if (!CipProbeManager.TryValue(key.Kind, value, out var v, out err)) throw new McpException(err!);
         try { await m.SendJoin((id ?? "").Trim(), key, v); }

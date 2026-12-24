@@ -1,0 +1,3894 @@
+{
+    "schema":  1,
+    "generated":  "2026-12-16T22:22:02.3018708-05:00",
+    "device":  {
+                   "class":  "DmNvx360",
+                   "ipId":  "11",
+                   "slot":  1
+               },
+    "processor":  {
+                      "address":  "192.168.2.168",
+                      "version":  "RMC4 Cntrl Eng [v2.8006.00323 (Oct 30 2026), #9E822303] @E-c4426876961b"
+                  },
+    "openvp":  "http://localhost:8080",
+    "signOn":  {
+                   "used":  "long",
+                   "connectResult":  "Accepted",
+                   "tried":  [
+                                 {
+                                     "form":  "long",
+                                     "state":  "registered",
+                                     "connectResult":  "Accepted",
+                                     "ended":  null
+                                 }
+                             ]
+               },
+    "tested":  {
+                   "commands":  658,
+                   "feedback":  804,
+                   "digital":  [
+                                   1,
+                                   2,
+                                   3,
+                                   4,
+                                   5,
+                                   6,
+                                   7,
+                                   8,
+                                   9,
+                                   10,
+                                   11,
+                                   12,
+                                   13,
+                                   14,
+                                   15,
+                                   16,
+                                   17,
+                                   18,
+                                   19,
+                                   20,
+                                   21,
+                                   22,
+                                   23,
+                                   24,
+                                   25,
+                                   26,
+                                   27,
+                                   28,
+                                   29,
+                                   30,
+                                   31,
+                                   32,
+                                   33,
+                                   34,
+                                   35,
+                                   36,
+                                   37,
+                                   38,
+                                   39,
+                                   40,
+                                   41,
+                                   42,
+                                   43,
+                                   44,
+                                   45,
+                                   46,
+                                   47,
+                                   48,
+                                   49,
+                                   50,
+                                   51,
+                                   52,
+                                   53,
+                                   54,
+                                   55,
+                                   56,
+                                   57,
+                                   58,
+                                   59,
+                                   60,
+                                   61,
+                                   62,
+                                   63,
+                                   64,
+                                   65,
+                                   66,
+                                   67,
+                                   68,
+                                   69,
+                                   70,
+                                   71,
+                                   72,
+                                   73,
+                                   74,
+                                   75,
+                                   76,
+                                   77,
+                                   78,
+                                   79,
+                                   80,
+                                   81,
+                                   82,
+                                   83,
+                                   84,
+                                   85,
+                                   86,
+                                   87,
+                                   88,
+                                   89,
+                                   90,
+                                   91,
+                                   92,
+                                   93,
+                                   94,
+                                   95,
+                                   96,
+                                   97,
+                                   98,
+                                   99,
+                                   100,
+                                   101,
+                                   102,
+                                   103,
+                                   104,
+                                   105,
+                                   106,
+                                   107,
+                                   108,
+                                   109,
+                                   110,
+                                   111,
+                                   112,
+                                   113,
+                                   114,
+                                   115,
+                                   116,
+                                   117,
+                                   118,
+                                   119,
+                                   120,
+                                   200,
+                                   201,
+                                   202,
+                                   203,
+                                   204,
+                                   205,
+                                   206,
+                                   207,
+                                   208,
+                                   209,
+                                   210,
+                                   211,
+                                   212,
+                                   213,
+                                   214,
+                                   215,
+                                   216,
+                                   217,
+                                   218,
+                                   219,
+                                   220
+                               ],
+                   "analog":  [
+                                  1,
+                                  2,
+                                  3,
+                                  4,
+                                  5,
+                                  6,
+                                  7,
+                                  8,
+                                  9,
+                                  10,
+                                  11,
+                                  12,
+                                  13,
+                                  14,
+                                  15,
+                                  16,
+                                  17,
+                                  18,
+                                  19,
+                                  20,
+                                  21,
+                                  22,
+                                  23,
+                                  24,
+                                  25,
+                                  26,
+                                  27,
+                                  28,
+                                  29,
+                                  30,
+                                  31,
+                                  32,
+                                  33,
+                                  34,
+                                  35,
+                                  36,
+                                  37,
+                                  38,
+                                  39,
+                                  40,
+                                  41,
+                                  42,
+                                  43,
+                                  44,
+                                  45,
+                                  46,
+                                  47,
+                                  48,
+                                  49,
+                                  50,
+                                  51,
+                                  52,
+                                  53,
+                                  54,
+                                  55,
+                                  56,
+                                  57,
+                                  58,
+                                  59,
+                                  60,
+                                  61,
+                                  62,
+                                  63,
+                                  64,
+                                  65,
+                                  66,
+                                  67,
+                                  68,
+                                  69,
+                                  70,
+                                  71,
+                                  72,
+                                  73,
+                                  74,
+                                  75,
+                                  76,
+                                  77,
+                                  78,
+                                  79,
+                                  80,
+                                  81,
+                                  82,
+                                  83,
+                                  84,
+                                  85,
+                                  86,
+                                  87,
+                                  88,
+                                  89,
+                                  90,
+                                  91,
+                                  92,
+                                  93,
+                                  94,
+                                  95,
+                                  96,
+                                  97,
+                                  98,
+                                  99,
+                                  100,
+                                  101,
+                                  102,
+                                  103,
+                                  104,
+                                  105,
+                                  106,
+                                  107,
+                                  108,
+                                  109,
+                                  110,
+                                  111,
+                                  112,
+                                  113,
+                                  114,
+                                  115,
+                                  116,
+                                  117,
+                                  118,
+                                  119,
+                                  120,
+                                  200,
+                                  201,
+                                  202,
+                                  203,
+                                  204,
+                                  205,
+                                  206,
+                                  207,
+                                  208,
+                                  209,
+                                  210,
+                                  211,
+                                  212,
+                                  213,
+                                  214,
+                                  215,
+                                  216,
+                                  217,
+                                  218,
+                                  219,
+                                  220
+                              ],
+                   "serial":  [
+                                  1,
+                                  2,
+                                  3,
+                                  4,
+                                  5,
+                                  6,
+                                  7,
+                                  8,
+                                  9,
+                                  10,
+                                  11,
+                                  12,
+                                  13,
+                                  14,
+                                  15,
+                                  16,
+                                  17,
+                                  18,
+                                  19,
+                                  20,
+                                  21,
+                                  22,
+                                  23,
+                                  24,
+                                  25,
+                                  26,
+                                  27,
+                                  28,
+                                  29,
+                                  30,
+                                  31,
+                                  32,
+                                  33,
+                                  34,
+                                  35,
+                                  36,
+                                  37,
+                                  38,
+                                  39,
+                                  40,
+                                  41,
+                                  42,
+                                  43,
+                                  44,
+                                  45,
+                                  46,
+                                  47,
+                                  48,
+                                  49,
+                                  50,
+                                  51,
+                                  52,
+                                  53,
+                                  54,
+                                  55,
+                                  56,
+                                  57,
+                                  58,
+                                  59,
+                                  60,
+                                  61,
+                                  62,
+                                  63,
+                                  64,
+                                  65,
+                                  66,
+                                  67,
+                                  68,
+                                  69,
+                                  70,
+                                  71,
+                                  72,
+                                  73,
+                                  74,
+                                  75,
+                                  76,
+                                  77,
+                                  78,
+                                  79,
+                                  80,
+                                  81,
+                                  82,
+                                  83,
+                                  84,
+                                  85,
+                                  86,
+                                  87,
+                                  88,
+                                  89,
+                                  90,
+                                  91,
+                                  92,
+                                  93,
+                                  94,
+                                  95,
+                                  96,
+                                  97,
+                                  98,
+                                  99,
+                                  100,
+                                  101,
+                                  102,
+                                  103,
+                                  104,
+                                  105,
+                                  106,
+                                  107,
+                                  108,
+                                  109,
+                                  110,
+                                  111,
+                                  112,
+                                  113,
+                                  114,
+                                  115,
+                                  116,
+                                  117,
+                                  118,
+                                  119,
+                                  120
+                              ]
+               },
+    "toDevice":  [
+                     {
+                         "property":  "Control.UsbMode",
+                         "join":  "a201",
+                         "kind":  "analog",
+                         "values":  [
+                                        {
+                                            "set":  "Local",
+                                            "wire":  "0"
+                                        },
+                                        {
+                                            "set":  "Remote",
+                                            "wire":  "1"
+                                        }
+                                    ]
+                     },
+                     {
+                         "property":  "Control.DspSourceSelect",
+                         "join":  "a100",
+                         "kind":  "analog",
+                         "values":  [
+                                        {
+                                            "set":  "Auto",
+                                            "wire":  "0"
+                                        },
+                                        {
+                                            "set":  "HdmiIn",
+                                            "wire":  "1"
+                                        },
+                                        {
+                                            "set":  "Primary",
+                                            "wire":  "2"
+                                        }
+                                    ]
+                     },
+                     {
+                         "property":  "Control.DeviceMode",
+                         "join":  "a1",
+                         "kind":  "analog",
+                         "values":  [
+                                        {
+                                            "set":  "Receiver",
+                                            "wire":  "0"
+                                        },
+                                        {
+                                            "set":  "Transmitter",
+                                            "wire":  "1"
+                                        }
+                                    ]
+                     },
+                     {
+                         "property":  "Control.DanteAudioSource",
+                         "join":  "a63",
+                         "kind":  "analog",
+                         "values":  [
+                                        {
+                                            "set":  "Automatic",
+                                            "wire":  "0"
+                                        },
+                                        {
+                                            "set":  "NoAudioSelected",
+                                            "wire":  "0"
+                                        },
+                                        {
+                                            "set":  "AudioFollowsVideo",
+                                            "wire":  "0"
+                                        },
+                                        {
+                                            "set":  "Input1",
+                                            "wire":  "1"
+                                        },
+                                        {
+                                            "set":  "Input2",
+                                            "wire":  "2"
+                                        },
+                                        {
+                                            "set":  "AnalogAudio",
+                                            "wire":  "3"
+                                        },
+                                        {
+                                            "set":  "Usbc1",
+                                            "wire":  "11"
+                                        },
+                                        {
+                                            "set":  "Usbc2",
+                                            "wire":  "12"
+                                        },
+                                        {
+                                            "set":  "eArc",
+                                            "wire":  "21"
+                                        }
+                                    ]
+                     },
+                     {
+                         "property":  "Control.AudioSource",
+                         "join":  "a61",
+                         "kind":  "analog",
+                         "values":  [
+                                        {
+                                            "set":  "Automatic",
+                                            "wire":  "0"
+                                        },
+                                        {
+                                            "set":  "NoAudioSelected",
+                                            "wire":  "0"
+                                        },
+                                        {
+                                            "set":  "AudioFollowsVideo",
+                                            "wire":  "0"
+                                        },
+                                        {
+                                            "set":  "Input1",
+                                            "wire":  "1"
+                                        },
+                                        {
+                                            "set":  "Input2",
+                                            "wire":  "2"
+                                        },
+                                        {
+                                            "set":  "AnalogAudio",
+                                            "wire":  "3"
+                                        },
+                                        {
+                                            "set":  "Usbc1",
+                                            "wire":  "11"
+                                        },
+                                        {
+                                            "set":  "Usbc2",
+                                            "wire":  "12"
+                                        },
+                                        {
+                                            "set":  "eArc",
+                                            "wire":  "21"
+                                        }
+                                    ]
+                     },
+                     {
+                         "property":  "Control.DmNaxAudioSource",
+                         "join":  "a65",
+                         "kind":  "analog",
+                         "values":  [
+                                        {
+                                            "set":  "Automatic",
+                                            "wire":  "0"
+                                        },
+                                        {
+                                            "set":  "NoAudioSelected",
+                                            "wire":  "0"
+                                        },
+                                        {
+                                            "set":  "AudioFollowsVideo",
+                                            "wire":  "0"
+                                        },
+                                        {
+                                            "set":  "Input1",
+                                            "wire":  "1"
+                                        },
+                                        {
+                                            "set":  "Input2",
+                                            "wire":  "2"
+                                        },
+                                        {
+                                            "set":  "AnalogAudio",
+                                            "wire":  "3"
+                                        },
+                                        {
+                                            "set":  "Usbc1",
+                                            "wire":  "11"
+                                        },
+                                        {
+                                            "set":  "Usbc2",
+                                            "wire":  "12"
+                                        },
+                                        {
+                                            "set":  "eArc",
+                                            "wire":  "21"
+                                        }
+                                    ]
+                     },
+                     {
+                         "property":  "Control.FanControl",
+                         "join":  "a210",
+                         "kind":  "analog",
+                         "values":  [
+                                        {
+                                            "set":  "Auto",
+                                            "wire":  "0"
+                                        },
+                                        {
+                                            "set":  "AlwaysOn",
+                                            "wire":  "1"
+                                        }
+                                    ]
+                     },
+                     {
+                         "property":  "Control.AudioDelay",
+                         "join":  "a102",
+                         "kind":  "analog",
+                         "values":  [
+                                        {
+                                            "set":  "1010",
+                                            "wire":  "1010"
+                                        },
+                                        {
+                                            "set":  "7",
+                                            "wire":  "7"
+                                        }
+                                    ]
+                     },
+                     {
+                         "property":  "Control.VideoSource",
+                         "join":  "a51",
+                         "kind":  "analog",
+                         "values":  [
+                                        {
+                                            "set":  "Disable",
+                                            "wire":  "0"
+                                        },
+                                        {
+                                            "set":  "Hdmi1",
+                                            "wire":  "1"
+                                        },
+                                        {
+                                            "set":  "Hdmi2",
+                                            "wire":  "2"
+                                        },
+                                        {
+                                            "set":  "Stream",
+                                            "wire":  "3"
+                                        },
+                                        {
+                                            "set":  "Usbc1",
+                                            "wire":  "11"
+                                        },
+                                        {
+                                            "set":  "Usbc2",
+                                            "wire":  "12"
+                                        }
+                                    ]
+                     },
+                     {
+                         "property":  "Control.Name",
+                         "join":  "s101",
+                         "kind":  "serial",
+                         "values":  [
+                                        {
+                                            "set":  "s12-test",
+                                            "wire":  "s12-test"
+                                        },
+                                        {
+                                            "set":  "s12-other",
+                                            "wire":  "s12-other"
+                                        }
+                                    ]
+                     },
+                     {
+                         "property":  "Control.AnalogAudioOutputVolume",
+                         "join":  "a101",
+                         "kind":  "analog",
+                         "values":  [
+                                        {
+                                            "set":  "1013",
+                                            "wire":  "1013"
+                                        },
+                                        {
+                                            "set":  "7",
+                                            "wire":  "7"
+                                        }
+                                    ]
+                     },
+                     {
+                         "property":  "Control.PointToPointMode",
+                         "join":  "a215",
+                         "kind":  "analog",
+                         "values":  [
+                                        {
+                                            "set":  "Automatic",
+                                            "wire":  "0"
+                                        },
+                                        {
+                                            "set":  "Disable",
+                                            "wire":  "1"
+                                        }
+                                    ]
+                     },
+                     {
+                         "property":  "Control.ServerUrl",
+                         "join":  "s1",
+                         "kind":  "serial",
+                         "values":  [
+                                        {
+                                            "set":  "s16-test",
+                                            "wire":  "s16-test"
+                                        },
+                                        {
+                                            "set":  "s16-other",
+                                            "wire":  "s16-other"
+                                        }
+                                    ]
+                     },
+                     {
+                         "property":  "Control.DanteAes67Name",
+                         "join":  "s102",
+                         "kind":  "serial",
+                         "values":  [
+                                        {
+                                            "set":  "s19-test",
+                                            "wire":  "s19-test"
+                                        },
+                                        {
+                                            "set":  "s19-other",
+                                            "wire":  "s19-other"
+                                        }
+                                    ]
+                     },
+                     {
+                         "property":  "Control.MulticastAddress",
+                         "join":  "s4",
+                         "kind":  "serial",
+                         "values":  [
+                                        {
+                                            "set":  "s20-test",
+                                            "wire":  "s20-test"
+                                        },
+                                        {
+                                            "set":  "s20-other",
+                                            "wire":  "s20-other"
+                                        }
+                                    ]
+                     },
+                     {
+                         "property":  "Control.EnableAutomaticInputRouting",
+                         "join":  "d51",
+                         "kind":  "digital",
+                         "values":  [
+                                        {
+                                            "set":  null,
+                                            "wire":  "true"
+                                        },
+                                        {
+                                            "set":  null,
+                                            "wire":  "false"
+                                        }
+                                    ]
+                     },
+                     {
+                         "property":  "Control.DisableAutomaticInputRouting",
+                         "join":  "d52",
+                         "kind":  "digital",
+                         "values":  [
+                                        {
+                                            "set":  null,
+                                            "wire":  "true"
+                                        },
+                                        {
+                                            "set":  null,
+                                            "wire":  "false"
+                                        }
+                                    ]
+                     },
+                     {
+                         "property":  "Control.AudioMute",
+                         "join":  "d6",
+                         "kind":  "digital",
+                         "values":  [
+                                        {
+                                            "set":  null,
+                                            "wire":  "true"
+                                        },
+                                        {
+                                            "set":  null,
+                                            "wire":  "false"
+                                        }
+                                    ]
+                     },
+                     {
+                         "property":  "Control.AudioUnmute",
+                         "join":  "d7",
+                         "kind":  "digital",
+                         "values":  [
+                                        {
+                                            "set":  null,
+                                            "wire":  "true"
+                                        },
+                                        {
+                                            "set":  null,
+                                            "wire":  "false"
+                                        }
+                                    ]
+                     },
+                     {
+                         "property":  "Control.EnableAutomaticInitiation",
+                         "join":  "d10",
+                         "kind":  "digital",
+                         "values":  [
+                                        {
+                                            "set":  null,
+                                            "wire":  "true"
+                                        },
+                                        {
+                                            "set":  null,
+                                            "wire":  "false"
+                                        }
+                                    ]
+                     },
+                     {
+                         "property":  "Control.DisableAutomaticInitiation",
+                         "join":  "d11",
+                         "kind":  "digital",
+                         "values":  [
+                                        {
+                                            "set":  null,
+                                            "wire":  "true"
+                                        },
+                                        {
+                                            "set":  null,
+                                            "wire":  "false"
+                                        }
+                                    ]
+                     },
+                     {
+                         "property":  "Control.EnableLeds",
+                         "join":  "d101",
+                         "kind":  "digital",
+                         "values":  [
+                                        {
+                                            "set":  null,
+                                            "wire":  "true"
+                                        },
+                                        {
+                                            "set":  null,
+                                            "wire":  "false"
+                                        }
+                                    ]
+                     },
+                     {
+                         "property":  "Control.Start",
+                         "join":  "d1",
+                         "kind":  "digital",
+                         "values":  [
+                                        {
+                                            "set":  null,
+                                            "wire":  "true"
+                                        },
+                                        {
+                                            "set":  null,
+                                            "wire":  "false"
+                                        }
+                                    ]
+                     },
+                     {
+                         "property":  "Control.DisableLeds",
+                         "join":  "d102",
+                         "kind":  "digital",
+                         "values":  [
+                                        {
+                                            "set":  null,
+                                            "wire":  "true"
+                                        },
+                                        {
+                                            "set":  null,
+                                            "wire":  "false"
+                                        }
+                                    ]
+                     },
+                     {
+                         "property":  "Control.Stop",
+                         "join":  "d2",
+                         "kind":  "digital",
+                         "values":  [
+                                        {
+                                            "set":  null,
+                                            "wire":  "true"
+                                        },
+                                        {
+                                            "set":  null,
+                                            "wire":  "false"
+                                        }
+                                    ]
+                     }
+                 ],
+    "toDeviceRaw":  [
+                        {
+                            "property":  "HdmiIn[1].HdcpCapability",
+                            "set":  "HdcpSupportOff",
+                            "frame":  "05",
+                            "hex":  "082004051400070000"
+                        },
+                        {
+                            "property":  "HdmiIn[1].HdcpCapability",
+                            "set":  "HdcpVersionUnknown",
+                            "frame":  "05",
+                            "hex":  "082004051400070000"
+                        },
+                        {
+                            "property":  "HdmiIn[1].HdcpCapability",
+                            "set":  "Hdcp2xSupport",
+                            "frame":  "05",
+                            "hex":  "082004051400070001"
+                        },
+                        {
+                            "property":  "HdmiIn[1].HdcpCapability",
+                            "set":  "HdcpAutoSupport",
+                            "frame":  "05",
+                            "hex":  "082004051400070001"
+                        },
+                        {
+                            "property":  "HdmiIn[1].HdcpCapability",
+                            "set":  "Hdcp1xSupport",
+                            "frame":  "05",
+                            "hex":  "082004051400070002"
+                        },
+                        {
+                            "property":  "HdmiIn[1].HdcpCapability",
+                            "set":  "Hdcp2_2Support",
+                            "frame":  "05",
+                            "hex":  "082004051400070003"
+                        },
+                        {
+                            "property":  "HdmiIn[1].Name",
+                            "set":  "s26-test",
+                            "frame":  "12",
+                            "hex":  "00103504000C340000037332362D74657374"
+                        },
+                        {
+                            "property":  "HdmiIn[1].Name",
+                            "set":  "s26-other",
+                            "frame":  "12",
+                            "hex":  "00113504000D340000037332362D6F74686572"
+                        },
+                        {
+                            "property":  "HdmiIn[1].StreamCec.Send",
+                            "set":  "s33-test",
+                            "frame":  "12",
+                            "hex":  "00103504000C340001037333332D74657374"
+                        },
+                        {
+                            "property":  "HdmiIn[1].StreamCec.Send",
+                            "set":  "s33-other",
+                            "frame":  "12",
+                            "hex":  "00113504000D340001037333332D6F74686572"
+                        },
+                        {
+                            "property":  "SourceTransmit.RtspPort",
+                            "set":  "1035",
+                            "frame":  "05",
+                            "hex":  "08200105140000040B"
+                        },
+                        {
+                            "property":  "SourceTransmit.RtspPort",
+                            "set":  "7",
+                            "frame":  "05",
+                            "hex":  "082001051400000007"
+                        },
+                        {
+                            "property":  "SourceTransmit.TsPort",
+                            "set":  "1036",
+                            "frame":  "05",
+                            "hex":  "08200105140003040C"
+                        },
+                        {
+                            "property":  "SourceTransmit.TsPort",
+                            "set":  "7",
+                            "frame":  "05",
+                            "hex":  "082001051400030007"
+                        },
+                        {
+                            "property":  "SourceTransmit.StreamBitrate",
+                            "set":  "1039",
+                            "frame":  "05",
+                            "hex":  "0820010514000A040F"
+                        },
+                        {
+                            "property":  "SourceTransmit.StreamBitrate",
+                            "set":  "7",
+                            "frame":  "05",
+                            "hex":  "0820010514000A0007"
+                        },
+                        {
+                            "property":  "SourceTransmit.StreamType",
+                            "set":  "PixelPerfectProcessing",
+                            "frame":  "05",
+                            "hex":  "082001051400670000"
+                        },
+                        {
+                            "property":  "SourceTransmit.StreamType",
+                            "set":  "DmNvxD10D20Series",
+                            "frame":  "05",
+                            "hex":  "082001051400670001"
+                        },
+                        {
+                            "property":  "SourceTransmit.BitrateType",
+                            "set":  "ConstantBitrate",
+                            "frame":  "05",
+                            "hex":  "082001051400680000"
+                        },
+                        {
+                            "property":  "SourceTransmit.BitrateType",
+                            "set":  "ABR",
+                            "frame":  "05",
+                            "hex":  "082001051400680001"
+                        },
+                        {
+                            "property":  "SourceTransmit.BitrateType",
+                            "set":  "VBR",
+                            "frame":  "05",
+                            "hex":  "082001051400680002"
+                        },
+                        {
+                            "property":  "SourceTransmit.MulticastTTL",
+                            "set":  "1047",
+                            "frame":  "05",
+                            "hex":  "0820010514000B0417"
+                        },
+                        {
+                            "property":  "SourceTransmit.MulticastTTL",
+                            "set":  "7",
+                            "frame":  "05",
+                            "hex":  "0820010514000B0007"
+                        },
+                        {
+                            "property":  "SourceTransmit.ResetStatistics",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06200103000200"
+                        },
+                        {
+                            "property":  "SourceTransmit.ResetStatistics",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06200103000280"
+                        },
+                        {
+                            "property":  "SourceTransmit.EnableAdaptiveBitrateMode",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06200103009600"
+                        },
+                        {
+                            "property":  "SourceTransmit.EnableAdaptiveBitrateMode",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06200103009680"
+                        },
+                        {
+                            "property":  "SourceTransmit.DisbleAdaptiveBitrateMode",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06200103009A00"
+                        },
+                        {
+                            "property":  "SourceTransmit.DisbleAdaptiveBitrateMode",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06200103009A80"
+                        },
+                        {
+                            "property":  "SourceTransmit.DisableStatistics",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06200103000100"
+                        },
+                        {
+                            "property":  "SourceTransmit.DisableStatistics",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06200103000180"
+                        },
+                        {
+                            "property":  "SourceTransmit.EnableStatistics",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06200103000000"
+                        },
+                        {
+                            "property":  "SourceTransmit.EnableStatistics",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06200103000080"
+                        },
+                        {
+                            "property":  "Network.DiscoveryTtl",
+                            "set":  "1051",
+                            "frame":  "05",
+                            "hex":  "08200F05140063041B"
+                        },
+                        {
+                            "property":  "Network.DiscoveryTtl",
+                            "set":  "7",
+                            "frame":  "05",
+                            "hex":  "08200F051400630007"
+                        },
+                        {
+                            "property":  "XioRouting.VideoOut",
+                            "set":  "1052",
+                            "frame":  "05",
+                            "hex":  "0B41000003E805140032041C"
+                        },
+                        {
+                            "property":  "XioRouting.VideoOut",
+                            "set":  "7",
+                            "frame":  "05",
+                            "hex":  "0B41000003E8051400320007"
+                        },
+                        {
+                            "property":  "XioRouting.UsbOut",
+                            "set":  "1053",
+                            "frame":  "05",
+                            "hex":  "0B41000003E80514041A041D"
+                        },
+                        {
+                            "property":  "XioRouting.UsbOut",
+                            "set":  "7",
+                            "frame":  "05",
+                            "hex":  "0B41000003E80514041A0007"
+                        },
+                        {
+                            "property":  "XioRouting.AudioOut",
+                            "set":  "1055",
+                            "frame":  "05",
+                            "hex":  "0B41000003E805140226041F"
+                        },
+                        {
+                            "property":  "XioRouting.AudioOut",
+                            "set":  "7",
+                            "frame":  "05",
+                            "hex":  "0B41000003E8051402260007"
+                        },
+                        {
+                            "property":  "XioRouting.EnableNaxAudioFollowsVideo",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "0941000003E803007E04"
+                        },
+                        {
+                            "property":  "XioRouting.EnableNaxAudioFollowsVideo",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "0941000003E803007E84"
+                        },
+                        {
+                            "property":  "XioRouting.DisableNaxAudioFollowsVideo",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "0941000003E803008204"
+                        },
+                        {
+                            "property":  "XioRouting.DisableNaxAudioFollowsVideo",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "0941000003E803008284"
+                        },
+                        {
+                            "property":  "XioRouting.EnableUsbFollowsVideo",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "0941000003E80300E204"
+                        },
+                        {
+                            "property":  "XioRouting.EnableUsbFollowsVideo",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "0941000003E80300E284"
+                        },
+                        {
+                            "property":  "XioRouting.DisableUsbFollowsVideo",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "0941000003E80300E604"
+                        },
+                        {
+                            "property":  "XioRouting.DisableUsbFollowsVideo",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "0941000003E80300E684"
+                        },
+                        {
+                            "property":  "DmNaxRouting.PtpClockPriority",
+                            "set":  "1120",
+                            "frame":  "05",
+                            "hex":  "082012051400680460"
+                        },
+                        {
+                            "property":  "DmNaxRouting.PtpClockPriority",
+                            "set":  "7",
+                            "frame":  "05",
+                            "hex":  "082012051400680007"
+                        },
+                        {
+                            "property":  "DmNaxRouting.SecondaryAudioMode",
+                            "set":  "Automatic",
+                            "frame":  "05",
+                            "hex":  "082012051400630000"
+                        },
+                        {
+                            "property":  "DmNaxRouting.SecondaryAudioMode",
+                            "set":  "Manual",
+                            "frame":  "05",
+                            "hex":  "082012051400630001"
+                        },
+                        {
+                            "property":  "DmNaxRouting.SecondaryAudioMode",
+                            "set":  "Disabled",
+                            "frame":  "05",
+                            "hex":  "082012051400630002"
+                        },
+                        {
+                            "property":  "DmNaxRouting.EnableSapForce",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06201203000400"
+                        },
+                        {
+                            "property":  "DmNaxRouting.EnableSapForce",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06201203000480"
+                        },
+                        {
+                            "property":  "DmNaxRouting.DisableSapForce",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06201203000900"
+                        },
+                        {
+                            "property":  "DmNaxRouting.DisableSapForce",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06201203000980"
+                        },
+                        {
+                            "property":  "DmNaxRouting.DmNaxTransmit.TxCompensation",
+                            "set":  "1123",
+                            "frame":  "05",
+                            "hex":  "0B2012082001051400630463"
+                        },
+                        {
+                            "property":  "DmNaxRouting.DmNaxTransmit.TxCompensation",
+                            "set":  "7",
+                            "frame":  "05",
+                            "hex":  "0B2012082001051400630007"
+                        },
+                        {
+                            "property":  "DmNaxRouting.DmNaxTransmit.Port",
+                            "set":  "1124",
+                            "frame":  "05",
+                            "hex":  "0B2012082001051400680464"
+                        },
+                        {
+                            "property":  "DmNaxRouting.DmNaxTransmit.Port",
+                            "set":  "7",
+                            "frame":  "05",
+                            "hex":  "0B2012082001051400680007"
+                        },
+                        {
+                            "property":  "DmNaxRouting.DmNaxTransmit.SessionName",
+                            "set":  "s125-test",
+                            "frame":  "12",
+                            "hex":  "0015351200113501000D3400CC03733132352D74657374"
+                        },
+                        {
+                            "property":  "DmNaxRouting.DmNaxTransmit.SessionName",
+                            "set":  "s125-other",
+                            "frame":  "12",
+                            "hex":  "0016351200123501000E3400CC03733132352D6F74686572"
+                        },
+                        {
+                            "property":  "DmNaxRouting.DmNaxTransmit.MulticastAddress",
+                            "set":  "s126-test",
+                            "frame":  "12",
+                            "hex":  "0015351200113501000D3400D603733132362D74657374"
+                        },
+                        {
+                            "property":  "DmNaxRouting.DmNaxTransmit.MulticastAddress",
+                            "set":  "s126-other",
+                            "frame":  "12",
+                            "hex":  "0016351200123501000E3400D603733132362D6F74686572"
+                        },
+                        {
+                            "property":  "DmNaxRouting.DmNaxTransmit.EnableMute",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "09201206200103002700"
+                        },
+                        {
+                            "property":  "DmNaxRouting.DmNaxTransmit.EnableMute",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "09201206200103002780"
+                        },
+                        {
+                            "property":  "DmNaxRouting.DmNaxTransmit.DisableMute",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "09201206200103002C00"
+                        },
+                        {
+                            "property":  "DmNaxRouting.DmNaxTransmit.DisableMute",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "09201206200103002C80"
+                        },
+                        {
+                            "property":  "DmNaxRouting.DmNaxTransmit.EnableAutomaticInitiation",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "09201206200103001300"
+                        },
+                        {
+                            "property":  "DmNaxRouting.DmNaxTransmit.EnableAutomaticInitiation",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "09201206200103001380"
+                        },
+                        {
+                            "property":  "DmNaxRouting.DmNaxTransmit.DisableAutomaticInitiation",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "09201206200103001800"
+                        },
+                        {
+                            "property":  "DmNaxRouting.DmNaxTransmit.DisableAutomaticInitiation",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "09201206200103001880"
+                        },
+                        {
+                            "property":  "DmNaxRouting.DmNaxTransmit.StartStream",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "09201206200103001D00"
+                        },
+                        {
+                            "property":  "DmNaxRouting.DmNaxTransmit.StartStream",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "09201206200103001D80"
+                        },
+                        {
+                            "property":  "DmNaxRouting.DmNaxTransmit.StopStream",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "09201206200103002200"
+                        },
+                        {
+                            "property":  "DmNaxRouting.DmNaxTransmit.StopStream",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "09201206200103002280"
+                        },
+                        {
+                            "property":  "DmNaxRouting.DmNaxReceive.Port",
+                            "set":  "1127",
+                            "frame":  "05",
+                            "hex":  "0B2012082021051400680467"
+                        },
+                        {
+                            "property":  "DmNaxRouting.DmNaxReceive.Port",
+                            "set":  "7",
+                            "frame":  "05",
+                            "hex":  "0B2012082021051400680007"
+                        },
+                        {
+                            "property":  "DmNaxRouting.DmNaxReceive.SessionName",
+                            "set":  "s128-test",
+                            "frame":  "12",
+                            "hex":  "0015351200113521000D3400CC03733132382D74657374"
+                        },
+                        {
+                            "property":  "DmNaxRouting.DmNaxReceive.SessionName",
+                            "set":  "s128-other",
+                            "frame":  "12",
+                            "hex":  "0016351200123521000E3400CC03733132382D6F74686572"
+                        },
+                        {
+                            "property":  "DmNaxRouting.DmNaxReceive.DisableAutomaticInitiation",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "09201206202103001800"
+                        },
+                        {
+                            "property":  "DmNaxRouting.DmNaxReceive.DisableAutomaticInitiation",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "09201206202103001880"
+                        },
+                        {
+                            "property":  "DmNaxRouting.DmNaxReceive.MulticastAddress",
+                            "set":  "s129-test",
+                            "frame":  "12",
+                            "hex":  "0015351200113521000D3400D603733132392D74657374"
+                        },
+                        {
+                            "property":  "DmNaxRouting.DmNaxReceive.MulticastAddress",
+                            "set":  "s129-other",
+                            "frame":  "12",
+                            "hex":  "0016351200123521000E3400D603733132392D6F74686572"
+                        },
+                        {
+                            "property":  "DmNaxRouting.DmNaxReceive.EnableAutomaticInitiation",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "09201206202103001300"
+                        },
+                        {
+                            "property":  "DmNaxRouting.DmNaxReceive.EnableAutomaticInitiation",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "09201206202103001380"
+                        },
+                        {
+                            "property":  "DmNaxRouting.DmNaxReceive.StartStream",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "09201206202103001D00"
+                        },
+                        {
+                            "property":  "DmNaxRouting.DmNaxReceive.StartStream",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "09201206202103001D80"
+                        },
+                        {
+                            "property":  "DmNaxRouting.DmNaxReceive.StopStream",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "09201206202103002200"
+                        },
+                        {
+                            "property":  "DmNaxRouting.DmNaxReceive.StopStream",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "09201206202103002280"
+                        },
+                        {
+                            "property":  "UsbInput.Mode",
+                            "set":  "Local",
+                            "frame":  "05",
+                            "hex":  "08201E0514000A0000"
+                        },
+                        {
+                            "property":  "UsbInput.Mode",
+                            "set":  "Remote",
+                            "frame":  "05",
+                            "hex":  "08201E0514000A0001"
+                        },
+                        {
+                            "property":  "UsbInput.TransportMode",
+                            "set":  "Layer2",
+                            "frame":  "05",
+                            "hex":  "08201E0514000E0000"
+                        },
+                        {
+                            "property":  "UsbInput.TransportMode",
+                            "set":  "Layer3",
+                            "frame":  "05",
+                            "hex":  "08201E0514000E0001"
+                        },
+                        {
+                            "property":  "UsbInput.RemoteDeviceId",
+                            "set":  "s132-test",
+                            "frame":  "12",
+                            "hex":  "0011351E000D34000A03733133322D74657374"
+                        },
+                        {
+                            "property":  "UsbInput.RemoteDeviceId",
+                            "set":  "s132-other",
+                            "frame":  "12",
+                            "hex":  "0012351E000E34000A03733133322D6F74686572"
+                        },
+                        {
+                            "property":  "UsbInput.RemoteDeviceIpAddr",
+                            "set":  "s133-test",
+                            "frame":  "12",
+                            "hex":  "0011351E000D34001803733133332D74657374"
+                        },
+                        {
+                            "property":  "UsbInput.RemoteDeviceIpAddr",
+                            "set":  "s133-other",
+                            "frame":  "12",
+                            "hex":  "0012351E000E34001803733133332D6F74686572"
+                        },
+                        {
+                            "property":  "UsbInput.HostSelection",
+                            "set":  "UsbFollowsVideo",
+                            "frame":  "05",
+                            "hex":  "08201E0514000C0000"
+                        },
+                        {
+                            "property":  "UsbInput.HostSelection",
+                            "set":  "UsbC1",
+                            "frame":  "05",
+                            "hex":  "08201E0514000C0001"
+                        },
+                        {
+                            "property":  "UsbInput.HostSelection",
+                            "set":  "UsbC2",
+                            "frame":  "05",
+                            "hex":  "08201E0514000C0002"
+                        },
+                        {
+                            "property":  "UsbInput.AutomaticUsbPairingEnabled",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06201E03000400"
+                        },
+                        {
+                            "property":  "UsbInput.AutomaticUsbPairingEnabled",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06201E03000480"
+                        },
+                        {
+                            "property":  "UsbInput.AutomaticUsbPairingDisabled",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06201E03000500"
+                        },
+                        {
+                            "property":  "UsbInput.AutomaticUsbPairingDisabled",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06201E03000580"
+                        },
+                        {
+                            "property":  "UsbInput.MultipleUsbDeviceEnabled",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06201E03000600"
+                        },
+                        {
+                            "property":  "UsbInput.MultipleUsbDeviceEnabled",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06201E03000680"
+                        },
+                        {
+                            "property":  "UsbInput.MultipleUsbDeviceDisabled",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06201E03000700"
+                        },
+                        {
+                            "property":  "UsbInput.MultipleUsbDeviceDisabled",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06201E03000780"
+                        },
+                        {
+                            "property":  "UsbInput.Pair",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06201E03000A00"
+                        },
+                        {
+                            "property":  "UsbInput.Pair",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06201E03000A80"
+                        },
+                        {
+                            "property":  "UsbInput.RemovePairing",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06201E03000B00"
+                        },
+                        {
+                            "property":  "UsbInput.RemovePairing",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06201E03000B80"
+                        },
+                        {
+                            "property":  "UsbInput.UsbHotKey.EnterCaptureModeKey",
+                            "set":  "ScrollLockScrollLock",
+                            "frame":  "05",
+                            "hex":  "0B201E082001051400680000"
+                        },
+                        {
+                            "property":  "UsbInput.UsbHotKey.EnterCaptureModeKey",
+                            "set":  "CtrlF1F1",
+                            "frame":  "05",
+                            "hex":  "0B201E082001051400680001"
+                        },
+                        {
+                            "property":  "UsbInput.UsbHotKey.EnterCaptureModeKey",
+                            "set":  "CtrlF2F2",
+                            "frame":  "05",
+                            "hex":  "0B201E082001051400680002"
+                        },
+                        {
+                            "property":  "UsbInput.UsbHotKey.EnterCaptureModeKey",
+                            "set":  "CtrlF3F3",
+                            "frame":  "05",
+                            "hex":  "0B201E082001051400680003"
+                        },
+                        {
+                            "property":  "UsbInput.UsbHotKey.EnterCaptureModeKey",
+                            "set":  "CtrlTabTab",
+                            "frame":  "05",
+                            "hex":  "0B201E082001051400680004"
+                        },
+                        {
+                            "property":  "UsbInput.UsbHotKey.EnterCaptureModeKey",
+                            "set":  "CtrlArrowUpArrowUp",
+                            "frame":  "05",
+                            "hex":  "0B201E082001051400680005"
+                        },
+                        {
+                            "property":  "UsbInput.UsbHotKey.EnterCaptureModeKey",
+                            "set":  "CtrlArrowDownArrowDown",
+                            "frame":  "05",
+                            "hex":  "0B201E082001051400680006"
+                        },
+                        {
+                            "property":  "UsbInput.UsbHotKey.EnterCaptureModeKey",
+                            "set":  "CtrlArrowLeftArrowLeft",
+                            "frame":  "05",
+                            "hex":  "0B201E082001051400680007"
+                        },
+                        {
+                            "property":  "UsbInput.UsbHotKey.EnterCaptureModeKey",
+                            "set":  "CtrlArrowRightArrowRight",
+                            "frame":  "05",
+                            "hex":  "0B201E082001051400680008"
+                        },
+                        {
+                            "property":  "UsbInput.UsbHotKey.EnterCaptureModeKey",
+                            "set":  "CustomKeyStroke",
+                            "frame":  "05",
+                            "hex":  "0B201E082001051400680009"
+                        },
+                        {
+                            "property":  "UsbInput.UsbHotKey.ExitCaptureModeKey",
+                            "set":  "EnterOrEscape",
+                            "frame":  "05",
+                            "hex":  "0B201E0820010514006D0000"
+                        },
+                        {
+                            "property":  "UsbInput.UsbHotKey.ExitCaptureModeKey",
+                            "set":  "CtrlF1",
+                            "frame":  "05",
+                            "hex":  "0B201E0820010514006D0001"
+                        },
+                        {
+                            "property":  "UsbInput.UsbHotKey.ExitCaptureModeKey",
+                            "set":  "CtrlF2",
+                            "frame":  "05",
+                            "hex":  "0B201E0820010514006D0002"
+                        },
+                        {
+                            "property":  "UsbInput.UsbHotKey.ExitCaptureModeKey",
+                            "set":  "CtrlF3",
+                            "frame":  "05",
+                            "hex":  "0B201E0820010514006D0003"
+                        },
+                        {
+                            "property":  "UsbInput.UsbHotKey.ExitCaptureModeKey",
+                            "set":  "CtrlTab",
+                            "frame":  "05",
+                            "hex":  "0B201E0820010514006D0004"
+                        },
+                        {
+                            "property":  "UsbInput.UsbHotKey.ExitCaptureModeKey",
+                            "set":  "CtrlArrowUp",
+                            "frame":  "05",
+                            "hex":  "0B201E0820010514006D0005"
+                        },
+                        {
+                            "property":  "UsbInput.UsbHotKey.ExitCaptureModeKey",
+                            "set":  "CtrlArrowDown",
+                            "frame":  "05",
+                            "hex":  "0B201E0820010514006D0006"
+                        },
+                        {
+                            "property":  "UsbInput.UsbHotKey.ExitCaptureModeKey",
+                            "set":  "CtrlArrowLeft",
+                            "frame":  "05",
+                            "hex":  "0B201E0820010514006D0007"
+                        },
+                        {
+                            "property":  "UsbInput.UsbHotKey.ExitCaptureModeKey",
+                            "set":  "CtrlArrowRight",
+                            "frame":  "05",
+                            "hex":  "0B201E0820010514006D0008"
+                        },
+                        {
+                            "property":  "UsbInput.UsbHotKey.ExitCaptureModeKey",
+                            "set":  "CustomKeyStroke",
+                            "frame":  "05",
+                            "hex":  "0B201E0820010514006D0009"
+                        },
+                        {
+                            "property":  "UsbInput.UsbHotKey.ExitCaptureModeKey",
+                            "set":  "EnterWithoutEscape",
+                            "frame":  "05",
+                            "hex":  "0B201E0820010514006D000A"
+                        },
+                        {
+                            "property":  "UsbInput.UsbHotKey.ExitCaptureModeKey",
+                            "set":  "EscapeWithoutEnter",
+                            "frame":  "05",
+                            "hex":  "0B201E0820010514006D000B"
+                        },
+                        {
+                            "property":  "UsbInput.UsbHotKey.EnableHotKey",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "09201E06200103000400"
+                        },
+                        {
+                            "property":  "UsbInput.UsbHotKey.EnableHotKey",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "09201E06200103000480"
+                        },
+                        {
+                            "property":  "UsbInput.UsbHotKey.DisableHotKey",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "09201E06200103000900"
+                        },
+                        {
+                            "property":  "UsbInput.UsbHotKey.DisableHotKey",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "09201E06200103000980"
+                        },
+                        {
+                            "property":  "PreviewImage.EnablePreviewImage",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "0941000003EB03006400"
+                        },
+                        {
+                            "property":  "PreviewImage.EnablePreviewImage",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "0941000003EB03006480"
+                        },
+                        {
+                            "property":  "PreviewImage.DisablePreviewImage",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "0941000003EB03006500"
+                        },
+                        {
+                            "property":  "PreviewImage.DisablePreviewImage",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "0941000003EB03006580"
+                        },
+                        {
+                            "property":  "PreviewImage.PreviewImages.BaseFileName",
+                            "set":  "s139-test",
+                            "frame":  "12",
+                            "hex":  "001842000003EB00113502000D34003203733133392D74657374"
+                        },
+                        {
+                            "property":  "PreviewImage.PreviewImages.BaseFileName",
+                            "set":  "s139-other",
+                            "frame":  "12",
+                            "hex":  "001942000003EB00123502000E34003203733133392D6F74686572"
+                        },
+                        {
+                            "property":  "TestPatternGenerator.TestPatternGenerator",
+                            "set":  "Off",
+                            "frame":  "05",
+                            "hex":  "08200C051400C70000"
+                        },
+                        {
+                            "property":  "TestPatternGenerator.TestPatternGenerator",
+                            "set":  "SMPTEColorBars",
+                            "frame":  "05",
+                            "hex":  "08200C051400C70001"
+                        },
+                        {
+                            "property":  "TestPatternGenerator.TestPatternGenerator",
+                            "set":  "Black",
+                            "frame":  "05",
+                            "hex":  "08200C051400C70002"
+                        },
+                        {
+                            "property":  "TestPatternGenerator.TestPatternGenerator",
+                            "set":  "White",
+                            "frame":  "05",
+                            "hex":  "08200C051400C70003"
+                        },
+                        {
+                            "property":  "TestPatternGenerator.TestPatternGenerator",
+                            "set":  "VerticalLines",
+                            "frame":  "05",
+                            "hex":  "08200C051400C70004"
+                        },
+                        {
+                            "property":  "TestPatternGenerator.TestPatternGenerator",
+                            "set":  "Grid",
+                            "frame":  "05",
+                            "hex":  "08200C051400C70005"
+                        },
+                        {
+                            "property":  "TestPatternGenerator.TestPatternGenerator",
+                            "set":  "ColorBars",
+                            "frame":  "05",
+                            "hex":  "08200C051400C70006"
+                        },
+                        {
+                            "property":  "TestPatternGenerator.TestPatternGenerator",
+                            "set":  "GreyGradiant",
+                            "frame":  "05",
+                            "hex":  "08200C051400C70007"
+                        },
+                        {
+                            "property":  "TestPatternGenerator.TestPatternGenerator",
+                            "set":  "RGBGradient",
+                            "frame":  "05",
+                            "hex":  "08200C051400C70008"
+                        },
+                        {
+                            "property":  "TestPatternGenerator.TestPatternGenerator",
+                            "set":  "FrequencyAdjust",
+                            "frame":  "05",
+                            "hex":  "08200C051400C70009"
+                        },
+                        {
+                            "property":  "TestPatternGenerator.TestPatternResolution",
+                            "set":  "Resolution3840x2160p60RGB",
+                            "frame":  "05",
+                            "hex":  "08200C051400CC0000"
+                        },
+                        {
+                            "property":  "TestPatternGenerator.TestPatternResolution",
+                            "set":  "Resolution3840x2160p60Y420",
+                            "frame":  "05",
+                            "hex":  "08200C051400CC0001"
+                        },
+                        {
+                            "property":  "TestPatternGenerator.TestPatternResolution",
+                            "set":  "Resolution3840x2160p30RGB",
+                            "frame":  "05",
+                            "hex":  "08200C051400CC0002"
+                        },
+                        {
+                            "property":  "TestPatternGenerator.TestPatternResolution",
+                            "set":  "Resolution1920x1080p60RGB",
+                            "frame":  "05",
+                            "hex":  "08200C051400CC0003"
+                        },
+                        {
+                            "property":  "TestPatternGenerator.TestPatternResolution",
+                            "set":  "Resolution720p60RGB",
+                            "frame":  "05",
+                            "hex":  "08200C051400CC0004"
+                        },
+                        {
+                            "property":  "ComPorts[1].TransmitString",
+                            "set":  "s145-test",
+                            "frame":  "05",
+                            "hex":  "0E20080B1200733134352D74657374"
+                        },
+                        {
+                            "property":  "ComPorts[1].TransmitString",
+                            "set":  "s145-other",
+                            "frame":  "05",
+                            "hex":  "0F20080C1200733134352D6F74686572"
+                        },
+                        {
+                            "property":  "ComPorts[1].RTS",
+                            "set":  "true",
+                            "frame":  "05",
+                            "hex":  "06200803000000"
+                        },
+                        {
+                            "property":  "ComPorts[1].RTS",
+                            "set":  "false",
+                            "frame":  "05",
+                            "hex":  "06200803000080"
+                        },
+                        {
+                            "property":  "ComPorts[1].BREAK",
+                            "set":  "true",
+                            "frame":  "05",
+                            "hex":  "06200803000C00"
+                        },
+                        {
+                            "property":  "ComPorts[1].BREAK",
+                            "set":  "false",
+                            "frame":  "05",
+                            "hex":  "06200803000C80"
+                        },
+                        {
+                            "property":  "ComPorts[1].SendShortBreak",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06200803000200"
+                        },
+                        {
+                            "property":  "TextProperties.Text",
+                            "set":  "s155-test",
+                            "frame":  "12",
+                            "hex":  "00113507000D34000003733135352D74657374"
+                        },
+                        {
+                            "property":  "TextProperties.Text",
+                            "set":  "s155-other",
+                            "frame":  "12",
+                            "hex":  "00123507000E34000003733135352D6F74686572"
+                        },
+                        {
+                            "property":  "TextProperties.Enable",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06200703000000"
+                        },
+                        {
+                            "property":  "TextProperties.Enable",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06200703000080"
+                        },
+                        {
+                            "property":  "HdmiOut.VideoTimeout",
+                            "set":  "1168",
+                            "frame":  "05",
+                            "hex":  "082006051400140490"
+                        },
+                        {
+                            "property":  "HdmiOut.VideoTimeout",
+                            "set":  "7",
+                            "frame":  "05",
+                            "hex":  "082006051400140007"
+                        },
+                        {
+                            "property":  "TextProperties.Disable",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06200703000100"
+                        },
+                        {
+                            "property":  "TextProperties.Disable",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06200703000180"
+                        },
+                        {
+                            "property":  "HdmiOut.HdcpTransmitterMode",
+                            "set":  "AuthenticateToHighestLevel",
+                            "frame":  "05",
+                            "hex":  "0820060514003C0000"
+                        },
+                        {
+                            "property":  "HdmiOut.HdcpTransmitterMode",
+                            "set":  "FollowInputRequirement",
+                            "frame":  "05",
+                            "hex":  "0820060514003C0001"
+                        },
+                        {
+                            "property":  "HdmiOut.HdcpTransmitterMode",
+                            "set":  "AlwaysAuthenticate",
+                            "frame":  "05",
+                            "hex":  "0820060514003C0002"
+                        },
+                        {
+                            "property":  "HdmiOut.HdcpTransmitterMode",
+                            "set":  "NeverAuthenticate",
+                            "frame":  "05",
+                            "hex":  "0820060514003C0003"
+                        },
+                        {
+                            "property":  "HdmiOut.VideoWallMode",
+                            "set":  "1170",
+                            "frame":  "05",
+                            "hex":  "082006051400960492"
+                        },
+                        {
+                            "property":  "HdmiOut.VideoWallMode",
+                            "set":  "7",
+                            "frame":  "05",
+                            "hex":  "082006051400960007"
+                        },
+                        {
+                            "property":  "HdmiOut.HorizontalBezelCompensation",
+                            "set":  "1171",
+                            "frame":  "05",
+                            "hex":  "082006051400970493"
+                        },
+                        {
+                            "property":  "HdmiOut.HorizontalBezelCompensation",
+                            "set":  "7",
+                            "frame":  "05",
+                            "hex":  "082006051400970007"
+                        },
+                        {
+                            "property":  "HdmiOut.VerticalBezelCompensation",
+                            "set":  "1172",
+                            "frame":  "05",
+                            "hex":  "082006051400980494"
+                        },
+                        {
+                            "property":  "HdmiOut.VerticalBezelCompensation",
+                            "set":  "7",
+                            "frame":  "05",
+                            "hex":  "082006051400980007"
+                        },
+                        {
+                            "property":  "HdmiOut.Name",
+                            "set":  "s173-test",
+                            "frame":  "12",
+                            "hex":  "00113506000D34000003733137332D74657374"
+                        },
+                        {
+                            "property":  "HdmiOut.Name",
+                            "set":  "s173-other",
+                            "frame":  "12",
+                            "hex":  "00123506000E34000003733137332D6F74686572"
+                        },
+                        {
+                            "property":  "HdmiOut.Underscan",
+                            "set":  "1175",
+                            "frame":  "05",
+                            "hex":  "0820060514000A0497"
+                        },
+                        {
+                            "property":  "HdmiOut.Underscan",
+                            "set":  "7",
+                            "frame":  "05",
+                            "hex":  "0820060514000A0007"
+                        },
+                        {
+                            "property":  "HdmiOut.Resolution",
+                            "set":  "Auto",
+                            "frame":  "05",
+                            "hex":  "082006051400000000"
+                        },
+                        {
+                            "property":  "HdmiOut.Resolution",
+                            "set":  "EDIDPreferredHdmi",
+                            "frame":  "05",
+                            "hex":  "082006051400000000"
+                        },
+                        {
+                            "property":  "HdmiOut.Resolution",
+                            "set":  "EDIDPreferredDmLite",
+                            "frame":  "05",
+                            "hex":  "082006051400000001"
+                        },
+                        {
+                            "property":  "HdmiOut.Resolution",
+                            "set":  "Resolution640x480At60Hz",
+                            "frame":  "05",
+                            "hex":  "082006051400000001"
+                        },
+                        {
+                            "property":  "HdmiOut.Resolution",
+                            "set":  "Resolution480i",
+                            "frame":  "05",
+                            "hex":  "082006051400000002"
+                        },
+                        {
+                            "property":  "HdmiOut.Resolution",
+                            "set":  "Resolution480p",
+                            "frame":  "05",
+                            "hex":  "082006051400000003"
+                        },
+                        {
+                            "property":  "HdmiOut.Resolution",
+                            "set":  "Resolution5120x2880pAt25Hz",
+                            "frame":  "05",
+                            "hex":  "082006051400000078"
+                        },
+                        {
+                            "property":  "HdmiOut.Resolution",
+                            "set":  "Resolution5120x2880pAt30Hz",
+                            "frame":  "05",
+                            "hex":  "082006051400000079"
+                        },
+                        {
+                            "property":  "HdmiOut.Resolution",
+                            "set":  "None",
+                            "frame":  "05",
+                            "hex":  "082006051400002710"
+                        },
+                        {
+                            "property":  "HdmiOut.VideoOutputTimeoutDisable",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06200603000800"
+                        },
+                        {
+                            "property":  "HdmiOut.VideoOutputTimeoutDisable",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06200603000880"
+                        },
+                        {
+                            "property":  "HdmiOut.VideoOutputFreezeEnable",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06200603001800"
+                        },
+                        {
+                            "property":  "HdmiOut.VideoOutputFreezeEnable",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06200603001880"
+                        },
+                        {
+                            "property":  "HdmiOut.VideoOutputFreezeDisable",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06200603001900"
+                        },
+                        {
+                            "property":  "HdmiOut.VideoOutputFreezeDisable",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06200603001980"
+                        },
+                        {
+                            "property":  "HdmiOut.DisplayBlankEnabled",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06200603000A00"
+                        },
+                        {
+                            "property":  "HdmiOut.DisplayBlankEnabled",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06200603000A80"
+                        },
+                        {
+                            "property":  "HdmiOut.DisplayBlankDisabled",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06200603000B00"
+                        },
+                        {
+                            "property":  "HdmiOut.DisplayBlankDisabled",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06200603000B80"
+                        },
+                        {
+                            "property":  "HdmiOut.BlankEnabled",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06200603000A00"
+                        },
+                        {
+                            "property":  "HdmiOut.BlankEnabled",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06200603000A80"
+                        },
+                        {
+                            "property":  "HdmiOut.BlankDisabled",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06200603000B00"
+                        },
+                        {
+                            "property":  "HdmiOut.BlankDisabled",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06200603000B80"
+                        },
+                        {
+                            "property":  "HdmiOut.OutputEnable",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06200603000100"
+                        },
+                        {
+                            "property":  "HdmiOut.OutputEnable",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06200603000180"
+                        },
+                        {
+                            "property":  "HdmiOut.OutputDisable",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06200603000200"
+                        },
+                        {
+                            "property":  "HdmiOut.OutputDisable",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06200603000280"
+                        },
+                        {
+                            "property":  "HdmiOut.VideoOutputTimeoutEnable",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06200603000700"
+                        },
+                        {
+                            "property":  "HdmiOut.VideoOutputTimeoutEnable",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06200603000780"
+                        },
+                        {
+                            "property":  "HdmiOut.AutomaticPowerSetting.VideoStandbyTimeout",
+                            "set":  "1181",
+                            "frame":  "05",
+                            "hex":  "0B200608200105140004049D"
+                        },
+                        {
+                            "property":  "HdmiOut.AutomaticPowerSetting.VideoStandbyTimeout",
+                            "set":  "7",
+                            "frame":  "05",
+                            "hex":  "0B2006082001051400040007"
+                        },
+                        {
+                            "property":  "HdmiOut.AutomaticPowerSetting.EnableAutomaticPowerSetting",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "09200606200103000400"
+                        },
+                        {
+                            "property":  "HdmiOut.AutomaticPowerSetting.EnableAutomaticPowerSetting",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "09200606200103000480"
+                        },
+                        {
+                            "property":  "HdmiOut.AutomaticPowerSetting.DisableAutomaticPowerSetting",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "09200606200103000900"
+                        },
+                        {
+                            "property":  "HdmiOut.AutomaticPowerSetting.DisableAutomaticPowerSetting",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "09200606200103000980"
+                        },
+                        {
+                            "property":  "HdmiOut.AutomaticPowerSetting.EnableVideoStandby",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "09200606200103000E00"
+                        },
+                        {
+                            "property":  "HdmiOut.AutomaticPowerSetting.EnableVideoStandby",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "09200606200103000E80"
+                        },
+                        {
+                            "property":  "HdmiOut.AutomaticPowerSetting.DisableVideoStandby",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "09200606200103001300"
+                        },
+                        {
+                            "property":  "HdmiOut.AutomaticPowerSetting.DisableVideoStandby",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "09200606200103001380"
+                        },
+                        {
+                            "property":  "HdmiOut.BackgroundImage.RetrievalMode",
+                            "set":  "LocalDevice",
+                            "frame":  "05",
+                            "hex":  "0B2006082005051400640000"
+                        },
+                        {
+                            "property":  "HdmiOut.BackgroundImage.RetrievalMode",
+                            "set":  "RemoteServer",
+                            "frame":  "05",
+                            "hex":  "0B2006082005051400640001"
+                        },
+                        {
+                            "property":  "HdmiOut.BackgroundImage.NoVideoTimeout",
+                            "set":  "1183",
+                            "frame":  "05",
+                            "hex":  "0B2006082005051400C8049F"
+                        },
+                        {
+                            "property":  "HdmiOut.BackgroundImage.NoVideoTimeout",
+                            "set":  "7",
+                            "frame":  "05",
+                            "hex":  "0B2006082005051400C80007"
+                        },
+                        {
+                            "property":  "HdmiOut.BackgroundImage.ImageDisplayMode",
+                            "set":  "MaintainAspectRatio",
+                            "frame":  "05",
+                            "hex":  "0B20060820050514012C0000"
+                        },
+                        {
+                            "property":  "HdmiOut.BackgroundImage.ImageDisplayMode",
+                            "set":  "Stretch",
+                            "frame":  "05",
+                            "hex":  "0B20060820050514012C0001"
+                        },
+                        {
+                            "property":  "HdmiOut.BackgroundImage.ImageDisplayMode",
+                            "set":  "OneToOne",
+                            "frame":  "05",
+                            "hex":  "0B20060820050514012C0002"
+                        },
+                        {
+                            "property":  "HdmiOut.BackgroundImage.Enable",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "09200606200503006400"
+                        },
+                        {
+                            "property":  "HdmiOut.BackgroundImage.Enable",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "09200606200503006480"
+                        },
+                        {
+                            "property":  "HdmiOut.BackgroundImage.Disable",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "09200606200503006500"
+                        },
+                        {
+                            "property":  "HdmiOut.BackgroundImage.Disable",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "09200606200503006580"
+                        },
+                        {
+                            "property":  "HdmiOut.VideoAttributes.MaximumColorDepth",
+                            "set":  "Undetermined",
+                            "frame":  "05",
+                            "hex":  "082006051400290000"
+                        },
+                        {
+                            "property":  "HdmiOut.VideoAttributes.MaximumColorDepth",
+                            "set":  "EightBitMode",
+                            "frame":  "05",
+                            "hex":  "082006051400290008"
+                        },
+                        {
+                            "property":  "HdmiOut.VideoAttributes.MaximumColorDepth",
+                            "set":  "TenBitMode",
+                            "frame":  "05",
+                            "hex":  "08200605140029000A"
+                        },
+                        {
+                            "property":  "HdmiOut.VideoAttributes.MaximumColorDepth",
+                            "set":  "TwelveBitMode",
+                            "frame":  "05",
+                            "hex":  "08200605140029000C"
+                        },
+                        {
+                            "property":  "HdmiOut.VideoAttributes.AspectRatioMode",
+                            "set":  "MaintainAspectRatio",
+                            "frame":  "05",
+                            "hex":  "0820060514000B0000"
+                        },
+                        {
+                            "property":  "HdmiOut.VideoAttributes.AspectRatioMode",
+                            "set":  "StretchToFit",
+                            "frame":  "05",
+                            "hex":  "0820060514000B0001"
+                        },
+                        {
+                            "property":  "HdmiOut.VideoAttributes.AspectRatioMode",
+                            "set":  "PixelMapping",
+                            "frame":  "05",
+                            "hex":  "0820060514000B0002"
+                        },
+                        {
+                            "property":  "HdmiOut.VideoAttributes.AspectRatioMode",
+                            "set":  "Zoom",
+                            "frame":  "05",
+                            "hex":  "0820060514000B0003"
+                        },
+                        {
+                            "property":  "HdmiOut.StreamCec.Send",
+                            "set":  "s187-test",
+                            "frame":  "12",
+                            "hex":  "00113506000D34000503733138372D74657374"
+                        },
+                        {
+                            "property":  "HdmiOut.StreamCec.Send",
+                            "set":  "s187-other",
+                            "frame":  "12",
+                            "hex":  "00123506000E34000503733138372D6F74686572"
+                        },
+                        {
+                            "property":  "SourceReceive.RtspPort",
+                            "set":  "1188",
+                            "frame":  "05",
+                            "hex":  "0820020514000004A4"
+                        },
+                        {
+                            "property":  "SourceReceive.RtspPort",
+                            "set":  "7",
+                            "frame":  "05",
+                            "hex":  "082002051400000007"
+                        },
+                        {
+                            "property":  "HdmiOut.VideoAttributes.ColorSpaceMode",
+                            "set":  "Unknown",
+                            "frame":  "05",
+                            "hex":  "082006051400330000"
+                        },
+                        {
+                            "property":  "HdmiOut.VideoAttributes.ColorSpaceMode",
+                            "set":  "Auto",
+                            "frame":  "05",
+                            "hex":  "082006051400330000"
+                        },
+                        {
+                            "property":  "HdmiOut.VideoAttributes.ColorSpaceMode",
+                            "set":  "RGB",
+                            "frame":  "05",
+                            "hex":  "082006051400330001"
+                        },
+                        {
+                            "property":  "HdmiOut.VideoAttributes.ColorSpaceMode",
+                            "set":  "YCbCr",
+                            "frame":  "05",
+                            "hex":  "082006051400330002"
+                        },
+                        {
+                            "property":  "HdmiOut.VideoAttributes.ColorSpaceMode",
+                            "set":  "Y444",
+                            "frame":  "05",
+                            "hex":  "082006051400330002"
+                        },
+                        {
+                            "property":  "HdmiOut.VideoAttributes.ColorSpaceMode",
+                            "set":  "Y422",
+                            "frame":  "05",
+                            "hex":  "082006051400330003"
+                        },
+                        {
+                            "property":  "HdmiOut.VideoAttributes.ColorSpaceMode",
+                            "set":  "Y420",
+                            "frame":  "05",
+                            "hex":  "082006051400330004"
+                        },
+                        {
+                            "property":  "HdmiOut.VideoAttributes.ColorSpaceMode",
+                            "set":  "ForceRGBFullRange",
+                            "frame":  "05",
+                            "hex":  "082006051400330005"
+                        },
+                        {
+                            "property":  "HdmiOut.VideoAttributes.ColorSpaceMode",
+                            "set":  "ForceRGBLimitedRange",
+                            "frame":  "05",
+                            "hex":  "082006051400330006"
+                        },
+                        {
+                            "property":  "SourceReceive.DisableStatistics",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06200203000100"
+                        },
+                        {
+                            "property":  "SourceReceive.DisableStatistics",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06200203000180"
+                        },
+                        {
+                            "property":  "SourceReceive.EnableStatistics",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06200203000000"
+                        },
+                        {
+                            "property":  "SourceReceive.EnableStatistics",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06200203000080"
+                        },
+                        {
+                            "property":  "SourceReceive.ResetStatistics",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06200203000200"
+                        },
+                        {
+                            "property":  "SourceReceive.ResetStatistics",
+                            "set":  null,
+                            "frame":  "05",
+                            "hex":  "06200203000280"
+                        }
+                    ],
+    "toDeviceNone":  [
+                         {
+                             "property":  "Control.BtsAudioSource",
+                             "note":  null
+                         },
+                         {
+                             "property":  "Control.eArcAudioSource",
+                             "note":  null
+                         },
+                         {
+                             "property":  "Control.StreamingBuffer",
+                             "note":  "Attempt to set UShortValue of NullSig"
+                         },
+                         {
+                             "property":  "Control.SessionInitiation",
+                             "note":  "Attempt to read UShortValue of NullSig"
+                         },
+                         {
+                             "property":  "Control.Password",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "Control.StreamingTransportMode",
+                             "note":  "Attempt to read UShortValue of NullSig"
+                         },
+                         {
+                             "property":  "Control.UserName",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "HdmiIn[1].HdcpSupportedLevel",
+                             "note":  null
+                         },
+                         {
+                             "property":  "Control.Pause",
+                             "note":  "Attempt to set BoolValue of NullSig"
+                         },
+                         {
+                             "property":  "HdmiIn[1].RtspFileName",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "HdmiIn[1].RtspSessionName",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "HdmiIn[1].MulticastTTL",
+                             "note":  "Attempt to set UShortValue of NullSig"
+                         },
+                         {
+                             "property":  "HdmiIn[1].EncryptionMode",
+                             "note":  "Attempt to set UShortValue of NullSig"
+                         },
+                         {
+                             "property":  "HdmiIn[1].HdcpSupportOn",
+                             "note":  null
+                         },
+                         {
+                             "property":  "HdmiIn[1].HdcpSupportOff",
+                             "note":  null
+                         },
+                         {
+                             "property":  "HdmiIn[1].VideoAttributes.MaximumColorDepth",
+                             "note":  null
+                         },
+                         {
+                             "property":  "HdmiIn[1].VideoAttributes.AspectRatioMode",
+                             "note":  "Attempt to set UShortValue of NullSig"
+                         },
+                         {
+                             "property":  "HdmiIn[1].VideoAttributes.ColorSpaceMode",
+                             "note":  "ColorSpaceMode property is not supported for DM-NVX-360 IP-ID-11"
+                         },
+                         {
+                             "property":  "SourceTransmit.RtpVideoPort",
+                             "note":  "Attempt to set UShortValue of NullSig"
+                         },
+                         {
+                             "property":  "SourceTransmit.RtpAudioPort",
+                             "note":  "Attempt to set UShortValue of NullSig"
+                         },
+                         {
+                             "property":  "SourceTransmit.Volume",
+                             "note":  "Attempt to set UShortValue of NullSig"
+                         },
+                         {
+                             "property":  "SourceTransmit.Bass",
+                             "note":  "Attempt to set UShortValue of NullSig"
+                         },
+                         {
+                             "property":  "SourceTransmit.Treble",
+                             "note":  "Attempt to set UShortValue of NullSig"
+                         },
+                         {
+                             "property":  "SourceTransmit.Delay",
+                             "note":  "Attempt to set UShortValue of NullSig"
+                         },
+                         {
+                             "property":  "SourceTransmit.ScreenSelection",
+                             "note":  "Attempt to set UShortValue of NullSig"
+                         },
+                         {
+                             "property":  "SourceTransmit.RtspSessionName",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "SourceTransmit.RtspFileName",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "SourceTransmit.EncryptionMode",
+                             "note":  "Attempt to set UShortValue of NullSig"
+                         },
+                         {
+                             "property":  "SourceTransmit.VideoAttributes.ColorSpaceMode",
+                             "note":  "ColorSpaceMode property is not supported for DM-NVX-360 IP-ID-11"
+                         },
+                         {
+                             "property":  "XioRouting.OutputName",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.EnableAutomaticRouting",
+                             "note":  null
+                         },
+                         {
+                             "property":  "XioRouting.DisableAutomaticRouting",
+                             "note":  null
+                         },
+                         {
+                             "property":  "XioRouting.Input[1].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[4].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[5].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[3].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[6].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[2].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[7].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[8].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[11].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[9].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[10].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[12].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[13].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[14].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[15].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[16].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[17].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[18].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[19].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[20].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[21].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[22].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[23].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[24].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[25].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[26].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[27].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[28].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[29].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[30].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[31].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[32].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[33].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[34].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[35].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[38].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[40].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[37].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[41].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[42].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[36].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[39].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[43].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[46].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[44].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[45].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[47].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[51].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[50].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[52].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[53].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[54].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[48].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[55].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[49].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[56].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[57].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[58].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[59].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[60].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[61].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[63].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[62].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "XioRouting.Input[64].Name",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "DmNaxRouting.TsReferenceClockValue",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "DmNaxRouting.DmNaxTransmit.EnableEncryption",
+                             "note":  "Attempt to set BoolValue of NullSig"
+                         },
+                         {
+                             "property":  "DmNaxRouting.DmNaxTransmit.DisableEncryption",
+                             "note":  "Attempt to set BoolValue of NullSig"
+                         },
+                         {
+                             "property":  "DmNaxRouting.DmNaxReceive.EnableEncryption",
+                             "note":  "Attempt to set BoolValue of NullSig"
+                         },
+                         {
+                             "property":  "DmNaxRouting.DmNaxReceive.DisableEncryption",
+                             "note":  "Attempt to set BoolValue of NullSig"
+                         },
+                         {
+                             "property":  "UsbInput.UsbHotKey.ExitCaptureModeCustomKey",
+                             "note":  "Invalid key stroke - specified, refer eKeyUsbScanCodeMap enum for valid key strokes."
+                         },
+                         {
+                             "property":  "UsbInput.UsbHotKey.EnterCaptureModeCustomKey",
+                             "note":  "Invalid key stroke - specified, refer eKeyUsbScanCodeMap enum for valid key strokes."
+                         },
+                         {
+                             "property":  "IROutputPorts[1].ThrowExceptionOnSendErrors",
+                             "note":  null
+                         },
+                         {
+                             "property":  "IROutputPorts[1].UnloadIRDriver",
+                             "note":  "No IR Drivers Loaded"
+                         },
+                         {
+                             "property":  "IROutputPorts[1].UnloadAllIRDrivers",
+                             "note":  null
+                         },
+                         {
+                             "property":  "IROutputPorts[1].Release",
+                             "note":  null
+                         },
+                         {
+                             "property":  "IROutputPorts[1].ParentDevice.ThrowExceptionOnSendErrors",
+                             "note":  null
+                         },
+                         {
+                             "property":  "IROutputPorts[1].SendParametersToDevice",
+                             "note":  "IP-ID-11.Slot-09.Port-01 does not currently support sending of parameters"
+                         },
+                         {
+                             "property":  "IROutputPorts[1].ParentDevice.SendParametersToDevice",
+                             "note":  "IP-ID-11.Slot-09 does not currently support sending of parameters"
+                         },
+                         {
+                             "property":  "IROutputPorts[2].ThrowExceptionOnSendErrors",
+                             "note":  null
+                         },
+                         {
+                             "property":  "IROutputPorts[2].UnloadIRDriver",
+                             "note":  "No IR Drivers Loaded"
+                         },
+                         {
+                             "property":  "IROutputPorts[2].UnloadAllIRDrivers",
+                             "note":  null
+                         },
+                         {
+                             "property":  "IROutputPorts[2].Release",
+                             "note":  null
+                         },
+                         {
+                             "property":  "IROutputPorts[2].SendParametersToDevice",
+                             "note":  "IP-ID-11.Slot-09.Port-02 does not currently support sending of parameters"
+                         },
+                         {
+                             "property":  "ComPorts[1].EnableFeedback",
+                             "note":  "Specified method is not supported."
+                         },
+                         {
+                             "property":  "ComPorts[1].ThrowExceptionOnSendErrors",
+                             "note":  null
+                         },
+                         {
+                             "property":  "ComPorts[1].SendParametersToDevice",
+                             "note":  "IP-ID-11.Slot-08.COM-01 does not currently support sending of parameters"
+                         },
+                         {
+                             "property":  "ComPorts[1].ParentDevice.ThrowExceptionOnSendErrors",
+                             "note":  null
+                         },
+                         {
+                             "property":  "ComPorts[1].ParentDevice.SendParametersToDevice",
+                             "note":  "IP-ID-11.Slot-08 does not currently support sending of parameters"
+                         },
+                         {
+                             "property":  "TextProperties.FontFace",
+                             "note":  "Attempt to set UShortValue of NullSig"
+                         },
+                         {
+                             "property":  "TextProperties.FontDecoration",
+                             "note":  "Attempt to set UShortValue of NullSig"
+                         },
+                         {
+                             "property":  "TextProperties.FontSize",
+                             "note":  "Attempt to set UShortValue of NullSig"
+                         },
+                         {
+                             "property":  "TextProperties.ScrollRate",
+                             "note":  "Attempt to set UShortValue of NullSig"
+                         },
+                         {
+                             "property":  "TextProperties.FontColorStandard",
+                             "note":  "Attempt to read UShortValue of NullSig"
+                         },
+                         {
+                             "property":  "TextProperties.BackgroundColorStandard",
+                             "note":  "Attempt to read UShortValue of NullSig"
+                         },
+                         {
+                             "property":  "TextProperties.BackgroundColor",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "TextProperties.FontColorTransparency",
+                             "note":  "Attempt to set UShortValue of NullSig"
+                         },
+                         {
+                             "property":  "TextProperties.BackgroundTransparency",
+                             "note":  "Attempt to set UShortValue of NullSig"
+                         },
+                         {
+                             "property":  "TextProperties.FontColorCustom",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "TextProperties.BackgroundColorCustom",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "TextProperties.FontColor",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "TextProperties.XPosition",
+                             "note":  "Attempt to set UShortValue of NullSig"
+                         },
+                         {
+                             "property":  "TextProperties.Location",
+                             "note":  "Attempt to read UShortValue of NullSig"
+                         },
+                         {
+                             "property":  "TextProperties.Transparency",
+                             "note":  "Attempt to set UShortValue of NullSig"
+                         },
+                         {
+                             "property":  "TextProperties.ScrollEnable",
+                             "note":  null
+                         },
+                         {
+                             "property":  "TextProperties.YPosition",
+                             "note":  "Attempt to set UShortValue of NullSig"
+                         },
+                         {
+                             "property":  "TextProperties.ScrollDisable",
+                             "note":  null
+                         },
+                         {
+                             "property":  "TextProperties.DropShadowEnable",
+                             "note":  null
+                         },
+                         {
+                             "property":  "TextProperties.DropShadowDisable",
+                             "note":  null
+                         },
+                         {
+                             "property":  "HdmiOut.HdcpMode",
+                             "note":  "Object reference not set to an instance of an object."
+                         },
+                         {
+                             "property":  "HdmiOut.RtspFileName",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "HdmiOut.MulticastTTL",
+                             "note":  "Attempt to set UShortValue of NullSig"
+                         },
+                         {
+                             "property":  "HdmiOut.RtspSessionName",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "HdmiOut.EncryptionMode",
+                             "note":  "Attempt to set UShortValue of NullSig"
+                         },
+                         {
+                             "property":  "HdmiOut.ForceHdcpEnable",
+                             "note":  null
+                         },
+                         {
+                             "property":  "HdmiOut.ForceHdcpDisable",
+                             "note":  null
+                         },
+                         {
+                             "property":  "HdmiOut.HdcpSupportOff",
+                             "note":  null
+                         },
+                         {
+                             "property":  "HdmiOut.HdcpSupportOn",
+                             "note":  null
+                         },
+                         {
+                             "property":  "SourceReceive.RtpVideoPort",
+                             "note":  "Attempt to set UShortValue of NullSig"
+                         },
+                         {
+                             "property":  "SourceReceive.TsPort",
+                             "note":  "Attempt to set UShortValue of NullSig"
+                         },
+                         {
+                             "property":  "SourceReceive.RtpAudioPort",
+                             "note":  "Attempt to set UShortValue of NullSig"
+                         },
+                         {
+                             "property":  "SourceReceive.Volume",
+                             "note":  "Attempt to set UShortValue of NullSig"
+                         },
+                         {
+                             "property":  "SourceReceive.StreamBitrate",
+                             "note":  "Attempt to set UShortValue of NullSig"
+                         },
+                         {
+                             "property":  "SourceReceive.Bass",
+                             "note":  "Attempt to set UShortValue of NullSig"
+                         },
+                         {
+                             "property":  "SourceReceive.Treble",
+                             "note":  "Attempt to set UShortValue of NullSig"
+                         },
+                         {
+                             "property":  "SourceReceive.StreamType",
+                             "note":  "Attempt to set UShortValue of NullSig"
+                         },
+                         {
+                             "property":  "SourceReceive.Delay",
+                             "note":  "Attempt to set UShortValue of NullSig"
+                         },
+                         {
+                             "property":  "SourceReceive.BitrateType",
+                             "note":  "Attempt to set UShortValue of NullSig"
+                         },
+                         {
+                             "property":  "SourceReceive.ScreenSelection",
+                             "note":  "Attempt to set UShortValue of NullSig"
+                         },
+                         {
+                             "property":  "SourceReceive.RtspSessionName",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         },
+                         {
+                             "property":  "SourceReceive.EncryptionMode",
+                             "note":  "Attempt to set UShortValue of NullSig"
+                         },
+                         {
+                             "property":  "SourceReceive.MulticastTTL",
+                             "note":  "Attempt to set UShortValue of NullSig"
+                         },
+                         {
+                             "property":  "SourceReceive.DisbleAdaptiveBitrateMode",
+                             "note":  "Attempt to set BoolValue of NullSig"
+                         },
+                         {
+                             "property":  "SourceReceive.VideoAttributes.ColorSpaceMode",
+                             "note":  "ColorSpaceMode property is not supported for DM-NVX-360 IP-ID-11"
+                         },
+                         {
+                             "property":  "SourceReceive.EnableAdaptiveBitrateMode",
+                             "note":  "Attempt to set BoolValue of NullSig"
+                         },
+                         {
+                             "property":  "SourceReceive.RtspFileName",
+                             "note":  "Attempt to set StringValue of NullSig"
+                         }
+                     ],
+    "fromDevice":  [
+                       {
+                           "join":  "d1",
+                           "kind":  "digital",
+                           "number":  1,
+                           "properties":  [
+                                              "Control.StartFeedback"
+                                          ]
+                       },
+                       {
+                           "join":  "d2",
+                           "kind":  "digital",
+                           "number":  2,
+                           "properties":  [
+                                              "Control.StopFeedback"
+                                          ]
+                       },
+                       {
+                           "join":  "d4",
+                           "kind":  "digital",
+                           "number":  4,
+                           "properties":  [
+                                              "Control.DeviceReadyFeedback"
+                                          ]
+                       },
+                       {
+                           "join":  "d5",
+                           "kind":  "digital",
+                           "number":  5,
+                           "properties":  [
+                                              "Control.ProcessingFeedback"
+                                          ]
+                       },
+                       {
+                           "join":  "d6",
+                           "kind":  "digital",
+                           "number":  6,
+                           "properties":  [
+                                              "Control.AudioMutedFeedback"
+                                          ]
+                       },
+                       {
+                           "join":  "d7",
+                           "kind":  "digital",
+                           "number":  7,
+                           "properties":  [
+                                              "Control.AudioUnmutedFeedback"
+                                          ]
+                       },
+                       {
+                           "join":  "d10",
+                           "kind":  "digital",
+                           "number":  10,
+                           "properties":  [
+                                              "Control.EnableAutomaticInitiationFeedback"
+                                          ]
+                       },
+                       {
+                           "join":  "d11",
+                           "kind":  "digital",
+                           "number":  11,
+                           "properties":  [
+                                              "Control.DisableAutomaticInitiationFeedback"
+                                          ]
+                       },
+                       {
+                           "join":  "d12",
+                           "kind":  "digital",
+                           "number":  12,
+                           "properties":  [
+                                              "Control.RebootRequiredFeedback"
+                                          ]
+                       },
+                       {
+                           "join":  "d51",
+                           "kind":  "digital",
+                           "number":  51,
+                           "properties":  [
+                                              "Control.EnableAutomaticInputRoutingFeedback"
+                                          ]
+                       },
+                       {
+                           "join":  "d52",
+                           "kind":  "digital",
+                           "number":  52,
+                           "properties":  [
+                                              "Control.DisableAutomaticInputRoutingFeedback"
+                                          ]
+                       },
+                       {
+                           "join":  "d101",
+                           "kind":  "digital",
+                           "number":  101,
+                           "properties":  [
+                                              "Control.EnableLedsFeedback"
+                                          ]
+                       },
+                       {
+                           "join":  "d102",
+                           "kind":  "digital",
+                           "number":  102,
+                           "properties":  [
+                                              "Control.DisableLedsFeedback"
+                                          ]
+                       },
+                       {
+                           "join":  "a1",
+                           "kind":  "analog",
+                           "number":  1,
+                           "properties":  [
+                                              "Control.DeviceModeFeedback"
+                                          ]
+                       },
+                       {
+                           "join":  "a10",
+                           "kind":  "analog",
+                           "number":  10,
+                           "properties":  [
+                                              "Control.StatusFeedback"
+                                          ]
+                       },
+                       {
+                           "join":  "a51",
+                           "kind":  "analog",
+                           "number":  51,
+                           "properties":  [
+                                              "Control.VideoSourceFeedback"
+                                          ]
+                       },
+                       {
+                           "join":  "a52",
+                           "kind":  "analog",
+                           "number":  52,
+                           "properties":  [
+                                              "Control.ActiveVideoSourceFeedback"
+                                          ]
+                       },
+                       {
+                           "join":  "a55",
+                           "kind":  "analog",
+                           "number":  55,
+                           "properties":  [
+                                              "Control.StillImageDetectionFeedback"
+                                          ]
+                       },
+                       {
+                           "join":  "a61",
+                           "kind":  "analog",
+                           "number":  61,
+                           "properties":  [
+                                              "Control.AudioSourceFeedback"
+                                          ]
+                       },
+                       {
+                           "join":  "a62",
+                           "kind":  "analog",
+                           "number":  62,
+                           "properties":  [
+                                              "Control.ActiveAudioSourceFeedback"
+                                          ]
+                       },
+                       {
+                           "join":  "a63",
+                           "kind":  "analog",
+                           "number":  63,
+                           "properties":  [
+                                              "Control.DanteAudioSourceFeedback"
+                                          ]
+                       },
+                       {
+                           "join":  "a64",
+                           "kind":  "analog",
+                           "number":  64,
+                           "properties":  [
+                                              "Control.ActiveDanteAudioSourceFeedback"
+                                          ]
+                       },
+                       {
+                           "join":  "a65",
+                           "kind":  "analog",
+                           "number":  65,
+                           "properties":  [
+                                              "Control.DmNaxAudioSourceFeedback"
+                                          ]
+                       },
+                       {
+                           "join":  "a66",
+                           "kind":  "analog",
+                           "number":  66,
+                           "properties":  [
+                                              "Control.ActiveDmNaxAudioSourceFeedback"
+                                          ]
+                       },
+                       {
+                           "join":  "a100",
+                           "kind":  "analog",
+                           "number":  100,
+                           "properties":  [
+                                              "Control.DspSourceSelectFeedback"
+                                          ]
+                       },
+                       {
+                           "join":  "a101",
+                           "kind":  "analog",
+                           "number":  101,
+                           "properties":  [
+                                              "Control.AnalogAudioOutputVolumeFeedback"
+                                          ]
+                       },
+                       {
+                           "join":  "a102",
+                           "kind":  "analog",
+                           "number":  102,
+                           "properties":  [
+                                              "Control.AudioDelayFeedback"
+                                          ]
+                       },
+                       {
+                           "join":  "a201",
+                           "kind":  "analog",
+                           "number":  201,
+                           "properties":  [
+                                              "Control.UsbModeFeedback"
+                                          ]
+                       },
+                       {
+                           "join":  "a202",
+                           "kind":  "analog",
+                           "number":  202,
+                           "properties":  [
+                                              "Control.UsbStatusFeedback"
+                                          ]
+                       },
+                       {
+                           "join":  "a210",
+                           "kind":  "analog",
+                           "number":  210,
+                           "properties":  [
+                                              "Control.FanControlFeedback"
+                                          ]
+                       },
+                       {
+                           "join":  "a211",
+                           "kind":  "analog",
+                           "number":  211,
+                           "properties":  [
+                                              "Control.FanStatusFeedback"
+                                          ]
+                       },
+                       {
+                           "join":  "a215",
+                           "kind":  "analog",
+                           "number":  215,
+                           "properties":  [
+                                              "Control.PointToPointModeFeedback"
+                                          ]
+                       },
+                       {
+                           "join":  "a216",
+                           "kind":  "analog",
+                           "number":  216,
+                           "properties":  [
+                                              "Control.PointToPointStatusFeedback"
+                                          ]
+                       },
+                       {
+                           "join":  "s1",
+                           "kind":  "serial",
+                           "number":  1,
+                           "properties":  [
+                                              "Control.ServerUrlFeedback"
+                                          ]
+                       },
+                       {
+                           "join":  "s2",
+                           "kind":  "serial",
+                           "number":  2,
+                           "properties":  [
+                                              "Control.StatusTextFeedback"
+                                          ]
+                       },
+                       {
+                           "join":  "s4",
+                           "kind":  "serial",
+                           "number":  4,
+                           "properties":  [
+                                              "Control.MulticastAddressFeedback"
+                                          ]
+                       },
+                       {
+                           "join":  "s50",
+                           "kind":  "serial",
+                           "number":  50,
+                           "properties":  [
+                                              "Control.ChassisSerialNumberFeedback"
+                                          ]
+                       },
+                       {
+                           "join":  "s51",
+                           "kind":  "serial",
+                           "number":  51,
+                           "properties":  [
+                                              "Control.CardSlotInfoFeedback"
+                                          ]
+                       },
+                       {
+                           "join":  "s101",
+                           "kind":  "serial",
+                           "number":  101,
+                           "properties":  [
+                                              "Control.NameFeedback"
+                                          ]
+                       },
+                       {
+                           "join":  "s102",
+                           "kind":  "serial",
+                           "number":  102,
+                           "properties":  [
+                                              "Control.DanteAes67NameFeedback"
+                                          ]
+                       }
+                   ],
+    "fromDeviceNone":  {
+                           "digital":  [
+                                           3,
+                                           8,
+                                           9,
+                                           13,
+                                           14,
+                                           15,
+                                           16,
+                                           17,
+                                           18,
+                                           19,
+                                           20,
+                                           21,
+                                           22,
+                                           23,
+                                           24,
+                                           25,
+                                           26,
+                                           27,
+                                           28,
+                                           29,
+                                           30,
+                                           31,
+                                           32,
+                                           33,
+                                           34,
+                                           35,
+                                           36,
+                                           37,
+                                           38,
+                                           39,
+                                           40,
+                                           41,
+                                           42,
+                                           43,
+                                           44,
+                                           45,
+                                           46,
+                                           47,
+                                           48,
+                                           49,
+                                           50,
+                                           53,
+                                           54,
+                                           55,
+                                           56,
+                                           57,
+                                           58,
+                                           59,
+                                           60,
+                                           61,
+                                           62,
+                                           63,
+                                           64,
+                                           65,
+                                           66,
+                                           67,
+                                           68,
+                                           69,
+                                           70,
+                                           71,
+                                           72,
+                                           73,
+                                           74,
+                                           75,
+                                           76,
+                                           77,
+                                           78,
+                                           79,
+                                           80,
+                                           81,
+                                           82,
+                                           83,
+                                           84,
+                                           85,
+                                           86,
+                                           87,
+                                           88,
+                                           89,
+                                           90,
+                                           91,
+                                           92,
+                                           93,
+                                           94,
+                                           95,
+                                           96,
+                                           97,
+                                           98,
+                                           99,
+                                           100,
+                                           103,
+                                           104,
+                                           105,
+                                           106,
+                                           107,
+                                           108,
+                                           109,
+                                           110,
+                                           111,
+                                           112,
+                                           113,
+                                           114,
+                                           115,
+                                           116,
+                                           117,
+                                           118,
+                                           119,
+                                           120,
+                                           200,
+                                           201,
+                                           202,
+                                           203,
+                                           204,
+                                           205,
+                                           206,
+                                           207,
+                                           208,
+                                           209,
+                                           210,
+                                           211,
+                                           212,
+                                           213,
+                                           214,
+                                           215,
+                                           216,
+                                           217,
+                                           218,
+                                           219,
+                                           220
+                                       ],
+                           "analog":  [
+                                          2,
+                                          3,
+                                          4,
+                                          5,
+                                          6,
+                                          7,
+                                          8,
+                                          9,
+                                          11,
+                                          12,
+                                          13,
+                                          14,
+                                          15,
+                                          16,
+                                          17,
+                                          18,
+                                          19,
+                                          20,
+                                          21,
+                                          22,
+                                          23,
+                                          24,
+                                          25,
+                                          26,
+                                          27,
+                                          28,
+                                          29,
+                                          30,
+                                          31,
+                                          32,
+                                          33,
+                                          34,
+                                          35,
+                                          36,
+                                          37,
+                                          38,
+                                          39,
+                                          40,
+                                          41,
+                                          42,
+                                          43,
+                                          44,
+                                          45,
+                                          46,
+                                          47,
+                                          48,
+                                          49,
+                                          50,
+                                          53,
+                                          54,
+                                          56,
+                                          57,
+                                          58,
+                                          59,
+                                          60,
+                                          67,
+                                          68,
+                                          69,
+                                          70,
+                                          71,
+                                          72,
+                                          73,
+                                          74,
+                                          75,
+                                          76,
+                                          77,
+                                          78,
+                                          79,
+                                          80,
+                                          81,
+                                          82,
+                                          83,
+                                          84,
+                                          85,
+                                          86,
+                                          87,
+                                          88,
+                                          89,
+                                          90,
+                                          91,
+                                          92,
+                                          93,
+                                          94,
+                                          95,
+                                          96,
+                                          97,
+                                          98,
+                                          99,
+                                          103,
+                                          104,
+                                          105,
+                                          106,
+                                          107,
+                                          108,
+                                          109,
+                                          110,
+                                          111,
+                                          112,
+                                          113,
+                                          114,
+                                          115,
+                                          116,
+                                          117,
+                                          118,
+                                          119,
+                                          120,
+                                          200,
+                                          203,
+                                          204,
+                                          205,
+                                          206,
+                                          207,
+                                          208,
+                                          209,
+                                          212,
+                                          213,
+                                          214,
+                                          217,
+                                          218,
+                                          219,
+                                          220
+                                      ],
+                           "serial":  [
+                                          3,
+                                          5,
+                                          6,
+                                          7,
+                                          8,
+                                          9,
+                                          10,
+                                          11,
+                                          12,
+                                          13,
+                                          14,
+                                          15,
+                                          16,
+                                          17,
+                                          18,
+                                          19,
+                                          20,
+                                          21,
+                                          22,
+                                          23,
+                                          24,
+                                          25,
+                                          26,
+                                          27,
+                                          28,
+                                          29,
+                                          30,
+                                          31,
+                                          32,
+                                          33,
+                                          34,
+                                          35,
+                                          36,
+                                          37,
+                                          38,
+                                          39,
+                                          40,
+                                          41,
+                                          42,
+                                          43,
+                                          44,
+                                          45,
+                                          46,
+                                          47,
+                                          48,
+                                          49,
+                                          52,
+                                          53,
+                                          54,
+                                          55,
+                                          56,
+                                          57,
+                                          58,
+                                          59,
+                                          60,
+                                          61,
+                                          62,
+                                          63,
+                                          64,
+                                          65,
+                                          66,
+                                          67,
+                                          68,
+                                          69,
+                                          70,
+                                          71,
+                                          72,
+                                          73,
+                                          74,
+                                          75,
+                                          76,
+                                          77,
+                                          78,
+                                          79,
+                                          80,
+                                          81,
+                                          82,
+                                          83,
+                                          84,
+                                          85,
+                                          86,
+                                          87,
+                                          88,
+                                          89,
+                                          90,
+                                          91,
+                                          92,
+                                          93,
+                                          94,
+                                          95,
+                                          96,
+                                          97,
+                                          98,
+                                          99,
+                                          100,
+                                          103,
+                                          104,
+                                          105,
+                                          106,
+                                          107,
+                                          108,
+                                          109,
+                                          110,
+                                          111,
+                                          112,
+                                          113,
+                                          114,
+                                          115,
+                                          116,
+                                          117,
+                                          118,
+                                          119,
+                                          120
+                                      ]
+                       },
+    "unknownFrames":  [
+
+                      ]
+}

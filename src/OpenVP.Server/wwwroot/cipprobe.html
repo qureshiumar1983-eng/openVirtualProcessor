@@ -70,7 +70,7 @@
           <form id="fb-form" class="form" onsubmit="return false" autocomplete="off">
             <label>Kind<select id="fb-kind"><option value="digital">digital</option><option value="analog">analog</option><option value="serial">serial</option></select></label>
             <label>Join<input id="fb-join" type="number" min="1" max="65535" value="1"></label>
-            <label>Smart object<input id="fb-so" type="number" min="0" max="65535" placeholder="none"></label>
+            <label>Smart object<input id="fb-so" type="number" min="0" max="65535" placeholder="none"></label><label>Component<input id="fb-comp" type="text" placeholder="none, or c06 / c12.c01" maxlength="40" spellcheck="false"></label>
             <label>Value<input id="fb-value" class="mono" placeholder="true / 0-65535 / text"></label>
           </form>
           <div class="row" style="justify-content:flex-start"><button class="primary small" id="fb-send" data-perm="Admin">Send</button><span class="err" id="fb-err" role="alert" style="margin-left:10px"></span></div>
@@ -231,7 +231,7 @@ $("#start").onclick = async () => {
 $("#fb-send").onclick = async () => {
   $("#fb-err").textContent = "";
   const body = { kind: $("#fb-kind").value, join: +$("#fb-join").value, value: $("#fb-value").value };
-  if ($("#fb-so").value) body.smartObject = +$("#fb-so").value;
+  if ($("#fb-so").value) body.smartObject = +$("#fb-so").value; if ($("#fb-comp").value.trim()) body.component = $("#fb-comp").value.trim();
   try { const r = await api(`/api/cip-probes/${encodeURIComponent(selected)}/joins`, "POST", body); flash(`Sent ${r.sent} = ${r.value}`); pollRecords(); }
   catch (e) { $("#fb-err").textContent = e.message; }
 };
