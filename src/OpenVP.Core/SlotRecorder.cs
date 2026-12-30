@@ -25,15 +25,17 @@ internal sealed class DeviceTap : IDisposable
     private readonly ProgramSlot _slot;
     private readonly Action<JoinDevice, JoinKey, object, InputSource>? _onInput;
     private readonly Action<JoinDevice, JoinKey, object>? _onFeedback;
+    private readonly Action<JoinDevice, bool>? _onOnline;
     private readonly HashSet<JoinDevice> _attached = new();
     private readonly object _gate = new();
     private bool _disposed;
 
-    public DeviceTap(ProgramSlot slot, Action<JoinDevice, JoinKey, object, InputSource>? onInput, Action<JoinDevice, JoinKey, object>? onFeedback)
+    public DeviceTap(ProgramSlot slot, Action<JoinDevice, JoinKey, object, InputSource>? onInput, Action<JoinDevice, JoinKey, object>? onFeedback, Action<JoinDevice, bool>? onOnline = null)
     {
         _slot = slot;
         _onInput = onInput;
         _onFeedback = onFeedback;
+        _onOnline = onOnline;
         slot.Processor.DeviceRegistered += Registered;
         slot.Processor.DeviceUnregistered += Unregistered;
         foreach (var d in slot.Devices) Attach(d);
@@ -49,6 +51,7 @@ internal sealed class DeviceTap : IDisposable
             if (_disposed || !_attached.Add(d)) return;
             if (_onInput != null) d.InputObserved += _onInput;
             if (_onFeedback != null) d.FeedbackChanged += _onFeedback;
+            if (_onOnline != null) d.OnlineChanged += _onOnline;
         }
     }
 
@@ -59,6 +62,7 @@ internal sealed class DeviceTap : IDisposable
             if (!_attached.Remove(d)) return;
             if (_onInput != null) d.InputObserved -= _onInput;
             if (_onFeedback != null) d.FeedbackChanged -= _onFeedback;
+            if (_onOnline != null) d.OnlineChanged -= _onOnline;
         }
     }
 
@@ -74,6 +78,7 @@ internal sealed class DeviceTap : IDisposable
             {
                 if (_onInput != null) d.InputObserved -= _onInput;
                 if (_onFeedback != null) d.FeedbackChanged -= _onFeedback;
+                if (_onOnline != null) d.OnlineChanged -= _onOnline;
             }
             _attached.Clear();
         }

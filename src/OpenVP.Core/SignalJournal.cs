@@ -80,11 +80,9 @@ public sealed partial class SignalJournal : IDisposable
         lock (_gate)
         {
             var list = new List<JournalEntry>();
-            for (var i = 0; i < _count; i++)
-            {
-                var e = _ring[(_head - _count + i + Capacity) % Capacity]!;
-                if (fromSeq == null || e.Seq >= fromSeq) list.Add(e);
-            }
+            // The numbers have no gaps, so the first one wanted is found without looking at the rest.
+            var first = fromSeq is { } from ? (int)Math.Clamp(from - (_next - _count), 0, _count) : 0;
+            for (var i = first; i < _count; i++) list.Add(_ring[(_head - _count + i + Capacity) % Capacity]!);
             return list;
         }
     }

@@ -26,6 +26,10 @@ public sealed class OpenVpResources(McpBridge bridge, IHttpContextAccessor http)
     [Description("Every slot you may see: state, program, whether MCP tools may change it (aiTesting), and its devices. Same as list_slots.")]
     public string Slots() => Out(Tools.ListSlots());
 
+    [McpServerResource(UriTemplate = McpNotifications.Alerts, Name = "alerts", Title = "Alerts", MimeType = Json)]
+    [Description("The alerts that are active now and the latest earlier ones. Same as list_alerts. A client that can subscribe is told when there is a new one.")]
+    public string Alerts() => Out(Tools.ListAlerts());
+
     [McpServerResource(UriTemplate = "openvp://slot/{slot}", Name = "slot", Title = "Slot", MimeType = Json)]
     [Description("One slot as the web console shows it. Same as get_slot.")]
     public string Slot([Description("Slot number, 1-based.")] int slot) => Out(Tools.GetSlot(slot));
@@ -43,7 +47,7 @@ public sealed class OpenVpResources(McpBridge bridge, IHttpContextAccessor http)
     public string Controls([Description("Slot number, 1-based.")] int slot) => Out(Tools.ListControls(slot, max: 1000));
 
     [McpServerResource(UriTemplate = "openvp://slot/{slot}/exceptions", Name = "slot_exceptions", Title = "Slot exceptions", MimeType = Json)]
-    [Description("Exceptions the slot's program threw and nothing caught, newest first. Same as get_exceptions.")]
+    [Description("Exceptions the slot's program threw and nothing caught, newest first. Same as get_exceptions. A client that can subscribe is told when there is a new one.")]
     public string Exceptions([Description("Slot number, 1-based.")] int slot) => Out(Tools.GetExceptions(slot));
 
     [McpServerResource(UriTemplate = "openvp://slot/{slot}/panels", Name = "slot_panels", Title = "Slot panel projects", MimeType = Json)]

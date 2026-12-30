@@ -181,7 +181,9 @@ public static class OpenVpServer
                 .WithHttpTransport(o => o.Stateless = true)
                 .WithTools<OpenVP.Server.Mcp.OpenVpTools>()
                 .WithPrompts<OpenVP.Server.Mcp.OpenVpPrompts>()
-                .WithResources<OpenVP.Server.Mcp.OpenVpResources>();
+                .WithResources<OpenVP.Server.Mcp.OpenVpResources>()
+                .WithSubscriptionsListenHandler(OpenVP.Server.Mcp.McpNotifications.ListenAsync)
+                .WithMessageFilters(f => f.AddOutgoingFilter(OpenVP.Server.Mcp.McpNotifications.Advertise));
         }
 
         var app = builder.Build();
