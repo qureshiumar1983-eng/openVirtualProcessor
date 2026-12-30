@@ -58,6 +58,7 @@ A step is one object. Its kind is the one property named after a step kind; the 
 | `{ "setClock": "fast", "scale": 10 }` | `scale`, `dateTime` | Run the slot's [clock](../README.md#virtual-clock) faster (`fast`), set the date and time (`date`, with `dateTime`), both (`set`), or go back to real time (`reset`). Not reset between tests |
 | `{ "advanceClock": 90000 }` | `settleMs` (200) | Jump the clock ahead by this many ms, firing due timers in order: skip a warm-up instead of waiting |
 | `{ "snapshotState": "<name>" }` | | Save the slot's running state (inputs, signals, NVRAM and User files, simulator state) in memory. Needs the Snapshot permission |
+| `{ "capture": "<signal>", "as": "before" }` | | Remember what a signal is now, as [`${before}`](#remembering-a-value-capture), for the rest of the test and its teardown |
 | `{ "pressPanel": "<label>" }` | `page`, `ipId`, `item`, `holdMs` (100), `settleMs` (50) | Press and release a control of the [loaded panel project](#testing-the-real-panel) by its label or id (`p1.3`), like a touch. `item` presses a list item (1-based) |
 | `{ "setPanel": "<label>", "value": … }` | `page`, `ipId`, `settleMs` (50) | Send a value from a panel slider (`0`-`65535` or `"50%"`) or text entry (text) |
 | `{ "expectPanel": "<label>", "on": true }` | `page`, `ipId`, `on`, `level`, `text`, `textContains`, `visible`, `timeoutMs` (2000) | Wait until the panel control shows every field given (feedback, level as a number or `"50%"`, text, visibility); fail saying what it shows instead |
@@ -65,6 +66,63 @@ A step is one object. Its kind is the one property named after a step kind; the 
 | `{ "restoreState": "<name>" }` | `mode` (`live`), `settleMs` (300) | Put the slot back to a state saved with `snapshotState` or the `snapshot_state` tool. `mode: "reload"` restarts the program with the saved files first, for programs that keep state in toggles or variables. Needs the Simulator permission |
 
 A **control** is what `list_controls` shows: a control id (`IPID03.d10`), its label, or a signal name (`toggle_press`). For `expect`, a control's feedback signal is checked. **Values** are `true`/`false` (or `1`/`0`) for digital, `0`-`65535` or `"50%"` for analog, and text for serial.
+
+## Shorter suites: variables, blocks, rows and tags
+
+```jsonc
+{
+  "name": "Boardroom",
+  "vars": { "warmUp": 8000 },                       // used as ${warmUp}
+  "tests": [
+    {
+      "name": "Source ${source}",                   // three tests: Source HDMI 1, Source HDMI 2, Source PC
+      "tags": ["sources", "night"],
+      "rows": [
+        { "source": "HDMI 1", "input": 1 },
+        { "source": "HDMI 2", "input": 2 },
+        { "source": "PC",     "input": 3 }
+      ],
+      "steps": [
+        { "press": "${source}" },
+        { "expect": "projector_input_fb", "value": "${input}", "timeoutMs": "${warmUp}" }
+      ]
+    },
+    {
+      "name": "Mute works every time",
+      "steps": [
+        { "capture": "Volume", "as": "before" },
+        { "repeat": 5, "steps": [
+          { "press": "Mute" }, { "expect": "mute_fb", "value": true },
+          { "press": "Mute" }, { "expect": "mute_fb", "value": false } ] },
+        { "forEach": ["Mic 1", "Mic 2"], "as": "mic", "steps": [ { "press": "${mic} Mute" } ] }
+      ],
+      "teardown": [ { "set": "Volume", "value": "${before}" } ]
+    }
+  ]
+}
+```
+
+A suite that uses none of `vars`, `rows`, `repeat`, `forEach` and `capture` runs exactly as before, and a `${` in it is only text.
+
+**Variables.** `"vars"` (text, numbers, true/false) can stand in the suite and in a test; the test's win. A variable can use the ones before it. `${name}` works in every value of a step, inside a text too, and in the name of a test with rows. A value that is only `"${name}"` keeps its type, so a number stays a number. A property's name can't come from a variable. A name nothing sets is a mistake, not an empty text. Write `$${` for the characters `${`. `setup` and the suite's `teardown` see the suite's variables, not a test's.
+
+**Blocks.** `{ "repeat": 5, "steps": [...] }` does its steps 5 times; with `"as": "n"`, `${n}` is the round, from 1. `{ "forEach": [...], "as": "mic", "steps": [...] }` does them for every item; when the items are objects, use `${mic.name}`. Blocks can hold blocks, up to 5 deep. The first step that fails still ends the test. Steps are numbered as they run; for a step from a block the report also says where it is in the file: `step 3, mic = Mic 2, step 1`.
+
+**Rows.** A test with `"rows"` runs once per row, each a test with its own result, setup, teardown and JUnit test case. Every row has the same columns, which are variables in the steps and the teardown. Without `${column}` in the name, the values are added to it: `Volume [to=10]`.
+
+**Tags.** `"tags"` on a test, or on the suite for all its tests. Choose with `--tag night --exclude-tag loud` on the command line, `tags` and `excludeTags` in `run_test_suite`, or in a [room check](room-checks.md). A test is taken when it has any of the first and none of the second; case doesn't matter. In a live suite and in a room check, leaving out a tag that no test has is refused: a misspelt one would run what you meant to keep out.
+
+**Limits.** Filled in, a suite has at most 10,000 steps, 1,000 tests and 8 MB of text.
+
+### Remembering a value: capture
+
+`{ "capture": "Volume", "as": "before" }` keeps what the signal is at that moment. A capture in a test is for that test and its teardown. One in `setup` is made again before each test; the suite's teardown gets the one made before the first test, which is how the room was.
+
+What a program says is data, so a captured value can only be something a step sends or compares: `value` of `set`, `setPanel` and `expect`; `on`, `level`, `text` and `textContains` of `expectPanel`; `text` of `expectPortTx` and `expectPortRx` (without `regex`). It can't name a control, a file, a recording or a number of times. If the test stops before the capture, a teardown step that needs the value fails and the run says the room may not be back to normal.
+
+### In a live suite
+
+Everything is filled in when the file is read, so permissions, `allow`, `limits` and `neverPress` are held against the steps that would really run, every time round and every row. A captured value isn't known by then: the step is checked for the control first, and for the value just before it is sent. Putting back a volume that was over the limit is therefore refused, and reported as a failed teardown.
 
 ## Testing the real panel
 
@@ -172,7 +230,9 @@ Suite: mixed  (slot 1, OpenVP SIMPL sample)
 FAILED: 1 passed, 1 failed, 0 errors in 3.0 s
 ```
 
-In JUnit XML an aborted test is `<skipped>` with the reason, and a flaky one passes with a `<flakyFailure>` for each failed attempt (tools that don't know it show a pass). A test that failed every attempt has the earlier ones as `<rerunFailure>`.
+In JUnit XML an aborted test is `<skipped>` with the reason, and a flaky one passes with a `<flakyFailure>` for each failed attempt (tools that don't know it show a pass). A test that failed every attempt has the earlier ones as `<rerunFailure>`. Tags are `<property name="tag">` in the test case.
+
+A test that passes one night and fails the next is found over the kept runs of a [room check](room-checks.md#flaky-tests). `openvp test` and `run_test_suite` keep no runs, so there only the retries of a live suite show a flaky test.
 
 ## Running from the command line
 
@@ -190,6 +250,8 @@ The program runs in a processor inside the command, with a temporary data folder
 | `--program <file>` | The program to test. Default: `program` in the suite |
 | `--slot <n>` | The slot. Default: `slot` in the suite, else 1 |
 | `--filter <text>` | Only tests whose name contains this |
+| `--tag <tag>` | Only tests with this tag; repeat it, or use commas, for any of several |
+| `--exclude-tag <tag>` | Leave out tests with this tag |
 | `--junit <file>` | Also write JUnit XML, which most CI systems show as test results |
 | `--timeout <s>` | Give up after this many seconds (default 600) |
 | `--data <dir>` | Keep the data folder here instead of a temporary one |

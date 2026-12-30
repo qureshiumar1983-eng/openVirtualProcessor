@@ -22,7 +22,7 @@ public sealed class RoomCheckApi(Processor processor, RoomCheckService service, 
     // ------------------------------------------------------------------ what a check needs, and what to warn about
 
     /// <summary>Everything a person must be allowed to do to save or run this check: its steps' permissions, teardowns included. Throws <see cref="ArgumentException"/> for a bad suite.</summary>
-    public static IReadOnlyList<Perm> Needs(RoomCheck c) => RoomCheckStore.RequiredPermissions(RoomCheckStore.ParseSuite(c.Suite));
+    public static IReadOnlyList<Perm> Needs(RoomCheck c) => RoomCheckStore.RequiredPermissions(RoomCheckStore.SuiteOf(c));
 
     /// <summary>What a schedule's action needs of the person who sets it up or runs it. Throws <see cref="ArgumentException"/> when the check or recording isn't there.</summary>
     public IReadOnlyList<Perm> Needs(ScheduleAction a)
@@ -38,7 +38,7 @@ public sealed class RoomCheckApi(Processor processor, RoomCheckService service, 
 
     /// <summary>True when the suite does something to the room, not just look at it.</summary>
     public static bool Acts(TestSuite s) => s.StepsToRun(null).Select(x => x.KindIn(TestStepRegistry.Default).Name)
-        .Any(k => k is not ("wait" or "snapshotState" or "clearFaults") && !k.StartsWith("expect", StringComparison.Ordinal));
+        .Any(k => k is not ("wait" or "capture" or "snapshotState" or "clearFaults") && !k.StartsWith("expect", StringComparison.Ordinal));
 
     /// <summary>The schedules that run this check or recording.</summary>
     public IReadOnlyList<ScheduleView> SchedulesOf(int slot, string kind, string id) =>
@@ -48,7 +48,7 @@ public sealed class RoomCheckApi(Processor processor, RoomCheckService service, 
     public string? Unattended(int slot, RoomCheck c)
     {
         TestSuite s;
-        try { s = RoomCheckStore.ParseSuite(c.Suite); } catch (ArgumentException) { return null; }
+        try { s = RoomCheckStore.SuiteOf(c); } catch (ArgumentException) { return null; }
         if (s.Live != null || !Acts(s)) return null;
         var on = SchedulesOf(slot, RoomCheckRun.Suite, c.Id).Where(v => v.Def.Enabled).Select(v => $"“{v.Def.Name}”").ToList();
         return $"{(on.Count > 0 ? $"This check presses things in the room by itself (schedule {string.Join(", ", on)})" : "This check presses things in the room")}, and its suite has no \"live\" block. "
@@ -140,14 +140,14 @@ public sealed class RoomCheckApi(Processor processor, RoomCheckService service, 
     {
         TestSuite? s = null;
         string? problem = null;
-        try { s = RoomCheckStore.ParseSuite(c.Suite); } catch (ArgumentException e) { problem = e.Message; }
+        try { s = RoomCheckStore.SuiteOf(c); } catch (ArgumentException e) { problem = e.Message; }
         return new
         {
-            id = c.Id, name = c.Name, depth = c.Depth, enabled = c.Enabled, timeoutSeconds = c.TimeoutSeconds, staleAfterHours = c.StaleAfterHours, created = c.Created, suiteChanged = c.SuiteChanged,
+            id = c.Id, name = c.Name, depth = c.Depth, enabled = c.Enabled, tags = c.Tags, excludeTags = c.ExcludeTags, timeoutSeconds = c.TimeoutSeconds, staleAfterHours = c.StaleAfterHours, created = c.Created, suiteChanged = c.SuiteChanged,
             tests = s?.Tests.Count, problem, presses = s != null && Acts(s), needs = s == null ? [] : RoomCheckStore.RequiredPermissions(s).Select(p => p.ToString()).ToArray(),
             live = s?.Live is { } l ? new { requireIdleMinutes = l.RequireIdleMinutes, abortOnTouch = l.AbortOnTouch, limits = l.Limits.Count, neverPress = l.NeverPress.Count } : null,
             teardown = s != null && (s.Teardown.Count > 0 || s.Tests.Any(t => t.Teardown.Count > 0)),
-            warning = Unattended(slot, c), schedules = Schedules(slot, RoomCheckRun.Suite, c.Id), suite = suite ? c.Suite : null
+            warning = Unattended(slot, c), schedules = Schedules(slot, RoomCheckRun.Suite, c.Id), flaky = service.Flaky(slot, c), suite = suite ? c.Suite : null
         };
     }
 
@@ -167,6 +167,7 @@ public sealed class RoomCheckApi(Processor processor, RoomCheckService service, 
             {
                 kind = c.Kind, checkId = c.CheckId, name = c.Name, depth = c.Depth, enabled = c.Enabled, status = c.Status, reason = c.Reason,
                 warning = c.Kind == RoomCheckRun.Suite && Store.Get(h.Slot, c.CheckId) is { } def ? Unattended(h.Slot, def) : null,
+                flaky = c.Kind == RoomCheckRun.Suite && Store.Get(h.Slot, c.CheckId) is { } def2 ? service.Flaky(h.Slot, def2).Count : 0,
                 schedules = Schedules(h.Slot, c.Kind, c.CheckId), latest = Brief(c.Latest), lastTested = c.LastTested?.Finished
             })
         };
@@ -208,8 +209,13 @@ internal static class RoomCheckEndpoints
         int? Whole(string k) => !b.TryGetProperty(k, out var v) || v.ValueKind == JsonValueKind.Null ? null : v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var i) ? i : throw new ArgumentException($"\"{k}\" must be a whole number.");
         var suite = !b.TryGetProperty("suite", out var s) ? c.Suite : s.ValueKind == JsonValueKind.String ? s.GetString()! : s.ValueKind == JsonValueKind.Object ? s.GetRawText() : throw new ArgumentException("\"suite\" is the suite's JSON.");
         var enabled = !b.TryGetProperty("enabled", out var e) ? c.Enabled : e.ValueKind is JsonValueKind.True or JsonValueKind.False ? e.GetBoolean() : throw new ArgumentException("\"enabled\" must be true or false.");
+        // As text ("smoke, night") or as an array of words.
+        IReadOnlyList<string> Tags(string k, IReadOnlyList<string> old) => !b.TryGetProperty(k, out var v) ? old : v.ValueKind == JsonValueKind.Null ? []
+            : v.ValueKind == JsonValueKind.String ? TestSelection.ParseTags(v.GetString())
+            : v.ValueKind == JsonValueKind.Array && v.EnumerateArray().All(x => x.ValueKind == JsonValueKind.String) ? v.EnumerateArray().Select(x => x.GetString()!).ToList() : throw new ArgumentException($"\"{k}\" is an array of tags.");
         return c with
         {
+            Tags = Tags("tags", c.Tags), ExcludeTags = Tags("excludeTags", c.ExcludeTags),
             Name = Text("name") ?? c.Name, Depth = Text("depth") ?? c.Depth, Suite = suite, Enabled = enabled, TimeoutSeconds = Whole("timeoutSeconds") ?? c.TimeoutSeconds,
             StaleAfterHours = b.TryGetProperty("staleAfterHours", out _) ? Whole("staleAfterHours") : c.StaleAfterHours
         };

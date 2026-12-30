@@ -22,12 +22,16 @@ public sealed record RoomCheck
     public bool Enabled { get; init; } = true;
     /// <summary>The suite's JSON as written (the <c>*.openvp-test.json</c> format).</summary>
     public string Suite { get; init; } = "";
+    /// <summary>Run only the suite's tests with one of these tags; empty for all. What is left out isn't part of this check at all.</summary>
+    public IReadOnlyList<string> Tags { get; init; } = [];
+    /// <summary>Leave out the tests with one of these tags.</summary>
+    public IReadOnlyList<string> ExcludeTags { get; init; } = [];
     /// <summary>The run is stopped, and red, after this long.</summary>
     public int TimeoutSeconds { get; init; } = DefaultTimeoutSeconds;
     /// <summary>A result older than this no longer counts. Null uses <see cref="RoomCheckSettings.StaleAfterHours"/>.</summary>
     public int? StaleAfterHours { get; init; }
     public DateTimeOffset Created { get; init; }
-    /// <summary>When <see cref="Suite"/> last changed. A result from before it says nothing about the suite as it is now.</summary>
+    /// <summary>When <see cref="Suite"/>, or which of its tests to run, last changed. A result from before it says nothing about the suite as it is now.</summary>
     public DateTimeOffset SuiteChanged { get; init; }
 }
 
@@ -145,7 +149,7 @@ public sealed class RoomCheckStore
             if (Get(slot, id) is not { } old) return null;
             (valid, warnings) = Validated(slot, change(old), loaded, recordings);
             RequireFreeName(slot, valid.Name, id);
-            valid = valid with { Id = old.Id, Created = old.Created, SuiteChanged = valid.Suite == old.Suite ? old.SuiteChanged : _clock() };
+            valid = valid with { Id = old.Id, Created = old.Created, SuiteChanged = valid.Suite == old.Suite && valid.Tags.SequenceEqual(old.Tags) && valid.ExcludeTags.SequenceEqual(old.ExcludeTags) ? old.SuiteChanged : _clock() };
             IntegrationFiles.Save(FileOf(slot, old.Id), valid);
         }
         Raise(slot, valid.Id, valid);
@@ -174,13 +178,23 @@ public sealed class RoomCheckStore
         suite.StepsToRun(null).Select(s => s.KindIn(registry ?? TestStepRegistry.Default).Permission).OfType<Perm>().Prepend(Perm.Signal).Distinct().ToList();
 
     /// <summary>Reads and checks a suite's text the way a save does, without a program. Throws <see cref="ArgumentException"/>.</summary>
-    public static TestSuite ParseSuite(string? json)
+    public static TestSuite ParseSuite(string? json) => ParseSuite(json, null);
+
+    /// <summary>What this check runs: its suite with only the tests its tags take. Throws <see cref="ArgumentException"/>.</summary>
+    public static TestSuite SuiteOf(RoomCheck c) => ParseSuite(c.Suite, new TestSelection(null, c.Tags, c.ExcludeTags));
+
+    private static TestSuite ParseSuite(string? json, TestSelection? only)
     {
         if (string.IsNullOrWhiteSpace(json)) throw new ArgumentException("The room check has no test suite.");
         if (Encoding.UTF8.GetByteCount(json) > MaxSuiteBytes) throw new ArgumentException($"The suite is too large for a room check ({MaxSuiteBytes / 1024} KB at most).");
         TestSuite suite;
         try { suite = TestSuite.Parse(json); }
         catch (TestSuiteFormatException e) { throw new ArgumentException(e.Message); }
+        if (only is { ByTag: true })
+        {
+            if (only.Problem(suite, strict: true) is { } none) throw new ArgumentException(none);
+            suite = suite.Only(only);
+        }
         if (suite.Panels.Count > 0) throw new ArgumentException("A room check can't load panel projects. Load them into the slot first, then remove \"panels\" from the suite.");
         if (suite.Tests.Count > MaxTests) throw new ArgumentException($"A room check can have at most {MaxTests} tests.");
         if (suite.StepsToRun(null).Count() > MaxSteps) throw new ArgumentException($"A room check can have at most {MaxSteps} steps.");
@@ -202,7 +216,9 @@ public sealed class RoomCheckStore
         if (depth is not (RoomCheck.Quiet or RoomCheck.Full)) throw new ArgumentException("The depth is quiet or full.");
         if (c.TimeoutSeconds is < 1 or > RoomCheck.MaxTimeoutSeconds) throw new ArgumentException($"The time limit is 1 to {RoomCheck.MaxTimeoutSeconds} seconds.");
         if (c.StaleAfterHours is < 1 or > RoomCheck.MaxStaleHours) throw new ArgumentException($"A result can count for 1 to {RoomCheck.MaxStaleHours} hours.");
-        var suite = ParseSuite(c.Suite);
+        IReadOnlyList<string> Tags(IReadOnlyList<string>? t) => TestSelection.ParseTags(string.Join(',', t ?? []));
+        c = c with { Tags = Tags(c.Tags), ExcludeTags = Tags(c.ExcludeTags) };
+        var suite = SuiteOf(c);
         var warnings = new List<string>();
         if (suite.Slot is { } n && n != slot) warnings.Add($"The suite says slot {n}; as a room check it runs in slot {slot}.");
         if (suite.Program != null) warnings.Add("The suite names a program; a room check tests what is loaded and doesn't load it.");
@@ -231,7 +247,7 @@ public sealed class RoomCheckStore
             if (!File.Exists(path) || new FileInfo(path).Length > 6L * MaxSuiteBytes + 4096) return null;
             var c = JsonSerializer.Deserialize<RoomCheck>(File.ReadAllText(path), IntegrationFiles.Json);
             return c is { Name.Length: > 0, Suite.Length: > 0 }
-                ? c with { Id = id, Depth = c.Depth == RoomCheck.Full ? RoomCheck.Full : RoomCheck.Quiet, TimeoutSeconds = Math.Clamp(c.TimeoutSeconds, 1, RoomCheck.MaxTimeoutSeconds), StaleAfterHours = c.StaleAfterHours is { } h ? Math.Clamp(h, 1, RoomCheck.MaxStaleHours) : null } : null;
+                ? c with { Id = id, Tags = c.Tags ?? [], ExcludeTags = c.ExcludeTags ?? [], Depth = c.Depth == RoomCheck.Full ? RoomCheck.Full : RoomCheck.Quiet, TimeoutSeconds = Math.Clamp(c.TimeoutSeconds, 1, RoomCheck.MaxTimeoutSeconds), StaleAfterHours = c.StaleAfterHours is { } h ? Math.Clamp(h, 1, RoomCheck.MaxStaleHours) : null } : null;
         }
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { return null; }
     }

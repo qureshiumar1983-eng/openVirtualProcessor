@@ -17,11 +17,14 @@ public sealed class SuiteValidation
 /// <summary>Checks a suite without running it: unknown step kinds, unknown or mistyped options, bad values and, with a loaded program, unknown controls and signals; and, for a live suite, steps the run would refuse.</summary>
 public static class TestSuiteValidator
 {
+    private const int MaxProblems = 200;
+
     public static SuiteValidation Validate(TestSuite suite, ProgramSlot? slot, TestRunOptions? options = null)
     {
         options ??= new TestRunOptions();
         var problems = new List<SuiteProblem>();
         var steps = 0;
+        var said = new HashSet<(string, int, string)>();
         // With a program loaded, a live suite's limits and neverPress are held against what each step would send, as the run does.
         var guard = suite.Live is { } live && slot?.Runtime != null ? new LiveGuard(slot, live) : null;
         void Check(string where, IReadOnlyList<TestStep> list)
@@ -42,7 +45,10 @@ public static class TestSuiteValidator
                     else if (found.Count == 0 && guard?.CheckStep(kind.Name, step.Json, options) is { } refusal) found.Add("Refused in a live run: " + refusal);
                 }
                 catch (TestSuiteFormatException e) { found.Add(e.Message); }
-                foreach (var f in found.Distinct()) problems.Add(new SuiteProblem(where, i + 1, f));
+                // Said with the number in the file, and once for a block, not for every time round.
+                var at = step.FileStep > 0 ? step.FileStep : i + 1;
+                foreach (var f in found.Distinct())
+                    if (!suite.Expanded || said.Add((where, at, f))) problems.Add(new SuiteProblem(where, at, step.Place is { } place && place != $"step {at}" ? $"{f} (at {place})" : f));
             }
         }
         if (suite.Live is { } settings)
@@ -62,6 +68,12 @@ public static class TestSuiteValidator
         }
         Check("teardown", suite.Teardown);
         if (suite.Tests.Count == 0) problems.Add(new SuiteProblem("suite", null, "The suite has no tests."));
+        if (suite.Expanded && problems.Count > MaxProblems)
+        {
+            var more = problems.Count - MaxProblems;
+            problems.RemoveRange(MaxProblems, more);
+            problems.Add(new SuiteProblem("suite", null, $"And {more} more problems."));
+        }
         return new SuiteValidation { Suite = suite.Name, Tests = suite.Tests.Count, Steps = steps, CheckedNames = slot?.Runtime != null, Problems = problems };
     }
 }

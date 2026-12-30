@@ -24,6 +24,7 @@ public static class TestReports
             else if (t.Failure is { } f)
             {
                 sb.AppendLine($"          at {f.Phase} step {f.Index}{(f.Kind.Length > 0 ? " (" + f.Kind + ")" : "")}: {f.Step}");
+                if (f.Place != null) sb.AppendLine($"          in the file: {f.Place}");
                 sb.AppendLine($"          {f.Message}");
                 if (f.Expected != null || f.Actual != null) sb.AppendLine($"          expected: {BuiltInSteps.Show(f.Expected)}   actual: {BuiltInSteps.Show(f.Actual)}");
                 foreach (var l in t.Log.TakeLast(8)) sb.AppendLine($"          | {l}");
@@ -35,7 +36,7 @@ public static class TestReports
         {
             sb.AppendLine();
             sb.AppendLine("  !! TEARDOWN FAILED: the room may not be back to normal. Check it.");
-            foreach (var d in left) sb.AppendLine($"     {(d.Test == null ? "suite" : $"test \"{d.Test}\"")}, step {d.Failure.Index}: {d.Failure.Step}\n       {d.Failure.Message}");
+            foreach (var d in left) sb.AppendLine($"     {(d.Test == null ? "suite" : $"test \"{d.Test}\"")}, step {d.Failure.Index}{(d.Failure.Place is { } p ? $" (in the file: {p})" : "")}: {d.Failure.Step}\n       {d.Failure.Message}");
         }
         sb.AppendLine();
         sb.AppendLine($"{(r.Outcome == "ABORTED" ? "ABORTED (couldn't test)" : r.Passed ? "PASSED" : "FAILED")}: {r.PassedCount} passed{(r.FlakyCount > 0 ? $" ({r.FlakyCount} flaky)" : "")}, {r.Failed} failed, {r.Errors} errors{(r.Skipped > 0 ? $", {r.Skipped} skipped" : "")}{(r.AbortedCount > 0 ? $", {r.AbortedCount} aborted" : "")}{(r.TeardownFailures is { Count: > 0 } n ? $", {n.Count} teardown failure{(n.Count == 1 ? "" : "s")}" : "")} in {r.DurationMs / 1000.0:0.0} s");
@@ -67,6 +68,7 @@ public static class TestReports
         foreach (var t in r.Tests)
         {
             var c = new XElement("testcase", new XAttribute("name", t.Name), new XAttribute("classname", r.Suite), new XAttribute("time", Secs(t.DurationMs)));
+            if (t.Tags != null) c.Add(new XElement("properties", t.Tags.Select(g => new XElement("property", new XAttribute("name", "tag"), new XAttribute("value", g)))));
             if (t.Status == TestStatus.Skipped) c.Add(new XElement("skipped"));
             else if (t.Status == TestStatus.Aborted) c.Add(new XElement("skipped", new XAttribute("message", "ABORTED, couldn't test: " + (t.Failure?.Message ?? r.Aborted))));
             else if (t.Failure is { } f)
@@ -88,6 +90,7 @@ public static class TestReports
     {
         var body = new StringBuilder();
         body.AppendLine($"{f.Phase} step {f.Index}: {f.Step}");
+        if (f.Place != null) body.AppendLine($"in the file: {f.Place}");
         body.AppendLine(f.Message);
         if (f.Expected != null || f.Actual != null) body.AppendLine($"expected: {BuiltInSteps.Show(f.Expected)}  actual: {BuiltInSteps.Show(f.Actual)}");
         return new XElement(element, new XAttribute("message", f.Message), new XAttribute("type", f.Kind), body.ToString());

@@ -3,6 +3,7 @@ using ModelContextProtocol;
 using ModelContextProtocol.Server;
 using OpenVP.Core.Ops;
 using OpenVP.Core.Security;
+using OpenVP.Core.Testing;
 
 namespace OpenVP.Server.Mcp;
 
@@ -50,7 +51,7 @@ public sealed partial class OpenVpTools
     }
 
     [McpServerTool(Name = "list_room_checks", Title = "List room checks", ReadOnly = true, Idempotent = true)]
-    [Description("The slot's saved room checks: id, name, depth, on or off, whether the suite has a \"live\" block and a teardown, the schedules that run it, and a warning when it presses things without a live block. With checkId also the suite's JSON, to read or change it.")]
+    [Description("The slot's saved room checks: id, name, depth, on or off, whether the suite has a \"live\" block and a teardown, the schedules that run it, a warning when it presses things without a live block, and its flaky tests (passing one time and failing another over the kept runs: look at the test before you blame the room). With checkId also the suite's JSON, to read or change it.")]
     public object ListRoomChecks([Description("Slot number, 1-based.")] int slot, [Description("Only this check, with its suite.")] string? checkId = null)
     {
         bridge.Require(Perm.View, slot);
@@ -70,7 +71,9 @@ public sealed partial class OpenVpTools
         [Description("The id of the check to change. Leave out to add one.")] string? id = null,
         [Description("Off: schedules skip it and it doesn't count towards the room's health. Default true.")] bool? enabled = null,
         [Description("Stop the run, and call it failed, after this many seconds (1 to 1800, default 300).")] int? timeoutSeconds = null,
-        [Description("Hours until a result is out of date (default: the general setting, 36). 0 goes back to the general setting.")] int? staleAfterHours = null)
+        [Description("Hours until a result is out of date (default: the general setting, 36). 0 goes back to the general setting.")] int? staleAfterHours = null,
+        [Description("Only the suite's tests with one of these tags, comma-separated (e.g. night). Empty text: all.")] string? tags = null,
+        [Description("Leave out the tests with one of these tags, comma-separated. Empty text: none.")] string? excludeTags = null)
     {
         bridge.Require(Perm.Schedule, slot);
         RoomCheck Apply(RoomCheck c)
@@ -78,6 +81,7 @@ public sealed partial class OpenVpTools
             c = c with
             {
                 Name = name ?? c.Name, Suite = suite ?? c.Suite, Depth = depth ?? c.Depth, Enabled = enabled ?? c.Enabled, TimeoutSeconds = timeoutSeconds ?? c.TimeoutSeconds,
+                Tags = tags == null ? c.Tags : TestSelection.ParseTags(tags), ExcludeTags = excludeTags == null ? c.ExcludeTags : TestSelection.ParseTags(excludeTags),
                 StaleAfterHours = staleAfterHours is { } h ? h == 0 ? null : h : c.StaleAfterHours
             };
             RequireAll(slot, c);

@@ -20,6 +20,8 @@ public static class TestCommand
           --program <file>   The program to test (.cpz, .dll, .lpz, .smw). Default: "program" in the suite, relative to the suite file.
           --slot <n>         The slot to load it into. Default: "slot" in the suite, else 1.
           --filter <text>    Only tests whose name contains this.
+          --tag <tag>        Only tests with this tag. Repeat it, or use commas, for any of several.
+          --exclude-tag <t>  Leave out tests with this tag.
           --junit <file>     Also write the results as JUnit XML.
           --timeout <s>      Give up after this many seconds (default 600).
           --data <dir>       Keep the processor's data folder here (default: a temporary folder, deleted afterwards).
@@ -37,6 +39,7 @@ public static class TestCommand
     public static async Task<int> RunAsync(string[] args, TextWriter o)
     {
         string? suitePath = null, program = null, junit = null, filter = null, data = null;
+        string tags = "", exclude = "";
         int? slotArg = null;
         var timeout = 600;
         var verbose = false;
@@ -52,6 +55,8 @@ public static class TestCommand
                     case "--slot": slotArg = int.TryParse(Next(), out var s) && s is >= 1 and <= 99 ? s : throw new ArgumentException("--slot is a number from 1 to 99."); break;
                     case "--junit": junit = Next(); break;
                     case "--filter": filter = Next(); break;
+                    case "--tag": tags += "," + Next(); TestSelection.ParseTags(tags); break;
+                    case "--exclude-tag": exclude += "," + Next(); TestSelection.ParseTags(exclude); break;
                     case "--data": data = Next(); break;
                     case "--timeout": timeout = int.TryParse(Next(), out var t) && t > 0 ? t : throw new ArgumentException("--timeout is a number of seconds."); break;
                     case "--verbose": verbose = true; break;
@@ -76,6 +81,9 @@ public static class TestCommand
             foreach (var p in check.Problems) o.WriteLine($"  {p.Where}{(p.Step is { } n ? $", step {n}" : "")}: {p.Message}");
             return 2;
         }
+
+        var selection = new TestSelection(filter, TestSelection.ParseTags(tags), TestSelection.ParseTags(exclude));
+        if (selection.Problem(suite) is { } none) { o.WriteLine(none); return 2; }
 
         program = program != null ? Path.GetFullPath(program) : suite.Program != null ? Path.GetFullPath(Path.Combine(suite.BaseDirectory ?? ".", suite.Program)) : null;
         if (program == null) { o.WriteLine("Say which program to test: --program <file>, or \"program\" in the suite."); return 2; }
@@ -103,7 +111,7 @@ public static class TestCommand
 
             var result = await TestSuiteRunner.RunAsync(suite, processor.Slot(slotNumber), new TestRunOptions
             {
-                Filter = filter, Recordings = recordings, BaseDirectory = suite.BaseDirectory, Timeout = TimeSpan.FromSeconds(timeout),
+                Filter = filter, Tags = selection.Tags, ExcludeTags = selection.ExcludeTags, Recordings = recordings, BaseDirectory = suite.BaseDirectory, Timeout = TimeSpan.FromSeconds(timeout),
                 TeardownPermissionsChecked = true, // whoever runs this command owns the processor it starts
                 TestFinished = r =>
                 {

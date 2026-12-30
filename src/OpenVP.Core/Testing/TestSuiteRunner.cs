@@ -9,6 +9,10 @@ public sealed class TestRunOptions
     public TestStepRegistry Registry { get; init; } = TestStepRegistry.Default;
     /// <summary>Only tests whose name contains this (case-insensitive).</summary>
     public string? Filter { get; init; }
+    /// <summary>Only tests with one of these tags (null or empty: any).</summary>
+    public IReadOnlyList<string>? Tags { get; init; }
+    /// <summary>No tests with one of these tags.</summary>
+    public IReadOnlyList<string>? ExcludeTags { get; init; }
     /// <summary>Restarts a slot; defaults to <see cref="Processor.Restart"/>. The server passes its own, which also clears crash history.</summary>
     public Func<int, Task>? Restart { get; init; }
     /// <summary>Recordings, for replay steps. Without them a replay step is an ERROR.</summary>
@@ -45,7 +49,11 @@ public static class TestStatus
 }
 
 /// <summary>The step that stopped a test: where it was, what it said, and what was expected against what happened.</summary>
-public sealed record FailedStep(string Phase, int Index, string Kind, string Step, string Message, object? Expected, object? Actual);
+public sealed record FailedStep(string Phase, int Index, string Kind, string Step, string Message, object? Expected, object? Actual)
+{
+    /// <summary>Where the step is in the file, for a step from a repeat or forEach block (or after one): "step 3, source = HDMI 2, step 1".</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Place { get; init; }
+}
 
 /// <summary>A teardown step that failed: the room may not be back to normal. <see cref="Test"/> is null for the suite's own teardown.</summary>
 public sealed record TeardownFailure(string? Test, FailedStep Failure);
@@ -64,6 +72,7 @@ public sealed class TestResult
     /// <summary>Exceptions the program threw during the test.</summary>
     public List<string> Exceptions { get; set; } = new();
     public List<string> Notes { get; set; } = new();
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public IReadOnlyList<string>? Tags { get; set; }
     /// <summary>Passed, but only on a retry (live suites): <see cref="FailedAttempts"/> says what went wrong before.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool Flaky { get; set; }
     /// <summary>The failures of the attempts before the last one, or null when the test ran once.</summary>
@@ -117,9 +126,12 @@ public static class TestSuiteRunner
         var sw = Stopwatch.StartNew();
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         if (options.Timeout is { } t) cts.CancelAfter(t);
-        var tests = suite.Matching(options.Filter).ToList();
+        var selection = new TestSelection(options.Filter, options.Tags, options.ExcludeTags);
+        var nothing = selection.Problem(suite);
+        suite = suite.Only(selection);
+        var tests = suite.Tests;
         if (slot.Runtime == null) result.Error = $"Slot {slot.Number} has no program. Load one first.";
-        else if (tests.Count == 0) result.Error = string.IsNullOrWhiteSpace(options.Filter) ? "The suite has no tests." : $"No test name contains \"{options.Filter}\".";
+        else if (nothing != null) result.Error = nothing;
         else if (Unchecked(suite, options) is { } unchecked_) result.Error = unchecked_;
         else
         {

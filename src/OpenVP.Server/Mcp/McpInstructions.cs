@@ -72,7 +72,8 @@ public static class McpInstructions
         confirm items, in the console (Tools, Room model): ask them. plan_room_action shows what "turn on the display" would do and never does it.
 
         Keeping tests: start_coverage before testing and get_coverage after lists buttons never pressed, feedback never changed and logic never reached.
-        Write durable tests as a test suite (*.openvp-test.json next to the program; validate_test_suite lists the step kinds); run_test_suite runs it,
+        Write durable tests as a test suite (*.openvp-test.json next to the program; validate_test_suite lists the step kinds); run_test_suite runs it
+        (variables, capture, repeat and forEach blocks, rows and tags keep it short),
         and `openvp test <suite> --program <file>` runs the same file in CI. Prompts: smoke_test_slot, test_button, regression_check,
         investigate_failure, write_test_suite, write_room_check, test_failure_handling, walk_the_panel, panel_test_plan. Suites test the real panel with pressPanel,
         setPanel, expectPanel and expectPanelPage, and load it with "panels". Resources: openvp://slots and
