@@ -12,7 +12,7 @@ namespace OpenVP.Hub;
 /// </summary>
 public sealed class HubRouter
 {
-    public const string ListSites = "list_sites";
+    public const string ListSites = "list_sites", FleetHealth = "get_fleet_health";
 
     public const string Instructions = """
         This is an OpenVP Hub. It reaches many OpenVP virtual control processors, each at a different site (a building or a room with real people in it).
@@ -22,6 +22,9 @@ public sealed class HubRouter
         New sites are read-only. If a site refuses a change, tell the user what it said: someone at that site raises the hub's access on its Hub page, or ticks
         "Allow AI testing (MCP)" on the slot. Don't look for a way around it. If a call was cut off, it may already have been done: read the state before repeating it.
 
+        For "how are my rooms", "what is broken" or "which sites run an old program", call get_fleet_health: every room of every site in one answer, without calling the sites.
+        An unknown room is unknown, not fine: its site is offline or doesn't report. Then use a site's own tools to look closer.
+
         About the tools at each site:
 
         """;
@@ -30,13 +33,14 @@ public sealed class HubRouter
     private readonly HubSessions _sessions;
     private readonly AuditLog _audit;
     private readonly TimeSpan _timeout;
+    private readonly FleetStore? _fleet;
     private readonly Dictionary<string, JsonObject> _tools = new(StringComparer.Ordinal);
     private readonly List<string> _order = new();
 
     /// <param name="siteTools">OpenVP's own MCP tools as MCP JSON (name, description, inputSchema, annotations).</param>
-    public HubRouter(HubStore store, HubSessions sessions, AuditLog audit, IEnumerable<JsonObject> siteTools, TimeSpan callTimeout)
+    public HubRouter(HubStore store, HubSessions sessions, AuditLog audit, IEnumerable<JsonObject> siteTools, TimeSpan callTimeout, FleetStore? fleet = null)
     {
-        _store = store; _sessions = sessions; _audit = audit; _timeout = callTimeout;
+        _store = store; _sessions = sessions; _audit = audit; _timeout = callTimeout; _fleet = fleet;
         foreach (var t in siteTools)
         {
             var name = (string)t["name"]!;
@@ -67,11 +71,26 @@ public sealed class HubRouter
          "annotations":{"readOnlyHint":true,"idempotentHint":true}}
         """)!;
 
+    private static readonly JsonObject FleetTool = (JsonObject)JsonNode.Parse("""
+        {"name":"get_fleet_health","title":"Fleet health",
+         "description":"The health of every room at every site you may use, worst first: status (red = something is wrong, unknown = the site is offline or doesn't report, amber = nobody has tested the room lately, green = its checks passed), the reason, when it was last checked, the site's OpenVP version, whether it runs another version of a program than other rooms do (drift), and devices that aren't answering. Also counts for the whole fleet and the device models failing most; those are for all your sites, whatever you filter. This is what each site last reported; asking tests nothing.",
+         "inputSchema":{"type":"object","properties":{
+            "search":{"type":"string","description":"Only rooms where every word is in the site, room, program, reason, version or a device that isn't answering."},
+            "status":{"type":"string","enum":["red","unknown","amber","green"],"description":"Only rooms with this status."},
+            "only":{"type":"string","enum":["drift","devices","oldversion"],"description":"Only rooms with another program version, with a device that isn't answering, or at a site with an older OpenVP."},
+            "limit":{"type":"integer","description":"At most this many rooms (50; up to 500). 'matching' says how many there are."}}},
+         "annotations":{"readOnlyHint":true,"idempotentHint":true}}
+        """)!;
+
+    /// <summary>The fleet board for a person, or for the hub's admin (null), who sees every site. Throws <see cref="ArgumentException"/> for a filter that doesn't exist.</summary>
+    public FleetBoard Fleet(HubPerson? who, FleetQuery q) =>
+        FleetBoard.Build(_store.Sites().Where(s => who == null || who.CanUse(s.Id)), _sessions.Online, id => _fleet?.Get(id), q, DateTimeOffset.UtcNow);
+
     /// <summary>The tools this person is offered. A read-only person isn't offered tools that change something.</summary>
     public IReadOnlyList<JsonObject> Tools(HubPerson who)
     {
         var all = who.Level != Scope.ReadOnly;
-        return [ListSitesTool, .. _order.Select(n => _tools[n]).Where(t => all || ReadsOnly(t))];
+        return [ListSitesTool, FleetTool, .. _order.Select(n => _tools[n]).Where(t => all || ReadsOnly(t))];
     }
 
     private static JsonObject Text(string text, bool error = false)
@@ -85,6 +104,12 @@ public sealed class HubRouter
     public async Task<JsonObject> CallAsync(HubPerson who, string ip, string tool, JsonObject args, CancellationToken ct)
     {
         if (tool == ListSites) return Text(Sites(who, Str(args["search"]), args["onlineOnly"] is JsonValue o && o.TryGetValue<bool>(out var b) && b).ToJsonString(HubLink.Json));
+        if (tool == FleetHealth)
+        {
+            var limit = args["limit"] is JsonValue lv && lv.TryGetValue<int>(out var l) ? l : 50;
+            try { return Text(JsonSerializer.Serialize(Fleet(who, new FleetQuery(Str(args["search"]), Str(args["status"]), Str(args["only"]), limit)), HubLink.Json)); }
+            catch (ArgumentException x) { return Text(x.Message, true); }
+        }
         if (!_tools.TryGetValue(tool, out var def)) return Text($"There's no tool called {tool}.", true);
 
         var asked = Str(args["site"]);

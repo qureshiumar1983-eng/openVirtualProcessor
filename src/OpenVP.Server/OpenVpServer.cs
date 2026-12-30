@@ -1071,7 +1071,8 @@ public static class OpenVpServer
         var hubLink = new SiteConnector(processor.DataDirectory, secretStore, RemoteEiscManager.LoadOrCreateInstanceId(processor.DataDirectory), appVersion,
             (call, ct) => mcpEnabled ? hubCalls.RunAsync(call, ct) : throw new InvalidOperationException("MCP is switched off at this site (OpenVP:McpEnabled)."),
             () => processor.Slots.Select(s => new HubProgram(s.Number, s.Settings.Name, s.Runtime?.ProgramName, s.State.ToString())).ToList(),
-            (a, t) => activity.Add(a, t, null, Actors.Auto));
+            (a, t) => activity.Add(a, t, null, Actors.Auto),
+            new FleetReporter(processor, roomChecks, rooms, alerts?.Engine).Build);   // docs/fleet-health.md
         HubLinkEndpoints.Map(app, hubLink, processor, (c, a, t) => Note(c, a, t));
         app.Lifetime.ApplicationStarted.Register(hubLink.Start);
         var plugins = new PluginHost(processor, processor.DataDirectory, () => labs.IsOn(LabsCatalog.Plugins), (a, t) => activity.Add(a, t, null, Actors.Auto));

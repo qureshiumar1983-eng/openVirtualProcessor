@@ -108,11 +108,11 @@ public static class HubTests
     {
         using var h = new TestHub();
         var tools = h.S.Router.Tools(h.Person("Op", "operator"));
-        Assert.Equal("list_sites,read_log,press_button", string.Join(",", tools.Select(t => (string)t["name"]!)), "tools, without the CIP probe");
-        var schema = tools[1]["inputSchema"]!;
+        Assert.Equal("list_sites,get_fleet_health,read_log,press_button", string.Join(",", tools.Select(t => (string)t["name"]!)), "tools, without the CIP probe");
+        var schema = tools[2]["inputSchema"]!;
         Assert.True((string)schema["required"]![0]! == "site" && (string)schema["required"]![1]! == "slot" && schema["properties"]!["site"] != null, "site is required: " + schema);
         var reader = h.Person("Reader", "read-only");
-        Assert.Equal("list_sites,read_log", string.Join(",", h.S.Router.Tools(reader).Select(t => (string)t["name"]!)), "a reader isn't offered presses");
+        Assert.Equal("list_sites,get_fleet_health,read_log", string.Join(",", h.S.Router.Tools(reader).Select(t => (string)t["name"]!)), "a reader isn't offered presses");
         using var s = new TestSite(); s.Join(h, "Site", "programmer");
         Assert.True(Err(h.Call(reader, "press_button", """{"site":"site","slot":1}""")) && s.Calls.Count == 0, "and can't call them anyway");
         Assert.True(Err(h.Call(h.Person("P"), "start_cip_probe", """{"site":"site","slot":1}""")) && s.Calls.Count == 0, "nobody can call a probe tool");
