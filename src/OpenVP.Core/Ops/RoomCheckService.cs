@@ -1,0 +1,439 @@
+using OpenVP.Core.Alerts;
+using OpenVP.Core.Security;
+using OpenVP.Core.Testing;
+
+namespace OpenVP.Core.Ops;
+
+/// <summary>What to run: a saved room check or a recording, in which slot, and for whom.</summary>
+/// <param name="By">Who asks, to see whether a slot lock stops them. Null for a schedule: any lock does.</param>
+public sealed record RoomCheckRequest(int Slot, string? CheckId = null, string? RecordingId = null, string Trigger = RoomCheckRequest.Manual, string Who = Actors.Unknown, Principal? By = null)
+{
+    public const string Schedule = "schedule", Manual = "manual", Mcp = "mcp";
+}
+
+/// <summary>A check or replay that is going on.</summary>
+public sealed record RoomCheckProgress(string Kind, string CheckId, string Name, DateTimeOffset Started, string Trigger, string Who);
+
+/// <summary>One check in a slot's health: its last result as it counts now.</summary>
+/// <param name="Status">Amber when the check never ran, couldn't be done, is out of date or changed since; otherwise the last result.</param>
+/// <param name="Latest">The latest run or try.</param>
+/// <param name="LastTested">The latest run that got a result (green or red), which may be older.</param>
+public sealed record RoomCheckHealth(string Kind, string CheckId, string Name, string? Depth, bool Enabled, string Status, string Reason, RoomCheckRun? Latest, RoomCheckRun? LastTested);
+
+/// <summary>A slot's health: as bad as its worst check that is switched on. Green only when every one of them passed recently.</summary>
+public sealed record SlotHealth(int Slot, string Status, string Reason, DateTimeOffset? LastTested, RoomCheckProgress? Running, IReadOnlyList<RoomCheckHealth> Checks);
+
+/// <summary>Thrown to the scheduler when a check found something wrong, so the schedule's history says failed.</summary>
+public sealed class RoomCheckFailedException(string message) : Exception(message);
+
+/// <summary>
+/// Runs room checks (saved suites, see <see cref="RoomCheckStore"/>) and replays for a slot, one at a time per slot, and keeps each result as green, red or
+/// amber (couldn't test) in a <see cref="RoomCheckHistory"/>. A red result raises a <see cref="AlertKinds.CheckFailed"/> alert; the check's next green clears it.
+/// A locked slot isn't tested, and locking a slot stops the check going on in it. Create it once and dispose it before the recordings and the processor.
+/// </summary>
+public sealed class RoomCheckService : IDisposable
+{
+    private const int MaxMessage = 400;
+
+    private sealed class Active(RoomCheckProgress info)
+    {
+        public readonly RoomCheckProgress Info = info;
+        public readonly CancellationTokenSource Cts = new();
+        public volatile string? CancelReason;
+        public Task Task = Task.CompletedTask;
+    }
+
+    /// <summary>What a run found, before it is dressed up as a <see cref="RoomCheckRun"/>.</summary>
+    private sealed record Outcome(string Status, string Reason, IReadOnlyList<RoomCheckTest> Tests)
+    {
+        public static Outcome CouldNot(string reason, IReadOnlyList<RoomCheckTest>? tests = null) => new(RoomHealth.Amber, reason, tests ?? []);
+    }
+
+    private readonly Processor _processor;
+    private readonly SlotLocks? _locks;
+    private readonly SlotRecordings? _recordings;
+    private readonly AlertEngine? _alerts;
+    private readonly Func<int, Task>? _restart;
+    private readonly Func<int, string?>? _inUse;
+    private readonly Func<DateTimeOffset> _clock;
+    private readonly object _gate = new();
+    private readonly Dictionary<int, Active> _active = new();
+    private bool _disposed;
+
+    public RoomCheckStore Store { get; }
+    public RoomCheckHistory History { get; }
+
+    /// <summary>Raised after a run is recorded, also one that couldn't be done.</summary>
+    public event Action<RoomCheckRun>? Finished;
+
+    /// <param name="restart">Restarts a slot for restart steps; null uses <see cref="Processor.Restart"/>. It may take the server's own slot lock, so don't hold that while a check runs.</param>
+    /// <param name="inUse">Says in a sentence why a slot shouldn't be tested now (people are in the room), or null when it may be.</param>
+    public RoomCheckService(Processor processor, SlotLocks? locks = null, SlotRecordings? recordings = null, AlertEngine? alerts = null, Func<int, Task>? restart = null,
+        Func<int, string?>? inUse = null, Func<DateTimeOffset>? clock = null)
+    {
+        _processor = processor; _locks = locks; _recordings = recordings; _alerts = alerts; _restart = restart; _inUse = inUse;
+        _clock = clock ?? (() => DateTimeOffset.UtcNow);
+        Store = new RoomCheckStore(processor.DataDirectory, _clock);
+        History = new RoomCheckHistory(processor.DataDirectory, () => Store.Settings.KeepDays, _clock);
+        Store.Changed += CheckChanged;
+        if (_locks != null) _locks.Changed += LockChanged;
+        RaiseCurrent();
+    }
+
+    /// <summary>Reads settings and results from disk again (after an import).</summary>
+    public void Reload() { Store.Reload(); History.Reload(); RaiseCurrent(); }
+
+    // ------------------------------------------------------------------ running
+
+    /// <summary>
+    /// Runs a check or a replay and records the result. Always returns a run; amber says why the room couldn't be tested. Throws <see cref="KeyNotFoundException"/>
+    /// for an unknown slot, or, unless a schedule asked, an unknown check or recording.
+    /// </summary>
+    /// <param name="cancel">Stops the run, which is then amber.</param>
+    public async Task<RoomCheckRun> RunAsync(RoomCheckRequest req, CancellationToken cancel = default)
+    {
+        if (!_processor.IsValidSlot(req.Slot)) throw new KeyNotFoundException($"Slot {req.Slot} doesn't exist.");
+        if ((req.CheckId == null) == (req.RecordingId == null)) throw new ArgumentException("Choose a room check or a recording.");
+        var slot = _processor.Slot(req.Slot);
+        var check = req.CheckId == null ? null : Store.Get(req.Slot, req.CheckId);
+        var recording = req.RecordingId == null ? null : _recordings?.Store.Get(req.Slot, req.RecordingId);
+        string? gone = check != null || recording != null ? null
+            : req.CheckId != null ? $"Slot {req.Slot} has no such room check any more." : $"Slot {req.Slot} has no such recording any more.";
+        if (gone != null && req.Trigger != RoomCheckRequest.Schedule) throw new KeyNotFoundException(req.CheckId != null ? "There's no such room check." : "There's no such recording.");
+        var kind = req.CheckId != null ? RoomCheckRun.Suite : RoomCheckRun.Replay;
+        var id = req.CheckId ?? req.RecordingId!;
+        var started = _clock();
+        var run = new RoomCheckRun
+        {
+            Id = Guid.NewGuid().ToString("N")[..12], Slot = req.Slot, Kind = kind, CheckId = Cut(id, 40), Name = check?.Name ?? recording?.Name ?? Cut(id, 40), Depth = check?.Depth, Started = started,
+            Program = slot.Runtime?.ProgramName, ProgramFile = slot.ProgramPath is { } p ? Path.GetFileName(p) : null, Trigger = req.Trigger, Who = Cut(req.Who, 120)
+        };
+        if (gone != null) return Record(run, Outcome.CouldNot(gone));
+
+        var active = new Active(new RoomCheckProgress(kind, id, run.Name, started, run.Trigger, run.Who));
+        Active? other;
+        Task<RoomCheckRun>? task = null;
+        lock (_gate)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (!_active.TryGetValue(req.Slot, out other))
+            {
+                _active[req.Slot] = active;
+                active.Task = task = Task.Run(() => RunActiveAsync(req, slot, check, run, active));
+            }
+        }
+        if (task == null) return Record(run, Outcome.CouldNot($"“{other!.Info.Name}” is already running in slot {req.Slot}."));
+        using var _ = cancel.Register(() => Stop(active, null));
+        return await task;
+    }
+
+    private async Task<RoomCheckRun> RunActiveAsync(RoomCheckRequest req, ProgramSlot slot, RoomCheck? check, RoomCheckRun run, Active active)
+    {
+        try
+        {
+            Outcome o;
+            try
+            {
+                o = WhyNot(req, slot, check) is { } why ? Outcome.CouldNot(why)
+                    : check != null ? await RunCheckAsync(check, slot, active) : await RunReplayAsync(slot, req.RecordingId!, run.Name, active);
+            }
+            catch (Exception e) { o = Outcome.CouldNot($"The check couldn't be done: {e.Message}"); }
+            return Record(run, o);
+        }
+        finally { lock (_gate) _active.Remove(req.Slot); }
+    }
+
+    /// <summary>Why the slot can't be tested now, or null.</summary>
+    private string? WhyNot(RoomCheckRequest req, ProgramSlot slot, RoomCheck? check)
+    {
+        var n = slot.Number;
+        if (_locks?.Blocking(n, req.By) is { } held) return $"Slot {n} is locked by {held.By}{(string.IsNullOrEmpty(held.Reason) ? "" : $" ({held.Reason})")}.";
+        if (check is { Enabled: false } && req.Trigger == RoomCheckRequest.Schedule) return "The room check is switched off.";
+        if (slot.Runtime == null) return $"Slot {n} has no program.";
+        if (slot.State == SlotState.Error) return $"The program in slot {n} has faulted and isn't running.";
+        if (slot.State != SlotState.Running) return $"The program in slot {n} isn't running.";
+        if (slot.Stepper.IsPaused) return $"Slot {n} is paused in the debugger.";
+        if (_recordings?.Busy(n) is { } busy) return $"Slot {n} is {busy}.";
+        return _inUse?.Invoke(n);
+    }
+
+    /// <summary>
+    /// The one place a room check meets the suite runner. Anything the runner learns to do for a live room (options by <see cref="RoomCheck.Depth"/>, teardown, stopping
+    /// when someone touches a panel) is passed in here and read back in <see cref="Judge"/>.
+    /// </summary>
+    private static Task<SuiteResult> RunSuiteAsync(TestSuite suite, RoomCheck check, ProgramSlot slot, TestRunOptions options, CancellationToken cancel) =>
+        TestSuiteRunner.RunAsync(suite, slot, options, cancel);
+
+    private async Task<Outcome> RunCheckAsync(RoomCheck check, ProgramSlot slot, Active active)
+    {
+        TestSuite suite;
+        try { suite = RoomCheckStore.ParseSuite(check.Suite); }
+        catch (ArgumentException e) { return Outcome.CouldNot(e.Message); }
+
+        // Loads and restarts the suite does itself are expected; any other means someone changed the program under the test.
+        var reloads = suite.Setup.Concat(suite.Tests.SelectMany(t => t.Steps)).Any(s => s.Json.TryGetProperty("restoreState", out _));
+        var generation = slot.Generation;
+        var faulted = false;
+        void Watch(ProgramSlot s) { if (s.State == SlotState.Error) Volatile.Write(ref faulted, true); }
+        var finished = new HashSet<string>(StringComparer.Ordinal);
+        slot.StateChanged += Watch;
+        SuiteResult r;
+        string? changed = null;
+        try
+        {
+            r = await RunSuiteAsync(suite, check, slot, new TestRunOptions
+            {
+                Recordings = _recordings, AllowFiles = false, Timeout = TimeSpan.FromSeconds(check.TimeoutSeconds),
+                Restart = async n =>
+                {
+                    if (_restart != null) await _restart(n); else _processor.Restart(n);
+                    generation = slot.Generation;
+                },
+                TestFinished = t => { if (!active.Cts.IsCancellationRequested) finished.Add(t.Name); }
+            }, active.Cts.Token);
+            if (!Volatile.Read(ref faulted))
+                changed = slot.Runtime == null || (!reloads && slot.Generation != generation) ? $"The program in slot {slot.Number} was replaced or unloaded during the check."
+                    : slot.State == SlotState.Stopped ? $"The program in slot {slot.Number} was stopped during the check." : null;
+        }
+        finally { slot.StateChanged -= Watch; }
+        if (changed == null) ReleaseHeldButton(suite, slot, r);
+        return Judge(r, finished, active, changed);
+    }
+
+    /// <summary>Turns the runner's result into green, red or amber.</summary>
+    private static Outcome Judge(SuiteResult r, HashSet<string> finished, Active active, string? changed)
+    {
+        if (r.Error != null) return Outcome.CouldNot(r.Error);
+        var cancelled = active.Cts.IsCancellationRequested;
+        // A test the cancellation cut short says nothing about the room, nor does one that never started (the runner calls that step 0).
+        var tests = r.Tests.Select(t => cancelled && !finished.Contains(t.Name) ? new RoomCheckTest(Cut(t.Name, 120), TestStatus.Skipped, t.DurationMs, "Not finished: the check was stopped.")
+            : t.Failure is { Index: 0 } ? new RoomCheckTest(Cut(t.Name, 120), TestStatus.Skipped, 0, "Not started: the check ran out of time.")
+            : new RoomCheckTest(Cut(t.Name, 120), t.Status, t.DurationMs, t.Failure is { } f ? Cut(Where(f) + f.Message, MaxMessage) : null)).ToList();
+        var bad = tests.Where(t => t.Status is TestStatus.Fail or TestStatus.Error).ToList();
+        if (changed != null) return Outcome.CouldNot(changed, tests);
+        if (bad.Count > 0) return new Outcome(RoomHealth.Red, $"{bad.Count} of {Tests(tests.Count)} failed; {(bad.Count > 1 ? "the first, " : "")}“{bad[0].Name}”: {bad[0].Message}", tests);
+        if (cancelled && finished.Count < r.Tests.Count) return Outcome.CouldNot(Stopped(active), tests);
+        if (!cancelled && r.Tests.Any(t => t.Failure is { Index: 0 })) return new Outcome(RoomHealth.Red, "The check ran out of time before every test had run.", tests);
+        var passed = tests.Count(t => t.Status == TestStatus.Pass);
+        if (passed == 0) return Outcome.CouldNot("Every test in the check is skipped.", tests);
+        return new Outcome(RoomHealth.Green, passed == tests.Count ? $"{(passed == 1 ? "The test" : $"All {passed} tests")} passed." : $"{Tests(passed)} passed; {tests.Count - passed} skipped.", tests);
+    }
+
+    private static string Where(FailedStep f) => $"{(f.Phase == "setup" ? "setup step" : "step")} {f.Index}{(f.Kind.Length > 0 ? $" ({f.Kind})" : "")}: ";
+    private static string Tests(int n) => n == 1 ? "1 test" : $"{n} tests";
+    private static string Stopped(Active a) => a.CancelReason is { } why ? $"The check was stopped: {why}" : "The check was cancelled.";
+
+    /// <summary>A press step that was stopped half way (cancelled, or out of time) leaves its button down; let go of it.</summary>
+    private static void ReleaseHeldButton(TestSuite suite, ProgramSlot slot, SuiteResult r)
+    {
+        foreach (var t in r.Tests)
+        {
+            if (t.Status != TestStatus.Error || t.Failure is not { Kind: "press", Index: > 0 } f) continue;
+            var steps = f.Phase == "setup" ? suite.Setup : suite.Tests.FirstOrDefault(x => x.Name == t.Name)?.Steps;
+            if (steps == null || f.Index > steps.Count) continue;
+            try { slot.ForceSignal(PanelControls.Resolve(slot, new TestStepArgs("press", steps[f.Index - 1].Json).MainText("a control name")).Drive, SigValue.False); }
+            catch (Exception e) { slot.Log("Warning", $"Couldn't release the button of a stopped room check: {e.Message}"); }
+        }
+    }
+
+    private async Task<Outcome> RunReplayAsync(ProgramSlot slot, string recordingId, string name, Active active)
+    {
+        var n = slot.Number;
+        var rec = _recordings!;
+        try { rec.StartReplay(n, recordingId); }
+        catch (Exception e) when (e is InvalidOperationException or KeyNotFoundException) { return Outcome.CouldNot(e.Message); }
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        while (true)
+        {
+            if (rec.Status(n).Replay is not { } st || st.RecordingId != recordingId) return Outcome.CouldNot("Another recording or replay started before the result could be read.");
+            if (st.State == "running")
+            {
+                if (active.Cts.IsCancellationRequested) rec.CancelReplay(n);
+                try { await Task.Delay(50, active.Cts.Token); }
+                catch (OperationCanceledException) { rec.CancelReplay(n); await Task.Delay(50); }
+                continue;
+            }
+            if (st.Report is not { } report)
+                return st.State == "cancelled" ? Outcome.CouldNot(active.Cts.IsCancellationRequested ? Stopped(active) : "The replay was cancelled.")
+                    : Outcome.CouldNot(st.Message ?? $"The replay ended early ({st.State}).");
+            var fails = report.Differences.Where(d => d.Severity == "fail").ToList();
+            var line = report.Passed ? $"The replay matched the recording ({report.Counts.Matched} of {report.Counts.FeedbackExpected} feedback changes)."
+                : $"The replay differed from the recording {(fails.Count == 1 ? "once" : $"{fails.Count}{(report.Truncated ? " or more" : "")} times")}, first: {fails[0].Message}";
+            return new Outcome(report.Passed ? RoomHealth.Green : RoomHealth.Red, line,
+                [new RoomCheckTest(Cut(name, 120), report.Passed ? TestStatus.Pass : TestStatus.Fail, sw.ElapsedMilliseconds, report.Passed ? null : Cut(line, MaxMessage))]);
+        }
+    }
+
+    private RoomCheckRun Record(RoomCheckRun run, Outcome o)
+    {
+        run = run with
+        {
+            Finished = _clock(), Status = o.Status, Reason = Cut(o.Reason, MaxMessage + 200), Tests = o.Tests,
+            Passed = o.Tests.Count(t => t.Status == TestStatus.Pass), Failed = o.Tests.Count(t => t.Status is TestStatus.Fail or TestStatus.Error), Skipped = o.Tests.Count(t => t.Status == TestStatus.Skipped)
+        };
+        var slot = _processor.Slot(run.Slot);
+        if (History.Append(run) is { } error) slot.Log("Warning", $"Couldn't save the result of “{run.Name}”: {error}");
+        slot.Log(run.Status == RoomHealth.Red ? "Warning" : "Notice", $"{Title(run)}{(run.Status switch { RoomHealth.Green => " passed", RoomHealth.Red => " failed", _ => " wasn't done" })}: {run.Reason}");
+        // The check may have been deleted or switched off while it ran; then there is nothing left to clear its alert.
+        if (run.Status == RoomHealth.Green) _alerts?.Resolve(AlertKey(run.Slot, run.Kind, run.CheckId), $"{Title(run)} passed again.");
+        else if (run.Status == RoomHealth.Red && Counts(run)) RaiseAlert(run);
+        try { Finished?.Invoke(run); } catch { }
+        return run;
+    }
+
+    /// <summary>Stops the check or replay going on in a slot; its result is amber with this reason (a sentence). False if there is none.</summary>
+    public bool Cancel(int slot, string? reason = null)
+    {
+        Active? a;
+        lock (_gate) _active.TryGetValue(slot, out a);
+        if (a == null) return false;
+        Stop(a, reason);
+        return true;
+    }
+
+    private static void Stop(Active a, string? reason)
+    {
+        if (a.Cts.IsCancellationRequested) return;
+        a.CancelReason = reason;
+        _ = a.Cts.CancelAsync(); // not Cancel: what waits on it would go on in this thread, which may be a request or a lock change
+    }
+
+    public RoomCheckProgress? Running(int slot) { lock (_gate) return _active.TryGetValue(slot, out var a) ? a.Info : null; }
+
+    // ------------------------------------------------------------------ schedules
+
+    /// <summary>
+    /// Does a <see cref="ScheduleAction.RunSuite"/> or <see cref="ScheduleAction.Replay"/> action. Returns a short result when green, throws <see cref="RoomCheckFailedException"/>
+    /// when red and <see cref="ScheduleSkippedException"/> when the room couldn't be tested.
+    /// </summary>
+    /// <param name="by">Who pressed "Run now", for the slot lock; null when the schedule's time came.</param>
+    public async Task<string> ExecuteScheduleAsync(ScheduleDef d, string trigger, Principal? by = null)
+    {
+        var a = d.Action;
+        if (!a.IsRoomCheck) throw new ArgumentException("That isn't a room check.");
+        var manual = trigger == "manual";
+        var run = await RunAsync(new RoomCheckRequest(a.Slot ?? 0, a.Type == ScheduleAction.RunSuite ? a.CheckId : null, a.Type == ScheduleAction.Replay ? a.RecordingId : null,
+            manual ? RoomCheckRequest.Manual : RoomCheckRequest.Schedule, manual && by != null ? by.Display : $"schedule “{d.Name}”", manual ? by : null));
+        return run.Status switch
+        {
+            RoomHealth.Green => $"{Title(run)} passed in slot {run.Slot}: {run.Reason}",
+            RoomHealth.Red => throw new RoomCheckFailedException($"{Title(run)} failed in slot {run.Slot}: {run.Reason}"),
+            _ => throw new ScheduleSkippedException($"{Title(run)} wasn't done in slot {run.Slot}: {run.Reason}")
+        };
+    }
+
+    /// <summary>The action in a few words, for the list of schedules: "Run the room check “Morning” in slot 1".</summary>
+    public string DescribeAction(ScheduleAction a) => a.Type switch
+    {
+        ScheduleAction.RunSuite => $"Run {(Store.Get(a.Slot ?? 0, a.CheckId) is { } c ? $"the room check “{c.Name}”{(c.Enabled ? "" : " (switched off)")}" : "a room check that was deleted")} in slot {a.Slot}",
+        ScheduleAction.Replay => $"Replay {(_recordings?.Store.Get(a.Slot ?? 0, a.RecordingId) is { } r ? $"“{r.Name}”" : "a recording that was deleted")} in slot {a.Slot}",
+        _ => a.Type
+    };
+
+    private static string Title(RoomCheckRun r) => r.Kind == RoomCheckRun.Replay ? $"Replay of “{r.Name}”" : $"Room check “{r.Name}”";
+
+    // ------------------------------------------------------------------ health
+
+    /// <summary>
+    /// How the slot is now. A result counts until it is older than the check's stale time or the check's suite changes; after that it is amber, "not checked since".
+    /// A replayed recording counts as long as the recording is there.
+    /// </summary>
+    public SlotHealth Health(int slot)
+    {
+        var now = _clock();
+        var settings = Store.Settings;
+        var list = new List<RoomCheckHealth>();
+        foreach (var c in Store.List(slot))
+        {
+            var last = History.Latest(slot, RoomCheckRun.Suite, c.Id);
+            var (status, reason) = !c.Enabled ? (RoomHealth.Amber, "The room check is switched off.") : Now(last?.Latest, last?.Tested, now, c.StaleAfterHours ?? settings.StaleAfterHours, c.SuiteChanged);
+            list.Add(new RoomCheckHealth(RoomCheckRun.Suite, c.Id, c.Name, c.Depth, c.Enabled, status, reason, last?.Latest, last?.Tested));
+        }
+        foreach (var (latest, tested) in History.Latest(slot).Where(l => l.Latest.Kind == RoomCheckRun.Replay).OrderBy(l => l.Latest.Name, StringComparer.OrdinalIgnoreCase))
+        {
+            if (_recordings?.Store.Get(slot, latest.CheckId) == null) continue;
+            var (status, reason) = Now(latest, tested, now, settings.StaleAfterHours, null);
+            list.Add(new RoomCheckHealth(RoomCheckRun.Replay, latest.CheckId, latest.Name, null, true, status, reason, latest, tested));
+        }
+        var on = list.Where(c => c.Enabled).ToList();
+        var worst = on.FirstOrDefault(c => c.Status == RoomHealth.Red) ?? on.FirstOrDefault(c => c.Status == RoomHealth.Amber);
+        var lastTested = on.Select(c => c.LastTested?.Finished).Max();
+        return new SlotHealth(slot, worst?.Status ?? (on.Count > 0 ? RoomHealth.Green : RoomHealth.Amber),
+            on.Count == 0 ? $"No room check is set up for slot {slot}." : worst != null ? $"“{worst.Name}”: {worst.Reason}" : on.Count == 1 ? $"“{on[0].Name}”: {on[0].Reason}" : $"All {on.Count} room checks passed.",
+            lastTested, Running(slot), list);
+    }
+
+    /// <summary>The health of every slot that has a program, a check or a result.</summary>
+    public IReadOnlyList<SlotHealth> HealthAll() =>
+        _processor.Slots.Select(s => (Slot: s, Health: Health(s.Number))).Where(x => x.Slot.Runtime != null || x.Health.Checks.Count > 0).Select(x => x.Health).ToList();
+
+    private static (string Status, string Reason) Now(RoomCheckRun? latest, RoomCheckRun? tested, DateTimeOffset now, int staleHours, DateTimeOffset? suiteChanged)
+    {
+        if (latest == null) return (RoomHealth.Amber, "It has never run.");
+        var since = tested == null ? "It has never tested the room." : $"Not checked since {tested.Finished.ToLocalTime():yyyy-MM-dd HH:mm}{(tested.Status == RoomHealth.Red ? ", when it failed" : "")}.";
+        // Either way round: after the computer's clock was set back, a result from "the future" is no proof either.
+        if (tested == null || (now - tested.Finished).Duration() > TimeSpan.FromHours(staleHours)) return (RoomHealth.Amber, latest.Tested ? since : $"{latest.Reason} {since}");
+        if (!latest.Tested) return (RoomHealth.Amber, $"{latest.Reason} {since}");
+        if (latest.Started < suiteChanged) return (RoomHealth.Amber, $"The check was changed after it last ran. {since}");
+        return (latest.Status, latest.Reason);
+    }
+
+    // ------------------------------------------------------------------ alerts
+
+    private static string AlertKey(int slot, string kind, string id) => $"{AlertKinds.CheckFailed}:{slot}:{kind}:{id}";
+
+    private void RaiseAlert(RoomCheckRun run)
+    {
+        var name = _processor.Slot(run.Slot).Name;
+        _alerts?.Raise(new AlertCandidate(AlertKinds.CheckFailed, AlertKey(run.Slot, run.Kind, run.CheckId), AlertSeverity.Warning,
+            $"Slot {run.Slot}{(string.IsNullOrWhiteSpace(name) ? "" : $" ({name})")}: {(run.Kind == RoomCheckRun.Replay ? "replay of" : "room check")} “{run.Name}” failed", run.Reason, run.Slot));
+    }
+
+    private bool Counts(RoomCheckRun r) => r.Kind == RoomCheckRun.Suite ? Store.Get(r.Slot, r.CheckId) is { Enabled: true } : _recordings?.Store.Get(r.Slot, r.CheckId) != null;
+
+    /// <summary>The alert engine forgets what was active when OpenVP stopped; raise what was red then and hasn't passed since.</summary>
+    private void RaiseCurrent()
+    {
+        if (_alerts == null) return;
+        foreach (var s in _processor.Slots)
+            foreach (var (_, tested) in History.Latest(s.Number))
+                if (tested is { Status: RoomHealth.Red } && !_alerts.IsActive(AlertKey(s.Number, tested.Kind, tested.CheckId)) && Counts(tested)) RaiseAlert(tested);
+    }
+
+    private void CheckChanged(int slot, string id, RoomCheck? c)
+    {
+        if (_alerts == null) return;
+        if (c is not { Enabled: true }) _alerts.Resolve(AlertKey(slot, RoomCheckRun.Suite, id), c == null ? "The room check was deleted." : "The room check was switched off.");
+        else if (History.Latest(slot, RoomCheckRun.Suite, id)?.Tested is { Status: RoomHealth.Red } red && !_alerts.IsActive(AlertKey(slot, RoomCheckRun.Suite, id))) RaiseAlert(red);
+    }
+
+    /// <summary>Call after a recording is deleted: clears the alert its last replay raised, which nothing else could.</summary>
+    public void RecordingDeleted(int slot, string recordingId) => _alerts?.Resolve(AlertKey(slot, RoomCheckRun.Replay, recordingId), "The recording was deleted.");
+
+    private void LockChanged(int slot, bool locked)
+    {
+        if (locked) Cancel(slot, $"slot {slot} was locked.");
+    }
+
+    private static string Cut(string s, int max)
+    {
+        s = string.Join(' ', s.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        return s.Length > max ? s[..(max - 1)] + "…" : s;
+    }
+
+    /// <summary>Stops what is running (recorded as amber) and waits a few seconds for it to finish.</summary>
+    public void Dispose()
+    {
+        Active[] running;
+        lock (_gate)
+        {
+            if (_disposed) return;
+            _disposed = true;
+            running = _active.Values.ToArray();
+        }
+        Store.Changed -= CheckChanged;
+        if (_locks != null) _locks.Changed -= LockChanged;
+        foreach (var a in running) Stop(a, "OpenVP was shutting down.");
+        try { Task.WaitAll(running.Select(a => a.Task).ToArray(), TimeSpan.FromSeconds(5)); } catch (AggregateException) { }
+    }
+}
