@@ -880,6 +880,7 @@ public static class OpenVpServer
         var roomChecks = new RoomCheckService(processor, slotLocks, recordings, alerts?.Engine,
             restart: async n => { await uploadLocks[n - 1].WaitAsync(); try { RestartSlot(n); } finally { uploadLocks[n - 1].Release(); } });
         roomChecks.Finished += run => RoomCheckApi.Log(activity, run);
+        roomChecks.TakePicture = SuitePictures.ByItself(processor, cfg["ScreenshotBrowser"], () => HubCalls.PickSelf(app.Urls, tunnelPort) is { } self && (!auth.Enabled || (authz.LocalExempt && self.IsLoopback)) ? self : null);
 
         // Last known good (docs/last-known-good.md). It proves which version is loaded by watching the loads, so it is made before saved programs are restored.
         knownGood = new KnownGoodService(processor, versions, roomChecks, slotLocks, alerts?.Engine);

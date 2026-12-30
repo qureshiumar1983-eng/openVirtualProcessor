@@ -96,7 +96,7 @@ public static class PanelSteps
                 {
                     state = PanelUi.State(device, ctl);
                     wrong = want.Mismatches(state);
-                    if (wrong.Count == 0) return;
+                    if (wrong.Count == 0) { c.Saw(want.Expected(), want.Actual(state)); return; }
                     if (sw.ElapsedMilliseconds >= timeout) break;
                     await Task.Delay(20, c.Cancel);
                 }
@@ -129,7 +129,7 @@ public static class PanelSteps
                 var sw = Stopwatch.StartNew();
                 while (true)
                 {
-                    if (PanelPages.Current(sg, device).IsShowing(index)) return;
+                    if (PanelPages.Current(sg, device).IsShowing(index)) { c.Saw(page.Name, page.Name); return; }
                     if (sw.ElapsedMilliseconds >= timeout) break;
                     await Task.Delay(20, c.Cancel);
                 }

@@ -44,6 +44,7 @@ public sealed class TestStepRegistry
         foreach (var k in DeviceSteps.All) r.Register(k);
         foreach (var k in PanelSteps.All) r.Register(k);
         r.Register(CaptureStep.Kind);
+        r.Register(ScreenshotStep.Kind);
         return r;
     }
 
@@ -153,6 +154,11 @@ public sealed class TestStepContext(ProgramSlot slot, TestStepArgs args, DateTim
     public CancellationToken Cancel { get; } = cancel;
     /// <summary>Lines a step adds to its test's result (shown under the test in reports).</summary>
     public List<string> Notes { get; } = new();
+    /// <summary>Pictures a step took, for the report.</summary>
+    public List<TestPicture> Pictures { get; } = new();
+    /// <summary>What a step that passed was looking for and what it found, for the report (a failed step says it with <see cref="Fail"/>).</summary>
+    public (object? Expected, object? Actual, long? ReplyMs)? Found { get; private set; }
+    public void Saw(object? expected, object? actual, long? replyMs = null) => Found = (expected, actual, replyMs);
     /// <summary>What the test captured so far, by name; the steps after this one can use it as ${name}.</summary>
     public IDictionary<string, JsonElement> Variables { get; init; } = new ConcurrentDictionary<string, JsonElement>(StringComparer.Ordinal);
 

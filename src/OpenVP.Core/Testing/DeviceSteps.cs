@@ -255,6 +255,7 @@ public static class DeviceSteps
             RealOnly = rx && c.Args.Bool("real", false), MaxReplyMs = maxReply, ReplyToMark = unanswered ? marks.TxEnd : null,
         }, c.Cancel);
         if (r.Note is { } note) c.Notes.Add(note);
+        if (rx || r.Passed) c.Saw(text, r.Passed ? SimText.Escape(r.Match.Text!) + (r.Real == false ? $" (from {r.From}, not a real device)" : "") : null, r.ReplyMs);
         if (!r.Passed) c.Fail(r.Problem!, text, r.Actual(dir));
         Consumed[key] = rx ? marks with { Rx = r.Match.Entries[^1].Mark } : marks with { Tx = r.Match.Mark, TxEnd = r.Match.Entries[^1].Mark };
         Trim();

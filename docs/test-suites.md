@@ -63,6 +63,7 @@ A step is one object. Its kind is the one property named after a step kind; the 
 | `{ "setPanel": "<label>", "value": … }` | `page`, `ipId`, `settleMs` (50) | Send a value from a panel slider (`0`-`65535` or `"50%"`) or text entry (text) |
 | `{ "expectPanel": "<label>", "on": true }` | `page`, `ipId`, `on`, `level`, `text`, `textContains`, `visible`, `timeoutMs` (2000) | Wait until the panel control shows every field given (feedback, level as a number or `"50%"`, text, visibility); fail saying what it shows instead |
 | `{ "expectPanelPage": "<page>" }` | `ipId`, `timeoutMs` (2000) | Wait until a page (its page join high) or subpage (its visibility join high) shows; fail naming what shows instead |
+| `{ "screenshot": "<caption>" }` | `ipId`, `page` | Take a picture of the panel for the [report](evidence-reports.md). It checks nothing and never fails; where no picture can be taken the result has a note |
 | `{ "restoreState": "<name>" }` | `mode` (`live`), `settleMs` (300) | Put the slot back to a state saved with `snapshotState` or the `snapshot_state` tool. `mode: "reload"` restarts the program with the saved files first, for programs that keep state in toggles or variables. Needs the Simulator permission |
 
 A **control** is what `list_controls` shows: a control id (`IPID03.d10`), its label, or a signal name (`toggle_press`). For `expect`, a control's feedback signal is checked. **Values** are `true`/`false` (or `1`/`0`) for digital, `0`-`65535` or `"50%"` for analog, and text for serial.
@@ -253,6 +254,7 @@ The program runs in a processor inside the command, with a temporary data folder
 | `--tag <tag>` | Only tests with this tag; repeat it, or use commas, for any of several |
 | `--exclude-tag <tag>` | Leave out tests with this tag |
 | `--junit <file>` | Also write JUnit XML, which most CI systems show as test results |
+| `--report <file>` | Also write a [report](evidence-reports.md) for people: one HTML file with every step, to print and sign |
 | `--timeout <s>` | Give up after this many seconds (default 600) |
 | `--data <dir>` | Keep the data folder here instead of a temporary one |
 | `--verbose` | Print the program's log as it runs |

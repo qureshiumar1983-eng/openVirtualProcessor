@@ -136,6 +136,7 @@ function draw() {
     const a = el.querySelector(".acts"), on = r.checks.some(c => c.enabled && c.kind === "suite");
     if (r.busy) act(a, "Stop", "Stop the check. Its clean-up steps still run", () => go(`/api/slots/${r.slot}/checks/cancel`, "Stopping"), "Signal");
     else if (on) act(a, "Check now", "Run every check of this room that is turned on, now. Presses are real", () => checkAll(r), "Signal", "primary");
+    act(a, "Reports…", "Reports of the last runs, to print and sign, also of test suites an assistant ran", () => reports(r));
     if (r.checks.length) strip(el, r);
     if (r.checks.length) table(el, r);
     else { const p = document.createElement("p"); act(p, "New room check…", "Add a room check to this slot", () => edit(r.slot), "Schedule"); el.append(p); }
@@ -197,6 +198,24 @@ async function remove(slot, c) {
   load();
 }
 
+// ---- reports
+const REPORT = "Download a report of this run as one file, to print and sign";
+async function report(slot, id) { try { await downloadBlob(await api(`/api/slots/${slot}/reports/${encodeURIComponent(id)}`, "GET", undefined, true), `openvp-report-${id}.html`); } catch (e) { fail(e.message); $("#res-dlg").close(); } }
+async function reports(r) {
+  const V = { passed: ["ok", "Passed"], failed: ["err", "Failed"], unknown: ["warn", "Not tested"] }, K = { check: "room check", replay: "replay", suite: "test suite" };
+  $("#res-title").textContent = `Reports of ${title(r)}`; $("#res-back").hidden = true; $("#res-body").innerHTML = `<p class="muted">Loading…</p>`;
+  if (!$("#res-dlg").open) $("#res-dlg").showModal();
+  try {
+    const l = await api(`/api/slots/${r.slot}/reports`);
+    $("#res-body").innerHTML = l.length ? `<p class="muted">The newest 50 are kept with every step. Download one to keep it for good.</p>` : `<p class="muted">Nothing has run here yet. Every room check, and every test suite an assistant runs, leaves a report.</p>`;
+    for (const x of l) {
+      const d = document.createElement("div"); d.className = "test";
+      d.innerHTML = `${pill(...(V[x.verdict] || ["", x.verdict]))} <b>${esc(x.name)}</b> <span class="muted">${esc(K[x.kind] || x.kind)} · ${esc(when(x.finished))} · ${esc(x.who)}</span><div>${esc(x.reason)}</div>`;
+      act(d, "Download", REPORT, () => report(r.slot, x.id)); $("#res-body").append(d);
+    }
+  } catch (e) { $("#res-body").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+}
+
 // ---- results
 async function results(slot, c) {
   $("#res-title").textContent = `Results of “${c.name}”`; $("#res-back").hidden = true; $("#res-body").innerHTML = `<p class="muted">Loading…</p>`;
@@ -209,7 +228,7 @@ async function results(slot, c) {
     for (const r of l) {
       const d = document.createElement("div"); d.className = "test";
       d.innerHTML = `${state(r.status)} <b>${esc(when(r.finished))}</b> <span class="muted">${esc(r.who)}</span><div>${esc(r.reason)}</div>`;
-      act(d, "Tests…", "Every test of this run", () => one(slot, c, r.id)); $("#res-body").append(d);
+      act(d, "Tests…", "Every test of this run", () => one(slot, c, r.id)); act(d, "Report", REPORT, () => report(slot, r.id)); $("#res-body").append(d);
     }
   } catch (e) { $("#res-body").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
 }

@@ -43,6 +43,8 @@ public sealed record RoomCheckRun
     public DateTimeOffset Finished { get; init; }
     public string? Program { get; init; }
     public string? ProgramFile { get; init; }
+    /// <summary>The SHA-256 of the program's file when it ran. Null when there was no program, or for a run from before this was kept.</summary>
+    public string? ProgramSha256 { get; init; }
     /// <summary><c>schedule</c>, <c>manual</c> or <c>mcp</c>.</summary>
     public string Trigger { get; init; } = "";
     public string Who { get; init; } = "";

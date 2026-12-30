@@ -34,7 +34,7 @@ public sealed partial class OpenVpTools
     }
 
     [McpServerTool(Name = "get_health_run", Title = "Results of room checks", ReadOnly = true, Idempotent = true)]
-    [Description("One result of a room check with every test and why it failed (give run, an id from get_room_health or from this tool), or, without run, the slot's latest results, newest first, to see since when a room fails.")]
+    [Description("One result of a room check with every test and why it failed (give run, an id from get_room_health or from this tool), or, without run, the slot's latest results, newest first, to see since when a room fails. A result's report is the address, on this OpenVP, of a printable report with a place to sign.")]
     public object GetHealthRun(
         [Description("Slot number, 1-based.")] int slot,
         [Description("The result's id. Leave out for the list.")] string? run = null,

@@ -75,7 +75,7 @@ public static class BuiltInSteps
                 while (true)
                 {
                     actual = PanelControls.ValueOf(c.Slot, ctl.Feedback);
-                    if (actual != null && SigValue.AreEqual(SigValue.Coerce(ctl.SigKind, actual), want)) return;
+                    if (actual != null && SigValue.AreEqual(SigValue.Coerce(ctl.SigKind, actual), want)) { c.Saw(want, actual); return; }
                     if (sw.ElapsedMilliseconds >= timeout) break;
                     await Task.Delay(20, c.Cancel);
                 }
@@ -96,7 +96,7 @@ public static class BuiltInSteps
                 var sw = Stopwatch.StartNew();
                 while (true)
                 {
-                    if (c.Processor.RecentLog(c.Slot.Number, 500).Any(l => l.Time >= c.TestStarted && Rank(l.Level, null) >= min && match(l.Message))) return;
+                    if (c.Processor.RecentLog(c.Slot.Number, 500).FirstOrDefault(l => l.Time >= c.TestStarted && Rank(l.Level, null) >= min && match(l.Message)) is { } hit) { c.Saw(text, hit.Message); return; }
                     if (sw.ElapsedMilliseconds >= timeout) break;
                     await Task.Delay(20, c.Cancel);
                 }

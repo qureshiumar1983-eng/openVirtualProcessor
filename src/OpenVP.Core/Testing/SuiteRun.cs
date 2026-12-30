@@ -31,6 +31,10 @@ internal sealed class SuiteRun : IDisposable
     private volatile SuiteInput? _body; // the phase a touch cuts off; never a teardown
     private volatile string? _aborted;
     private bool _entered, _started;
+    private TestEvidence? _evidence; // of the attempt or teardown going on; null when nobody wants a report
+    private readonly Queue<SignalChange> _changes = new(); // the last few, written on the slot's thread
+    private int _steps, _pictures;
+    private long _pictureBytes;
     private ConcurrentDictionary<string, JsonElement> _captured = new(StringComparer.Ordinal); // by this attempt at a test
     private readonly ConcurrentDictionary<string, JsonElement> _first = new(StringComparer.Ordinal); // by the setup, the first time: how things were
 
@@ -39,6 +43,7 @@ internal sealed class SuiteRun : IDisposable
         _suite = suite; _slot = slot; _options = options; _result = result; _cts = cts; _outer = outer;
         _live = suite.Live;
         _guard = _live == null ? null : new LiveGuard(slot, _live);
+        if (options.CollectEvidence) slot.Traced += OnTrace;
         _managed = _live != null || suite.Teardown.Count > 0 || suite.Matching(options.Filter).Any(t => t.Teardown.Count > 0);
     }
 
@@ -82,6 +87,7 @@ internal sealed class SuiteRun : IDisposable
         if (_started && _suite.Teardown.Count > 0)
         {
             _captured = _first;
+            if (_options.CollectEvidence) _result.TeardownEvidence = _evidence = new TestEvidence();
             await Teardown(null, _suite.Teardown, DateTimeOffset.Now);
         }
         _result.Aborted = _aborted;
@@ -111,6 +117,7 @@ internal sealed class SuiteRun : IDisposable
 
     public void Dispose()
     {
+        if (_options.CollectEvidence) _slot.Traced -= OnTrace;
         if (_live is { AbortOnTouch: true }) _slot.Touches.Touched -= OnTouch;
         foreach (var p in _phases) p.End();
         if (!_entered) return;
@@ -218,6 +225,7 @@ internal sealed class SuiteRun : IDisposable
     private async Task<TestResult> Attempt(TestCase test, List<(string Phase, int Index, TestStep Step)> steps, DateTimeOffset started)
     {
         var r = new TestResult { Name = test.Name, Steps = steps.Count };
+        if (_options.CollectEvidence) { r.Evidence = _evidence = new TestEvidence(); lock (_changes) _changes.Clear(); }
         _captured = new(StringComparer.Ordinal);
         var input = Phase(body: true);
         input.Enter();
@@ -232,6 +240,7 @@ internal sealed class SuiteRun : IDisposable
         }
         if (_managed) input.Cut(); // nothing of this test may reach the room once its teardown, or the next test, begins
         r.DurationMs = sw.ElapsedMilliseconds;
+        if (r.Evidence is { } evidence && r.Status != TestStatus.Pass) lock (_changes) evidence.Changes = _changes.ToArray();
         var log = _slot.Processor.RecentLog(_slot.Number, 500).Where(l => l.Time >= started).ToList();
         r.Log = (r.Status == TestStatus.Pass ? log.Where(l => l.Level is "Warning" or "Error") : log).TakeLast(20).Select(l => $"{l.Time:HH:mm:ss.fff} {l.Level}: {l.Message}").ToList();
         r.Exceptions = _slot.Exceptions.Recent().Where(e => e.Time >= started).Take(10).Select(e => $"{e.Type}: {e.Message} ({e.Source})").ToList();
@@ -243,8 +252,15 @@ internal sealed class SuiteRun : IDisposable
         List<string> notes, CancellationToken cancel, Func<string> stopped)
     {
         var kindName = "";
+        var sw = Stopwatch.StartNew();
+        TestStepContext? seen = null;
         (string, FailedStep?) Failed(string status, string message, object? expected = null, object? actual = null) =>
-            (status, new FailedStep(phase, index, kindName, step.Text, message, expected, actual) { Place = step.Place });
+            (status, Keep(status, new FailedStep(phase, index, kindName, step.Text, message, expected, actual) { Place = step.Place }));
+        FailedStep? Keep(string status, FailedStep? failure)
+        {
+            if (_evidence != null) Remember(_evidence, step, phase, index, kindName, status, sw.ElapsedMilliseconds, failure, seen, notes);
+            return failure;
+        }
         try
         {
             if (_managed) cancel.ThrowIfCancellationRequested();
@@ -253,6 +269,7 @@ internal sealed class SuiteRun : IDisposable
             step = step.Resolve(_captured); // and only then look at what it would send
             if (Refused(step, kind) is { } refused) return Failed(TestStatus.Error, "Refused; the step sent nothing. " + refused);
             var ctx = new TestStepContext(_slot, new TestStepArgs(kind.Name, step.Json), started, _options, cancel) { Variables = _captured };
+            seen = ctx;
             var replay = _managed && kind.Name == "replay";
             input.Replaying = replay;
             var ok = false;
@@ -270,12 +287,51 @@ internal sealed class SuiteRun : IDisposable
                 notes.AddRange(ctx.Notes.ToArray());
             }
             // A step that swallowed the refusal still didn't do what it was for.
-            return input.Refused is { } no ? Failed(TestStatus.Error, "Refused. " + no) : (TestStatus.Pass, null);
+            return input.Refused is { } no ? Failed(TestStatus.Error, "Refused. " + no) : (TestStatus.Pass, Keep(TestStatus.Pass, null));
         }
         catch (Exception) when (input.Refused != null) { return Failed(TestStatus.Error, "Refused. " + input.Refused); }
         catch (TestStepFailedException e) { return Failed(TestStatus.Fail, e.Message, e.Expected, e.Actual); }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested || input.IsCut) { return Failed(TestStatus.Error, stopped()); }
         catch (Exception e) { return Failed(TestStatus.Error, e is TestSuiteFormatException ? e.Message : $"{e.GetType().Name}: {e.Message}"); }
+    }
+
+    // ------------------------------------------------------------------ for the report
+
+    private void OnTrace(TraceEvent e)
+    {
+        lock (_changes)
+        {
+            if (_changes.Count >= TestEvidence.MaxChanges) _changes.Dequeue();
+            _changes.Enqueue(new SignalChange(DateTimeOffset.Now, e.Signal, e.Value));
+        }
+    }
+
+    private void Remember(TestEvidence to, TestStep step, string phase, int index, string kind, string status, long ms, FailedStep? failure, TestStepContext? ctx, List<string> notes)
+    {
+        if (kind.Length > 0)
+        {
+            Reports.SecretWords.AddFrom(_result.Secrets, kind, step.Json);
+            var name = TestStepArgs.ValueText(step.Json.GetProperty(kind));
+            if (Reports.SecretWords.IsName(name))
+            {
+                // What the control really had is as secret as what was expected of it.
+                if ((failure?.Actual ?? ctx?.Found?.Actual) is string actual) Reports.SecretWords.Add(_result.Secrets, actual);
+                if (kind == CaptureStep.KindName && step.Json.TryGetProperty("as", out var var_) && _captured.TryGetValue(var_.ToString(), out var v)) Reports.SecretWords.Add(_result.Secrets, TestStepArgs.ValueText(v));
+            }
+        }
+        if (_steps < TestEvidence.MaxSteps)
+        {
+            _steps++;
+            to.Steps.Add(new StepRecord(phase, index, kind, step.Json, status, ms)
+            {
+                Place = step.Place, Message = failure?.Message, Expected = failure != null ? failure.Expected : ctx?.Found?.Expected,
+                Actual = failure != null ? failure.Actual : ctx?.Found?.Actual, ReplyMs = ctx?.Found?.ReplyMs
+            });
+        }
+        else to.StepsLeftOut++;
+        foreach (var p in ctx?.Pictures.ToArray() ?? [])
+            if (_pictures < TestEvidence.MaxPictures && _pictureBytes + p.Image.Length <= TestEvidence.MaxPictureBytes) { _pictures++; _pictureBytes += p.Image.Length; to.Pictures.Add(p); }
+            else notes.Add($"The picture “{p.Caption}” wasn't kept: a run keeps {TestEvidence.MaxPictures} pictures and {TestEvidence.MaxPictureBytes / 1024 / 1024} MB of them.");
     }
 
     /// <summary>Runs a step so that one which ignores being stopped can't keep the teardown waiting.</summary>
