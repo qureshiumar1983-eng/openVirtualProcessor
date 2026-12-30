@@ -11,6 +11,7 @@ public static class AlertKinds
     public const string SlotFault = "slot.fault", SlotStuck = "slot.stuck", SlotBacklog = "slot.backlog", CrashRestart = "crash.restart",
         CrashGiveUp = "crash.giveup", DeviceOffline = "device.offline", Oscillation = "oscillation", Watch = "watch",
         RestoreFailed = "restore.failed", TunnelStopped = "tunnel.stopped", DiskLow = "disk.low", Threshold = "threshold", BackupFailed = "backup.failed", ScheduleFailed = "schedule.failed", Test = "test";
+    public const string DeviceFault = "device.fault";
 
     public static readonly (string Id, string Label)[] All =
     [
@@ -20,6 +21,7 @@ public static class AlertKinds
         (CrashRestart, "The crash policy restarted a program"),
         (CrashGiveUp, "The crash policy gave up on a program"),
         (DeviceOffline, "A panel or device was offline too long"),
+        (DeviceFault, "A device reported an error"),
         (Oscillation, "A signal is racing or oscillating"),
         (Watch, "A watch expression fired"),
         (RestoreFailed, "A program failed to come back at start-up"),
