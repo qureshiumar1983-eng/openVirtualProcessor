@@ -42,6 +42,7 @@ public sealed class SiteConnector : IDisposable
     private readonly Func<SiteCall, CancellationToken, Task<JsonElement>> _run;
     private readonly Func<IReadOnlyList<HubProgram>> _programs;
     private readonly Action<string, string>? _note;
+    private readonly Func<IReadOnlyList<int>?, FleetReport>? _health;
     private readonly HttpClient _http;
     private readonly object _gate = new();
     private readonly SemaphoreSlim _enrolling = new(1, 1);
@@ -55,10 +56,11 @@ public sealed class SiteConnector : IDisposable
     /// <param name="run">Runs one call here and returns the tool result as JSON. A failure's message goes back to the assistant.</param>
     /// <param name="programs">The slots now, for list_sites. This class leaves out the ones that aren't shared.</param>
     /// <param name="note">Activity feed: (action, text).</param>
-    public SiteConnector(string dataDirectory, SecretStore secrets, string instanceId, string version, Func<SiteCall, CancellationToken, Task<JsonElement>> run, Func<IReadOnlyList<HubProgram>> programs, Action<string, string>? note = null)
+    /// <param name="health">The health summary of these slots (null means all) for the hub's fleet board, or null to send none.</param>
+    public SiteConnector(string dataDirectory, SecretStore secrets, string instanceId, string version, Func<SiteCall, CancellationToken, Task<JsonElement>> run, Func<IReadOnlyList<HubProgram>> programs, Action<string, string>? note = null, Func<IReadOnlyList<int>?, FleetReport>? health = null)
     {
         _file = Path.Combine(dataDirectory, "hub-link.json");
-        _secrets = secrets; _instance = instanceId; _version = version; _run = run; _programs = programs; _note = note;
+        _secrets = secrets; _instance = instanceId; _version = version; _run = run; _programs = programs; _note = note; _health = health;
         _http = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(15) };
         var s = IntegrationFiles.Load<SiteLinkSettings>(_file);
         _settings = s.SiteId.Length > 0 ? s : null;
@@ -192,6 +194,17 @@ public sealed class SiteConnector : IDisposable
         Programs = _programs().Where(p => s.Slots == null || s.Slots.Contains(p.Slot)).ToList()
     };
 
+    private JsonElement? Health(SiteLinkSettings s)
+    {
+        if (_health == null) return null;
+        try
+        {
+            var r = _health(s.Slots);
+            return JsonSerializer.SerializeToElement(r with { Rooms = r.Rooms?.Where(x => s.Slots == null || s.Slots.Contains(x.Slot)).ToList() }, HubLink.Json);
+        }
+        catch (Exception) { return null; }   // the link matters more; the hub says the health is out of date
+    }
+
     private async Task<string> ConnectAsync(SiteLinkSettings s, CancellationTokenSource me, Action linked, CancellationToken ct)
     {
         using var ws = new ClientWebSocket();
@@ -212,7 +225,19 @@ public sealed class SiteConnector : IDisposable
             await ch.SendAsync(Report("hello", s), link.Token);
             var status = Task.Run(async () =>
             {
-                try { while (true) { await Task.Delay(HubLink.StatusEvery, link.Token); await ch.SendAsync(Report("status", s), link.Token); } }
+                try
+                {
+                    var (sent, at) = ("", DateTimeOffset.MinValue);
+                    while (true)
+                    {
+                        if (Health(s) is { } h && (h.ToString() is var text && text != sent || DateTimeOffset.UtcNow - at >= HubLink.HealthEvery))
+                        {
+                            await ch.SendAsync(new HubFrame { T = "health", Body = h }, link.Token);   // a hub that doesn't know it ignores it
+                            (sent, at) = (text, DateTimeOffset.UtcNow);
+                        }
+                        await Task.Delay(HubLink.StatusEvery, link.Token); await ch.SendAsync(Report("status", s), link.Token);
+                    }
+                }
                 catch { /* the receive loop sees the dead link */ }
             });
             while (await ch.ReceiveAsync(link.Token) is { } f)

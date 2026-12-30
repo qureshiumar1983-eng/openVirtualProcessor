@@ -63,7 +63,7 @@ public static class HubMcpTests
 
         var tools = c.ListToolsAsync().GetAwaiter().GetResult().ToList();
         Assert.True(tools.Count > 60 && tools.Any(t => t.Name == "list_sites") && tools.All(t => !t.Name.Contains("cip_probe")), "tools: " + tools.Count);
-        foreach (var t in tools.Where(t => t.Name != "list_sites"))
+        foreach (var t in tools.Where(t => t.Name is not ("list_sites" or "get_fleet_health")))
             Assert.True(t.JsonSchema.GetProperty("required").EnumerateArray().Any(r => r.GetString() == "site") && !t.JsonSchema.GetProperty("properties").TryGetProperty("bridge", out _), t.Name + " needs a site");
         Assert.True(c.ServerInstructions!.Contains("OpenVP Hub") && c.ServerInstructions.Contains("press_button"), "instructions");
 
@@ -103,6 +103,28 @@ public static class HubMcpTests
         Assert.True(offered.Contains("read_log") && !offered.Contains("press_button") && !offered.Contains("load_program"), "a reader is offered reading tools: " + string.Join(",", offered));
         Assert.True(Call(reader, "list_slots", new() { ["site"] = "torys" }).Error, "and only their sites");
         Assert.True(!Call(reader, "list_slots", new() { ["site"] = "gs1" }).Error, "which work");
+    }
+
+    [Test]
+    public static void Hub_mcp_fleet_health_covers_real_sites()
+    {
+        using var hub = new Hub(); using var a = new OpsTestServer(); using var b = new OpsTestServer();
+        a.LoadSample(1); a.LoadSample(2); b.LoadSample(1, smwText: File.ReadAllText(Path.Combine(Paths.RepoRoot, "samples", "SimplWindows", "SampleProgram.smw"), System.Text.Encoding.Latin1) + "\r\n");
+        var check = a.Post("/api/slots/1/checks", new { name = "Morning", suite = """{"name":"x","tests":[{"name":"Waits","steps":[{"wait":1}]}]}""" });
+        Assert.True(check.Status is 200 or 201, "check: " + check.Text);
+        Assert.True(a.Post("/api/slots/1/checks/run").Status is 200 or 202, "run");
+        Assert.Eventually(() => a.Get("/api/health/rooms").Text.Contains("\"green\""), "green at the site", 8000);
+        hub.Join(a, "Torys", slots: [1]); hub.Join(b, "GS1");
+        var c = hub.Client(hub.S.Store.AddPerson("Reader", "read-only", null).Token);
+        (bool Error, string Site, string Text) r = default;
+        Assert.Eventually(() => { r = Call(c, "get_fleet_health", new()); return JsonDocument.Parse(r.Text).RootElement.GetProperty("summary").GetProperty("unknown").GetInt32() == 0; }, "both report", 8000);
+        var j = JsonDocument.Parse(r.Text).RootElement;
+        var rows = j.GetProperty("rows").EnumerateArray().ToDictionary(x => x.GetProperty("site").GetString()!);
+        Assert.True(rows.Count == 2 && j.GetProperty("summary").GetProperty("rooms").GetInt32() == 2, "Torys' slot 2 isn't shared: " + r.Text);
+        Assert.True(rows["torys"].GetProperty("status").GetString() == "green" && rows["torys"].TryGetProperty("lastChecked", out _), "checked: " + r.Text);
+        Assert.True(rows["gs1"].GetProperty("status").GetString() == "amber" && rows["gs1"].GetProperty("reason").GetString() == "No room check is set up.", "not checked: " + r.Text);
+        Assert.Equal(2, j.GetProperty("summary").GetProperty("drift").GetInt32(), "the same program, another file: " + r.Text);
+        Assert.True(Call(c, "get_fleet_health", new() { ["status"] = "green" }).Text.Contains("\"matching\":1"), "filter");
     }
 
     [Test]

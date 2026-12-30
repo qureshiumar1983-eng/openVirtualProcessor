@@ -57,6 +57,7 @@ On the hub: **People**, **Add person**: a name, their access, and which sites. Y
 ## What the assistant sees
 
 - `list_sites`: every site this person may use, with online or last seen, the OpenVP version, the access they have there, and the programs in its slots.
+- `get_fleet_health`: every room at every site this person may use, worst first ([Fleet health board](fleet-health.md)).
 - Every OpenVP tool, with a required `site` added: `read_log(site: "torys-6th-floor", slot: 1)`. `site` is the id or the exact name from `list_sites`. A near miss is an error, never a guess.
 - Each answer starts with the site it came from.
 
@@ -99,6 +100,7 @@ The site refuses a hub address that isn't `https`, except on the same computer.
 | `welcome` | hub | `name` |
 | `status` | site | `scope`, `slots`, `programs`; every 20 s |
 | `ok` | hub | answers `status` |
+| `health` | site | `body`: a [health summary](fleet-health.md#what-a-site-sends) of the shared slots; when it changed, and every 5 minutes |
 | `call` | hub | `id`, `user`, `scope`, `tool`, `body` (the arguments) |
 | `result` | site | `id`, and `body` (the MCP tool result) or `error` |
 | `cancel` | hub | `id`; the person gave up or the time ran out |
@@ -126,7 +128,7 @@ The site runs a relayed call by calling its own `/mcp` with a one-time ticket th
 
 | Setting | Default | |
 |---|---|---|
-| `Hub:DataDirectory` | `hub-data` | Sites, people, sign-ins, audit log, admin key |
+| `Hub:DataDirectory` | `hub-data` | Sites, people, sign-ins, audit log, admin key, last health reports |
 | `Hub:PublicUrl` | from the request | The https address people and sites use. Set it for any real hub |
 | `Hub:AdminKey` | made on first start | The admin key |
 | `Hub:TrustProxy` | `false` | Take the caller's address from `X-Forwarded-For` (its last entry). Only when a proxy you run is in front |

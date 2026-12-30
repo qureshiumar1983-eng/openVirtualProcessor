@@ -19,6 +19,9 @@
   button,input,select { font:inherit; padding:.35rem .7rem; border-radius:6px; border:1px solid var(--line); background:var(--bg); color:inherit; } button { cursor:pointer; } button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
   :focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
   .led { display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--dim); margin-right:.4rem; } .led.on { background:var(--ok); }
+  .st { white-space:nowrap; font-weight:600; } .st.red { color:var(--err); } .st.green { color:var(--ok); } .st.amber { color:light-dark(#8a5300,#f5b849); } .st.unknown { color:var(--dim); }
+  #fsum button { padding:.15rem .6rem; } #fsum button[aria-pressed=true] { border-color:var(--accent); outline:1px solid var(--accent); }
+  @media (max-width:700px) { #fleet tr { display:block; border-top:1px solid var(--line); padding:.5rem 0; } #fleet td { display:block; border:0; padding:.1rem 0; } #frooms thead { display:none; } #fleet td:nth-child(4):not(:empty)::before { content:"Last checked: "; color:var(--dim); } }
   dialog { border:1px solid var(--line); border-radius:8px; background:var(--card); color:inherit; width:min(34rem,94vw); } dialog::backdrop { background:#0007; }
   dialog label { display:block; margin:.7rem 0; } dialog label > input:not([type=checkbox]), dialog select { display:block; width:100%; margin-top:.2rem; }
   .row { display:flex; gap:.5rem; justify-content:flex-end; margin-top:1rem; } .pick { max-height:14rem; overflow:auto; border:1px solid var(--line); border-radius:6px; padding:.3rem .7rem; } .pick label { margin:.2rem 0; }
@@ -33,6 +36,11 @@
     <input id="key" type="password" aria-label="Admin key" autocomplete="current-password" required> <button class="primary">Sign in</button> <span class="err" id="lerr" role="alert"></span></form>
   <div id="app" hidden style="display:grid;gap:1rem">
     <div class="err" id="fail" role="alert" hidden></div>
+    <section class="card" id="fleetcard"><div class="head"><h2>Room health</h2><input id="ffind" type="search" placeholder="Find a site, room, program or device" aria-label="Search rooms" style="flex:1 1 14rem;max-width:22rem"><span class="sp"></span><span class="dim" id="fcount"></span></div>
+      <div class="head" id="fsum" role="group" aria-label="Show only"></div>
+      <div class="scroll"><table id="frooms"><thead><tr><th>Status</th><th>Room</th><th>Why</th><th>Last checked</th><th>Program and version</th></tr></thead><tbody id="fleet"></tbody></table></div>
+      <p class="dim" id="nofleet" hidden></p>
+      <div id="fmodels" hidden><h2 style="margin-top:1rem">Device models failing most</h2><div class="scroll"><table><thead><tr><th>Model</th><th>Not answering now</th><th>Stopped answering, 30 days</th><th>Where</th></tr></thead><tbody id="models"></tbody></table></div></div></section>
     <section class="card"><div class="head"><h2>Sites</h2><input id="find" type="search" placeholder="Find a site" aria-label="Find a site"><span class="sp"></span><button class="primary" id="addsite">Add site</button></div>
       <div class="scroll"><table><thead><tr><th>Site</th><th>State</th><th>Programs</th><th>The site allows</th><th></th></tr></thead><tbody id="sites"></tbody></table></div><p class="dim" id="nosites" hidden>No sites yet. Add one to get a code for it.</p></section>
     <section class="card"><div class="head"><h2>People</h2><span class="sp"></span><button class="primary" id="addperson">Add person</button></div>
@@ -61,8 +69,34 @@ async function load() {
   const [p, a] = await Promise.all([api("/people"), api("/audit?n=100")]);
   sites = s; people = p; draw();
   $("audit").innerHTML = a.map(e => `<tr><td>${esc(when(e.time))}</td><td>${esc(e.user || "")}</td><td>${esc(e.text)}</td><td>${esc(e.slot ?? "")}</td><td>${esc(e.detail || "")}</td></tr>`).join("");
+  await loadFleet();
   $("fail").hidden = true;
 }
+let ffilter = "", fseq = 0, ftimer = 0;
+const words = { red: "Needs attention", unknown: "Unknown", amber: "Not tested", green: "Good" };
+async function loadFleet() {
+  const n = ++fseq, q = new URLSearchParams({ limit: 200 });
+  if ($("ffind").value.trim()) q.set("search", $("ffind").value.trim());
+  if (ffilter) q.set(words[ffilter] ? "status" : "only", ffilter);
+  const b = await api("/fleet?" + q);
+  if (n !== fseq) return;   // a newer search is on its way
+  const s = b.summary, focus = document.activeElement?.dataset?.only;
+  $("fsum").innerHTML = [["", "All", s.rooms], ["red", words.red, s.red], ["unknown", words.unknown, s.unknown], ["amber", words.amber, s.amber], ["green", words.green, s.green], ["drift", "Program differs", s.drift], ["devices", "Devices not answering", s.devicesNotAnswering], ["oldversion", "Sites with an older OpenVP", s.oldVersion]]
+    .map(([k, t, c]) => `<button type="button" data-only="${k}" aria-pressed="${k === ffilter}">${t} <b>${esc(c)}</b></button>`).join("");
+  if (focus != null) $("fsum").querySelector(`[data-only="${CSS.escape(focus)}"]`)?.focus();
+  $("fcount").textContent = b.matching > b.rows.length ? `the worst ${b.rows.length} of ${b.matching}` : "";
+  $("nofleet").hidden = b.rows.length > 0; $("nofleet").textContent = s.sites ? "No room fits." : "Rooms show here once a site is connected.";
+  $("fleet").innerHTML = b.rows.map(r => `<tr><td class="st ${esc(r.status)}">${esc(words[r.status])}</td>
+    <td><b>${esc(r.room || r.program || (r.slot ? "Slot " + r.slot : r.siteName))}</b>${r.slot ? `<br><span class="dim">${esc(r.siteName)} · slot ${esc(r.slot)}</span>` : ""}</td>
+    <td>${esc(r.reason)}${r.before ? `<br><span class="dim">Before that: ${esc(r.before.replace(/^\w+/, w => words[w] || w))}</span>` : ""}${(r.notAnswering || []).some(d => d.model) ? `<br><span class="dim">${esc(r.notAnswering.filter(d => d.model).map(d => `${d.name}: ${d.maker || ""} ${d.model}`).join(", "))}</span>` : ""}</td>
+    <td>${esc(r.lastChecked ? when(r.lastChecked) : r.slot ? "never" : "")}</td>
+    <td>${esc(r.program || "")}${r.programId ? ` <code class="dim" title="The same code means the same program file">${esc(r.programId.slice(0, 7))}</code>` : ""}${r.drift ? `<br>${esc(r.drift)}` : ""}${r.version ? `<br><span class="dim">OpenVP ${esc(r.version)}${r.oldVersion ? ", older than the newest here" : ""}</span>` : ""}</td></tr>`).join("");
+  $("fmodels").hidden = !b.models.length;
+  $("models").innerHTML = b.models.map(m => `<tr><td><b>${esc(m.model)}</b></td><td>${esc(m.notAnswering)} of ${esc(m.total)}${m.unknown ? ` <span class="dim">(${esc(m.unknown)} unknown)</span>` : ""}</td><td>${esc(m.failures)}</td><td>${esc(m.rooms.join(", "))}</td></tr>`).join("");
+}
+const fleetError = e => { if (key) { $("fail").textContent = "Couldn't refresh: " + e.message; $("fail").hidden = false; } };
+$("ffind").oninput = () => { clearTimeout(ftimer); ftimer = setTimeout(() => loadFleet().catch(fleetError), 250); };
+$("fsum").onclick = e => { const b = e.target.closest("[data-only]"); if (b) { ffilter = b.dataset.only; loadFleet().catch(fleetError); } };
 function draw() {
   const q = $("find").value.trim().toLowerCase(), focus = document.activeElement?.dataset?.f;
   $("sum").textContent = `${sites.filter(s => s.online).length} of ${sites.length} sites online`;

@@ -15,7 +15,7 @@ using OpenVP.Core.Security;
 namespace OpenVP.Hub;
 
 /// <summary>The hub's parts, for the MCP endpoint and for tests.</summary>
-public sealed record HubServices(HubStore Store, HubSessions Sessions, HubRouter Router, HubOAuth OAuth, AuditLog Audit, string AdminKey);
+public sealed record HubServices(HubStore Store, HubSessions Sessions, HubRouter Router, HubOAuth OAuth, AuditLog Audit, string AdminKey, FleetStore Fleet);
 
 /// <summary>Who is calling <c>/mcp</c>, set for the length of the request.</summary>
 public static class HubCaller
@@ -45,12 +45,13 @@ public static class HubServer
         var adminKey = AdminKey(cfg["AdminKey"], dir);
         var audit = new AuditLog(dir);
         var store = new HubStore(dir);
-        var sessions = new HubSessions(store, (a, t) => audit.Add(a, t));
+        var fleet = new FleetStore(dir, store);
+        var sessions = new HubSessions(store, (a, t) => audit.Add(a, t), fleet);
         var oauth = new HubOAuth(dir, store, (cfg["OAuthRedirectHosts"] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
-        var router = new HubRouter(store, sessions, audit, siteTools, TimeSpan.FromSeconds(Math.Clamp(cfg.GetValue("CallTimeoutSeconds", 300), 5, 3600)));
+        var router = new HubRouter(store, sessions, audit, siteTools, TimeSpan.FromSeconds(Math.Clamp(cfg.GetValue("CallTimeoutSeconds", 300), 5, 3600)), fleet);
         var throttle = new AuthThrottle(perAddress: 10, global: 100);
 
-        builder.Services.AddSingleton(new HubServices(store, sessions, router, oauth, audit, adminKey));
+        builder.Services.AddSingleton(new HubServices(store, sessions, router, oauth, audit, adminKey, fleet));
         services?.Invoke(builder.Services);
         var app = builder.Build();
 
@@ -120,7 +121,7 @@ public static class HubServer
         });
 
         MapOAuth(app, store, oauth, audit, throttle, Base, Ip);
-        MapAdmin(app, store, sessions, oauth, audit, throttle, adminKey, Bearer, Ip);
+        MapAdmin(app, store, sessions, router, fleet, oauth, audit, throttle, adminKey, Bearer, Ip);
         map?.Invoke(app);
         return app;
     }
@@ -258,7 +259,7 @@ public static class HubServer
         return (true, v.EnumerateArray().Select(x => x.GetString()!).ToList());
     }
 
-    private static void MapAdmin(WebApplication app, HubStore store, HubSessions sessions, HubOAuth oauth, AuditLog audit, AuthThrottle throttle, string adminKey, Func<HttpContext, string?> bearer, Func<HttpContext, string> ip)
+    private static void MapAdmin(WebApplication app, HubStore store, HubSessions sessions, HubRouter router, FleetStore fleet, HubOAuth oauth, AuditLog audit, AuthThrottle throttle, string adminKey, Func<HttpContext, string?> bearer, Func<HttpContext, string> ip)
     {
         using (var r = new StreamReader(typeof(HubServer).Assembly.GetManifestResourceStream("hub.html")!))
         {
@@ -302,7 +303,7 @@ public static class HubServer
         api.MapPost("/sites", (HttpContext c, JsonElement b) => { var (s, code) = store.AddSite(Str(b, "name")); Log(c, "site.add", $"Added the site {s.Name}"); return Results.Json(new { site = SiteDto(s), code }); });
         api.MapPost("/sites/{id}/code", (HttpContext c, string id) => { if (store.NewCode(id) is not { } r) return Gone("site"); Log(c, "site.code", $"Made a new code for {r.Site.Name}"); return Results.Json(new { site = SiteDto(r.Site), code = r.Code }); });
         api.MapPut("/sites/{id}", (HttpContext c, string id, JsonElement b) => { if (store.RenameSite(id, Str(b, "name")) is not { } s) return Gone("site"); Log(c, "site.rename", $"Renamed {id} to {s.Name}"); return Results.Json(SiteDto(s)); });
-        api.MapDelete("/sites/{id}", (HttpContext c, string id) => { if (store.RemoveSite(id) is not { } s) return Gone("site"); sessions.Drop(id, "The site was removed from the hub."); Log(c, "site.remove", $"Removed the site {s.Name}"); return Results.NoContent(); });
+        api.MapDelete("/sites/{id}", (HttpContext c, string id) => { if (store.RemoveSite(id) is not { } s) return Gone("site"); sessions.Drop(id, "The site was removed from the hub."); fleet.Forget(id); Log(c, "site.remove", $"Removed the site {s.Name}"); return Results.NoContent(); });
 
         api.MapGet("/people", () => store.People().Select(PersonDto));
         api.MapPost("/people", (HttpContext c, JsonElement b) => { var (p, token) = store.AddPerson(Str(b, "name"), Str(b, "scope"), Strings(b, "sites").List); Log(c, "person.add", $"Added {p.Name} ({p.Scope})"); return Results.Json(new { person = PersonDto(p), token }); });
@@ -316,6 +317,7 @@ public static class HubServer
         api.MapPost("/people/{id}/token", (HttpContext c, string id) => { if (store.NewToken(id) is not { } r) return Gone("person"); oauth.SignOut(id); Log(c, "person.token", $"Made a new token for {r.Person.Name}"); return Results.Json(new { person = PersonDto(r.Person), token = r.Token }); });
         api.MapDelete("/people/{id}", (HttpContext c, string id) => { if (store.RemovePerson(id) is not { } p) return Gone("person"); oauth.SignOut(id); Log(c, "person.remove", $"Removed {p.Name}"); return Results.NoContent(); });
 
+        api.MapGet("/fleet", (string? search, string? status, string? only, int? limit) => Results.Json(router.Fleet(null, new FleetQuery(search, status, only, limit ?? 200)), HubLink.Json));
         api.MapGet("/audit", (int? n) => audit.Query(new AuditFilter { Limit = Math.Clamp(n ?? 200, 1, 1000) }));
     }
 }

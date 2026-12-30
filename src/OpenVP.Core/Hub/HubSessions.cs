@@ -11,7 +11,7 @@ public sealed record HubReply(JsonElement? Body, string? Error);
 public sealed record HubSiteReport(string Scope, IReadOnlyList<int>? Slots, IReadOnlyList<HubProgram> Programs, string? Version, DateTimeOffset Since);
 
 /// <summary>The hub's end of every site's link: one session per site, and the calls waiting for an answer.</summary>
-public sealed class HubSessions(HubStore store, Action<string, string>? log = null)
+public sealed class HubSessions(HubStore store, Action<string, string>? log = null, FleetStore? fleet = null)
 {
     private sealed class Session(HubChannel channel, CancellationTokenSource end)
     {
@@ -58,6 +58,7 @@ public sealed class HubSessions(HubStore store, Action<string, string>? log = nu
                 switch (f.T)
                 {
                     case "status": me.Report = Read(f, since); await ch.SendAsync(new HubFrame { T = "ok" }, end.Token); break;
+                    case "health" when f.Body is { } health: fleet?.Accept(site, health); break;
                     case "result" when f.Id is { } id:
                         if (me.Waiting.TryRemove(id, out var w)) w.TrySetResult(new HubReply(f.Body, f.Error ?? (f.Body == null ? "The site sent an empty answer." : null)));
                         break;
@@ -70,6 +71,7 @@ public sealed class HubSessions(HubStore store, Action<string, string>? log = nu
             if (_live.TryRemove(new KeyValuePair<string, Session>(site.Id, me)) && me.Report != null)
             {
                 store.Seen(site.Id, null);
+                fleet?.Flush(site.Id);
                 log?.Invoke("site.off", $"{site.Name} disconnected: {why}");
             }
             me.Report = null;

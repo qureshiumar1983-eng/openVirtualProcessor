@@ -36,6 +36,8 @@ public static class HubLink
     public const int MaxFrameBytes = 32 * 1024 * 1024;
     public const int MaxCallsAtOnce = 8;
     public static TimeSpan StatusEvery = TimeSpan.FromSeconds(20);
+    /// <summary>A site sends its health when it changed, looked at with every status, and at least this often.</summary>
+    public static TimeSpan HealthEvery = TimeSpan.FromMinutes(5);
     public static TimeSpan DeadAfter = TimeSpan.FromSeconds(70);
 
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
