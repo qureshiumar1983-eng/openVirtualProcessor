@@ -106,7 +106,7 @@ public sealed class FleetReporter(Processor processor, RoomCheckService checks, 
         return list.Count == 0 ? null : list.OrderBy(d => d.State == FleetDevice.NotAnswering ? 0 : 1).ToList();
     }
 
-    private static bool SameDevice(ProgramSlot slot, DeviceWatchDef w, RoomConnection? c)
+    internal static bool SameDevice(ProgramSlot slot, DeviceWatchDef w, RoomConnection? c)
     {
         if (c == null) return false;
         if (w.Kind == "com") return c.ComPort is { Length: > 0 } p && (p.Equals(w.Target, StringComparison.OrdinalIgnoreCase) || slot.Io.Ports.Find(p) is { } port && ReferenceEquals(port, slot.Io.Ports.Find(w.Target)));

@@ -21,6 +21,15 @@
   .checks-t { margin-top:8px; }
   .checks-t .note { margin-top:4px; }
   .test { padding:5px 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere; } .test:last-child { border-bottom:0; }
+  .wear .cov { font-size:13px; margin:2px 0 6px; }
+  .bars { position:relative; display:flex; align-items:flex-end; gap:1px; height:30px; width:220px; max-width:100%; border-bottom:1px solid var(--line); outline-offset:2px; }
+  .bars i { flex:1 1 0; min-width:0; height:100%; display:flex; align-items:flex-end; }
+  .bars i b { display:block; width:100%; background:var(--accent); border-radius:2px 2px 0 0; }
+  .bars i.gap, .key i { background:repeating-linear-gradient(135deg, var(--dim) 0 1px, transparent 1px 4px); }
+  .bars i:hover, .bars i.at { background-color:var(--chip); }
+  .tip { font-size:11px; color:var(--muted); min-height:1.4em; max-width:260px; overflow-wrap:anywhere; }
+  .key { font-size:12px; } .key i { display:inline-block; width:14px; height:11px; border:1px solid var(--line); vertical-align:-1px; }
+  .life { height:5px; width:110px; max-width:100%; border-radius:3px; background:var(--chip); overflow:hidden; margin:3px 0; } .life b { display:block; height:100%; background:var(--accent); }
   #ed-suite { min-height:260px; white-space:pre; overflow:auto; tab-size:2; }
 </style>
 </head>
@@ -38,6 +47,8 @@
 </header>
 <main>
   <div id="fail" class="note" role="alert" hidden></div>
+  <div class="tabs" role="tablist" aria-label="Room health"><button type="button" role="tab" id="tab-now" aria-controls="pane-now" aria-selected="true" class="active">Checks</button><button type="button" role="tab" id="tab-wear" aria-controls="pane-wear" aria-selected="false">History and wear</button></div>
+  <div id="pane-now" class="stack" role="tabpanel" aria-labelledby="tab-now">
   <div class="bar">
     <span class="muted" style="flex:1 1 320px">Does every room still work? A room check is a saved test that presses a few things in a room and looks at the answer. Put it on a <a href="schedules.html">schedule</a> to know every morning. <b>Green</b>: it passed recently. <b>Amber</b>: nobody knows, because it couldn't be tested or not lately. <b>Red</b>: something failed.</span>
     <button class="small" id="opts" data-perm="Admin" data-perm-hide>Settings…</button>
@@ -45,7 +56,24 @@
   </div>
   <div id="rooms" class="stack"></div>
   <div id="empty" class="card muted" hidden>No slot has a program or a room check yet. Load a program in the <a href="/">console</a> first.</div>
+  </div>
+  <div id="pane-wear" class="stack" role="tabpanel" aria-labelledby="tab-wear" hidden>
+    <div class="bar">
+      <span class="muted" style="flex:1 1 320px">How long things were on, how often they moved, and what went wrong, counted from what a person confirmed in each <a href="room.html">room model</a>. Time in which OpenVP or the program didn't run, or a device didn't say, is a gap: it is in no count. <span class="key"><i></i> a day nobody can tell</span></span>
+      <label class="muted">Show <select id="w-days"><option value="30">30 days</option><option value="90" selected>90 days</option><option value="400">13 months</option></select></label>
+    </div>
+    <div id="wear" class="stack"></div>
+  </div>
 </main>
+
+<dialog id="w-dlg" aria-labelledby="w-title"><form method="dialog" onsubmit="return false" class="stack" autocomplete="off">
+  <h2 id="w-title"></h2>
+  <div class="muted" style="font-size:12px">Set a counter to what the device itself shows, or to 0 after a new lamp or screen motor. Counting goes on from there. An empty limit means no reminder.</div>
+  <div class="form" id="w-hours"><label>Hours now<input id="w-h" type="number" min="0" max="1000000" step="any"></label><label>Service life (hours)<input id="w-hl" type="number" min="0" max="1000000" step="any"></label></div>
+  <div class="form" id="w-moves"><label>Movements now<input id="w-m" type="number" min="0" max="1000000"></label><label>Service life (movements)<input id="w-ml" type="number" min="0" max="1000000"></label></div>
+  <div class="err" id="w-err" role="alert"></div>
+  <div class="row"><button type="button" data-close>Cancel</button><button type="button" class="primary" id="w-save">Save</button></div>
+</form></dialog>
 
 <dialog id="ed-dlg" class="wide" aria-labelledby="ed-title"><form method="dialog" onsubmit="return false" class="stack" autocomplete="off">
   <h2 id="ed-title">New room check</h2>
@@ -273,8 +301,92 @@ $("#ed-save").onclick = async () => {
 $("#add").onclick = () => edit();
 $("#opts").onclick = async () => { try { const s = await api("/api/checks/settings"); $("#opt-stale").value = s.staleAfterHours; $("#opt-keep").value = s.keepDays; $("#opt-err").textContent = ""; $("#opt-dlg").showModal(); } catch (e) { fail(e.message); } };
 $("#opt-save").onclick = async () => { try { await api("/api/checks/settings", "PUT", { staleAfterHours: Number($("#opt-stale").value), keepDays: Number($("#opt-keep").value) }); $("#opt-dlg").close(); flash(); load(); } catch (e) { $("#opt-err").textContent = e.message; } };
-document.addEventListener("openvp-me", () => load());
-(async () => { await load(); setInterval(load, 4000); if (location.hash === "#new") edit(); })();
+
+// ---- history and wear
+const FAULT = { error: "reported an error", offline: "was offline", silent: "stopped answering" };
+const hrs = h => h >= 100 ? num(Math.round(h)) : String(Math.round(h * 10) / 10);
+const plural = (n, one, many) => `${num(n)} ${n === 1 ? one : many}`;
+let wearOf = null;
+const wearOn = () => !$("#pane-wear").hidden;
+function tab(wear) {
+  for (const [t, on] of [["now", !wear], ["wear", wear]]) { $("#pane-" + t).hidden = !on; $("#tab-" + t).classList.toggle("active", on); $("#tab-" + t).setAttribute("aria-selected", on); $("#tab-" + t).tabIndex = on ? 0 : -1; }
+  if (wear) loadWear();
+}
+async function loadWear() {
+  const days = $("#w-days").value;
+  try { const d = await api(`/api/health/wear?days=${days}`); if (days === $("#w-days").value) drawWear(d.rooms); } catch (e) { fail(e.message); }
+}
+function drawWear(list) {
+  const box = $("#wear"); box.innerHTML = list.length ? "" : `<div class="card muted">Nothing to count yet. Make a <a href="room.html">room model</a> and confirm what its feedback means, such as the power of a display. Counting starts by itself a minute later.</div>`;
+  for (const w of list) {
+    const el = document.createElement("section"), up = w.uptime; el.className = "card wear"; el.setAttribute("aria-label", w.name);
+    el.innerHTML = `<h2><span>${esc(w.name)}</span>${w.name === `Slot ${w.slot}` ? "" : `<span class="muted" style="font-weight:400">slot ${w.slot}</span>`}<span style="flex:1"></span><span class="acts"></span></h2>
+      <div class="cov">${up && up.percent != null ? `The program ran <b>${esc(up.percent)}%</b> of the time${up.stops ? `, and stopped ${plural(up.stops, "time", "times")}` : ""}. ` : ""}${w.since ? `Watched for <b>${hrs(w.watchedHours)} h</b> since ${esc(when(w.from))}; <b>${hrs(w.gapHours)} h</b> are a gap.` : "Nothing has been counted yet."}</div>${w.problem ? `<div class="note">${esc(w.problem)}</div>` : ""}`;
+    const a = el.querySelector(".acts"), days = $("#w-days").value;
+    if (w.faults.length) act(a, `Faults (${w.faults.length}${w.faults.length === 100 ? "+" : ""})…`, "What went wrong, and when", () => faults(w));
+    if (w.since) { act(a, "CSV by day", "Download the counts of every day", () => csv(w.slot, "days", days)); act(a, "CSV of devices", "Download the counters as they are now", () => csv(w.slot, "devices", days)); }
+    const t = document.createElement("table"); t.className = "cards";
+    t.innerHTML = `<thead><tr><th>Device</th><th>On</th><th>Turned on</th><th>Up and down</th><th>Faults</th><th>Sources</th><th>Hours on per day</th><th></th></tr></thead><tbody></tbody>`;
+    for (const d of w.devices) {
+      const p = d.period, tr = document.createElement("tr"), h = d.hours, m = d.movements;
+      const life = x => x?.limit ? `<div class="life" aria-hidden="true"><b style="width:${Math.min(100, x.value / x.limit * 100)}%"></b></div><span class="muted">of ${num(x.limit)}</span>${x.due ? " " + pill("warn", "service due") : ""}` : "";
+      const bad = [p.errors && plural(p.errors, "error", "errors"), p.wentOffline && `offline ${plural(p.wentOffline, "time", "times")}`, p.stoppedAnswering && `silent ${plural(p.stoppedAnswering, "time", "times")}`].filter(Boolean).join(", ");
+      tr.innerHTML = `<td class="wrap" data-l="Device"><b>${esc(d.name)}</b>${d.kind === "room" ? "" : ` <span class="muted">${esc(d.kind)}</span>`}${d.notCounting ? `<div class="muted" style="font-size:12px">Not counting now: ${esc(d.notCounting)}</div>` : ""}</td>
+        <td data-l="On">${h ? `<b title="${esc(h.setAt ? `Set to ${h.set} by ${h.setBy} on ${when(h.setAt)}` : `Counted since ${when(d.since)}`)}">${hrs(h.value)} h</b>${life(h)}<div class="muted" style="font-size:12px">${hrs(p.onHours)} h in this time</div>` : "–"}</td>
+        <td data-l="Turned on">${h ? plural(p.turnedOn, "time", "times") : "–"}</td>
+        <td data-l="Up and down">${m ? `<b>${num(m.value)}</b>${life(m)}<div class="muted" style="font-size:12px">${num(p.movements)} in this time</div>` : "–"}</td>
+        <td class="wrap" data-l="Faults">${bad ? esc(bad) : `<span class="muted">none seen</span>`}</td>
+        <td class="wrap" data-l="Sources">${p.sources.slice(0, 4).map(s => `${esc(s.name)}: ${hrs(s.hours)} h`).join("<br>") || "–"}${p.sources.length > 4 ? `<div class="muted">and ${p.sources.length - 4} more</div>` : ""}</td>
+        <td data-l="Hours on per day"></td><td class="act"></td>`;
+      if (h && w.days.length) bars(tr.cells[6], w, d); else tr.cells[6].textContent = "–";
+      if (h || m) act(tr.cells[7], "Set…", "Set the counters and the service life", () => setWear(w, d), "LoadProgram");
+      t.tBodies[0].append(tr);
+    }
+    const s = document.createElement("div"); s.className = "scroll-x"; s.append(t); el.append(s); box.append(el);
+  }
+  openvpAuth.apply(box);
+}
+// Hours on for each day, 24 h high; a day nobody watched is hatched, which isn't the same as a day it was off.
+function bars(cell, w, d) {
+  const b = document.createElement("div"), tip = document.createElement("div"); b.className = "bars"; tip.className = "tip"; b.tabIndex = 0; b.setAttribute("role", "img");
+  b.setAttribute("aria-label", `${d.name}: hours on for each day. Use the arrow keys to read a day; the CSV has them all.`); tip.setAttribute("aria-live", "polite");
+  const say = x => { const v = x.devices[d.id]; return `${x.date}: ${!x.watchedHours ? "nobody watched" : !v?.knownHours ? "it didn't say whether it was on" : `on for ${hrs(v.onHours)} h of the ${hrs(v.knownHours)} h known`}`; };
+  let at = w.days.length; const total = w.days.length > 1 ? `${w.days[0].date} to ${w.days[w.days.length - 1].date}` : w.days[0].date; tip.textContent = total;
+  const show = i => { b.children[at]?.classList.remove("at"); at = i; b.children[i]?.classList.add("at"); tip.textContent = w.days[i] ? say(w.days[i]) : total; };
+  w.days.forEach((x, i) => {
+    const e = document.createElement("i"), v = x.devices[d.id];
+    if (!v?.knownHours) e.className = "gap"; else if (v.onHours > 0) e.innerHTML = `<b style="height:${Math.max(4, Math.min(100, v.onHours / 24 * 100))}%"></b>`;
+    e.onmouseenter = e.onclick = () => show(i); b.append(e);
+  });
+  b.onmouseleave = b.onblur = () => show(w.days.length);
+  b.onkeydown = e => { const k = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (k) { e.preventDefault(); show(Math.max(0, Math.min(w.days.length - 1, at + k))); } };
+  cell.append(b, tip);
+}
+async function csv(slot, what, days) { try { await downloadBlob(await api(`/api/slots/${slot}/wear/export?what=${what}&days=${days}`, "GET", undefined, true), `openvp-slot${pad(slot)}-${what === "days" ? "wear" : "devices"}.csv`); } catch (e) { fail(e.message); } }
+function faults(w) {
+  $("#res-title").textContent = `Faults in ${w.name}`; $("#res-back").hidden = true;
+  $("#res-body").innerHTML = w.faults.map(f => `<div class="test"><b>${esc(f.name)}</b> ${esc(FAULT[f.kind] || f.kind)}${f.text && f.text !== "an error" ? `: “${esc(f.text)}”` : ""}
+    <div class="muted">${f.startSeen ? "" : "some time before "}${esc(when(f.start))} ${f.end ? `until ${f.endSeen ? "" : "some time before "}${esc(when(f.end))}` : "– not seen to be over"}</div></div>`).join("");
+  $("#res-dlg").showModal();
+}
+function setWear(w, d) {
+  const v = m => m ? Math.round(m.value * 10) / 10 : ""; wearOf = { slot: w.slot, d };
+  $("#w-title").textContent = `Counters of ${d.name}`; $("#w-err").textContent = ""; $("#w-hours").hidden = !d.hours; $("#w-moves").hidden = !d.movements;
+  $("#w-h").value = v(d.hours); $("#w-hl").value = d.hours?.limit ?? ""; $("#w-m").value = v(d.movements); $("#w-ml").value = d.movements?.limit ?? "";
+  for (const i of ["#w-h", "#w-m"]) $(i).dataset.was = $(i).value;
+  $("#w-dlg").showModal();
+}
+$("#w-save").onclick = async () => {
+  const { slot, d } = wearOf, body = {}, changed = i => $(i).value !== $(i).dataset.was && $(i).value !== "";
+  if (d.hours) { if (changed("#w-h")) body.hours = Number($("#w-h").value); body.hoursLimit = Number($("#w-hl").value); }
+  if (d.movements) { if (changed("#w-m")) body.movements = Number($("#w-m").value); body.movementsLimit = Number($("#w-ml").value); }
+  try { await api(`/api/slots/${slot}/wear/${encodeURIComponent(d.id)}`, "PUT", body); $("#w-dlg").close(); flash(); loadWear(); } catch (e) { $("#w-err").textContent = e.message; }
+};
+$("#w-days").onchange = loadWear;
+$("#tab-now").onclick = () => tab(false); $("#tab-wear").onclick = () => tab(true);
+document.querySelector(".tabs").onkeydown = e => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { const w = !wearOn(); tab(w); $(w ? "#tab-wear" : "#tab-now").focus(); } };
+document.addEventListener("openvp-me", () => { load(); if (wearOn()) loadWear(); });
+(async () => { await load(); setInterval(load, 4000); if (location.hash === "#new") edit(); if (location.hash === "#wear") tab(true); })();
 </script>
 </body>
 </html>
