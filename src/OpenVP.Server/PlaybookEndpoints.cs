@@ -31,7 +31,7 @@ public sealed class PlaybooksHost : IDisposable
             var mcp = by.EndsWith(McpMark, StringComparison.Ordinal);
             var name = mcp ? by[..^McpMark.Length] : by;
             activity.Add(action, text + (mcp ? McpMark : ""), slot, p == null ? Actors.Auto : Actors.FromAddress(p.Ip, p.Kind == PrincipalKind.Local),
-                p == null && name != Actors.ThisComputer && name != Actors.Auto ? name : null, detail);
+                p is null or { Kind: PrincipalKind.Anonymous } && name != Actors.ThisComputer && name != Actors.Auto ? name : null, detail);
         }
         Engine.Finished += v => Add("playbook", $"Playbook “{v.Title}” in slot {v.Situation.Slot}: {v.Result switch { PlaybookResult.Fixed => "fixed", PlaybookResult.NotFixed => "not fixed", _ => "needs someone to look at it" }}",
             v.StartedBy, v.Situation.Slot, v.Summary);

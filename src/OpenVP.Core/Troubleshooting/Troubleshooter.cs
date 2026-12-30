@@ -208,7 +208,7 @@ public sealed class Troubleshooter(Processor processor, RoomModels rooms, Playbo
             _roomOff = p.Value == "off";
             if (Is(PlaybookSymptoms.WontTurnOn))
                 Causes.Add(new(p.Value == "off" ? 60 : 62, _roomOff ? "room/off" : "room/busy", _roomOff ? "The room is still off." : p.Text, ["The room itself says so."],
-                    _roomOff ? "Let OpenVP turn it on, or press On on the touch panel once and wait a minute." : "Wait until it has finished, then try again.",
+                    _roomOff ? "Press On on the touch panel once and wait a minute." : "Wait until it has finished, then try again.",
                     _roomOff ? new("on", RoomModel.RoomOwner) : null, p.Ref, Slow: true));
             else
                 Causes.Add(new(90, _roomOff ? "room/off" : "room/busy", p.Text, ["The room itself says so."], _roomOff ? "Turn the room on on the touch panel." : "Wait until it has finished.",

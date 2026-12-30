@@ -162,4 +162,4 @@ Every action that ran or was refused, and how each session ended, is in the acti
 - One action runs at a time in a slot. It counts as failed after 3 minutes; a restart that takes longer still finishes.
 - Checks look twice a second, so a signal that is true for less than that can be missed.
 - A processor can have 500 playbooks besides the built-in ones, each at most 256 KB and 100 steps.
-- Playbooks don't start by themselves. A step's photo is only an id: the page names the photo but can't show it. Failed test suites have no link to the page; open it with `?slot=1&test=<name>`. There is no page for people without an account.
+- Playbooks don't start by themselves. A step's photo is only an id: the page names the photo but can't show it. Failed test suites have no link to the page; open it with `?slot=1&test=<name>`. People without an account get the steps for users on the [room help page](room-help.md).

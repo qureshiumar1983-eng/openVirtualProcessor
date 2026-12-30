@@ -10,6 +10,9 @@ public enum PlaybookCaller { User, Technician, Programmer, Automatic }
 /// <param name="Who">The signed-in caller, whose permissions and slots are then checked too. Null for the person in the room and for automatic: a slot lock always stops those.</param>
 public sealed record PlaybookActor(PlaybookCaller Caller, string Name, Principal? Who = null)
 {
+    /// <summary>Only reads along and answers: an action is passed over as if this room couldn't do it, whoever it is approved for.</summary>
+    public bool ReadOnly { get; init; }
+
     public static PlaybookActor InTheRoom { get; } = new(PlaybookCaller.User, "the person in the room");
     public static PlaybookActor Automatic { get; } = new(PlaybookCaller.Automatic, Actors.Auto);
 

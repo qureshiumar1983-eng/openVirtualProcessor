@@ -21,6 +21,10 @@ public static class PolicyTable
         public POST /s/{token}/pin
         public GET /s/{token}/status
         public * /s/{token}/ws
+        # A room's help page: the token opens that one room and the few calls of the page (RoomHelpService).
+        public GET /r/{token}
+        public GET /r/{token}/now
+        public POST /r/{token}/{section}/{action}
 
         # Browser panels: open unless OpenVP:PanelsRequireKey, then they need Signal.
         panel * /ws/panel
@@ -239,6 +243,10 @@ public static class PolicyTable
         Share POST /api/shares
         Share DELETE /api/shares/{id}
         Share POST /api/shares/{id}/undo
+        Share GET /api/slots/{n:int}/help-page
+        Share POST /api/slots/{n:int}/help-page
+        Share PUT /api/slots/{n:int}/help-page
+        Share DELETE /api/slots/{n:int}/help-page
 
         # Acknowledge and mute alerts.
         AlertAck POST /api/alerts/{id}/ack

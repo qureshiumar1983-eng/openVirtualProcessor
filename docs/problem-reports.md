@@ -44,7 +44,7 @@ The button is saved in `devices/problembutton.json` in the slot's folder, so it 
 | `POST /api/slots/{n}/problems/{id}/note`, `/close`, `/reopen` | AlertAck | `{"note": "..."}`, optional for the last two |
 | `PUT` or `DELETE /api/slots/{n}/problem-button` | LoadProgram | `{"ipId": "03", "join": 500}` |
 
-Anyone who can see a slot can report a problem in it, a Viewer and a read-only token too: the person in the room is the one who notices. Reading the capture needs Debug. None of this is on the internet tunnel.
+Anyone who can see a slot can report a problem in it, a Viewer and a read-only token too: the person in the room is the one who notices. Reading the capture needs Debug. None of this is on the internet tunnel. Someone without an account can report from the [room help page](room-help.md), with limits of its own.
 
 MCP has `list_problem_reports` (View) and `update_problem_report` (AlertAck, and the "Allow AI testing (MCP)" rule), which adds a note, closes or reopens. There is no tool to make a report.
 

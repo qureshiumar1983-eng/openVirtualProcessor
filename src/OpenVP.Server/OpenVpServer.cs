@@ -1088,7 +1088,7 @@ public static class OpenVpServer
                         case "backups": backups.Reload(); break;
                         case "versions": versions.ReloadSettings(); break;
                         case "hooks": integrations.Hooks.Reload(); break;
-                        case "secrets": secretStore.Reload(); break;
+                        case "secrets": secretStore.Reload(); reloaders["room help"](); break;
                         case "playbooks": reloaders["playbooks"](); break;
                         case "shares": if (reloaders.TryGetValue("shares", out var rs)) rs(); break;
                     }
@@ -1119,6 +1119,17 @@ public static class OpenVpServer
         mcp.Troubleshooter = new OpenVP.Core.Troubleshooting.Troubleshooter(processor, rooms, playbooks.Engine, deviceFaults);
         mcp.Activity = activity;
         TroubleshootEndpoints.Map(slotApi, mcp.Troubleshooter, activity);
+
+        // The page behind the QR code on a room's wall, for people who don't sign in (docs/room-help.md). A later part of the page is one more roomHelp.Add(...).
+        var roomHelpLinks = new OpenVP.Core.RoomHelp.RoomHelpLinks(secretStore, processor.Slots.Count);
+        reloaders["room help"] = roomHelpLinks.Reload;
+        var roomHelp = new OpenVP.Core.RoomHelp.RoomHelpService(roomHelpLinks, roomStatus.NameOf, new());
+        roomHelp.Add(new OpenVP.Core.RoomHelp.RoomHelpStatus(roomStatus, rooms));
+        roomHelp.Add(new OpenVP.Core.RoomHelp.RoomHelpTrouble(mcp.Troubleshooter, playbooks.Engine, rooms, roomHelpLinks));
+        roomHelp.Add(new OpenVP.Core.RoomHelp.RoomHelpReport(problems));
+        problems.Reported += r => { if (r.Source == OpenVP.Core.Problems.ProblemReport.FromHelpPage) activity.Add("problem.report", $"A problem was reported in slot {r.Slot} with the room's QR code ({r.Id})", r.Slot, Principal.Current?.Ip); };
+        gitQuiet.Add("roomhelp"); // the codes are secrets, so they aren't in git
+        RoomHelpEndpoints.Map(app, slotApi, roomHelp, gate, (c, a, t, sl) => Note(c, a, t, sl));
 
         // Scripts (docs/scripts.md). Like a room check, a restart step takes the slot's upload lock itself.
         var scripts = new OpenVP.Core.Scripting.ScriptRunner(processor, recordings, async n => { await uploadLocks[n - 1].WaitAsync(); try { RestartSlot(n); } finally { uploadLocks[n - 1].Release(); } });
@@ -2059,7 +2070,7 @@ public static class OpenVpServer
 
     /// <summary>
     /// With "redirect HTTP to HTTPS" on, a browser opening a page over plain http from another machine is sent to https. Not for this computer (the desktop app
-    /// keeps using http://localhost), and never for the API, WebSockets, webhooks, /healthz, /metrics, shared panels or ACME challenges, whose clients may not follow
+    /// keeps using http://localhost), and never for the API, WebSockets, webhooks, /healthz, /metrics, shared panels, rooms' help pages or ACME challenges, whose clients may not follow
     /// a redirect or would lose their Authorization header. CIP is not HTTP at all and is never touched.
     /// </summary>
     public static Func<HttpContext, RequestDelegate, Task> HttpsRedirect(SecuritySettings settings, HttpsManager https) => (ctx, next) =>
@@ -2068,7 +2079,7 @@ public static class OpenVpServer
         if (!(HttpMethods.IsGet(ctx.Request.Method) || HttpMethods.IsHead(ctx.Request.Method)) || !settings.Get().Https.Redirect) return next(ctx);
         var path = ctx.Request.Path;
         if (path.StartsWithSegments("/api") || path.StartsWithSegments("/ws") || path.StartsWithSegments("/hooks") || path.StartsWithSegments("/cws") || path.StartsWithSegments("/healthz") || path.StartsWithSegments("/metrics")
-            || path.StartsWithSegments("/s") || path.StartsWithSegments("/.well-known") || path.StartsWithSegments("/signin-oidc")) return next(ctx);
+            || path.StartsWithSegments("/s") || path.StartsWithSegments("/r") || path.StartsWithSegments("/.well-known") || path.StartsWithSegments("/signin-oidc")) return next(ctx);
         var ip = ctx.Connection.RemoteIpAddress;
         if (ip != null && System.Net.IPAddress.IsLoopback(ip)) return next(ctx);
         var port = https.BoundPort == 443 ? "" : ":" + https.BoundPort;

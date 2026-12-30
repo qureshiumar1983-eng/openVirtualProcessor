@@ -148,7 +148,7 @@ public sealed class Authz
         }
 
         // Opening /?key=KEY (or any page with ?key=) logs the browser in with the access key and strips it from the address bar.
-        if (auth.Enabled && HttpMethods.IsGet(ctx.Request.Method) && !path.StartsWithSegments("/api") && !path.StartsWithSegments("/ws") && !path.StartsWithSegments("/s") && !path.StartsWithSegments("/metrics") && !path.StartsWithSegments("/hooks") && !path.StartsWithSegments("/cws")
+        if (auth.Enabled && HttpMethods.IsGet(ctx.Request.Method) && !path.StartsWithSegments("/api") && !path.StartsWithSegments("/ws") && !path.StartsWithSegments("/s") && !path.StartsWithSegments("/r") && !path.StartsWithSegments("/metrics") && !path.StartsWithSegments("/hooks") && !path.StartsWithSegments("/cws")
             && ctx.Request.Query.TryGetValue("key", out var qk))
         {
             var rest = string.Join('&', ctx.Request.Query.Where(q => q.Key != "key")

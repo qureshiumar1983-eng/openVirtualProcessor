@@ -16,7 +16,7 @@ public sealed record ProblemReport
 {
     public const string Open = "open", Closed = "closed";
     /// <summary>Where a report came from. Other parts of OpenVP that make reports use a word of their own.</summary>
-    public const string FromPage = "page", FromPanel = "panel";
+    public const string FromPage = "page", FromPanel = "panel", FromHelpPage = "help-page";
 
     public string Id { get; init; } = "";
     public int Slot { get; init; }
