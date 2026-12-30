@@ -35,7 +35,7 @@ public sealed partial class OpenVpTools(McpBridge bridge, IHttpContextAccessor h
     }
 
     [McpServerTool(Name = "get_slot", Title = "Get slot", ReadOnly = true, Idempotent = true)]
-    [Description("Everything about one slot as the web console shows it: state, program, summary (panels, EISCs, ports, S+ modules), crash settings, devices, and whether MCP tools may change it (mcpTestingAllowed).")]
+    [Description("Everything about one slot as the web console shows it: state, program, summary (panels, EISCs, ports, S+ modules), start-up and crash settings, devices, and whether MCP tools may change it (mcpTestingAllowed).")]
     public object GetSlot([Description("Slot number, 1-based.")] int slot)
     {
         bridge.Require(Perm.View, slot);
