@@ -216,7 +216,7 @@ public static class OpsEndpoints
             catch (ArgumentException e) { return Error(400, e.Message); }
         });
 
-        app.MapPost("/api/backups/run", (HttpContext ctx) => RunBackup(ctx, ""));
+        app.MapPost("/api/backups/run", (Delegate)((HttpContext ctx) => RunBackup(ctx, ""))); // as a Delegate: a lambda with only a context counts as a RequestDelegate, whose answer is dropped
         s.RunBackup = RunBackup;
         async Task<IResult> RunBackup(HttpContext ctx, string via)
         {

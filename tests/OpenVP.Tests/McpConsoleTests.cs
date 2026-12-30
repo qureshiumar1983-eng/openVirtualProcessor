@@ -209,6 +209,7 @@ public static class McpConsoleTests
         var run = c["backups", new { action = "run" }];
         Assert.True(!run.IsError && run.Json.GetProperty("made").GetProperty("size").GetInt64() > 0, "made one: " + run.Text);
         Assert.Equal(1, c["backups", new { action = "list" }].Json.GetProperty("backups").GetArrayLength(), "and it is listed");
+        Assert.True(s.Post("/api/backups/run").Json.GetProperty("backup").GetProperty("size").GetInt64() > 0, "the console's own button still gets its answer");
         Refused(c["backups", new { action = "delete" }], "list or run", "nothing else");
 
         var bundle = c["get_support_bundle", new { slot = 1 }];
