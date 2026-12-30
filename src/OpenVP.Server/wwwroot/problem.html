@@ -10,7 +10,7 @@
 <title>OpenVP: report a problem</title>
 <style>
   /* Reporting is for someone standing in the room with a phone: large and plain. */
-  #pane-report, #pane-list { max-width:640px; width:100%; margin:0 auto; }
+  #pane-report, #pane-reset, #pane-list { max-width:640px; width:100%; margin:0 auto; }
   #pane-list { max-width:900px; }
   .q, .stack label.q { font-size:18px; font-weight:600; color:var(--text); margin:8px 0 0; }
   #room { font-size:16px; min-height:44px; width:100%; }
@@ -26,6 +26,11 @@
   .rep ul { margin:0; padding-left:18px; }
   .rep textarea { font:inherit; min-height:52px; }
   .rep.closed { opacity:.85; }
+  #x-room { font-size:16px; min-height:44px; width:100%; }
+  #x-go, #x-anyway, #x-stop { min-height:56px; font-size:18px; border-radius:14px; width:100%; }
+  #x-head { font-size:20px; line-height:1.4; font-weight:600; margin:0; overflow-wrap:anywhere; } #x-notes { margin:0; padding-left:20px; font-size:16px; }
+  #x-steps { list-style:none; margin:0; padding:0; } #x-steps li { display:grid; grid-template-columns:96px 1fr; gap:2px 10px; padding:9px 0; border-top:1px solid var(--line); font-size:16px; overflow-wrap:anywhere; } #x-steps .pill { justify-self:start; align-self:start; margin-top:3px; }
+  #x-warn ul { margin:4px 0; padding-left:20px; } #x-warn { font-size:16px; }
 </style>
 </head>
 <body>
@@ -40,7 +45,7 @@
 </header>
 <main>
   <div id="fail" class="note" role="alert" hidden></div>
-  <div class="tabs"><button id="t-report">Report a problem</button><button id="t-list">Reports</button></div>
+  <div class="tabs"><button id="t-report">Report a problem</button><button id="t-reset">Start fresh</button><button id="t-list">Reports</button></div>
 
   <div class="pane" id="pane-report">
     <form id="form" class="stack">
@@ -55,6 +60,26 @@
     <div id="done" class="card" hidden><p class="big" id="done-text" tabindex="-1"></p>
       <p><a id="fix" href="playbooks.html">See if you can fix it now, step by step</a></p>
       <button id="again">Report something else</button></div>
+  </div>
+
+  <div class="pane" id="pane-reset">
+    <label class="q" for="x-room">Which room?</label>
+    <select id="x-room"></select>
+    <p style="margin:0">This turns everything in the room off, restarts the room, and then tells you whether it is ready. It can take a few minutes, and the touch panels don't work meanwhile.</p>
+    <div class="note" id="x-off" hidden>OpenVP hasn't been told how to turn this room off, so it can only restart it.</div>
+    <div class="note" id="x-no" hidden></div>
+    <div id="x-warn" class="note" role="alert" hidden><b>Someone may be using this room.</b><ul></ul><button class="danger" id="x-anyway">Start it fresh anyway</button></div>
+    <button class="primary" id="x-go" disabled>Start the room fresh</button>
+    <div id="x-run" class="card stack" hidden>
+      <p id="x-head" role="status" aria-live="polite"></p><ul id="x-notes"></ul><div class="muted" id="x-when"></div><ul id="x-steps"></ul>
+      <button id="x-stop">Stop</button>
+    </div>
+    <details id="x-settings" hidden><summary>Settings</summary>
+      <form id="x-form" class="card stack" style="margin-top:8px">
+        <label class="inline"><input type="checkbox" id="x-users"> Everyone who signs in and may see this room can start it fresh, not only technicians</label>
+        <label>Quiet room check at the end<select id="x-check"></select></label>
+        <div class="bar"><button class="primary">Save</button></div>
+      </form></details>
   </div>
 
   <div class="pane" id="pane-list">
@@ -79,12 +104,14 @@ let data = null, busy = false;
 const room = n => data.rooms.find(r => r.slot === n);
 
 function showTab(t) {
-  for (const x of ["report", "list"]) { $("#t-" + x).classList.toggle("active", x === t); $("#t-" + x).setAttribute("aria-pressed", x === t); $("#pane-" + x).classList.toggle("on", x === t); }
-  history.replaceState(null, "", location.pathname + location.search + (t === "list" ? "#reports" : ""));
+  for (const x of ["report", "reset", "list"]) { $("#t-" + x).classList.toggle("active", x === t); $("#t-" + x).setAttribute("aria-pressed", x === t); $("#pane-" + x).classList.toggle("on", x === t); }
+  history.replaceState(null, "", location.pathname + location.search + (t === "list" ? "#reports" : t === "reset" ? "#reset" : ""));
   if (t === "list" && data) loadList();
+  if (t === "reset" && data) loadReset(true);
 }
 $("#t-report").onclick = () => showTab("report");
 $("#t-list").onclick = () => showTab("list");
+$("#t-reset").onclick = () => showTab("reset");
 
 // ---------------------------------------------------------------- reporting
 function drawRoom() {
@@ -144,17 +171,58 @@ const buttonUrl = () => `/api/slots/${Number($("#f-room").value)}/problem-button
 $("#button-form").onsubmit = async e => { e.preventDefault(); try { await api(buttonUrl(), "PUT", { ipId: $("#b-ip").value, join: Number($("#b-join").value) }); flash(); loadList(); } catch (x) { fail(x.message); } };
 $("#b-off").onclick = async () => { try { await api(buttonUrl(), "DELETE"); flash("Removed"); loadList(); } catch (x) { fail(x.message); } };
 
+// ---------------------------------------------------------------- start fresh
+const STEP = { waiting: ["", "waiting"], running: ["info", "now"], done: ["ok", "done"], problem: ["err", "problem"], skipped: ["warn", "not done"] };
+let resetTimer = 0;
+const resetUrl = () => `/api/slots/${Number($("#x-room").value)}/room-reset`;
+async function loadReset(form) {
+  clearTimeout(resetTimer);
+  const url = resetUrl(); if (!$("#pane-reset").classList.contains("on") || !Number($("#x-room").value)) return;
+  let d;
+  try { d = await api(url); } catch (e) { fail(e.message); resetTimer = setTimeout(loadReset, 3000); return; }
+  if (url !== resetUrl()) return;
+  const r = d.run, on = !!r?.running;
+  $("#x-go").hidden = on; $("#x-go").disabled = !!d.whyNot;
+  $("#x-no").hidden = on || !d.whyNot; $("#x-no").textContent = d.whyNot || "";
+  $("#x-off").hidden = on || !!d.whyNot || d.canTurnOff;
+  if (on || form) $("#x-warn").hidden = true;
+  $("#x-run").hidden = !r; $("#x-stop").hidden = !on || !d.allowed;
+  if (r) {
+    if ($("#x-head").textContent !== r.headline) $("#x-head").textContent = r.headline;
+    $("#x-notes").innerHTML = r.notes.map(n => `<li>${esc(n)}</li>`).join(""); $("#x-notes").hidden = !r.notes.length;
+    $("#x-when").innerHTML = `${on ? "" : pill(...({ green: ["ok", "ready"], amber: ["warn", "not sure"], red: ["err", "problem"] }[r.status] || ["", r.status])) + " "}${esc(when(r.started))}, ${esc(r.by)}`;
+    $("#x-steps").innerHTML = r.steps.map(s => `<li>${pill(...(STEP[s.status] || ["", s.status]))}<div>${esc(s.title)}${s.text ? `<div class="muted">${esc(s.text)}</div>` : ""}</div></li>`).join("");
+  }
+  $("#x-settings").hidden = !openvpAuth.can("LoadProgram");
+  if (form) { $("#x-users").checked = d.settings.allowUsers; $("#x-check").innerHTML = `<option value="">None</option>` + d.quietChecks.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join(""); $("#x-check").value = d.settings.checkId ?? ""; }
+  resetTimer = setTimeout(loadReset, on ? 1000 : 10000);
+}
+async function startReset(anyway) {
+  $("#x-go").disabled = $("#x-anyway").disabled = true;
+  try { await api(resetUrl(), "POST", { evenIfInUse: anyway }); $("#x-warn").hidden = true; }
+  catch (e) {
+    if (e.data?.reason === "inUse") { $("#x-warn ul").innerHTML = e.data.warnings.map(w => `<li>${esc(w)}</li>`).join(""); $("#x-warn").hidden = false; }
+    else fail(e.message);
+  }
+  $("#x-anyway").disabled = false; loadReset();
+}
+$("#x-go").onclick = () => startReset(false);
+$("#x-anyway").onclick = () => startReset(true);
+$("#x-stop").onclick = async () => { try { await api(resetUrl() + "/stop", "POST"); } catch (e) { fail(e.message); } loadReset(); };
+$("#x-room").onchange = () => { params.set("slot", $("#x-room").value); history.replaceState(null, "", location.pathname + "?" + params + location.hash); loadReset(true); };
+$("#x-form").onsubmit = async e => { e.preventDefault(); try { await api(resetUrl() + "/settings", "PUT", { allowUsers: $("#x-users").checked, checkId: $("#x-check").value || null }); flash(); loadReset(true); } catch (x) { fail(x.message); } };
+
 // ---------------------------------------------------------------- start
-document.addEventListener("openvp-me", () => { if (data && $("#pane-list").classList.contains("on")) loadList(); });
+document.addEventListener("openvp-me", () => { if (data && $("#pane-list").classList.contains("on")) loadList(); if (data) loadReset(true); });
 (async () => {
-  showTab(location.hash === "#reports" ? "list" : "report");
+  showTab(location.hash === "#reports" ? "list" : location.hash === "#reset" ? "reset" : "report");
   try {
     data = await api("/api/problems?max=1");
     const options = data.rooms.map(r => `<option value="${r.slot}">${esc(r.name)}${r.name === "Slot " + r.slot ? "" : ` (slot ${r.slot})`}</option>`).join("");
-    $("#room").innerHTML = options; $("#f-room").innerHTML = `<option value="">All rooms</option>` + options;
-    const want = Number(params.get("slot")); if (room(want)) { $("#room").value = want; $("#f-room").value = want; }
+    $("#room").innerHTML = $("#x-room").innerHTML = options; $("#f-room").innerHTML = `<option value="">All rooms</option>` + options;
+    const want = Number(params.get("slot")); if (room(want)) { $("#room").value = $("#x-room").value = want; $("#f-room").value = want; }
     $("#choices").innerHTML = data.choices.map(c => `<label><input type="radio" name="what" value="${esc(c.id)}">${esc(c.label)}</label>`).join("") + `<label><input type="radio" name="what" value="" checked>Something else</label>`;
-    drawRoom(); if (location.hash === "#reports") loadList();
+    drawRoom(); if (location.hash === "#reports") loadList(); if (location.hash === "#reset") loadReset(true);
   } catch (e) { fail(e.message); }
 })();
 </script>

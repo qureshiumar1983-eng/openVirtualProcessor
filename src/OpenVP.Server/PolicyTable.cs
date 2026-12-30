@@ -330,6 +330,12 @@ public static class PolicyTable
         LoadProgram PUT /api/slots/{n:int}/problem-button
         LoadProgram DELETE /api/slots/{n:int}/problem-button
 
+        # Start a room fresh. Only View here: RoomResetService wants Operate, or a signed-in person in a room where an integrator allowed that.
+        View GET /api/slots/{n:int}/room-reset
+        View POST /api/slots/{n:int}/room-reset +lock
+        View POST /api/slots/{n:int}/room-reset/stop
+        LoadProgram PUT /api/slots/{n:int}/room-reset/settings +lock
+
         # NVRAM and User files; restoring from the trash.
         Files DELETE /api/slots/{n:int}/files +lock
         Files POST /api/slots/{n:int}/files +lock
