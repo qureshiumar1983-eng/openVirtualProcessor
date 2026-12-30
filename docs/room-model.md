@@ -2,7 +2,7 @@
 
 A program knows `Disp_In_Fb = 2`. A person wants to hear "The display is on HDMI 2." The room model is the translation: for one slot, it says which room the program runs, which devices are in it, and what the signals mean.
 
-> **Not in the console or MCP yet.** This is the engine only: the model, the state reader, action plans, checks and proposals work inside OpenVP and are tested, but no web page, REST endpoint or MCP tool uses them yet.
+Open it in the console under **Tools, Room model** (`/room.html?slot=1`). The page shows what the room is doing now, lets OpenVP suggest a model from the program, and shows each item with its evidence for you to change, confirm or remove.
 
 ## What is in it
 
@@ -44,6 +44,10 @@ OpenVP can propose a model from signal names, panel labels, the program's device
 
 Every proposal is **unconfirmed** until a person confirms it. Unconfirmed roles are never used for actions, and are left out of the state unless asked for (then they are marked). Changing a confirmed role makes it unconfirmed again.
 
+Only a person can confirm: someone signed in with their own user name, or someone at the OpenVP computer (a direct request from `localhost` that needs no login). An API token, the access key, an MCP client and a call through the Hub are refused by the server, whatever their permissions, and there is no MCP tool for it. With no user accounts and no browser on the OpenVP computer, make an account first (Security). A confirmation also names the revision that was looked at, so an item that changed meanwhile isn't confirmed by mistake.
+
+Two limits. OpenVP can't tell a program running on the OpenVP computer from a person sitting at it, so switch off "this computer needs no login" (Security) if an assistant runs commands there. And an import, a restored snapshot or a Git pull brings back a model as it was saved, with its confirmations, so an Admin who edits an export can bring in anything.
+
 The proposer only uses a name when it understands every word in it, so `PowerPoint_Start`, `Display_Page_3` and `Volume_Popup_FB` are left alone. It misses unusual names rather than inventing roles: expect to add some by hand. It reads English words and usual short forms only, and it can't propose which number an analog input selector uses.
 
 ## When the program changes
@@ -55,3 +59,28 @@ The model remembers the signals it used and their types. A few seconds after ano
 `devices/room.json` in the slot's folder, so it goes along with the slot's snapshots, exports and Git sync, and rolling back a snapshot brings its model back. A file that can't be read is kept as `room.json.bad` when you save a new one. It holds names, not secrets.
 
 A slot without a model costs nothing. With one, OpenVP listens to the slot's signal changes while the model has feedback roles, as it does for a watch.
+
+## REST
+
+All under `/api/slots/{n}/room-model`. (`/api/slots/{n}/room` is something else: the slot's Room ID.) A bad model is a 400, an outdated revision a 409.
+
+| | | Needs |
+|---|---|---|
+| GET | the model, `revision`, `unconfirmed`, `actions`, `loadError` and `whyNotConfirm` (null when you can). `model` is null when there is none | View |
+| GET `/state` | what the room is doing now; `?unconfirmed=1` includes suggestions | View |
+| GET `/check` | the comparison with the loaded program | View |
+| GET `/proposal` | a suggested model; nothing is saved | View |
+| POST `/plan` | `{"action":"select","target":"display","value":"HDMI 2"}`: the exact signal changes. Nothing is carried out | View |
+| PUT | save a whole model; `?revision=` is needed when there is one. New and changed items come out unconfirmed | LoadProgram, slot lock |
+| POST `/proposal` | add the suggestions to the saved model, unconfirmed | LoadProgram, slot lock |
+| POST `/confirm` | `{"refs":["room/power-feedback"],"revision":3}` | LoadProgram, slot lock, **a person** |
+| POST `/unconfirm` | the same body | LoadProgram, slot lock |
+| DELETE | remove the model | LoadProgram, slot lock |
+
+There is no endpoint or tool that carries a plan out.
+
+## From an AI assistant
+
+`get_room_state`, `get_room_model`, `propose_room_model`, `check_room_model` and `plan_room_action` only read. `save_room_model` saves a model, or OpenVP's own suggestions, always unconfirmed; it follows the slot lock and the "Allow AI testing (MCP)" rule. Through the [Hub](hub.md) they work the same, with a `site`.
+
+When the check after a program start finds that something no longer fits, it is also in the activity feed.

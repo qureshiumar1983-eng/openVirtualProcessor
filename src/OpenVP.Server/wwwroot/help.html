@@ -60,6 +60,7 @@
     <a href="/#welcome" title="Open the first-run welcome screen again">Welcome</a>
     <a href="#console">Console</a>
     <a href="#devices">Devices</a>
+    <a href="#room-model">Room model</a>
     <a href="#integrations">Integrations</a>
     <a href="#debugger">Debugger</a>
     <a href="#paths">Paths</a>
@@ -602,6 +603,18 @@
   <dl>
     <dt><b>Loops &amp; oscillations</b></dt><dd>Signals that changed more than once in the same chain reaction. Red means it's changing so often it's probably stuck in a loop. Click one to centre the map on it.</dd>
     <dt><b>Last cycle</b></dt><dd>Every change since the last press, in order and indented by how many steps it is from the press, including later bursts (marked with a dashed line) and the panel feedback (marked <b>◂ panel</b>). Click one to centre the map on it; hover and click <b>⊘</b> to exclude it. <span class="b">Show on map</span> draws this cycle.</dd>
+  </dl>
+</section>
+
+<section id="room-model">
+  <h2>Room model</h2>
+  <p class="muted">What a slot's signals mean: which devices are in the room, what turns them on and what says they are on. With it OpenVP can say "The display is on HDMI 2." instead of <code>Disp_In_Fb = 2</code>, on this page and to an AI assistant.</p>
+  <dl>
+    <dt>The room now</dt><dd>What the room is doing, in plain words. <b>Unknown</b> means OpenVP can't tell, and <b>Why?</b> says what is missing. A device that is off can read as unknown until it next changes, because OpenVP doesn't guess.</dd>
+    <dt><span class="b">Suggest from the program</span></dt><dd>Adds what OpenVP makes of the signal names, panel labels and devices. Each suggestion shows how sure it is and why. What the model already has is left alone.</dd>
+    <dt><span class="b">Confirm</span></dt><dd>You say this item is right. Only confirmed items are used for the room's state and for actions. It takes a person: sign in with your own user name or use the OpenVP computer. An API token, the access key or an AI assistant can't confirm. Changing a confirmed item makes it a suggestion again.</dd>
+    <dt>What would it do?</dt><dd>Shows the exact signals a request such as "turn on the display" comes down to. Nothing is carried out.</dd>
+    <dt>The program changed</dt><dd>After another program starts, OpenVP checks that the signals are still there and of the same type, and lists what no longer fits. It can't tell that a signal with the same name now does something else.</dd>
   </dl>
 </section>
 

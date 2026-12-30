@@ -18,6 +18,8 @@ public sealed class McpBridge(Processor processor, Authz authz)
     public FlightRecorder? Flight { get; set; }
     /// <summary>The log on disk (query_log, summarize_log); null when it is switched off.</summary>
     public OpenVP.Core.Logs.LogStore? Logs { get; set; }
+    /// <summary>What the slots' signals mean in their rooms (OpenVpTools.Room.cs). The tools never confirm: that takes a person in the console.</summary>
+    public OpenVP.Core.Rooms.RoomModels? Rooms { get; set; }
     /// <summary>The CIP device probes (Labs: cip-device-probe); the probe tools refuse while it is null or the switch is off.</summary>
     public OpenVP.Panels.CipProbeManager? CipProbes { get; set; }
     /// <summary>Saved room checks and their results (OpenVpTools.RoomChecks.cs).</summary>
