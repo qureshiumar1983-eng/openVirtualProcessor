@@ -89,6 +89,9 @@ public static class McpInstructions
         Known-good programs: get_known_good says which version of a slot's program last passed a room check or was approved by a person, whether the slot would
         go back to it when it keeps crashing, and the last time it did. mark_known_good marks one: only a version that is known to work.
 
+        Someone says a room has no picture, no sound and so on: troubleshoot_room names the likely cause and may offer one fix; ask the person before
+        apply_room_fix. When it can't tell, go on with a playbook.
+
         Fixing a known fault with someone in the room: find_playbooks for the symptom, alert or failed test, start_playbook, then playbook_step one step at a
         time. You are the go-between: ask the person each question and pass on what they answer; continue on a step in phase agree presses a real control.
 

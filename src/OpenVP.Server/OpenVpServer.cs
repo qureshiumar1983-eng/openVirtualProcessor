@@ -1096,6 +1096,10 @@ public static class OpenVpServer
         reloaders["playbooks"] = playbooks.Store.Reload;
         mcp.Playbooks = playbooks;
         PlaybookEndpoints.Map(app, slotApi, playbooks, (c, a, t, sl) => Note(c, a, t, sl));
+        gitQuiet.Add("troubleshoot.fix");
+        mcp.Troubleshooter = new OpenVP.Core.Troubleshooting.Troubleshooter(processor, rooms, playbooks.Engine, deviceFaults);
+        mcp.Activity = activity;
+        TroubleshootEndpoints.Map(slotApi, mcp.Troubleshooter, activity);
 
         // Scripts (docs/scripts.md). Like a room check, a restart step takes the slot's upload lock itself.
         var scripts = new OpenVP.Core.Scripting.ScriptRunner(processor, recordings, async n => { await uploadLocks[n - 1].WaitAsync(); try { RestartSlot(n); } finally { uploadLocks[n - 1].Release(); } });

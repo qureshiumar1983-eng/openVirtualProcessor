@@ -106,7 +106,7 @@ public static class PlaybookEndpoints
     private static IResult Ok(object? o) => Results.Json(o, PlaybooksHost.Json);
     private static IResult Error(int status, string message, object? problems = null) => Results.Json(problems == null ? new { error = message } : (object)new { error = message, problems }, PlaybooksHost.Json, statusCode: status);
 
-    private static IResult Try(Func<object?> work)
+    internal static IResult Try(Func<object?> work)
     {
         try { return Ok(work()); }
         catch (PlaybookSessionException e)

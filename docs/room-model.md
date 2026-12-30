@@ -77,7 +77,7 @@ All under `/api/slots/{n}/room-model`. (`/api/slots/{n}/room` is something else:
 | POST `/unconfirm` | the same body | LoadProgram, slot lock |
 | DELETE | remove the model | LoadProgram, slot lock |
 
-There is no endpoint or tool that carries a plan out.
+None of these carries a plan out. The [troubleshooter](troubleshooter.md) does, for the one fix it offers and only after a person agrees.
 
 ## From an AI assistant
 

@@ -81,7 +81,7 @@ public sealed class RoomPlaybookNames(RoomModels rooms) : IPlaybookNames
     }
 
     /// <summary>The confirmed device the situation is about: by its id or name in the room model, else by its IP ID.</summary>
-    private static RoomDevice? About(RoomModel model, PlaybookSituation where)
+    internal static RoomDevice? About(RoomModel model, PlaybookSituation where)
     {
         if (where.DeviceId?.Trim() is not { Length: > 0 } id) return null;
         var devices = model.DeviceList.Where(d => d.Origin.Confirmed).ToList();

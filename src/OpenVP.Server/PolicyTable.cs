@@ -191,6 +191,9 @@ public static class PolicyTable
         View POST /api/slots/{n:int}/playbooks/sessions/{sid}/answer
         View POST /api/slots/{n:int}/playbooks/sessions/{sid}/decline
         View POST /api/slots/{n:int}/playbooks/sessions/{sid}/stop
+        # Symptom troubleshooter. Looking changes nothing; the offered fix presses or sets one confirmed control.
+        View POST /api/slots/{n:int}/troubleshoot
+        Signal POST /api/slots/{n:int}/troubleshoot/fix +lock
 
         # Scripts. Saving, deleting and running one also need what its steps need (ScriptEndpoints); a run asks the slot lock again before each step. Stopping always works.
         View GET /api/slots/{n:int}/scripts
