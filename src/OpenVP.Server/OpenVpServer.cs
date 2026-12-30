@@ -1087,6 +1087,15 @@ public static class OpenVpServer
         mcp.Playbooks = playbooks;
         PlaybookEndpoints.Map(app, slotApi, playbooks, (c, a, t, sl) => Note(c, a, t, sl));
 
+        // Scripts (docs/scripts.md). Like a room check, a restart step takes the slot's upload lock itself.
+        var scripts = new OpenVP.Core.Scripting.ScriptRunner(processor, recordings, async n => { await uploadLocks[n - 1].WaitAsync(); try { RestartSlot(n); } finally { uploadLocks[n - 1].Release(); } });
+        scripts.Finished += r => activity.Add("script.run", $"The script “{r.Name}” in slot {r.Slot} {OpenVP.Core.Scripting.ScriptRunner.Sentence(r)}", r.Slot, r.Who);
+        slotLocks.Changed += (n, locked) => { if (locked) scripts.Recheck(n); };
+        gitQuiet.Add("script.run"); // running one changes no settings (saving one does)
+        var scriptsApi = new ScriptsApi(processor, scripts, new OpenVP.Core.Scripting.ScriptStore(processor.DataDirectory), recordings, slotLocks);
+        mcp.Scripts = scriptsApi;
+        ScriptEndpoints.Map(slotApi, scriptsApi, Who, (c, a, t, sl) => Note(c, a, t, sl));
+
         // Community and Labs: experimental switches, remote EISC links, plugins, the compatibility dashboard with its issue report, and the example library.
         var labs = new LabsStore(processor.DataDirectory, key => cfg.GetValue<bool?>(key));
         var eiscLinks = new RemoteEiscStore(processor.DataDirectory);
@@ -2005,7 +2014,7 @@ public static class OpenVpServer
         }, (c, a, t, sl) => Note(c, a, t, sl));
 
         app.Lifetime.ApplicationStarted.Register(() => { try { integrations.Start(); } catch (Exception e) { Console.WriteLine("Integrations not started: " + e.Message); } });
-        app.Lifetime.ApplicationStopping.Register(() => { hubLink.Dispose(); playbooks.Dispose(); scheduler.Dispose(); crash.Dispose(); knownGood.Dispose(); roomChecks.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); rooms.Dispose(); processor.Dispose(); logs?.Dispose(); });
+        app.Lifetime.ApplicationStopping.Register(() => { hubLink.Dispose(); scripts.Dispose(); playbooks.Dispose(); scheduler.Dispose(); crash.Dispose(); knownGood.Dispose(); roomChecks.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); rooms.Dispose(); processor.Dispose(); logs?.Dispose(); });
         // If the process ends some other way (not a clean stop), still take cloudflared down with it.
         AppDomain.CurrentDomain.ProcessExit += (_, _) => tunnel?.Stop();
         return app;

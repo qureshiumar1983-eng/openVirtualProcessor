@@ -307,6 +307,13 @@
     <dt><span class="b">Delete</span></dt><dd>Deletes that snapshot (Undo is offered for 10 seconds).</dd>
   </dl>
 
+  <h3 id="scripts">Scripts</h3>
+  <dl>
+    <dt>The <b>Scripts</b> tab</dt><dd>Small programs that press, wait, check and repeat in one slot, saved with it. They are written as JSON, by you or an AI assistant; the format is in <code>docs/scripts.md</code>. A script can only do what test steps do: it can't read files, use the network or run other code.</dd>
+    <dt><span class="b">Check</span> · <span class="b">Save</span></dt><dd>Check lists mistakes and names the loaded program doesn't have. Save keeps the last 10 versions; choose an older one in the list to put it back in the editor. You need the permission for everything the script does.</dd>
+    <dt><span class="b">Run</span> · <span class="b">Stop</span></dt><dd>Run runs what is in the editor, saved or not. Presses are real. One script runs in a slot at a time. Stop ends it, and the steps in its <code>teardown</code> still run, to put the room back. A script also stops when someone else locks the slot or loads another program.</dd>
+    <dt>Below the editor</dt><dd>What each step sent and what the script logged. The last 20 runs of a slot are kept until OpenVP restarts.</dd>
+  </dl>
   <h3 id="recordings">Recordings</h3>
   <p class="muted">Record what a person does to a room, then replay it after loading a new program version and get a PASS or FAIL: does the program still answer the same way? It captures everything coming into the program (panel presses, levels and text, EISC inputs, and signals you force in the <a href="#debugger">Debugger</a>) and the feedback the program sends back.</p>
   <dl>
