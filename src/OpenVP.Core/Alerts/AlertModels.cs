@@ -9,7 +9,7 @@ public enum AlertSeverity { Info = 0, Warning = 1, Critical = 2 }
 public static class AlertKinds
 {
     public const string SlotFault = "slot.fault", SlotStuck = "slot.stuck", SlotBacklog = "slot.backlog", CrashRestart = "crash.restart",
-        CrashGiveUp = "crash.giveup", DeviceOffline = "device.offline", Oscillation = "oscillation", Watch = "watch",
+        CrashGiveUp = "crash.giveup", DeviceOffline = "device.offline", DeviceSilent = "device.silent", Oscillation = "oscillation", Watch = "watch",
         RestoreFailed = "restore.failed", TunnelStopped = "tunnel.stopped", DiskLow = "disk.low", Threshold = "threshold", BackupFailed = "backup.failed", ScheduleFailed = "schedule.failed", CheckFailed = "check.failed", Test = "test";
 
     public static readonly (string Id, string Label)[] All =
@@ -20,6 +20,7 @@ public static class AlertKinds
         (CrashRestart, "The crash policy restarted a program"),
         (CrashGiveUp, "The crash policy gave up on a program"),
         (DeviceOffline, "A panel or device was offline too long"),
+        (DeviceSilent, "A watched device stopped answering"),
         (Oscillation, "A signal is racing or oscillating"),
         (Watch, "A watch expression fired"),
         (RestoreFailed, "A program failed to come back at start-up"),

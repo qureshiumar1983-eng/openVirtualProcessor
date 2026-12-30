@@ -334,6 +334,7 @@ public sealed partial class LpzRuntime
     {
         private readonly JoinSplit _split = new(sym);
         private NetworkStream? _stream;
+        private SocketRecord? _rec;
 
         public override SigKind? InputKind(int pin) => _split.InJoin(pin).Kind;
         public override SigKind? OutputKind(int pin) => _split.OutJoin(pin).Kind;
@@ -354,7 +355,9 @@ public sealed partial class LpzRuntime
             else if (key.Kind == SigKind.Serial && n is string s && s.Length > 0)
             {
                 var bytes = Encoding.Latin1.GetBytes(s);
-                try { _stream?.WriteAsync(bytes); } catch (Exception) { }
+                if (_stream is not { } stream) return;
+                _rec?.Sent(bytes, 0, bytes.Length);
+                try { stream.WriteAsync(bytes); } catch (Exception) { }
             }
         }
 
@@ -381,10 +384,12 @@ public sealed partial class LpzRuntime
             while (!ct.IsCancellationRequested)
             {
                 using var client = new TcpClient();
+                var rec = _rec = Runtime._slot.Io.Sockets.Open("TCP/IP Client symbol", "client", "tcp", "", $"{host}:{port}");
                 try
                 {
                     Status(1, false);
                     await client.ConnectAsync(host, port, ct);
+                    rec.Connected(client.Client.LocalEndPoint?.ToString());
                     _stream = client.GetStream();
                     Status(2, true);
                     Log("Info", $"connected to {host}:{port}");
@@ -393,18 +398,21 @@ public sealed partial class LpzRuntime
                     {
                         var n = await _stream.ReadAsync(buf, ct);
                         if (n == 0) break;
+                        rec.Received(buf, 0, n);
                         var text = Latin1(buf, n);
                         Post(() => Runtime.DriveOut(this, _split.OutPin(new JoinKey(SigKind.Serial, 1)), text));
                     }
+                    rec.Close(ct.IsCancellationRequested ? "closed" : "closed by remote");
                     if (!ct.IsCancellationRequested) { Status(4, false); Log("Info", $"{host}:{port} closed the connection"); }
                 }
                 catch (OperationCanceledException) { break; }
                 catch (Exception e)
                 {
+                    rec.Close(rec.State == "connected" ? "closed by remote" : "connect failed");
                     Status(3, false);
                     Log("Warning", $"can't connect to {host}:{port}: {e.Message}");
                 }
-                finally { _stream = null; }
+                finally { _stream = null; rec.Close("closed"); }
                 try { await Task.Delay(5000, ct); } catch (OperationCanceledException) { break; }
             }
         }
@@ -416,6 +424,7 @@ public sealed partial class LpzRuntime
     {
         private readonly JoinSplit _split = new(sym);
         private UdpClient? _udp;
+        private SocketRecord? _rec;
 
         public override SigKind? InputKind(int pin) => _split.InJoin(pin).Kind;
         public override SigKind? OutputKind(int pin) => _split.OutJoin(pin).Kind;
@@ -430,6 +439,7 @@ public sealed partial class LpzRuntime
             {
                 var host = Address(Symbol.IpId ?? 0);
                 var bytes = Encoding.Latin1.GetBytes(s);
+                _rec?.Sent(bytes, 0, bytes.Length);
                 try { _udp.SendAsync(bytes, bytes.Length, host, Port); } catch (Exception e) { Log("Warning", e.Message); }
             }
         }
@@ -441,6 +451,8 @@ public sealed partial class LpzRuntime
             {
                 try { _udp = new UdpClient(Port) { EnableBroadcast = true }; }
                 catch (SocketException) { _udp = new UdpClient(0) { EnableBroadcast = true }; }
+                _rec = Runtime._slot.Io.Sockets.Open("UDP/IP symbol", "server", "udp", _udp.Client.LocalEndPoint?.ToString() ?? "", $"{Address(Symbol.IpId ?? 0)}:{Port}");
+                _rec.Connected();
                 Cts = new CancellationTokenSource();
                 _ = Receive(_udp, Cts.Token);
             }
@@ -454,6 +466,7 @@ public sealed partial class LpzRuntime
                 try
                 {
                     var r = await udp.ReceiveAsync(ct);
+                    _rec?.Received(r.Buffer, 0, r.Buffer.Length);
                     var text = Latin1(r.Buffer, r.Buffer.Length);
                     Post(() => Runtime.DriveOut(this, _split.OutPin(new JoinKey(SigKind.Serial, 1)), text));
                 }
@@ -466,6 +479,7 @@ public sealed partial class LpzRuntime
             base.Stop();
             _udp?.Dispose();
             _udp = null;
+            _rec?.Close("closed");
         }
     }
 

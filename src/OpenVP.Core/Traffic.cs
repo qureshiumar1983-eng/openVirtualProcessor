@@ -89,6 +89,7 @@ public sealed class PortChannel
         if (text.Length == 0) return;
         Interlocked.Add(ref _tx, text.Length);
         Traffic.Add(TrafficDir.Tx, text, "program");
+        _io.DeviceWatches.ComTraffic(this, sent: true);
         _io.Simulators.OnComTx(this, text);
     }
 
@@ -101,6 +102,7 @@ public sealed class PortChannel
         if (!Open || deliver == null) return false;
         Interlocked.Add(ref _rx, text.Length);
         Traffic.Add(TrafficDir.Rx, text, origin);
+        if (origin == "simulator") _io.DeviceWatches.ComTraffic(this, sent: false); // text typed by a person or a test isn't the device answering
         deliver(text);
         return true;
     }
@@ -111,6 +113,7 @@ public sealed class PortChannel
         if (text.Length == 0) return;
         Interlocked.Add(ref _rx, text.Length);
         Traffic.Add(TrafficDir.Rx, text, origin);
+        _io.DeviceWatches.ComTraffic(this, sent: false);
     }
 }
 
@@ -212,6 +215,7 @@ public sealed class SocketRecord
         if (local != null) Local = local;
         if (remote != null) Remote = remote;
         State = Role == "server" ? "listening" : "connected";
+        _table.Devices?.SocketConnected(this);
     }
 
     /// <summary>The program sent bytes.</summary>
@@ -220,6 +224,7 @@ public sealed class SocketRecord
         if (count <= 0) return;
         Interlocked.Add(ref _out, count);
         Traffic.Add(TrafficDir.Tx, Encoding.Latin1.GetString(data, offset, count), "program");
+        _table.Devices?.SocketTraffic(this, sent: true);
     }
 
     /// <summary>The program received bytes.</summary>
@@ -228,6 +233,7 @@ public sealed class SocketRecord
         if (count <= 0) return;
         Interlocked.Add(ref _in, count);
         Traffic.Add(TrafficDir.Rx, Encoding.Latin1.GetString(data, offset, count), "remote");
+        _table.Devices?.SocketTraffic(this, sent: false);
     }
 
     public void Close(string state = "closed")
@@ -235,6 +241,7 @@ public sealed class SocketRecord
         if (Closed != null) return;
         Closed = DateTimeOffset.Now;
         State = state;
+        _table.Devices?.SocketClosed(this);
         _table.Retire(this);
     }
 }
@@ -251,6 +258,9 @@ public sealed class SocketTable
     private long _nextId;
     private long _watchedUntil;
 
+    /// <summary>The slot's watched devices, told about every socket's traffic.</summary>
+    internal DeviceWatches? Devices { get; set; }
+
     /// <summary>Somebody asked to see sockets in the last 30 seconds.</summary>
     public bool Watched => Environment.TickCount64 < Interlocked.Read(ref _watchedUntil);
 
@@ -259,13 +269,15 @@ public sealed class SocketTable
 
     public SocketRecord Open(string kind, string role, string protocol = "tcp", string local = "", string remote = "")
     {
+        SocketRecord r;
         lock (_gate)
         {
-            var r = new SocketRecord(this, ++_nextId, kind, role) { Protocol = protocol, Local = local, Remote = remote };
+            r = new SocketRecord(this, ++_nextId, kind, role) { Protocol = protocol, Local = local, Remote = remote };
             _all.Add(r);
             Trim();
-            return r;
         }
+        Devices?.SocketOpening(r);
+        return r;
     }
 
     public IReadOnlyList<SocketRecord> All { get { lock (_gate) return _all.ToList(); } }
