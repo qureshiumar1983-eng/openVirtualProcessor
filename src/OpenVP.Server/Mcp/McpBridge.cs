@@ -18,6 +18,8 @@ public sealed class McpBridge(Processor processor, Authz authz)
     public FlightRecorder? Flight { get; set; }
     /// <summary>Presses followed through the program (OpenVpTools.Presses.cs).</summary>
     public PressApi? Presses { get; set; }
+    /// <summary>Log lines attached to running programs (OpenVpTools.Logpoints.cs).</summary>
+    public Logpoints? Logpoints { get; set; }
     /// <summary>Reported problems (OpenVpTools.Problems.cs).</summary>
     public ProblemApi? Problems { get; set; }
     /// <summary>The log on disk (query_log, summarize_log); null when it is switched off.</summary>

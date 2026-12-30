@@ -544,6 +544,15 @@
     <dt>Recent hits</dt><dd>When it fired, with the time. Each hit also writes a Warning to the slot's log with the values that made it true.</dd>
   </dl>
 
+  <h3 id="dbg-logpoints">Logpoints</h3>
+  <p class="muted">Your own lines in the slot's log while the program runs, without recompiling, restarting or stopping it. They work with the debugger closed and are saved per slot.</p>
+  <dl>
+    <dt>When</dt><dd><b>A signal changes</b>; <b>a condition becomes true</b> (the same expressions as watches); <b>a logic symbol fires</b>, which means it changes one of its outputs; or <b>a SIMPL+ handler runs</b>: an event handler such as a PUSH or CHANGE, or Function Main, of a compiled module. Functions a handler calls itself can't be caught. Type part of a name to get suggestions.</dd>
+    <dt>The line</dt><dd>Any text. <code>{Signal_Name}</code> shows a signal's value at that moment, <code>{$signal}</code> and <code>{$value}</code> the change that fired it, <code>{$module}</code> and <code>{$function}</code> the SIMPL+ handler, and <code>{{</code> a plain bracket. Leave it empty for a standard line. A value nobody knows is shown as <b>?</b>.</dd>
+    <dt>for … min, lines a minute</dt><dd>It switches itself off after that time (an hour unless you change it, a week at most). Above its limit, or above 600 lines a minute for all logpoints of the slot together, hits are only counted.</dd>
+    <dt>The list</dt><dd>How often each fired, the last line it wrote, and when it switches off. Ticking <b>On</b> again starts its time again.</dd>
+  </dl>
+
   <h3 id="dbg-alerts">Alerts: races and oscillation</h3>
   <dl>
     <dt><b>Detect races and oscillation</b></dt><dd>Off by default, because it needs every change traced. When on, the slot raises a Warning in its log, a ⚠ badge on its tile in the console and a count on the <b>Alerts</b> button when a signal changes more than <b>N</b> times in one burst (one press and everything it causes; SIMPL# programs have no bursts) or a digital signal flips <b>N</b> times within <b>M</b> ms. A signal is reported once until it has been quiet. Defaults: 6 changes in a burst, 20 flips in 1000 ms. <span class="b">Save</span> keeps the settings for the slot; <span class="b">Clear alerts</span> forgets the list.</dd>

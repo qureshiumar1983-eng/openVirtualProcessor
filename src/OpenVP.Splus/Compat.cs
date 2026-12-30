@@ -240,6 +240,7 @@ namespace Crestron.Logos.SplusObjects
                 void Run()
                 {
                     if (Owner?.Stopped == true) return;
+                    Owner?.Ran(handler);
                     try { handler(args); } catch (Exception e) { Owner?.ObjectCatchHandler(e); }
                 }
                 if (Owner == null) ThreadPool.QueueUserWorkItem(_ => Run());

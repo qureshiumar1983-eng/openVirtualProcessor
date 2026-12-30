@@ -60,7 +60,8 @@ public static class McpInstructions
         Stepping: when the values don't explain it, set_breakpoints, press_button, then debug_control status shows where the program stopped; step, back (look at
         earlier values) and resume. read_history_at gives the values at an earlier change. A stopped program is a stopped room: resume as soon as you can. It
         resumes by itself when you go quiet (60 s unless you set autoResumeSeconds), and a person in the debugger window can take over at any time.
-        debug_watches logs when an expression comes true without stopping anything.
+        debug_watches logs when an expression comes true without stopping anything. logpoints writes your own line with live values in the slot's log when a
+        signal changes, an expression comes true, a logic symbol fires or a SIMPL+ function runs: use it instead of asking for a recompile with prints in it.
 
         What happened before it went wrong: with set_flight_recorder on, OpenVP keeps the last minutes of a slot and saves them as a capture on a crash, an
         exception, a watch or capture_flight. flight_recorder_status lists captures; read_flight_capture shows one: start with the log, exception, state and

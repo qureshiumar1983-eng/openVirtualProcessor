@@ -36,6 +36,8 @@ public interface ISplusModule
     /// <summary>Set an input and run its events.</summary>
     void Input(SigKind kind, uint id, object value);
     void Initialize();
+    /// <summary>The names of the module's event handlers (and Function Main), as <see cref="ProgramSlot.FunctionRan"/> gives them. Known after <see cref="Initialize"/>.</summary>
+    IReadOnlyCollection<string> Functions => [];
     void StartMain();
     void Stop();
 }
