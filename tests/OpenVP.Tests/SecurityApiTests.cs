@@ -580,11 +580,11 @@ public static class SecurityApiTests
     public static void A_lock_with_an_expiry_ends_by_itself()
     {
         using var s = new OpsTestServer();
-        Assert.Equal(200, s.Post("/api/slots/1/lock", new { reason = "short", expires = DateTimeOffset.UtcNow.AddSeconds(2).ToString("O") }).Status, "lock for two seconds");
+        Assert.Equal(200, s.Post("/api/slots/1/lock", new { reason = "short", expires = DateTimeOffset.UtcNow.AddSeconds(8).ToString("O") }).Status, "lock for a few seconds"); // long enough that a busy build machine still sees it locked
         using var c = new SecClient(s);
         Assert.True(s.Get("/api/slots/1").Json.GetProperty("locked").ValueKind == JsonValueKind.Object, "locked now");
         Assert.Equal(400, s.Post("/api/slots/2/lock", new { expires = "2001-01-01T00:00:00Z" }).Status, "an expiry in the past is refused");
-        Assert.Eventually(() => s.Get("/api/slots/1").Json.GetProperty("locked").ValueKind == JsonValueKind.Null, "the lock ends", 8000);
+        Assert.Eventually(() => s.Get("/api/slots/1").Json.GetProperty("locked").ValueKind == JsonValueKind.Null, "the lock ends", 30000);
     }
 
     [Test]
