@@ -1014,6 +1014,7 @@ public static class OpenVpServer
         var git = new GitConfigSync(processor.DataDirectory, processor.Slots.Count, () => secretStore.Snapshot().Values.Append(auth.Key ?? ""));
         var gitQuiet = new HashSet<string> { "git", "flight", "backup", "backup.delete", "check", "report", "start", "stop", "restart", "crash", "export", "push", "internet.on", "internet.off", "undo" };
         activity.Added += e => { if (!gitQuiet.Contains(e.Action) && !e.Action.StartsWith("share") && !e.Action.StartsWith("target")) git.RequestCommit(e.Text); };
+        gitQuiet.UnionWith(["playbook", "playbook.act"]); // working through a playbook changes no settings (saving one does)
         git.Committed += r => { if (r.Committed) activity.Add("git", "Committed the config to git: " + r.Message, null, Actors.Auto); else if (r.Hash == null && !r.Message.StartsWith("Nothing")) activity.Add("git", "Couldn't commit the config to git: " + r.Message, null, Actors.Auto); };
 
         var importer = new ProcessorImporter(processor, snapshots, secretStore, versions)
@@ -1036,6 +1037,7 @@ public static class OpenVpServer
                         case "versions": versions.ReloadSettings(); break;
                         case "hooks": integrations.Hooks.Reload(); break;
                         case "secrets": secretStore.Reload(); break;
+                        case "playbooks": reloaders["playbooks"](); break;
                         case "shares": if (reloaders.TryGetValue("shares", out var rs)) rs(); break;
                     }
             }
@@ -1049,6 +1051,14 @@ public static class OpenVpServer
             RoomChecks = checksApi
         };
         OpsEndpoints.Map(app, slotApi, ops);
+
+        // Fix playbooks (docs/playbooks.md). Names such as @display.on are answered by the slots' room models: pass the server's RoomModels as "rooms" where it is
+        // built; with null those steps are passed over and the person is asked instead.
+        var playbooks = new PlaybooksHost(processor, slotLocks, activity,
+            n => Task.Run(async () => { await uploadLocks[n - 1].WaitAsync(); try { RestartSlot(n); } finally { uploadLocks[n - 1].Release(); } }), rooms: null);
+        reloaders["playbooks"] = playbooks.Store.Reload;
+        mcp.Playbooks = playbooks;
+        PlaybookEndpoints.Map(app, slotApi, playbooks, (c, a, t, sl) => Note(c, a, t, sl));
 
         // Community and Labs: experimental switches, remote EISC links, plugins, the compatibility dashboard with its issue report, and the example library.
         var labs = new LabsStore(processor.DataDirectory, key => cfg.GetValue<bool?>(key));
@@ -1968,7 +1978,7 @@ public static class OpenVpServer
         }, (c, a, t, sl) => Note(c, a, t, sl));
 
         app.Lifetime.ApplicationStarted.Register(() => { try { integrations.Start(); } catch (Exception e) { Console.WriteLine("Integrations not started: " + e.Message); } });
-        app.Lifetime.ApplicationStopping.Register(() => { hubLink.Dispose(); scheduler.Dispose(); roomChecks.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); crash.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); rooms.Dispose(); processor.Dispose(); logs?.Dispose(); });
+        app.Lifetime.ApplicationStopping.Register(() => { hubLink.Dispose(); playbooks.Dispose(); scheduler.Dispose(); roomChecks.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); crash.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); rooms.Dispose(); processor.Dispose(); logs?.Dispose(); });
         // If the process ends some other way (not a clean stop), still take cloudflared down with it.
         AppDomain.CurrentDomain.ProcessExit += (_, _) => tunnel?.Stop();
         return app;

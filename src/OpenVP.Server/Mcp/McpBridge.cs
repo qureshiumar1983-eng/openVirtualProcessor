@@ -28,6 +28,8 @@ public sealed class McpBridge(Processor processor, Authz authz)
     /// <summary>The decoder tables for device error replies, and the faults read with them.</summary>
     public OpenVP.Core.ErrorCodes.ErrorTableStore? ErrorTables { get; set; }
     public OpenVP.Core.ErrorCodes.DeviceFaultEngine? DeviceFaults { get; set; }
+    /// <summary>Fix playbooks and their sessions (OpenVpTools.Playbooks.cs).</summary>
+    public PlaybooksHost? Playbooks { get; set; }
 
     /// <summary>Load a program from a file on this computer: (slot, path, start, who) → null when it loaded, else why not.</summary>
     public Func<int, string, bool, string, Task<string?>>? LoadFromPath { get; set; }

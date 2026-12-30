@@ -326,6 +326,17 @@ public sealed class ProcessorImporter
                 ErrorCodes.ErrorTableStore.FileName => "error tables", "hooks", "roomchecks.json" => "room checks", _ => "symbols"
             });
         }
+        // Playbooks are laid over what is here: one with the same id is replaced, the others stay.
+        foreach (var src in DataLayout.PlaybookFiles(stage))
+        {
+            var file = Path.GetFileName(src);
+            if (!Playbooks.Playbook.IsValidId(Path.GetFileNameWithoutExtension(file)) || new FileInfo(src).Length > Playbooks.Playbook.MaxBytes) { warnings.Add($"The playbook file {file} wasn't imported: its name or size isn't right."); continue; }
+            var dst = Path.Combine(Data, "playbooks", file);
+            if (File.Exists(dst)) { Directory.CreateDirectory(Path.Combine(backup, "playbooks")); File.Copy(dst, Path.Combine(backup, "playbooks", file), true); }
+            Directory.CreateDirectory(Path.GetDirectoryName(dst)!);
+            File.Copy(src, dst, true);
+            if (!replaced.Contains("playbooks")) replaced.Add("playbooks");
+        }
         if (File.Exists(Path.Combine(stage, "recent.json")))
         {
             replaced.Add("recent");

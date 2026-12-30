@@ -336,6 +336,10 @@ function actions(a) {
   if (a.state === "active" && !a.ackTime) b.push(`<button class="small" data-ack="${esc(a.id)}" title="Say you are looking at it. It stops repeating its message, and still sends one when it clears.">Acknowledge</button>`);
   if (a.mutedUntil) b.push(`<button class="small" data-unmute="${esc(a.id)}" title="Muted until ${esc(when(a.mutedUntil))}">Unmute</button>`);
   else if (a.kind !== "test" && a.kind !== "report") b.push(`<button class="small" data-mute="${esc(a.id)}" title="Send nothing about this alert for a while">Mute…</button>`);
+  if (a.slot && a.state === "active" && a.kind !== "test" && a.kind !== "report") {
+    const ip = a.kind === "device.offline" ? a.key.split(":")[2] || "" : "";
+    b.push(`<a href="playbooks.html?slot=${encodeURIComponent(a.slot)}&alert=${encodeURIComponent(a.kind)}${ip ? "&device=" + encodeURIComponent(ip) : ""}" target="openvp-playbooks" title="Playbooks that fit this alert">How to fix it</a>`);
+  }
   return b.join(" ");
 }
 function paintAlerts() {

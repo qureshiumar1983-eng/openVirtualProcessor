@@ -459,7 +459,7 @@ public sealed class PlaybookEngine : IDisposable
         {
             var left = s.Deadline is { } d ? (int?)Math.Max(0, (int)Math.Ceiling((d - _clock()).TotalSeconds)) : null;
             step = new(x.Id, x.Kind, x.Text, x switch { SayStep y => y.Photo, AskStep y => y.Photo, _ => null },
-                x is AskStep q ? q.Answers.Select(a => new PlaybookAnswerView(a.Id, a.Text)).ToList() : [], x is ActStep act ? Playbook.Name(act.Risk) : null, left);
+                x is AskStep q ? q.Answers.Select(a => new PlaybookAnswerView(a.Id, a.Text)).ToList() : [], x is ActStep act ? Playbook.Name(act.Risk) : null, left, (x as ActStep)?.Action.Do);
         }
         return new(s.Id, s.Playbook.Id, s.Playbook.Title, s.Playbook.Version, s.Where, s.By.Caller, s.By.Name, s.Started, s.Ended, s.Phase, s.Seq, step, s.Result, s.Message, s.Summary, s.History.ToList());
     }

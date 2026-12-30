@@ -45,7 +45,8 @@ public sealed record PlaybookHistoryEntry(DateTimeOffset Time, string StepId, st
 /// <summary>The step a session is at, as a screen needs it.</summary>
 /// <param name="Risk">For an action: low, medium or high.</param>
 /// <param name="SecondsLeft">For a check, or a question with a time limit.</param>
-public sealed record PlaybookStepView(string Id, string Kind, string Text, string? Photo, IReadOnlyList<PlaybookAnswerView> Answers, string? Risk, int? SecondsLeft);
+/// <param name="Do">For an action: press, set or restart.</param>
+public sealed record PlaybookStepView(string Id, string Kind, string Text, string? Photo, IReadOnlyList<PlaybookAnswerView> Answers, string? Risk, int? SecondsLeft, string? Do = null);
 
 public sealed record PlaybookAnswerView(string Id, string Text);
 
