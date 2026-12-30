@@ -2631,6 +2631,7 @@ function paletteItems() {
   add("Import a processor export", "Backups", () => window.open("backup.html#export", "openvp-backup"), "restore upload move");
   add("Back up now / daily backups", "Backups", () => window.open("backup.html#backups", "openvp-backup"), "backup restore daily retention");
   add("Git-backed config", "Backups", () => window.open("backup.html#git", "openvp-backup"), "git commit repository config history");
+  add(`Follow the next press in slot ${sel}`, "new window", () => window.open(`flight.html?slot=${sel}#follow`, "openvp-flight"), "press timeline sequence diagram button nothing happens slow trace mermaid");
   add(`Flight recorder of slot ${sel}`, "new window", () => window.open(`flight.html?slot=${sel}`, "openvp-flight"), "capture crash exception timeline what happened before black box");
   add(`Room model of slot ${sel}`, "new window", () => window.open(`room.html?slot=${sel}`, "openvp-room"), "room state plain words devices power source volume confirm meaning");
   add(`Program versions of slot ${sel}`, "Versions", () => window.open(`versions.html?slot=${sel}`, "openvp-versions"), "history older program load again compare diff");
