@@ -239,7 +239,7 @@ public sealed class ProcessorImporter
 
             // Program files.
             Replace(uploads, stagedProgram);
-            // The slot's own folders: nvram, user, devices are replaced; anything else in the archive (debug.json, html, romdisk, room checks) is laid over.
+            // The slot's own folders: nvram, user, devices are replaced; anything else in the archive (debug.json, flight.json, html, romdisk, room checks) is laid over.
             var stagedData = Path.Combine(stage, "data");
             foreach (var d in new[] { "nvram", "user", "devices" })
             {
@@ -249,6 +249,7 @@ public sealed class ProcessorImporter
                 if (Directory.Exists(Path.Combine(stagedData, d))) CopyTree(Path.Combine(stagedData, d), target);
             }
             if (File.Exists(Path.Combine(stagedData, "debug.json"))) File.Copy(Path.Combine(stagedData, "debug.json"), Path.Combine(slotDir, "debug.json"), true);
+            if (File.Exists(Path.Combine(stagedData, "flight.json"))) File.Copy(Path.Combine(stagedData, "flight.json"), Path.Combine(slotDir, "flight.json"), true);
             foreach (var d in new[] { "html", "romdisk", "checks" })
                 if (Directory.Exists(Path.Combine(stagedData, d))) CopyTree(Path.Combine(stagedData, d), Path.Combine(slotDir, d));
             // Recordings.

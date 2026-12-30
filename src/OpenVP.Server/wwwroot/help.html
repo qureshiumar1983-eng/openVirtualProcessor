@@ -69,6 +69,7 @@
     <a href="#push">Push</a>
     <a href="#hub">Hub</a>
     <a href="#alerts">Alerts</a>
+    <a href="#flight">Flight recorder</a>
     <a href="#security">Security</a>
     <a href="#metrics">Metrics</a>
     <a href="#panel">Test panel</a>
@@ -751,6 +752,18 @@
   </dl>
 </section>
 
+<section id="flight">
+  <h2>Flight recorder</h2>
+  <p class="muted">Open it with <b>Monitor → Flight recorder</b> in the console's top bar. It answers "what happened in the minutes before it failed": for each slot that has it on, OpenVP keeps the last minutes in memory and saves them as a capture when something goes wrong. It is off until you switch it on, slot by slot.</p>
+  <dl>
+    <dt><span class="b">Switch on</span></dt><dd>Starts recording signal changes, panel touches, device traffic, log lines and errors. It can't look back to before it was on. Switching it off forgets what is in memory; saved captures stay.</dd>
+    <dt><span class="b">Capture now…</span></dt><dd>Saves the last minutes with a reason you type, for a problem that isn't a crash. It collects a few more seconds first.</dd>
+    <dt><span class="b">Settings…</span></dt><dd>How far back it reaches (5 minutes unless you change it), what makes a capture (a crash, an error, a watch) and how many are kept.</dd>
+    <dt><span class="b">View</span></dt><dd>The timeline, oldest first, with seconds from the moment it was triggered. Click a kind (Signals, Sent, Received, Log and so on) to hide or show it, pick a time, or type to find something.</dd>
+    <dt><span class="b">Delete</span></dt><dd>Deletes the capture for good. It doesn't go to the trash.</dd>
+    <dt><b>Passwords</b></dt><dd>A login the program sends to a device is kept as it was sent, so a capture can contain passwords. Everyone who can see the slot sees the list; only programmers and admins can read, download or delete a capture. Captures aren't part of backups, exports, Git or the support bundle.</dd>
+  </dl>
+</section>
 <section id="alerts">
   <h2>Alerts</h2>
   <p class="muted">Open it with <b>Monitor → Alerts</b> in the console's top bar. It sends a message when something goes wrong, to email, Microsoft Teams, Slack, ntfy, a webhook or the desktop, and says when it is fine again. Every change here is written to the Activity feed.</p>

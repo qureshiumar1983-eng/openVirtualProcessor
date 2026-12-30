@@ -223,6 +223,15 @@ public static class PolicyTable
         Debug POST /api/slots/{n:int}/watches/check
         Debug DELETE /api/slots/{n:int}/watches/hits
 
+        # Flight recorder. A viewer sees whether it is on and the list; a capture itself can hold passwords from serial traffic, so reading one needs Debug.
+        View GET /api/slots/{n:int}/flight
+        Debug PUT /api/slots/{n:int}/flight/settings
+        Debug POST /api/slots/{n:int}/flight/trigger
+        Debug GET /api/slots/{n:int}/flight/{id}
+        Debug GET /api/slots/{n:int}/flight/{id}/text
+        Debug GET /api/slots/{n:int}/flight/{id}/download
+        Debug DELETE /api/slots/{n:int}/flight/{id}
+
         # NVRAM and User files; restoring from the trash.
         Files DELETE /api/slots/{n:int}/files +lock
         Files POST /api/slots/{n:int}/files +lock

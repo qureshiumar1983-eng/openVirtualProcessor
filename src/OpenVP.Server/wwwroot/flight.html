@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="openvp-theme.css">
+<link rel="stylesheet" href="openvp-skins.css">
+<link rel="stylesheet" href="openvp-ops.css">
+<script src="openvp-theme.js"></script>
+<title>OpenVP flight recorder</title>
+<style>
+  .kinds { display:flex; flex-wrap:wrap; gap:4px; }
+  .kinds button { font-size:12px; padding:2px 10px; border-radius:20px; color:var(--muted); }
+  .kinds button[aria-pressed="true"] { color:var(--text); border-color:var(--accent); background:var(--active); }
+  .facts { display:grid; grid-template-columns:max-content 1fr; gap:2px 12px; margin:6px 0; font-size:13px; }
+  .facts dt { color:var(--muted); } .facts dd { margin:0; overflow-wrap:anywhere; }
+  #tl { list-style:none; margin:8px 0 0; padding:0; border:1px solid var(--line); border-radius:6px; background:var(--well); max-height:70dvh; overflow:auto; position:relative; }
+  #tl li { display:grid; grid-template-columns:5.5em 7em 6.2em 1fr; gap:2px 10px; padding:3px 8px; border-bottom:1px solid var(--line); font-size:13px; align-items:baseline; }
+  #tl li:last-child { border-bottom:none; }
+  #tl li.trigger { background:var(--active); }
+  #tl .t, #tl .c { font-family:ui-monospace, Menlo, Consolas, monospace; font-size:12px; text-align:right; white-space:nowrap; }
+  #tl .c { color:var(--muted); }
+  #tl .w { min-width:0; overflow-wrap:anywhere; }
+  #tl .v { font-family:ui-monospace, Menlo, Consolas, monospace; font-size:12px; white-space:pre-wrap; }
+  #tl .why { color:var(--muted); font-size:12px; }
+  #tl details pre { margin:4px 0; font-size:12px; white-space:pre-wrap; overflow-wrap:anywhere; }
+  @media (max-width: 700px) {
+    #tl li { grid-template-columns:auto auto 1fr; } #tl .t { text-align:left; } #tl .w { grid-column:1 / -1; }
+    .facts { grid-template-columns:1fr; } .facts dt { margin-top:4px; }
+    .kinds button, .bar button { min-height:34px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Flight recorder</h1>
+  <label class="muted" style="display:flex;gap:6px;align-items:center;min-width:0">Slot <select id="slot" aria-label="Program slot" style="min-width:0;max-width:70vw"></select></label>
+  <span id="saved" role="status" aria-live="polite"></span>
+  <span class="sp"></span>
+  <button class="theme-btn" data-theme-toggle></button>
+  <a href="/">Console</a>
+  <a href="help.html#flight" target="openvp-help">Help</a>
+</header>
+<main>
+  <div id="fail" class="note" role="alert" hidden></div>
+  <div class="card">
+    <h2>Slot <span id="slotn"></span> <span id="state"></span></h2>
+    <p class="muted">Keeps the last minutes of this slot in memory: signal changes, panel touches, device traffic, log lines and errors, on one timeline. When something goes wrong it saves them as a capture, so you can see what happened just before.</p>
+    <p id="about"></p>
+    <div class="bar">
+      <button id="toggle" class="primary" data-perm="Debug"></button>
+      <button id="now" data-perm="Debug" title="Save the last minutes now, for a problem that isn't a crash">Capture now…</button>
+      <button id="set" data-perm="Debug" title="How far back it reaches, what makes a capture, and how many are kept">Settings…</button>
+    </div>
+    <div id="pending" class="note" style="margin-top:8px" role="status" hidden></div>
+    <div id="problem" class="note" style="margin-top:8px" hidden></div>
+    <div class="note" style="margin-top:8px">Captures can contain passwords: a login sent to a display or a sound processor is kept as it was sent. Read a capture before you give it to anyone.</div>
+  </div>
+  <div class="card">
+    <h2>Captures</h2>
+    <div class="scroll-x"><table id="tbl" class="cards"><thead><tr><th>When</th><th>Why</th><th>Program</th><th class="num">Events</th><th></th></tr></thead><tbody></tbody></table></div>
+    <div id="empty" class="muted" hidden></div>
+  </div>
+  <div class="card" id="cap" hidden>
+    <h2><span id="cap-title"></span><span class="sp" style="flex:1"></span><button class="small" id="cap-copy" title="Copies the summary and the timeline, with the kinds and time chosen here">Copy as text</button><button class="small" id="cap-close">Close</button></h2>
+    <dl class="facts" id="facts"></dl>
+    <div id="notes"></div>
+    <div class="bar">
+      <div class="kinds" id="kinds" role="group" aria-label="Kinds of events to show"></div>
+      <label class="muted" style="display:flex;gap:6px;align-items:center">Time <select id="win">
+        <option value="">Everything</option><option value="-60,10">1 minute before</option><option value="-30,5">30 s before</option><option value="-10,2">10 s before</option><option value="0,">After it</option></select></label>
+      <input id="find" type="search" placeholder="Find in the timeline" aria-label="Find in the timeline" style="flex:1;min-width:10em">
+    </div>
+    <p class="muted" id="count" role="status"></p>
+    <ol id="tl" tabindex="0" aria-label="Timeline, oldest first"></ol>
+    <div class="bar" style="margin-top:8px"><button id="more" hidden></button></div>
+  </div>
+</main>
+
+<dialog id="set-dlg" aria-labelledby="set-title"><form id="set-form" class="stack" onsubmit="return false">
+  <h2 id="set-title">Flight recorder settings</h2>
+  <div class="form">
+    <label>Look back (seconds)<input type="number" name="windowSeconds" min="10" max="3600" required></label>
+    <label>Keep collecting afterwards (seconds)<input type="number" name="tailSeconds" min="0" max="120" required></label>
+    <label>Captures to keep<input type="number" name="keep" min="1" max="200" required></label>
+    <label>Shortest time between automatic captures (seconds)<input type="number" name="minIntervalSeconds" min="5" max="3600" required></label>
+    <label>Most events held in memory<input type="number" name="maxEvents" min="100" max="200000" required></label>
+    <label>Most memory (KB)<input type="number" name="maxKilobytes" min="64" max="65536" required></label>
+  </div>
+  <div class="checks" role="group" aria-label="What makes a capture">
+    <label><input type="checkbox" name="onFault"> When the program crashes or fails to start</label>
+    <label><input type="checkbox" name="onException"> When the program has an error it doesn't handle</label>
+    <label><input type="checkbox" name="onWatch"> When a watch in the debugger comes true</label>
+  </div>
+  <div class="err" id="set-err" role="alert"></div>
+  <div class="row"><button type="button" data-close>Cancel</button><button type="button" class="primary" id="set-ok">Save</button></div>
+</form></dialog>
+<dialog id="cf-dlg" aria-labelledby="cf-title"><form method="dialog" id="cf-form">
+  <h2 id="cf-title"></h2><div id="cf-text" style="white-space:pre-wrap"></div>
+  <div class="row"><button type="button" data-close>Cancel</button><button value="ok" id="cf-ok" class="primary">OK</button></div>
+</form></dialog>
+<dialog id="in-dlg" aria-labelledby="in-title"><form method="dialog" id="in-form">
+  <h2 id="in-title"></h2><label><span id="in-label"></span><textarea id="in-text" rows="3" maxlength="500"></textarea></label>
+  <div class="row"><button type="button" data-close>Cancel</button><button value="ok" id="in-ok" class="primary">Save</button></div>
+</form></dialog>
+<script src="openvp-auth.js"></script>
+<script src="openvp-ops.js"></script>
+<script>
+openvpAuth.init();
+const PAGE = 500;
+const KINDS = { signal: "Signals", touch: "Panel touches", eisc: "EISC", tx: "Sent", rx: "Received", log: "Log", exception: "Errors", state: "Program state", trigger: "Trigger" };
+const ONE = { signal: "signal", touch: "touch", eisc: "EISC", tx: "sent", rx: "received", log: "log", exception: "error", state: "state", trigger: "trigger" };
+const COLOR = { touch: "info", eisc: "info", tx: "ok", rx: "ok", exception: "err", state: "warn", trigger: "warn" };
+const WHY = { fault: ["err", "crash"], exception: ["err", "error"], watch: ["info", "watch"], manual: ["", "asked for"] };
+const q = new URLSearchParams(location.search);
+let slot = Number(q.get("slot")) || 1, slots = [], data = null, cap = null, off = new Set(), limit = PAGE, timer = 0, turn = 0;
+const S = p => `/api/slots/${slot}/flight${p}`;
+const plural = (n, one) => `${num(n)} ${one}${n === 1 ? "" : "s"}`;
+const span = s => s % 60 === 0 && s >= 60 ? plural(s / 60, "minute") : plural(s, "second");
+
+async function init() {
+  slots = await api("/api/slots");
+  $("#slot").innerHTML = slots.map(s => `<option value="${Number(s.number)}">${esc(slotLabel(s))}</option>`).join("");
+  if (!slots.some(s => s.number === slot)) slot = slots[0]?.number ?? 1;
+  $("#slot").value = slot;
+  $("#slot").onchange = () => { slot = Number($("#slot").value); closeCapture(); load(); };
+  await load();
+  if (q.get("id")) openCapture(q.get("id"));
+}
+
+async function load() {
+  clearTimeout(timer);
+  const mine = ++turn;
+  let d;
+  try { d = await api(S("")); } catch (e) { if (mine === turn) { fail(e.message); timer = setTimeout(load, 15000); } return; }
+  if (mine !== turn) return;   // another slot was chosen meanwhile
+  data = d; draw();
+  timer = setTimeout(load, data.status.pendingId ? 1500 : 10000);
+}
+
+function draw() {
+  const st = data.status, set = st.settings;
+  $("#slotn").textContent = slot;
+  $("#state").innerHTML = set.enabled ? pill("ok", "Recording") : pill("", "Off");
+  $("#about").textContent = set.enabled
+    ? `Recording since ${when(st.since)}. ${plural(st.events, "event")} in memory (${fmtSize(st.bytes)}), reaching back at most ${span(set.windowSeconds)}.`
+    : "It is off for this slot, so nothing is kept. Switch it on before the problem happens: it can't look further back than that.";
+  $("#toggle").textContent = set.enabled ? "Switch off" : "Switch on"; $("#toggle").classList.toggle("primary", !set.enabled);
+  $("#now").disabled = !set.enabled;
+  const p = $("#pending"); p.hidden = !st.pendingId;
+  if (st.pendingId) p.textContent = `Collecting the last seconds of a capture (${st.pendingReason}). It appears in the list when it is saved.`;
+  const bad = [st.lastError ? `The last capture couldn't be saved: ${st.lastError}` : "", st.skipped ? `${plural(st.skipped, "automatic capture")} skipped since the last one, because there were too many like it.` : ""].filter(Boolean);
+  $("#problem").hidden = !bad.length; $("#problem").textContent = bad.join(" ");
+
+  const tb = $("#tbl tbody"), list = data.captures;
+  $("#tbl").hidden = !list.length; $("#empty").hidden = !!list.length;
+  $("#empty").textContent = set.enabled ? "No captures yet. One is saved when something goes wrong, or when you press Capture now." : "No captures.";
+  const key = JSON.stringify([list, cap?.id]);
+  if (tb.dataset.key !== key) {
+    tb.dataset.key = key; tb.innerHTML = "";
+    for (const c of list) {
+      const tr = document.createElement("tr"), w = WHY[c.trigger] || ["", c.trigger];
+      tr.innerHTML = `<td data-l="When">${esc(when(c.triggeredAt))}<br><span class="muted">${esc(ago(c.triggeredAt))}</span></td>
+        <td class="wrap" data-l="Why">${pill(w[0], w[1])} <span style="overflow-wrap:anywhere">${esc(c.reason)}</span>${c.also?.length ? `<br><span class="muted">and ${esc(plural(c.also.length, "more trigger"))} while it was collecting</span>` : ""}${c.by ? `<br><span class="muted">${esc(c.by)}</span>` : ""}</td>
+        <td class="wrap" data-l="Program">${c.program ? esc(c.program) : `<span class="muted">none</span>`}${c.programVersion ? `<br><span class="muted mono">version ${esc(c.programVersion.slice(0, 7))}</span>` : ""}</td>
+        <td class="num" data-l="Events">${num(Object.values(c.counts || {}).reduce((a, b) => a + b, 0))}</td><td class="act"></td>`;
+      const act = tr.querySelector(".act");
+      const btn = (label, title, fn, cls = "") => { const x = document.createElement("button"); x.textContent = label; x.title = title; x.className = "small " + cls; x.dataset.perm = "Debug"; x.onclick = fn; act.append(x, " "); };
+      btn("View", "Show the timeline of this capture", () => openCapture(c.id), "primary");
+      btn("Download", "Download the capture as a JSON file. It can contain passwords.", () => download(c));
+      btn("Delete", "Delete this capture for good", () => del(c), "danger");
+      tb.appendChild(tr);
+    }
+  }
+  openvpAuth.apply();
+}
+
+async function download(c) { try { await downloadBlob(await api(S(`/${c.id}/download`), "GET", undefined, true), `openvp-flight-${c.id}.json`); } catch (e) { fail(e.message); } }
+async function del(c) {
+  if (!await confirmBox("Delete this capture?", `The capture of ${when(c.triggeredAt)} is deleted for good. It doesn't go to the trash.`, "Delete", true)) return;
+  try { await api(S(`/${c.id}`), "DELETE"); if (cap?.id === c.id) closeCapture(); flash("Deleted"); } catch (e) { fail(e.message); }
+  load();
+}
+async function save(body) { await api(S("/settings"), "PUT", body); flash(); await load(); }
+$("#toggle").onclick = async () => {
+  const on = data?.status.settings.enabled; if (!data) return;
+  if (!await confirmBox(on ? "Switch the flight recorder off?" : "Switch the flight recorder on?", on
+    ? "What is in memory now is forgotten. Saved captures stay."
+    : "It keeps everything the program sends to and gets from its devices, as it was sent. That can include passwords.\n\nCaptures are saved on this computer, and only people who may use the debugger can read them.", on ? "Switch off" : "Switch on")) return;
+  try { await save({ enabled: !on }); } catch (e) { fail(e.message); }
+};
+$("#now").onclick = async () => {
+  const reason = await askText("Capture the last minutes", "What went wrong, or what were you doing?", "", "Capture"); if (reason === null) return;
+  try { const r = await api(S("/trigger"), "POST", { reason }); flash(r.merged ? "Added to the capture being made" : "Capturing"); await load(); } catch (e) { fail(e.message); }
+};
+$("#set").onclick = () => {
+  if (!data) return;
+  for (const i of $$("#set-form input")) if (i.type === "checkbox") i.checked = !!data.status.settings[i.name]; else i.value = data.status.settings[i.name];
+  $("#set-err").textContent = ""; $("#set-dlg").showModal();
+};
+$("#set-ok").onclick = async () => {
+  if (!$("#set-form").reportValidity()) return;
+  const body = {}; for (const i of $$("#set-form input")) body[i.name] = i.type === "checkbox" ? i.checked : Number(i.value);
+  try { await save(body); $("#set-dlg").close(); } catch (e) { $("#set-err").textContent = e.message; }
+};
+
+// ---------- one capture ----------
+async function openCapture(id) {
+  const from = slot; let c;
+  try { c = await api(S(`/${encodeURIComponent(id)}`)); } catch (e) { fail(e.message); return; }
+  if (from !== slot) return;
+  cap = c; off = new Set(); limit = PAGE; $("#win").value = ""; $("#find").value = "";
+  history.replaceState(null, "", `?slot=${slot}&id=${encodeURIComponent(c.id)}`);
+  const w = WHY[c.trigger] || ["", c.trigger], st = c.slotState || {};
+  $("#cap-title").innerHTML = `${esc(when(c.triggeredAt))} ${pill(w[0], w[1])}`;
+  const rows = [["Why", c.reason + (c.by ? ` (${c.by})` : "")]];
+  for (const a of c.also || []) rows.push(["Also", `${clock(a.time)} ${a.reason}`]);
+  rows.push(["Program", c.program ? [c.program, c.programKind, c.programFile, c.programVersion && `version ${c.programVersion.slice(0, 7)}`].filter(Boolean).join(" · ") : "none loaded"]);
+  rows.push(["Slot", st.state + (st.stateWhenSaved && st.stateWhenSaved !== st.state ? `, then ${st.stateWhenSaved}` : "") + (st.running ? `; busy with ${st.running} for ${Number(st.runningSeconds).toFixed(1)} s` : "")]);
+  if (st.lastError) rows.push(["Last error", st.lastError.split("\n")[0]]);
+  const gone = (st.devices || []).filter(d => !d.online);
+  if (st.devices?.length) rows.push(["Devices", `${st.devices.length - gone.length} of ${st.devices.length} online${gone.length ? "; offline: " + gone.map(d => `${d.ipId} ${d.description || d.type}`).join(", ") : ""}`]);
+  $("#facts").innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("");
+  $("#notes").innerHTML = (c.notes || []).map(n => `<div class="note" style="margin-bottom:6px">${esc(n)}</div>`).join("");
+  $("#kinds").innerHTML = Object.keys(KINDS).filter(k => c.counts?.[k]).map(k => `<button type="button" data-k="${k}" aria-pressed="true">${esc(KINDS[k])} ${num(c.counts[k])}</button>`).join("");
+  $("#cap").hidden = false; drawTimeline(true);
+  $("#cap").scrollIntoView({ block: "start" });
+}
+function closeCapture() { cap = null; $("#cap").hidden = true; history.replaceState(null, "", "?slot=" + slot); }
+$("#cap-close").onclick = closeCapture;
+const clock = t => String(t).slice(11, 23);   // the processor's own time, as it was recorded
+const windowOf = () => $("#win").value.split(",").map(x => x === "" ? null : Number(x));
+const visible = s => String(s ?? "").replace(/[\x00-\x1f\x7f-\x9f]/g, ch => ch === "\r" ? "\\r" : ch === "\n" ? "\\n" : ch === "\t" ? "\\t" : "\\x" + ch.charCodeAt(0).toString(16).padStart(2, "0"));
+
+function what(e) {
+  const v = `<span class="v">${esc(visible(e.value))}</span>`, cut = e.length ? ` <span class="why">(cut; ${num(e.length)} characters)</span>` : "";
+  const why = [e.source, e.symbol !== e.source ? e.symbol : "", e.cause && `because of ${e.cause}`].filter(Boolean).join(", ");
+  const from = why && !["program", "remote"].includes(why) ? ` <span class="why">${esc(visible(why))}</span>` : "";
+  if (["signal", "touch", "eisc"].includes(e.kind)) return `<b>${esc(visible(e.name))}</b> = ${e.type === "digital" ? (e.value === "1" ? "on" : "off") : v}${cut}${from}`;
+  if (e.kind === "tx" || e.kind === "rx") return `<b>${esc(visible(e.name))}</b> ${v}${cut}${from}`;
+  return `${e.name && e.kind !== "trigger" ? `<b>${esc(visible(e.name))}</b> ` : ""}${v}${cut}${from}${e.detail ? `<details><summary class="why">Details</summary><pre>${esc(e.detail)}</pre></details>` : ""}`;
+}
+function drawTimeline(jump) {
+  if (!cap) return;
+  const [a, b] = windowOf(), f = $("#find").value.trim().toLowerCase();
+  const hit = cap.events.filter(e => !off.has(e.kind) && (a == null || e.t >= a * 1000) && (b == null || e.t <= b * 1000)
+    && (!f || [e.name, e.value, e.source, e.symbol, e.cause, e.detail].some(x => x && String(x).toLowerCase().includes(f))));
+  let shown = hit;
+  if (hit.length > limit) {   // the ones nearest the trigger
+    const keep = new Set(hit.map((e, i) => [Math.abs(e.t), i]).sort((x, y) => x[0] - y[0]).slice(0, limit).map(x => x[1]));
+    shown = hit.filter((_, i) => keep.has(i));
+  }
+  $("#count").textContent = hit.length === 0 ? "Nothing matches." : `${hit.length > shown.length ? `The ${num(shown.length)} nearest the trigger, of ${num(hit.length)}` : plural(hit.length, "event")}. The first column is seconds from the trigger; the second is the processor's clock.`;
+  $("#more").hidden = hit.length <= shown.length; $("#more").textContent = `Show ${num(Math.min(PAGE * 2, hit.length - shown.length))} more`;
+  const tl = $("#tl"); tl.hidden = !shown.length;
+  tl.innerHTML = shown.map(e => `<li class="${e.kind === "trigger" ? "trigger" : ""}"><span class="t">${e.t > 0 ? "+" : ""}${(e.t / 1000).toFixed(3)}</span><span class="c">${esc(clock(e.time))}</span><span>${pill(COLOR[e.kind] || "", ONE[e.kind] || e.kind)}</span><span class="w">${what(e)}</span></li>`).join("");
+  if (jump) { const t = tl.querySelector(".trigger") || tl.lastElementChild; if (t) tl.scrollTop = t.offsetTop - tl.clientHeight / 2; }
+}
+$("#kinds").onclick = e => {
+  const b = e.target.closest("[data-k]"); if (!b) return;
+  const k = b.dataset.k; if (off.has(k)) off.delete(k); else off.add(k);
+  b.setAttribute("aria-pressed", String(!off.has(k))); limit = PAGE; drawTimeline(true);
+};
+$("#win").onchange = () => { limit = PAGE; drawTimeline(true); };
+let ft = 0; $("#find").oninput = () => { clearTimeout(ft); ft = setTimeout(() => { limit = PAGE; drawTimeline(true); }, 150); };
+$("#more").onclick = () => { limit += PAGE * 2; drawTimeline(false); };
+$("#cap-copy").onclick = async () => {
+  const p = new URLSearchParams({ max: 1000 }), [a, b] = windowOf(), on = Object.keys(KINDS).filter(k => !off.has(k));
+  if (off.size) p.set("kinds", on.join(","));
+  if (a != null) p.set("from", a); if (b != null) p.set("to", b);
+  if (!on.length) { fail("Choose at least one kind of event."); return; }
+  try { await navigator.clipboard.writeText(await api(S(`/${cap.id}/text?${p}`))); flash("Copied. It can contain passwords."); } catch (e) { fail(e.status ? e.message : "Couldn't copy. Use Download instead."); }
+};
+init().catch(e => fail(e.message));
+</script>
+</body>
+</html>

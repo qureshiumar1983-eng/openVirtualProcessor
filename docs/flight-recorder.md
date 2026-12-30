@@ -9,7 +9,31 @@ Answers "what happened in the minutes before it failed at 2:14 am". For each slo
 
 When something goes wrong it keeps collecting for ten more seconds and then saves all of it as a **capture**.
 
-It is off until you switch it on, slot by slot, and a slot that has it off pays nothing for it. **The console pages, REST endpoints and MCP tools for it aren't there yet**: today it can only be used from code, through `OpenVP.Core.FlightRecorder`.
+It is off until you switch it on, slot by slot, and a slot that has it off pays nothing for it.
+
+## Using it
+
+In the console open **Monitor → Flight recorder**, choose the slot and press **Switch on**. The page lists the slot's captures and shows one as a timeline that you can narrow by kind, time and text. **Capture now** saves the last minutes for a problem that isn't a crash.
+
+| REST, under `/api/slots/{n}/flight` | Needs | |
+|---|---|---|
+| `GET` | View | settings, what it is doing now, and the list of captures |
+| `PUT /settings` | Debug | changes the settings you send; the others keep their value |
+| `POST /trigger` `{"reason": "..."}` | Debug | captures now; the answer has the `id` and when it can be read (`readyAt`) |
+| `GET /{id}` | Debug | the capture as JSON |
+| `GET /{id}/text?max=&kinds=&from=&to=` | Debug | as text: at most `max` events (1000, up to 20000), only these kinds (`touch,log`), only this time (seconds from the trigger; negative is before it) |
+| `GET /{id}/download` | Debug | the file as it was saved |
+| `DELETE /{id}` | Debug | deletes it for good |
+
+| MCP tool | Needs | |
+|---|---|---|
+| `flight_recorder_status` | View | settings, state and captures |
+| `set_flight_recorder` | Debug | on or off, and the main settings |
+| `capture_flight` | Debug | captures now, with a reason |
+| `read_flight_capture` | Debug | the text, with `kinds`, `fromSeconds` and `toSeconds`; at most 300 events and 40,000 characters unless asked for more |
+| `delete_flight_capture` | Debug | deletes it for good |
+
+The tools that change something follow the test-slot rule ("Allow AI testing"). A slot lock doesn't stop any of this, because none of it touches the program. Changes, captures, downloads and deletions are in the activity feed.
 
 ## What makes a capture
 
@@ -42,6 +66,8 @@ A login sent to a display over RS-232 or Telnet is on the timeline as it was sen
 
 - On Linux and macOS the files and their folders can only be read by the account OpenVP runs as. On Windows they get the permissions of the data folder, so keep that folder private.
 - Deleting a capture deletes it for good; it doesn't go to the trash.
+- Reading, downloading or deleting one needs the Debug permission (Programmer or Admin). Anyone who can see the slot sees the list, with each capture's reason, which can quote an error message.
+- Captures aren't in backups, exports, Git or the support bundle.
 - Read a capture before you send it to anyone, and leave the flight recorder off in slots where this isn't acceptable.
 
 ## Limits
@@ -59,7 +85,7 @@ Signal changes have three quarters of the events and half of the memory to thems
 
 So that a crash loop can't fill the disk or push out other captures, there are also fixed limits per slot: at most 6 automatic captures of one kind an hour, at most 3 a day for the same reason (numbers in it aside), at most 30 manual ones an hour, and 100 MB in all. The next capture says how many triggers were skipped.
 
-The settings are saved in `flight.json` in the slot's folder. Changing them doesn't clear the timeline; switching off does, after saving a capture that is still collecting.
+The settings are saved in `flight.json` in the slot's folder. They are in exports and backups, and an import brings them back and switches recording on or off to match. Changing them doesn't clear the timeline; switching off does, after saving a capture that is still collecting.
 
 ## What it costs
 
