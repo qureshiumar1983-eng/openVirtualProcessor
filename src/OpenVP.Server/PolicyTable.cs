@@ -60,6 +60,10 @@ public static class PolicyTable
         View GET /api/locks
         View GET /api/labs
         View GET /api/log
+        View GET /api/log/search
+        View GET /api/log/summary
+        View GET /api/log/status
+        Admin PUT /api/log/settings
         Admin GET /api/cip/trace
         View POST /api/me/password
         View GET /api/metrics

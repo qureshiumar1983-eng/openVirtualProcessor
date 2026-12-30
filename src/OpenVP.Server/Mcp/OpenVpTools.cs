@@ -242,7 +242,7 @@ public sealed partial class OpenVpTools(McpBridge bridge, IHttpContextAccessor h
     // ------------------------------------------------------------------ what the program said
 
     [McpServerTool(Name = "read_log", Title = "Read the log", ReadOnly = true, Idempotent = true)]
-    [Description("The latest log lines (what the program printed, errors, OpenVP's own notices), newest last. Without a slot: every slot you may see.")]
+    [Description("The latest log lines (what the program printed, errors, OpenVP's own notices), newest last. Without a slot: every slot you may see. Older lines, and searching: query_log.")]
     public object ReadLog(
         [Description("Slot number, 1-based; leave out for all slots.")] int? slot = null,
         [Description("How many lines (default 100, at most 500).")] int max = 100,

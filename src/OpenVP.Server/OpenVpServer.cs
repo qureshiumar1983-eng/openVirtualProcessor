@@ -85,6 +85,7 @@ public static class OpenVpServer
             Console.WriteLine($"Unsupported symbols are listed in {unsupportedPath}");
         }
         processor.LogWritten += e => Console.WriteLine($"{e.Time:HH:mm:ss} [slot {e.Slot:00}] {e.Level,-7} {e.Message}");
+        var logs = LogEndpoints.Open(cfg, processor); // the log on disk (data/logs); from here on, so it has the start-up lines too
         foreach (var slot in processor.Slots) slot.Io.Start(); // simulators that were left on
         builder.Services.AddSingleton(processor);
         builder.Services.AddResponseCompression(o =>
@@ -165,6 +166,7 @@ public static class OpenVpServer
         // Same sign-in and permissions as the REST API. Stateless, so each tool call runs inside its own HTTP request and sees its caller.
         var mcpEnabled = cfg.GetValue("McpEnabled", true);
         var mcp = new OpenVP.Server.Mcp.McpBridge(processor, authz);
+        mcp.Logs = logs;
         mcp.RequireTestSlot = cfg.GetValue("McpRequireTestSlot", false);   // MCP may only change slots marked "Allow AI testing (MCP)"
         if (mcpEnabled)
         {
@@ -1648,6 +1650,7 @@ public static class OpenVpServer
             : Results.File(System.Text.Encoding.UTF8.GetBytes(processor.Unsupported.Render()), "text/markdown; charset=utf-8", "unsupported.md"));
 
         app.MapGet("/api/log", (int? slot, int? max) => processor.RecentLog(slot, max ?? 500).Where(l => Visible(l.Slot)));
+        LogEndpoints.Map(app, logs, processor.DataDirectory, (c, a, t) => Note(c, a, t));
 
         // Panel connections and CIP packets on their own, as plain text to copy into a report (see CipServer.RecentTrace). Admins only (PolicyTable): it shows join traffic of every slot.
         app.MapGet("/api/cip/trace", () =>
@@ -1949,7 +1952,7 @@ public static class OpenVpServer
         }, (c, a, t, sl) => Note(c, a, t, sl));
 
         app.Lifetime.ApplicationStarted.Register(() => { try { integrations.Start(); } catch (Exception e) { Console.WriteLine("Integrations not started: " + e.Message); } });
-        app.Lifetime.ApplicationStopping.Register(() => { hubLink.Dispose(); scheduler.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); crash.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); processor.Dispose(); });
+        app.Lifetime.ApplicationStopping.Register(() => { hubLink.Dispose(); scheduler.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); crash.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); processor.Dispose(); logs?.Dispose(); });
         // If the process ends some other way (not a clean stop), still take cloudflared down with it.
         AppDomain.CurrentDomain.ProcessExit += (_, _) => tunnel?.Stop();
         return app;
