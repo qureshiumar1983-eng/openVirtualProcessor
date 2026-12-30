@@ -39,6 +39,9 @@ public sealed class McpBridge(Processor processor, Authz authz)
     public OpenVP.Core.Troubleshooting.Troubleshooter? Troubleshooter { get; set; }
     public ActivityLog? Activity { get; set; }
 
+    /// <summary>Program versions, push targets and staged deploys (OpenVpTools.Deploy.cs).</summary>
+    public OpsServices? Ops { get; set; }
+
     /// <summary>Load a program from a file on this computer: (slot, path, start, who) → null when it loaded, else why not.</summary>
     public Func<int, string, bool, string, Task<string?>>? LoadFromPath { get; set; }
     public Func<int, Task>? Start { get; set; }

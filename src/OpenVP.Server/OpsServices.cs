@@ -34,6 +34,8 @@ public sealed class OpsServices
     public required RoomCheckApi RoomChecks { get; init; }
     /// <summary>Which version of a slot's program is known to work, and going back to it.</summary>
     public required KnownGoodService KnownGood { get; init; }
+    /// <summary>Staged deploys (docs/safe-deploy.md).</summary>
+    public required DeployService Deploys { get; init; }
     /// <summary>Called with a push target's id after it was deleted (remote EISC links that used it go with it).</summary>
     public Action<string>? TargetRemoved { get; set; }
 }

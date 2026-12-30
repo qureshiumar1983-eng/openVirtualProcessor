@@ -56,6 +56,31 @@
       <div id="p-prog"></div>
     </div>
   </div>
+
+  <div class="card" id="deploy">
+    <h2>Staged deploy</h2>
+    <p class="muted">Puts a program in several rooms, one after the other. In each room OpenVP waits for a quiet moment, saves a snapshot, loads the program, waits until it runs and runs the room's own <b>room checks</b>. If a check fails or the program doesn't run, that room goes back to what it had and the rest is left alone. If a room can't be tested, the deploy pauses and asks you.</p>
+    <div class="stack">
+      <div class="form">
+        <label>From slot<select id="d-slot"></select></label>
+        <label>Version<select id="d-ver"></select></label>
+      </div>
+      <h3 style="margin:6px 0 0;font-size:13px">To these rooms</h3>
+      <div id="d-targets" class="stack"></div>
+      <div class="form">
+        <label>First room<select id="d-first"></select></label>
+        <label>Quiet time from<input id="d-from" type="time"></label>
+        <label>to<input id="d-to" type="time"></label>
+        <label>Nobody used it for (minutes)<input id="d-idle" type="number" min="0" max="720" value="15"></label>
+      </div>
+      <div class="muted">A room is only begun within the quiet time; leave both empty for any time. <span id="d-zone"></span> A room that has begun is finished, also after the quiet time ends.</div>
+      <label class="inline"><input type="checkbox" id="d-pause"> Pause after the first room, so I can look at it before the rest</label>
+      <div class="bar"><button id="d-plan">Check the rooms</button><button class="primary" id="d-go" disabled>Start…</button><span class="muted" id="d-note">Check the rooms first. That changes nothing.</span></div>
+      <div class="err" id="d-err" role="alert"></div>
+      <div id="d-planned"></div>
+      <div id="d-list" class="stack" aria-live="polite"></div>
+    </div>
+  </div>
 </main>
 
 <dialog id="tg-dlg" aria-labelledby="tg-title"><form method="dialog" id="tg-form" onsubmit="return false" class="stack" autocomplete="off">
@@ -84,7 +109,7 @@ const q = new URLSearchParams(location.search);
 let targets = [], slots = [], editingId = null, job = null, poll = 0;
 
 async function loadTargets() {
-  try { targets = await api("/api/targets"); } catch (e) { fail(e.message); return; }
+  try { targets = await api("/api/targets"); } catch (e) { if (e.status === 403) $$("main > .card").forEach(c => c.hidden = c.id !== "deploy"); else fail(e.message); return; } // staged deploys don't need an Admin
   const tb = $("#tbl tbody"); tb.innerHTML = "";
   $("#empty").hidden = targets.length > 0; $("#tbl").hidden = targets.length === 0;
   for (const t of targets) {
@@ -95,7 +120,7 @@ async function loadTargets() {
     const btn = (label, title, fn, cls = "") => { const x = document.createElement("button"); x.textContent = label; x.title = title; x.className = "small " + cls; x.onclick = fn; act.appendChild(x); act.append(" "); };
     btn("Test", "Connect and check the access key", async e => { e.target.disabled = true; try { const r = await api(`/api/targets/${t.id}/test`, "POST"); flash(r.ok ? "Connected" : r.message); } catch (x) { fail(x.message); } loadTargets(); });
     btn("Edit…", "Change this target", () => openTarget(t));
-    btn("Delete", "Remove this target and its saved key", async () => { if (!await confirmBox("Remove this target?", `“${t.name}” and its saved access key are removed.`, "Remove", true)) return; try { await api(`/api/targets/${t.id}`, "DELETE"); loadTargets(); renderPushTargets(); } catch (x) { fail(x.message); } }, "danger");
+    btn("Delete", "Remove this target and its saved key", async () => { if (!await confirmBox("Remove this target?", `“${t.name}” and its saved access key are removed.`, "Remove", true)) return; try { await api(`/api/targets/${t.id}`, "DELETE"); loadTargets(); renderPushTargets(); loadDeploys(); } catch (x) { fail(x.message); } }, "danger");
     tb.appendChild(tr);
   }
   renderPushTargets();
@@ -122,7 +147,7 @@ async function saveTarget(test) {
   try {
     const t = await api(editingId ? `/api/targets/${editingId}` : "/api/targets", editingId ? "PUT" : "POST", body);
     if (test) { const r = await api(`/api/targets/${t.id}/test`, "POST"); if (!r.ok) { $("#tg-err").textContent = "Saved, but: " + r.message; editingId = t.id; loadTargets(); return; } }
-    $("#tg-dlg").close(); flash(test ? "Saved and connected" : "Saved"); loadTargets();
+    $("#tg-dlg").close(); flash(test ? "Saved and connected" : "Saved"); loadTargets(); loadDeploys();
   } catch (e) { $("#tg-err").textContent = e.message; }
 }
 $("#tg-save").onclick = () => saveTarget(false); $("#tg-test").onclick = () => saveTarget(true);
@@ -175,16 +200,93 @@ function showJob() {
   $("#p-prog").innerHTML = `<div class="muted" style="margin:6px 0 4px">Pushing ${esc(job.what)}: ${done} of ${job.targets.length} target${job.targets.length === 1 ? "" : "s"} finished${job.done ? " · " + pill(job.targets.every(t => t.state === "ok") ? "ok" : "err", job.targets.every(t => t.state === "ok") ? "all ok" : "some failed") : ""}</div><div class="prog"><div style="width:${job.targets.length ? done * 100 / job.targets.length : 0}%"></div></div>
   <div class="scroll-x"><table class="cards" style="margin-top:6px"><thead><tr><th>Target</th><th>State</th><th>Result</th></tr></thead><tbody>${job.targets.map(t => `<tr><td class="wrap" data-l="Target"><b>${esc(t.name)}</b><br><span class="muted mono">${esc(t.url)}</span></td><td data-l="State">${pill(t.state === "ok" ? "ok" : t.state === "failed" ? "err" : t.state === "running" ? "info" : "", t.state)}</td><td class="wrap" data-l="Result">${esc(t.message)}${t.slots.map(s => `<div>${pill(s.state === "ok" ? "ok" : s.state === "failed" ? "err" : s.state === "running" ? "info" : "", "slot " + s.slot)} ${esc(s.message)}</div>`).join("")}</td></tr>`).join("")}</tbody></table></div>`;
 }
+// ---- staged deploy
+let dTargets = [], dPlan = null, dTimer = 0, dHtml = "";
+const dKind = s => ({ ok: "ok", done: "ok", kept: "warn", paused: "warn", "needs you": "warn", waiting: "info", queued: "", "went back": "err", failed: "err", stopped: "err", cancelled: "" })[s] ?? "info";
+const dWhere = r => (r.name ? r.name + " · " : "") + r.target + ", slot " + r.slot;
+async function dVersions() {
+  try { const v = await api(`/api/slots/${Number($("#d-slot").value) || 1}/versions`); $("#d-ver").innerHTML = `<option value="loaded">The program loaded now</option>` + v.versions.map(x => `<option value="${esc(x.id)}">${esc(x.name)} · ${esc(when(x.loadedAt))} · ${esc(x.id.slice(0, 7))}${x.note ? " · " + esc(x.note.slice(0, 30)) : ""}</option>`).join(""); }
+  catch (e) { $("#d-ver").innerHTML = `<option value="loaded">The program loaded now</option>`; }
+}
+function dRows() {
+  const box = $("#d-targets"), keep = Object.fromEntries($$(".dt").map(c => [c.value, { on: c.checked, slots: c.closest(".pt-row").querySelector(".dt-slots").value }]));
+  box.innerHTML = dTargets.length ? dTargets.map(t => `<div class="pt-row bar"><label class="inline" style="flex:1;min-width:12em"><input type="checkbox" class="dt" value="${esc(t.id)}" ${keep[t.id]?.on ? "checked" : ""}> <b>${esc(t.name)}</b></label><label class="muted">into slots <input class="dt-slots" style="width:7em" value="${esc(keep[t.id]?.slots ?? "1")}" aria-label="Slots on ${esc(t.name)}, like 1,2" title="Slot numbers on that machine, like 1,2"></label></div>`).join("") : `<div class="muted">There are no targets yet. An Admin adds them at the top of this page.</div>`;
+  dRooms();
+}
+function dRooms() {
+  const rooms = $$(".dt").filter(c => c.checked).flatMap(c => [...new Set(c.closest(".pt-row").querySelector(".dt-slots").value.split(/[,\s]+/).map(Number).filter(n => n > 0))].map(slot => ({ targetId: c.value, slot })));
+  const f = $("#d-first"), was = f.value;
+  f.innerHTML = rooms.map(r => `<option value="${esc(r.targetId + ":" + r.slot)}">${esc(dTargets.find(t => t.id === r.targetId)?.name)}, slot ${r.slot}</option>`).join("");
+  if (rooms.some(r => r.targetId + ":" + r.slot === was)) f.value = was;
+  return rooms.sort((a, b) => (b.targetId + ":" + b.slot === f.value) - (a.targetId + ":" + a.slot === f.value));
+}
+function dBody() {
+  return { slot: Number($("#d-slot").value), version: $("#d-ver").value, rooms: dRooms(), quietFrom: $("#d-from").value || null, quietTo: $("#d-to").value || null, idleMinutes: Number($("#d-idle").value) || 0, pauseAfterFirst: $("#d-pause").checked };
+}
+function dReset() { dPlan = null; $("#d-go").disabled = true; $("#d-planned").innerHTML = ""; $("#d-note").textContent = "Check the rooms first. That changes nothing."; }
+function dShowPlan(p) {
+  $("#d-planned").innerHTML = `<div class="scroll-x"><table class="cards"><thead><tr><th>Room</th><th>Now</th><th>Room checks</th><th>To know</th></tr></thead><tbody>${p.rooms.map((r, i) => `<tr><td class="wrap" data-l="Room">${i + 1}. <b>${esc(dWhere(r))}</b></td><td class="wrap" data-l="Now">${r.program ? `${esc(r.program)} <span class="muted">${esc((r.state || "").toLowerCase())}</span>` : `<span class="muted">${r.state ? "empty" : "unknown"}</span>`}</td><td class="wrap" data-l="Room checks">${r.checks.map(esc).join(", ") || `<span class="muted">none</span>`}</td><td class="wrap" data-l="To know">${r.problems.map(x => `<div>${pill("err", "problem")} ${esc(x)}</div>`).join("")}${r.warnings.map(x => `<div>${pill("warn", "note")} ${esc(x)}</div>`).join("") || (r.problems.length ? "" : pill("ok", "ready"))}</td></tr>`).join("")}</tbody></table></div>`;
+  $("#d-note").textContent = p.ready ? "Read the notes, then start." : "Solve the problems first, or leave those rooms out.";
+}
+for (const id of ["d-ver", "d-from", "d-to", "d-idle", "d-pause", "d-first"]) $("#" + id).addEventListener("change", dReset);
+$("#d-slot").onchange = () => { dReset(); dVersions(); };
+$("#d-targets").addEventListener("change", () => { dReset(); dRooms(); });
+$("#d-plan").onclick = async () => {
+  dReset(); $("#d-err").textContent = "";
+  const body = dBody();
+  if (!body.rooms.length) { $("#d-err").textContent = "Choose at least one room."; return; }
+  $("#d-plan").disabled = true; $("#d-note").textContent = "Looking at the rooms…";
+  try { const p = await api("/api/deploys/plan", "POST", body); dShowPlan(p); if (p.ready) { dPlan = body; $("#d-go").disabled = false; } }
+  catch (e) { dReset(); $("#d-err").textContent = e.message; }
+  $("#d-plan").disabled = false;
+};
+$("#d-go").onclick = async () => {
+  if (!dPlan) return;
+  const n = dPlan.rooms.length;
+  if (!await confirmBox("Start this deploy?", `The program in ${n} room${n === 1 ? "" : "s"} is stopped and replaced, one room after the other${dPlan.quietFrom ? `, between ${dPlan.quietFrom} and ${dPlan.quietTo}` : ", starting now"}. Room checks press real controls. Nobody has to be here: a room that fails goes back by itself.`, "Start")) return;
+  $("#d-err").textContent = "";
+  try { await api("/api/deploys", "POST", dPlan); dReset(); }
+  catch (e) { $("#d-err").textContent = e.message; if (e.data?.plan) { dReset(); dShowPlan(e.data.plan); } }
+  loadDeploys();
+};
+async function loadDeploys() {
+  clearTimeout(dTimer);
+  try {
+    const x = await api("/api/deploys");
+    $("#d-zone").textContent = `Times are this server's (${x.timeZone}, now ${x.now}).`;
+    if (JSON.stringify(x.targets) !== JSON.stringify(dTargets)) { dTargets = x.targets; dRows(); }
+    const html = x.deploys.map((d, i) => {
+      const ask = d.over ? null : d.rooms.find(r => r.state === "needs you"), paused = d.state === "paused", b = (a, t, c = "") => `<button class="small ${c}" data-d="${esc(d.id)}" data-a="${a}">${t}</button>`;
+      return `<details ${i === 0 || !d.over ? "open" : ""}><summary><b>${esc(d.program)}</b> ${pill(dKind(d.state), d.pausing ? "pausing" : d.cancelling ? "cancelling" : d.state)} <span class="muted">${esc(when(d.created))} · ${esc(d.who)}${d.quietFrom ? ` · ${esc(d.quietFrom)} to ${esc(d.quietTo)}` : ""}</span></summary>
+      <div class="stack" style="margin-top:6px"><div>${esc(d.message)}</div>
+      ${ask ? `<div class="note"><b>${esc(dWhere(ask))}</b>: what should happen with this room?<div class="bar" style="margin-top:6px">${b("recheck", "Test it again")}${b("keep", "Keep the new program and go on")}${ask.canGoBack ? b("back", "Go back and stop", "danger") : ""}</div></div>` : ""}
+      ${d.over ? "" : `<div class="bar">${paused ? (ask ? "" : b("resume", "Go on", "primary")) : d.pausing ? b("resume", "Don't pause") : d.cancelling ? "" : b("pause", "Pause before the next room")}${d.cancelling ? "" : b("cancel", "Cancel…", "danger")}</div>`}
+      <div class="scroll-x"><table class="cards"><thead><tr><th>Room</th><th>State</th><th>Result</th></tr></thead><tbody>${d.rooms.map(r => `<tr><td class="wrap" data-l="Room"><b>${esc(dWhere(r))}</b></td><td data-l="State">${pill(dKind(r.state), d.over && r.state === "queued" ? "not touched" : r.state)}</td><td class="wrap" data-l="Result">${esc(r.message)}${r.before ? ` <span class="muted">Before: ${esc(r.before)}.</span>` : ""}</td></tr>`).join("")}</tbody></table></div></div></details>`;
+    }).join("");
+    if (html !== dHtml) { $("#d-list").innerHTML = dHtml = html; }
+    if (x.deploys.some(d => !d.over)) dTimer = setTimeout(loadDeploys, 2000);
+  } catch (e) { $("#d-err").textContent = e.message; dTimer = setTimeout(loadDeploys, 10000); }
+}
+$("#d-list").onclick = async e => {
+  const { d, a } = e.target.dataset; if (!a) return;
+  if (a === "cancel" && !await confirmBox("Cancel this deploy?", "The rooms still queued are left alone. A room being worked on is finished first. Rooms that already have the new program keep it.", "Cancel the deploy", true)) return;
+  if (a === "back" && !await confirmBox("Go back in this room?", "The program there now is stopped and what the room had before is put back, right away. The deploy then stops.", "Go back", true)) return;
+  const act = ["pause", "cancel"].includes(a) ? a : "resume";
+  try { await api(`/api/deploys/${d}/${act}`, "POST", act === "resume" && a !== "resume" ? { decision: a } : {}); } catch (x) { fail(x.message); }
+  loadDeploys();
+};
 (async () => {
   try {
     slots = await api("/api/slots");
     $("#p-slot").innerHTML = slots.map(s => `<option value="${s.number}">${esc(slotLabel(s))}</option>`).join("");
     const n = Number(q.get("slot")); if (slots.some(s => s.number === n)) $("#p-slot").value = n; else { const first = slots.find(s => s.program); if (first) $("#p-slot").value = first.number; }
     $("#p-exslots").innerHTML = slots.filter(s => s.program || s.remembered).map(s => `<label><input type="checkbox" class="px-slot" value="${s.number}" checked> ${esc(slotLabel(s))}</label>`).join("") || `<span class="muted">No slot has a program.</span>`;
-    await fillVersions();
+    $("#d-slot").innerHTML = $("#p-slot").innerHTML; $("#d-slot").value = $("#p-slot").value;
+    await fillVersions(); await dVersions();
   } catch (e) { fail(e.message); }
-  await loadTargets();
+  await loadTargets(); await loadDeploys();
   if (location.hash === "#push") $("#push").scrollIntoView();
+  if (location.hash === "#deploy") $("#deploy").scrollIntoView();
 })();
 </script>
 </body>

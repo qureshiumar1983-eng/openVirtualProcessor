@@ -376,6 +376,15 @@ public static class PolicyTable
         Schedule PUT /api/schedules/{id} +all
         Schedule POST /api/schedules/{id}/run +all
 
+        # Staged deploys: they use the targets' saved keys, so like a push they need Admin. What they may do on a target is up to that key.
+        Admin GET /api/deploys +all
+        Admin POST /api/deploys +all
+        Admin POST /api/deploys/plan +all
+        Admin GET /api/deploys/{id} +all
+        Admin POST /api/deploys/{id}/pause +all
+        Admin POST /api/deploys/{id}/resume +all
+        Admin POST /api/deploys/{id}/cancel +all
+
         # Users, tokens, security, HTTPS, single sign-on, audit log, export and import, backups, push, git, alerts setup, tunnel, global integrations.
         Admin POST /api/alerts/channels
         Admin DELETE /api/alerts/channels/{id}

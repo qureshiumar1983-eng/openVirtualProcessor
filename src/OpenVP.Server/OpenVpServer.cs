@@ -962,6 +962,8 @@ public static class OpenVpServer
         var pushTargets = new TargetStore(processor.DataDirectory, secretStore);
         var pushClient = new PushClient(pushTargets);
         var pushManager = new PushManager(pushClient);
+        var deploys = new DeployService(processor.DataDirectory, pushTargets, new DeployRemote(pushClient));
+        deploys.Happened += (text, who) => activity.Add("push", text, null, who ?? Actors.Auto);
         var reloaders = new Dictionary<string, Action>(); // settings that live in a store; each is read again after an import replaced its file
         var exporter = new ProcessorExporter(processor.DataDirectory, processor.Slots.Count, secretStore, n => processor.Slot(n).Runtime?.ProgramName,
             () => new
@@ -1085,9 +1087,12 @@ public static class OpenVpServer
             Locks = slotLocks, Targets = pushTargets, PushClient = pushClient, Push = pushManager, Git = git, Exporter = exporter, Importer = importer, Secrets = secretStore, SlotLocks = uploadLocks,
             Who = Who, Previews = previews, StopWatching = StopWatching,
             Install = (n, files, start, who, how) => Install(n, files, start, who: who, how: how),
-            RoomChecks = checksApi, KnownGood = knownGood
+            RoomChecks = checksApi, KnownGood = knownGoodDeploys = deploys
         };
         OpsEndpoints.Map(app, slotApi, ops);
+        DeployEndpoints.Map(app, ops);
+        mcp.Ops = ops;
+        app.Lifetime.ApplicationStarted.Register(deploys.Start);
 
         // Fix playbooks (docs/playbooks.md). Names such as @display.on are answered by the slots' room models: pass the server's RoomModels as "rooms" where it is
         // built; with null those steps are passed over and the person is asked instead.
@@ -2029,7 +2034,7 @@ public static class OpenVpServer
         }, (c, a, t, sl) => Note(c, a, t, sl));
 
         app.Lifetime.ApplicationStarted.Register(() => { try { integrations.Start(); } catch (Exception e) { Console.WriteLine("Integrations not started: " + e.Message); } });
-        app.Lifetime.ApplicationStopping.Register(() => { hubLink.Dispose(); scripts.Dispose(); playbooks.Dispose(); scheduler.Dispose(); crash.Dispose(); knownGood.Dispose(); roomChecks.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); rooms.Dispose(); processor.Dispose(); logs?.Dispose(); });
+        app.Lifetime.ApplicationStopping.Register(() => { hubLink.Dispose(); scripts.Dispose(); { deploys.Dispose(); hubLink.Dispose(); playbooks.Dispose(); scheduler.Dispose(); crash.Dispose(); knownGood.Dispose(); roomChecks.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); rooms.Dispose(); processor.Dispose(); logs?.Dispose(); });
         // If the process ends some other way (not a clean stop), still take cloudflared down with it.
         AppDomain.CurrentDomain.ProcessExit += (_, _) => tunnel?.Stop();
         return app;

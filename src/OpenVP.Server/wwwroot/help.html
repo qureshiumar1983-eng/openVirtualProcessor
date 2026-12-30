@@ -817,6 +817,7 @@
     <dt>A program version</dt><dd>Choose a slot here, one of its versions (or the one loaded now) and, for each target, the slot numbers there to load it into (<code>1,2</code>). Each slot there stops its program, takes a snapshot, loads the new one, and starts it if you ticked that.</dd>
     <dt>A whole-processor export</dt><dd>Sends a fresh export (the slots you tick) and imports it on each target as <a href="#export">Import</a> would. Tick <b>replace the target's processor settings</b> to send those too, and <b>include secrets</b> to send them encrypted with the password (the target restores them with it).</dd>
     <dt>Progress</dt><dd>One row per target with its state (queued, running, ok, failed) and what happened in each slot. Targets run at the same time; one failing doesn't stop the others. Pushes are written to the Activity feed.</dd>
+    <dt>Staged deploy</dt><dd>One room after the other: snapshot, load, wait until it runs, run the room's <b>room checks</b>. A room that fails goes back to what it had, and the deploy stops there. A room that can't be tested pauses it until you choose <b>Test it again</b>, <b>Keep the new program and go on</b> or <b>Go back and stop</b>. <b>Check the rooms</b> looks first and changes nothing. Anyone who may load programs in every slot can use it; the targets' saved keys decide what it may do there. More in <code>docs/safe-deploy.md</code>.</dd>
   </dl>
 </section>
 
