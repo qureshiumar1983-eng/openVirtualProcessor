@@ -86,6 +86,9 @@ public static class McpInstructions
         Doing something with loops, conditions or waits: write a script instead of many calls. save_script (checkOnly first) keeps one in a slot, run_script runs a
         saved or unsaved one on the processor, script_status follows or stops it. Give it a teardown, and a "live" block for a room people use.
 
+        A whole test setup at once (program, simulators, redirects, clock, saved state, faults, watches): test_rig with action plan, then build, and take_down when
+        done, which puts back what was there. export writes down the slot as it is. Only on a slot marked for AI testing.
+
         Known-good programs: get_known_good says which version of a slot's program last passed a room check or was approved by a person, whether the slot would
         go back to it when it keeps crashing, and the last time it did. mark_known_good marks one: only a version that is known to work.
 

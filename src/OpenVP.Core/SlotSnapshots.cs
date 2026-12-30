@@ -21,10 +21,13 @@ public sealed class SlotSnapshots
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
     private readonly string dataDirectory;
     private readonly int keep;
+    private readonly string folder;
 
-    public SlotSnapshots(string dataDirectory, int keep = DefaultKeep)
+    /// <param name="folder">Where the copies are kept, one folder per slot. Null: <c>data/snapshots</c>, the ones people see.</param>
+    public SlotSnapshots(string dataDirectory, int keep = DefaultKeep, string? folder = null)
     {
         this.dataDirectory = dataDirectory;
+        this.folder = folder ?? Path.Combine(dataDirectory, "snapshots");
         this.keep = Math.Max(1, keep);
     }
 
@@ -33,7 +36,7 @@ public sealed class SlotSnapshots
 
     private string UploadsDir(int slot) => Path.Combine(dataDirectory, "uploads", $"slot{slot:00}");
     private string SlotDir(int slot) => Path.Combine(dataDirectory, $"program{slot:00}");
-    private string Root(int slot) => Path.Combine(dataDirectory, "snapshots", $"slot{slot:00}");
+    private string Root(int slot) => Path.Combine(folder, $"slot{slot:00}");
 
     private string? SnapDir(int slot, string? id) => IsValidId(id) ? Path.Combine(Root(slot), id!) : null;
 

@@ -114,7 +114,7 @@ public sealed class SlotStateStore
         return snap;
     }
 
-    private static (List<StateFile>, List<string>) ReadFiles(string slotDir)
+    internal static (List<StateFile>, List<string>) ReadFiles(string slotDir)
     {
         var files = new List<StateFile>();
         var skipped = new List<string>();

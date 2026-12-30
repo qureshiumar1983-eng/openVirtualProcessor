@@ -352,6 +352,13 @@ public static class PolicyTable
         Simulator POST /api/slots/{n:int}/simulators/{id}/state
         Simulator POST /api/slots/{n:int}/simulators/{id}/try
 
+        # Test rigs: a slot's whole test setup in one file. What its sections need on top of this is checked where it is set up.
+        View GET /api/slots/{n:int}/rig
+        View GET /api/slots/{n:int}/rig/export
+        LoadProgram POST /api/slots/{n:int}/rig/plan
+        LoadProgram POST /api/slots/{n:int}/rig +lock
+        LoadProgram DELETE /api/slots/{n:int}/rig +lock
+
         # Watched devices: alerts when a device stops answering the program.
         View GET /api/slots/{n:int}/watched-devices
         View GET /api/slots/{n:int}/watched-devices/suggestions
