@@ -33,7 +33,7 @@ public static class McpDevicesTests
 
     // A SIMPL Windows program: panel button d1 (src2_press) sends "INPUT HDMI2\r" out of processor COM 1; what COM 1 receives is
     // shown on the panel as serial feedback s1 (signal rx). The sample's openvp.json gives the panel (symbol 21) IP ID 03.
-    private const string Program =
+    internal const string Program =
         "[\nObjTp=Hd\nPgmNm=DeviceTest\n]\n[\nObjTp=Sm\nH=1\nSmC=1\nNm=Central Control Modules\n]\n" +
         "[\nObjTp=Sm\nH=21\nSmC=6840\nNm=XPanel 2.0 Smart Graphics\nDvH=589\nPrH=1\nn1I=1\nn2I=0\nn3I=1\nn1O=1\nn2O=0\nn3O=0\nmI=2\nI1=20\nI2=22\nmO=1\nO1=20\n]\n" +
         "[\nObjTp=Sm\nH=42\nSmC=0\nNm=Serial Send\nmI=1\nI1=20\nmO=1\nO1=21\nmP=1\nP1=\"INPUT HDMI2\\x0D\"\n]\n" +

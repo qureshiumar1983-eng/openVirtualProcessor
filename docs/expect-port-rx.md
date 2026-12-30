@@ -2,7 +2,7 @@
 
 `expectPortTx` in a [test suite](test-suites.md) proves the program **sent** a command. `expectPortRx` proves the device **answered** it: it waits for a reply on a COM port or socket, says how long the reply took, and says whether it came from a real device.
 
-It works in every suite, from the command line, `run_test_suite` or your own code. There is no `expect_port_rx` MCP tool and nothing in the web console for it yet.
+It works in every suite, from the command line, `run_test_suite` or your own code. The MCP tool `expect_port_rx` does the same for an AI assistant, one reply at a time: `sinceMark` leaves out older replies and `replyToMark` (the `matchMark` from `expect_port_tx`) measures from that command.
 
 ```jsonc
 { "name": "Projector turns on", "steps": [

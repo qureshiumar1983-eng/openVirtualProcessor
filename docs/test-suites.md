@@ -155,7 +155,7 @@ One live run at a time has the slot to itself: another suite in the same slot ha
 
 `validate_test_suite` against the loaded program shows what a live run would refuse, without sending anything.
 
-**Not wired yet:** the engine does all of this, but the console and the MCP tools don't show or set anything new. A suite whose teardown needs a permission its tests don't need (such as `restart`) won't run from MCP or the command line until they check the teardown's permissions.
+Live suites run with `run_test_suite` over MCP, and as a saved [room check](room-checks.md) by hand or on a schedule. `run_test_suite` won't load a program for one (`loadProgram`): it tests what is running. `openvp test` starts a processor of its own, which can't know when a panel was last touched, so there a suite with `requireIdleMinutes` always ends as ABORTED.
 
 ## Results
 
@@ -195,7 +195,7 @@ The program runs in a processor inside the command, with a temporary data folder
 | `--data <dir>` | Keep the data folder here instead of a temporary one |
 | `--verbose` | Print the program's log as it runs |
 
-Exit code: **0** every test passed, **1** a test failed or errored, **2** the suite couldn't run (a missing file, a suite with mistakes, a program that won't load).
+Exit code: **0** every test passed, **1** a test failed or errored, **2** the suite couldn't run (a missing file, a suite with mistakes, a program that won't load), **3** a live suite couldn't test because the room was in use.
 
 ### GitHub Actions
 

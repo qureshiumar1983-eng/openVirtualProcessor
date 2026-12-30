@@ -9,7 +9,8 @@ namespace OpenVP.Server;
 /// <summary>
 /// <c>openvp test suite.openvp-test.json [--program Room.cpz] [--slot 1] [--junit results.xml]</c>: runs a saved test suite headless, for CI.
 /// The program runs in an in-process processor with a temporary data folder and no web server, ports or panels listening.
-/// Exit code 0 when every test passed, 1 when any failed, 2 when the suite couldn't run (a missing file, a bad suite, a program that won't load).
+/// Exit code 0 when every test passed, 1 when any failed, 2 when the suite couldn't run (a missing file, a bad suite, a program that won't load),
+/// 3 when a live suite was aborted because the room was in use: nothing failed, but nothing was tested to the end either.
 /// </summary>
 public static class TestCommand
 {
@@ -24,7 +25,11 @@ public static class TestCommand
           --data <dir>       Keep the processor's data folder here (default: a temporary folder, deleted afterwards).
           --verbose          Print the program's log as it runs.
 
-        Exit code: 0 all tests passed, 1 a test failed, 2 the suite couldn't run.
+        Exit code: 0 all tests passed, 1 a test failed, 2 the suite couldn't run,
+        3 couldn't test: a "live" suite found the room in use.
+
+        This command starts its own processor, which can't know when a panel was last touched. A suite whose "live" block has
+        requireIdleMinutes therefore always ends with 3 here; run it against the running OpenVP (a room check, or run_test_suite).
         """;
 
     public static int Run(string[] args, TextWriter? output = null) => RunAsync(args, output ?? Console.Out).GetAwaiter().GetResult();
@@ -99,10 +104,18 @@ public static class TestCommand
             var result = await TestSuiteRunner.RunAsync(suite, processor.Slot(slotNumber), new TestRunOptions
             {
                 Filter = filter, Recordings = recordings, BaseDirectory = suite.BaseDirectory, Timeout = TimeSpan.FromSeconds(timeout),
-                TestFinished = r => o.WriteLine($"  {r.Status,-7} {r.Name}  ({r.DurationMs} ms)")
+                TeardownPermissionsChecked = true, // whoever runs this command owns the processor it starts
+                TestFinished = r =>
+                {
+                    o.WriteLine($"  {r.Status,-7} {r.Name}  ({r.DurationMs} ms){(r.Flaky ? "  flaky" : "")}");
+                    // The report below repeats what didn't pass cleanly, with its notes; a clean pass is only printed here.
+                    if (r.Status == TestStatus.Pass && !r.Flaky) foreach (var n in r.Notes) o.WriteLine($"          note: {n}");
+                }
             });
             o.WriteLine();
             o.Write(TestReports.Text(result, passing: false));
+            if (result.Outcome == "ABORTED" && suite.Live is { RequireIdleMinutes: > 0 })
+                o.WriteLine("This command starts its own processor, so it can't know that the room has been idle (requireIdleMinutes). Run the suite against the running OpenVP instead.");
             if (junit != null)
             {
                 try
@@ -114,7 +127,7 @@ public static class TestCommand
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { o.WriteLine($"Couldn't write {junit}: {e.Message}"); return 2; }
             }
-            return result.Passed ? 0 : result.Error != null ? 2 : 1;
+            return result.Outcome switch { "PASSED" => 0, "ERROR" => 2, "ABORTED" => 3, _ => 1 };
         }
         finally
         {

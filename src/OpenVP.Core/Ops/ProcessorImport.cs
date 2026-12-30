@@ -321,7 +321,7 @@ public sealed class ProcessorImporter
             replaced.Add(rel switch
             {
                 "integrations/global.json" => "integrations", "alerts/config.json" => "alerts", "schedules.json" => "schedules", "targets.json" => "targets",
-                "backups.json" => "backups", "versions/settings.json" => "versions", "shares.json" => "shares", "integrations/hooks.json" => "hooks", _ => "symbols"
+                "backups.json" => "backups", "versions/settings.json" => "versions", "shares.json" => "shares", "integrations/hooks.json" => "hooks", "roomchecks.json" => "room checks", _ => "symbols"
             });
         }
         if (File.Exists(Path.Combine(stage, "recent.json")))

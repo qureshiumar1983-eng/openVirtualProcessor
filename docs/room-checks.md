@@ -2,14 +2,14 @@
 
 A room check is a [test suite](test-suites.md) saved in a slot under a name, so OpenVP can run it by itself: every night at 03:30, press a few things, see that the program answers, and say so in the morning. A schedule can also replay a recording.
 
-> **Not wired yet.** The engine described here is in `OpenVP.Core`. The web console, the REST API and the MCP tools don't offer it yet.
+Open **Monitor → Room health** in the console: every slot green, amber or red with the reason, when it was last checked, the last 90 days, and its checks to run, read and edit.
 
 ## Green, red, amber
 
 | | Means |
 |---|---|
 | **Green** | Every test passed (tests marked `skip` aside). |
-| **Red** | A test failed or errored, the check ran out of time, or a replay differed from its recording. |
+| **Red** | A test failed or errored, the clean-up (teardown) failed, the check ran out of time, or a replay differed from its recording. |
 | **Amber** | Nobody knows. The room wasn't tested, or not recently. |
 
 Each result has one plain sentence saying why, the result of each test, the times, the program's name and file, what started it (a schedule, a person, MCP) and who.
@@ -18,6 +18,7 @@ A check that can't be done is amber, never green or red:
 
 - the slot is locked, has no program, or its program is stopped or has faulted
 - the slot is recording, replaying, paused in the debugger or already running another check
+- someone used a panel shortly before or during a check with a [live block](test-suites.md#testing-a-real-room-live-suites)
 - the check was cancelled, or the slot was locked or the program replaced while it ran (if a test had already failed when it was cancelled, it is red)
 - every test in it is skipped, or the check or recording was deleted or switched off
 
@@ -38,13 +39,17 @@ A slot holds up to 20 checks. The suite is checked when it is saved, and a suite
 
 **The depth is a label.** OpenVP doesn't compare it with the steps: a check called quiet that presses "All On" at night turns everything on. Presses are real, on real devices if the slot has them.
 
+**Nobody is watching.** A check that presses things without a [`"live"` block](test-suites.md#testing-a-real-room-live-suites) carries a warning wherever it is shown, and when it is saved or put on a schedule: it won't wait for an empty room, won't stop when someone touches a panel and has no volume limit. OpenVP warns; it doesn't refuse. Add teardown steps too, so the room is off again afterwards.
+
+**Permissions.** Saving, running and scheduling a check needs what its steps need, teardown included: Signal to press, Operate for `restart`, Recording for `replay`, Simulator for `sendPortRx` and `restoreState`, Snapshot for `snapshotState`. Saving, changing and deleting also need Schedule. A schedule runs with nobody's rights, so this is checked when it is set up.
+
 A saved check can't use files on the OpenVP computer, so `panels` and replaying a recording from a file are refused. Load the panels first, and use recordings saved in the slot. `program` and `slot` in the suite are ignored: a check tests what is loaded in its own slot.
 
 ## Schedules
 
 Two more things a schedule can do: **run a room check** (`runSuite`, with the check) and **replay a recording** (`replay`, with the recording, at its original speed). In the schedule's history green is *ok*, red is *failed* and amber is *skipped*.
 
-A locked slot isn't tested. Locking a slot also stops the check that is running in it. When a check stops half way through a `press`, that button is released; anything else it changed stays as it was at that moment.
+A locked slot isn't tested. Locking a slot also stops the check that is running in it. **Run now** on the Schedules page starts it and answers at once (`202`), since a check can take half an hour. When a check stops half way through a `press`, that button is released. Teardown steps still run; without them, anything else it changed stays as it was at that moment.
 
 ## Alerts
 
@@ -53,3 +58,35 @@ A check that goes red raises a **check.failed** alert ("A room check failed", a 
 ## Where it is kept
 
 Checks are in the slot's folder, `data/program01/checks/`, and go along with a processor export and import. The two settings are in `data/roomchecks.json`. Results are in `data/history/roomchecks/`, one file per slot, for 90 days by default, and never more than 5000 results or about 4 MB per slot; they are exported with the rest of the history. Results don't include log lines or the steps' text, but the message of a failed step does show the value the signal had.
+
+
+They are also copied by [Git-backed config](../README.md#git-backed-config), without the results.
+
+## From an AI assistant (MCP)
+
+| Tool | |
+|---|---|
+| `get_room_health` | Every room (or one) with its status, reason, checks, what runs now and how long the panel has been idle |
+| `get_health_run` | One result with every test, or the latest results |
+| `list_room_checks` | The slot's checks; with `checkId` also the suite |
+| `save_room_check`, `delete_room_check` | Add, change or delete a check |
+| `run_room_check` | Run a check, or replay a recording as one. After `waitSeconds` it goes on by itself |
+| `cancel_room_check` | Stop it |
+
+The permissions are the ones above, and the tools that change anything (saving, deleting, running, stopping) follow the rule for [test slots](../README.md#testing-with-an-ai-assistant-mcp): where MCP may only change slots marked **Allow AI testing (MCP)**, that goes for saved checks too. No MCP tool makes a schedule; a person decides what runs at night. If a schedule already runs a check, a change made over MCP counts from the next run.
+
+The `write_room_check` prompt has the assistant look at the room without pressing anything, propose a check with a live block, a volume limit and a teardown that turns the room off, and list the risky controls for you to approve before it saves.
+
+## REST
+
+| | |
+|---|---|
+| `GET /api/health/rooms` | Every slot's health |
+| `GET /api/health/rooms/days?days=90` | The days on which something ran, per slot |
+| `GET`, `POST /api/slots/{n}/checks` | The slot's checks; add one (`name`, `suite`, `depth`, `enabled`, `timeoutSeconds`, `staleAfterHours`) |
+| `GET`, `PUT`, `DELETE /api/slots/{n}/checks/{id}` | One check, with its suite. A PUT changes only the fields it has |
+| `POST /api/slots/{n}/checks/{id}/run` | Run one; `?kind=replay` with a recording's id. `200` with the result if it was over at once, else `202` |
+| `POST /api/slots/{n}/checks/run` | Run all that are turned on, one after the other (`202`) |
+| `POST /api/slots/{n}/checks/cancel` | Stop |
+| `GET /api/slots/{n}/checks/history` | Results: `limit`, `check`, `status`, `before`; `/history/{run}` for one with its tests |
+| `GET`, `PUT /api/checks/settings` | `staleAfterHours`, `keepDays` (changing them is for Admins) |

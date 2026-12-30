@@ -1,0 +1,344 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Text.Json;
+using OpenVP.Core;
+using OpenVP.Core.Ops;
+using OpenVP.Core.Security;
+using OpenVP.Core.Testing;
+
+namespace OpenVP.Server;
+
+/// <summary>
+/// Room checks for the REST API, the Room health page and the MCP tools (docs/room-checks.md): what a check needs, what to warn about, starting and
+/// stopping runs, and the shapes both sides answer with. The engine is <see cref="RoomCheckService"/>.
+/// </summary>
+public sealed class RoomCheckApi(Processor processor, RoomCheckService service, SlotRecordings recordings, Scheduler scheduler)
+{
+    private readonly ConcurrentDictionary<int, CancellationTokenSource> _batches = new();
+
+    public RoomCheckService Service => service;
+    public RoomCheckStore Store => service.Store;
+
+    // ------------------------------------------------------------------ what a check needs, and what to warn about
+
+    /// <summary>Everything a person must be allowed to do to save or run this check: its steps' permissions, teardowns included. Throws <see cref="ArgumentException"/> for a bad suite.</summary>
+    public static IReadOnlyList<Perm> Needs(RoomCheck c) => RoomCheckStore.RequiredPermissions(RoomCheckStore.ParseSuite(c.Suite));
+
+    /// <summary>What a schedule's action needs of the person who sets it up or runs it. Throws <see cref="ArgumentException"/> when the check or recording isn't there.</summary>
+    public IReadOnlyList<Perm> Needs(ScheduleAction a)
+    {
+        var n = a.Slot ?? 0;
+        if (a.Type == ScheduleAction.RunSuite) return Needs(Store.Get(n, a.CheckId) ?? throw new ArgumentException($"Slot {n} has no such room check."));
+        if (a.Type == ScheduleAction.Replay) return recordings.Store.Get(n, a.RecordingId ?? "") != null ? [Perm.Signal, Perm.Recording] : throw new ArgumentException($"Slot {n} has no such recording.");
+        return [];
+    }
+
+    /// <summary>The first of these the caller may not do, or null. Code that runs outside a request may do everything.</summary>
+    public static Perm? Missing(IEnumerable<Perm> needs) => Principal.Current is { } p ? needs.Where(x => !p.Has(x)).Select(x => (Perm?)x).FirstOrDefault() : null;
+
+    /// <summary>True when the suite does something to the room, not just look at it.</summary>
+    public static bool Acts(TestSuite s) => s.StepsToRun(null).Select(x => x.KindIn(TestStepRegistry.Default).Name)
+        .Any(k => k is not ("wait" or "snapshotState" or "clearFaults") && !k.StartsWith("expect", StringComparison.Ordinal));
+
+    /// <summary>The schedules that run this check or recording.</summary>
+    public IReadOnlyList<ScheduleView> SchedulesOf(int slot, string kind, string id) =>
+        scheduler.List().Where(v => v.Def.Action is var a && a.Slot == slot && (kind == RoomCheckRun.Replay ? a.Type == ScheduleAction.Replay && a.RecordingId == id : a.Type == ScheduleAction.RunSuite && a.CheckId == id)).ToList();
+
+    /// <summary>The warning for a check that presses things without a "live" block, or null. Nobody may be there to see what it does.</summary>
+    public string? Unattended(int slot, RoomCheck c)
+    {
+        TestSuite s;
+        try { s = RoomCheckStore.ParseSuite(c.Suite); } catch (ArgumentException) { return null; }
+        if (s.Live != null || !Acts(s)) return null;
+        var on = SchedulesOf(slot, RoomCheckRun.Suite, c.Id).Where(v => v.Def.Enabled).Select(v => $"“{v.Def.Name}”").ToList();
+        return $"{(on.Count > 0 ? $"This check presses things in the room by itself (schedule {string.Join(", ", on)})" : "This check presses things in the room")}, and its suite has no \"live\" block. "
+            + "It won't wait for an empty room, won't stop when someone touches a panel, and has no volume limit. Add a \"live\" block" + (on.Count > 0 ? "." : " before a schedule runs it.");
+    }
+
+    /// <summary>The same for a schedule's action; a replay never has a live block.</summary>
+    public string? Unattended(ScheduleAction a) => a.Type switch
+    {
+        ScheduleAction.RunSuite when Store.Get(a.Slot ?? 0, a.CheckId) is { } c => Unattended(a.Slot ?? 0, c),
+        ScheduleAction.Replay => "A replay sends every recorded press again, whoever is in the room: it doesn't wait for an empty room, doesn't stop when someone touches a panel, and has no volume limit. For a room people use, run a room check with a \"live\" block instead.",
+        _ => null
+    };
+
+    // ------------------------------------------------------------------ running
+
+    /// <summary>
+    /// Starts a check or replay; the task is its result. The caller has checked the permissions. Throws <see cref="KeyNotFoundException"/> when it isn't there and
+    /// <see cref="InvalidOperationException"/> when something is already running (which would only leave an amber "already running" behind).
+    /// </summary>
+    public Task<RoomCheckRun> Start(RoomCheckRequest req, CancellationToken cancel = default)
+    {
+        if (req.RecordingId != null ? recordings.Store.Get(req.Slot, req.RecordingId) == null : Store.Get(req.Slot, req.CheckId) == null)
+            throw new KeyNotFoundException(req.RecordingId != null ? "There's no such recording." : "There's no such room check.");
+        ThrowIfBusy(req.Slot);
+        return Observed(service.RunAsync(req, cancel));
+    }
+
+    /// <summary>Runs these checks one after the other. A cancel ends the whole row.</summary>
+    public void StartAll(int slot, IReadOnlyList<RoomCheck> checks, string who, Principal? by)
+    {
+        ThrowIfBusy(slot);
+        var cts = new CancellationTokenSource();
+        if (!_batches.TryAdd(slot, cts)) throw new InvalidOperationException($"Slot {slot} is already being checked.");
+        _ = Observed(Task.Run(async () =>
+        {
+            try
+            {
+                foreach (var c in checks)
+                {
+                    if (cts.IsCancellationRequested) return;
+                    if (Store.Get(slot, c.Id) == null) continue; // deleted meanwhile
+                    await service.RunAsync(new RoomCheckRequest(slot, c.Id, Who: who, By: by));
+                }
+            }
+            finally { _batches.TryRemove(slot, out _); }
+        }));
+    }
+
+    /// <summary>Stops what runs in the slot, and what waits behind it. False when nothing does.</summary>
+    public bool Cancel(int slot, string who)
+    {
+        var batch = _batches.TryGetValue(slot, out var cts);
+        if (batch) cts!.Cancel();
+        return service.Cancel(slot, $"cancelled by {who}.") || batch;
+    }
+
+    public bool Busy(int slot) => service.Running(slot) != null || _batches.ContainsKey(slot);
+
+    private void ThrowIfBusy(int slot)
+    {
+        if (service.Running(slot) is { } r) throw new InvalidOperationException($"“{r.Name}” is already running in slot {slot}.");
+        if (_batches.ContainsKey(slot)) throw new InvalidOperationException($"Slot {slot} is already being checked.");
+    }
+
+    private static T Observed<T>(T task) where T : Task
+    {
+        _ = task.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted); // OpenVP shutting down, for instance
+        return task;
+    }
+
+    // ------------------------------------------------------------------ shapes
+
+    /// <summary>A run without its tests, for lists.</summary>
+    public static object? Brief(RoomCheckRun? r) => r == null ? null : new
+    {
+        id = r.Id, kind = r.Kind, checkId = r.CheckId, name = r.Name, status = r.Status, reason = r.Reason, started = r.Started, finished = r.Finished,
+        trigger = r.Trigger, who = r.Who, passed = r.Passed, failed = r.Failed, skipped = r.Skipped
+    };
+
+    public static object Run(RoomCheckRun r) => new
+    {
+        id = r.Id, slot = r.Slot, kind = r.Kind, checkId = r.CheckId, name = r.Name, depth = r.Depth, status = r.Status, reason = r.Reason, started = r.Started, finished = r.Finished,
+        program = r.Program, programFile = r.ProgramFile, trigger = r.Trigger, who = r.Who, passed = r.Passed, failed = r.Failed, skipped = r.Skipped, tests = r.Tests
+    };
+
+    /// <summary>A saved check with what the page shows next to it; the suite's text only when asked.</summary>
+    public object Check(int slot, RoomCheck c, bool suite = false)
+    {
+        TestSuite? s = null;
+        string? problem = null;
+        try { s = RoomCheckStore.ParseSuite(c.Suite); } catch (ArgumentException e) { problem = e.Message; }
+        return new
+        {
+            id = c.Id, name = c.Name, depth = c.Depth, enabled = c.Enabled, timeoutSeconds = c.TimeoutSeconds, staleAfterHours = c.StaleAfterHours, created = c.Created, suiteChanged = c.SuiteChanged,
+            tests = s?.Tests.Count, problem, presses = s != null && Acts(s), needs = s == null ? [] : RoomCheckStore.RequiredPermissions(s).Select(p => p.ToString()).ToArray(),
+            live = s?.Live is { } l ? new { requireIdleMinutes = l.RequireIdleMinutes, abortOnTouch = l.AbortOnTouch, limits = l.Limits.Count, neverPress = l.NeverPress.Count } : null,
+            teardown = s != null && (s.Teardown.Count > 0 || s.Tests.Any(t => t.Teardown.Count > 0)),
+            warning = Unattended(slot, c), schedules = Schedules(slot, RoomCheckRun.Suite, c.Id), suite = suite ? c.Suite : null
+        };
+    }
+
+    private object[] Schedules(int slot, string kind, string id) =>
+        SchedulesOf(slot, kind, id).Select(v => (object)new { id = v.Def.Id, name = v.Def.Name, enabled = v.Def.Enabled, when = v.Summary, nextRun = v.NextRun }).ToArray();
+
+    /// <summary>A slot's health. Only this knows what is out of date: the last result alone may be old.</summary>
+    public object Health(SlotHealth h)
+    {
+        var s = processor.Slot(h.Slot);
+        return new
+        {
+            slot = h.Slot, slotName = s.Settings.Name, program = s.Runtime?.ProgramName, status = h.Status, reason = h.Reason, lastTested = h.LastTested,
+            running = h.Running is { } r ? new { name = r.Name, kind = r.Kind, checkId = r.CheckId, started = r.Started, trigger = r.Trigger, who = r.Who } : null, busy = Busy(h.Slot),
+            idleMinutes = Math.Floor(s.Touches.IdleFor.TotalMinutes), lastTouch = s.Touches.Last?.Time,
+            checks = h.Checks.Select(c => new
+            {
+                kind = c.Kind, checkId = c.CheckId, name = c.Name, depth = c.Depth, enabled = c.Enabled, status = c.Status, reason = c.Reason,
+                warning = c.Kind == RoomCheckRun.Suite && Store.Get(h.Slot, c.CheckId) is { } def ? Unattended(h.Slot, def) : null,
+                schedules = Schedules(h.Slot, c.Kind, c.CheckId), latest = Brief(c.Latest), lastTested = c.LastTested?.Finished
+            })
+        };
+    }
+
+    /// <summary>After a save: the check, and everything a person should read about it, the missing live block first.</summary>
+    public object Saved(int slot, RoomCheckSaved saved) => new
+    {
+        check = Check(slot, saved.Check), warnings = (Unattended(slot, saved.Check) is { } w ? new[] { w } : []).Concat(saved.Warnings).ToList()
+    };
+
+    /// <summary>The line in the activity feed for a run a person or an assistant asked for; the scheduler writes its own.</summary>
+    public static void Log(ActivityLog activity, RoomCheckRun run)
+    {
+        if (run.Trigger == RoomCheckRequest.Schedule) return;
+        var p = Principal.Current; // the caller of the request that started the run
+        var who = p == null ? run.Who : Actors.FromAddress(p.Ip, p.Kind == PrincipalKind.Local || (IPAddress.TryParse(p.Ip, out var ip) && IPAddress.IsLoopback(ip)));
+        activity.Add("check", $"{(run.Kind == RoomCheckRun.Replay ? "Replay of" : "Room check")} “{run.Name}” in slot {run.Slot} {(run.Status switch { RoomHealth.Green => "passed", RoomHealth.Red => "failed", _ => "wasn't done" })}"
+            + $"{(run.Trigger == RoomCheckRequest.Mcp ? " (MCP)" : "")}: {run.Reason}", run.Slot, who);
+    }
+}
+
+/// <summary>The room check endpoints. Every route has a line in <see cref="PolicyTable"/>; what a suite's steps need on top of that is checked here.</summary>
+internal static class RoomCheckEndpoints
+{
+    private static IResult Error(int status, string message) => Results.Json(new { error = message }, statusCode: status);
+
+    /// <summary>403 when the caller may not do everything on the list, else null.</summary>
+    internal static IResult? Refuse(IEnumerable<Perm> needs, string what) =>
+        RoomCheckApi.Missing(needs) is { } p ? Error(403, $"Your account isn't allowed to {what}: its steps need the {p} permission.") : null;
+
+    private sealed class NotAllowed(Perm perm) : Exception { public Perm Perm => perm; }
+
+    /// <summary>The check with the fields the request has; the rest stays as it is. Throws <see cref="ArgumentException"/> for a field of the wrong type.</summary>
+    private static RoomCheck Apply(RoomCheck c, JsonElement b)
+    {
+        if (b.ValueKind != JsonValueKind.Object) throw new ArgumentException("Send the room check as a JSON object.");
+        string? Text(string k) => !b.TryGetProperty(k, out var v) ? null : v.ValueKind == JsonValueKind.String ? v.GetString() : throw new ArgumentException($"\"{k}\" must be text.");
+        int? Whole(string k) => !b.TryGetProperty(k, out var v) || v.ValueKind == JsonValueKind.Null ? null : v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var i) ? i : throw new ArgumentException($"\"{k}\" must be a whole number.");
+        var suite = !b.TryGetProperty("suite", out var s) ? c.Suite : s.ValueKind == JsonValueKind.String ? s.GetString()! : s.ValueKind == JsonValueKind.Object ? s.GetRawText() : throw new ArgumentException("\"suite\" is the suite's JSON.");
+        var enabled = !b.TryGetProperty("enabled", out var e) ? c.Enabled : e.ValueKind is JsonValueKind.True or JsonValueKind.False ? e.GetBoolean() : throw new ArgumentException("\"enabled\" must be true or false.");
+        return c with
+        {
+            Name = Text("name") ?? c.Name, Depth = Text("depth") ?? c.Depth, Suite = suite, Enabled = enabled, TimeoutSeconds = Whole("timeoutSeconds") ?? c.TimeoutSeconds,
+            StaleAfterHours = b.TryGetProperty("staleAfterHours", out _) ? Whole("staleAfterHours") : c.StaleAfterHours
+        };
+    }
+
+    public static void Map(WebApplication app, RouteGroupBuilder slotApi, Processor processor, RoomCheckApi api, SlotRecordings recordings, TimeZoneInfo zone, Func<HttpContext, string> who, Action<HttpContext, string, string, int?> note)
+    {
+        var service = api.Service;
+        static bool Visible(int n) => Principal.Current?.CanSlot(n) ?? true;
+        string Person(HttpContext ctx) => Principal.Current?.ActivityUser ?? who(ctx);
+
+        app.MapGet("/api/health/rooms", () => new
+        {
+            now = DateTimeOffset.UtcNow, slots = service.HealthAll().Where(h => Visible(h.Slot)).Select(api.Health).ToList()
+        });
+
+        // One entry per day on which something ran; the page fills in the rest.
+        app.MapGet("/api/health/rooms/days", (int? days) =>
+        {
+            var count = Math.Clamp(days ?? 90, 1, 366);
+            return new
+            {
+                days = count, today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, zone).DateTime).ToString("yyyy-MM-dd"),
+                slots = processor.Slots.Where(s => Visible(s.Number)).Select(s => new
+                {
+                    slot = s.Number,
+                    days = service.History.Days(s.Number, count, zone).Select(d => new { date = d.Date.ToString("yyyy-MM-dd"), status = d.Status, green = d.Green, amber = d.Amber, red = d.Red, name = d.Name, reason = d.Reason })
+                }).Where(s => s.days.Any()).ToList()
+            };
+        });
+
+        app.MapGet("/api/checks/settings", () => service.Store.Settings);
+        app.MapPut("/api/checks/settings", (HttpContext ctx, JsonElement body) =>
+        {
+            try
+            {
+                int Whole(string k, int old) => body.ValueKind != JsonValueKind.Object || !body.TryGetProperty(k, out var v) ? old : v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var i) ? i : throw new ArgumentException($"\"{k}\" must be a whole number.");
+                var old = service.Store.Settings;
+                var s = service.Store.UpdateSettings(new RoomCheckSettings { StaleAfterHours = Whole("staleAfterHours", old.StaleAfterHours), KeepDays = Whole("keepDays", old.KeepDays) });
+                note(ctx, "settings", $"Changed the room check settings (a result counts for {s.StaleAfterHours} hours, kept for {s.KeepDays} days)", null);
+                return Results.Ok(s);
+            }
+            catch (ArgumentException e) { return Error(400, e.Message); }
+        });
+
+        slotApi.MapGet("/checks", (int n) => new { health = api.Health(service.Health(n)), checks = service.Store.List(n).Select(c => api.Check(n, c)), max = RoomCheckStore.MaxPerSlot });
+
+        slotApi.MapGet("/checks/{id}", (int n, string id) => service.Store.Get(n, id) is { } c ? Results.Ok(api.Check(n, c, suite: true)) : Error(404, "There's no such room check."));
+
+        slotApi.MapPost("/checks", (int n, HttpContext ctx, JsonElement body) =>
+        {
+            try
+            {
+                var c = Apply(new RoomCheck(), body);
+                if (Refuse(RoomCheckApi.Needs(c), "save this room check") is { } no) return no;
+                var saved = service.Store.Add(n, c, processor.Slot(n), recordings);
+                note(ctx, "check.save", $"Added the room check “{saved.Check.Name}” to slot {n}", n);
+                return Results.Ok(api.Saved(n, saved));
+            }
+            catch (ArgumentException e) { return Error(400, e.Message); }
+        });
+
+        slotApi.MapPut("/checks/{id}", (int n, string id, HttpContext ctx, JsonElement body) =>
+        {
+            try
+            {
+                var saved = service.Store.Update(n, id, old =>
+                {
+                    var next = Apply(old, body);
+                    return RoomCheckApi.Missing(RoomCheckApi.Needs(next)) is { } p ? throw new NotAllowed(p) : next;
+                }, processor.Slot(n), recordings);
+                if (saved == null) return Error(404, "There's no such room check.");
+                note(ctx, "check.save", $"Changed the room check “{saved.Check.Name}” of slot {n}{(saved.Check.Enabled ? "" : " (switched off)")}", n);
+                return Results.Ok(api.Saved(n, saved));
+            }
+            catch (NotAllowed e) { return Refuse([e.Perm], "save this room check")!; }
+            catch (ArgumentException e) { return Error(400, e.Message); }
+        });
+
+        slotApi.MapDelete("/checks/{id}", (int n, string id, HttpContext ctx) =>
+        {
+            var name = service.Store.Get(n, id)?.Name;
+            if (!service.Store.Delete(n, id)) return Error(404, "There's no such room check.");
+            note(ctx, "check.delete", $"Deleted the room check “{name ?? id}” of slot {n}", n);
+            return Results.Ok(new { deleted = id });
+        });
+
+        // Runs one check (or replays a recording, with ?kind=replay). A check takes minutes, so the answer comes at once and the page asks again.
+        slotApi.MapPost("/checks/{id}/run", async (int n, string id, string? kind, HttpContext ctx) =>
+        {
+            try
+            {
+                var replay = kind == RoomCheckRun.Replay;
+                if (!replay)
+                {
+                    if (service.Store.Get(n, id) is not { } c) return Error(404, "There's no such room check.");
+                    if (Refuse(RoomCheckApi.Needs(c), "run this room check") is { } no) return no;
+                }
+                else if (Refuse([Perm.Recording], "replay a recording") is { } no) return no;
+                var t = api.Start(new RoomCheckRequest(n, replay ? null : id, replay ? id : null, Who: Person(ctx), By: Principal.Current));
+                await Task.WhenAny(t, Task.Delay(300)); // what can't be done, or is over in a moment, is answered straight away
+                return t.IsCompletedSuccessfully ? Results.Ok(new { running = false, run = RoomCheckApi.Run(t.Result) }) : Results.Json(new { running = true }, statusCode: 202);
+            }
+            catch (KeyNotFoundException e) { return Error(404, e.Message); }
+            catch (InvalidOperationException e) { return Error(409, e.Message); }
+            catch (ArgumentException e) { return Error(400, e.Message); }
+        });
+
+        // "Check now" for the slot: every check that is switched on, one after the other.
+        slotApi.MapPost("/checks/run", (int n, HttpContext ctx) =>
+        {
+            try
+            {
+                var checks = service.Store.List(n).Where(c => c.Enabled).ToList();
+                if (checks.Count == 0) return Error(409, $"Slot {n} has no room check that is switched on.");
+                if (Refuse(checks.SelectMany(RoomCheckApi.Needs).Distinct(), "run every room check of this slot") is { } no) return no;
+                api.StartAll(n, checks, Person(ctx), Principal.Current);
+                return Results.Json(new { running = true, checks = checks.Count }, statusCode: 202);
+            }
+            catch (InvalidOperationException e) { return Error(409, e.Message); }
+            catch (ArgumentException e) { return Error(400, e.Message); }
+        });
+
+        slotApi.MapPost("/checks/cancel", (int n, HttpContext ctx) =>
+            api.Cancel(n, Person(ctx)) ? Results.Ok(new { cancelled = true }) : Error(409, $"No room check is running in slot {n}."));
+
+        slotApi.MapGet("/checks/history", (int n, int? limit, string? check, string? status, DateTimeOffset? before) =>
+            service.History.Query(n, limit ?? 50, check, status, before).Select(RoomCheckApi.Brief));
+
+        slotApi.MapGet("/checks/history/{run}", (int n, string run) => service.History.Get(n, run) is { } r ? Results.Ok(RoomCheckApi.Run(r)) : Error(404, "That result isn't kept any more."));
+    }
+}

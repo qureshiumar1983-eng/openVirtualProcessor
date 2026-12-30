@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="openvp-theme.css">
+<link rel="stylesheet" href="openvp-skins.css">
+<link rel="stylesheet" href="openvp-ops.css">
+<script src="openvp-theme.js"></script>
+<title>OpenVP room health</title>
+<style>
+  .room { border-left:5px solid var(--dim); }
+  .room.green { border-left-color:var(--ok); } .room.amber { border-left-color:var(--warn); } .room.red { border-left-color:var(--err); }
+  .room .why { font-size:15px; overflow-wrap:anywhere; margin:2px 0 4px; }
+  .strip { display:flex; gap:1px; height:26px; margin:8px 0 2px; }
+  .strip i { flex:1 1 0; min-width:0; padding:0; border-radius:1px; background:var(--chip2); cursor:pointer; }
+  .strip i.green { background:var(--ok); } .strip i.amber { background:var(--warn); height:70%; align-self:flex-end; } .strip i.red { background:var(--err); }
+  .strip i:hover, .strip i:focus-visible, .strip i.sel { outline:2px solid var(--accent); outline-offset:1px; }
+  .ends { display:flex; justify-content:space-between; gap:8px; font-size:11px; color:var(--muted); }
+  .ends span:nth-child(2) { text-align:center; overflow-wrap:anywhere; min-width:0; color:var(--text2); }
+  .checks-t { margin-top:8px; }
+  .checks-t .note { margin-top:4px; }
+  .test { padding:5px 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere; } .test:last-child { border-bottom:0; }
+  #ed-suite { min-height:260px; white-space:pre; overflow:auto; tab-size:2; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Room health</h1>
+  <span id="sum" class="muted" role="status" aria-live="polite"></span>
+  <span id="saved" role="status" aria-live="polite"></span>
+  <span class="sp"></span>
+  <button class="theme-btn" data-theme-toggle></button>
+  <a href="/">Console</a>
+  <a href="schedules.html">Schedules</a>
+  <a href="help.html#health" target="openvp-help">Help</a>
+</header>
+<main>
+  <div id="fail" class="note" role="alert" hidden></div>
+  <div class="bar">
+    <span class="muted" style="flex:1 1 320px">Does every room still work? A room check is a saved test that presses a few things in a room and looks at the answer. Put it on a <a href="schedules.html">schedule</a> to know every morning. <b>Green</b>: it passed recently. <b>Amber</b>: nobody knows, because it couldn't be tested or not lately. <b>Red</b>: something failed.</span>
+    <button class="small" id="opts" data-perm="Admin" data-perm-hide>Settings…</button>
+    <button class="primary small" id="add" data-perm="Schedule">New room check…</button>
+  </div>
+  <div id="rooms" class="stack"></div>
+  <div id="empty" class="card muted" hidden>No slot has a program or a room check yet. Load a program in the <a href="/">console</a> first.</div>
+</main>
+
+<dialog id="ed-dlg" class="wide" aria-labelledby="ed-title"><form method="dialog" onsubmit="return false" class="stack" autocomplete="off">
+  <h2 id="ed-title">New room check</h2>
+  <div class="note" id="ed-warn" hidden></div>
+  <div class="form">
+    <label>Name<input id="ed-name" maxlength="80" placeholder="Boardroom every night"></label>
+    <label>Slot<select id="ed-slot"></select></label>
+    <label>Depth<select id="ed-depth"><option value="quiet">Quiet: safe while nobody watches</option><option value="full">Full: exercises the room</option></select></label>
+    <label>Stop and fail after (seconds)<input id="ed-time" type="number" min="1" max="1800" value="300"></label>
+    <label>A result counts for (hours; empty: the general setting)<input id="ed-stale" type="number" min="1" max="8760"></label>
+  </div>
+  <div class="muted" style="font-size:12px">The depth is a label, not a safeguard: OpenVP doesn't compare it with the steps. What keeps a room safe is the <code>"live"</code> block in the test: <code>requireIdleMinutes</code> waits for an empty room, <code>limits</code> caps volume, <code>neverPress</code> names what must not be touched. The <code>"teardown"</code> steps turn the room off again.</div>
+  <label>Test suite (JSON)<textarea id="ed-suite" spellcheck="false" wrap="off"></textarea></label>
+  <label class="inline"><input type="checkbox" id="ed-on" checked> Turned on (off: schedules skip it and it doesn't count towards the room)</label>
+  <div class="err" id="ed-err" role="alert"></div>
+  <div class="row"><button type="button" data-close>Cancel</button><button type="button" class="primary" id="ed-save">Save</button></div>
+</form></dialog>
+<dialog id="res-dlg" class="wide" aria-labelledby="res-title"><div class="stack">
+  <h2 id="res-title"></h2><div id="res-body"></div>
+  <div class="row"><button type="button" id="res-back" hidden>All results</button><button type="button" data-close>Close</button></div>
+</div></dialog>
+<dialog id="opt-dlg" aria-labelledby="opt-title"><form method="dialog" onsubmit="return false" class="stack">
+  <h2 id="opt-title">Room check settings</h2>
+  <label>A result counts for (hours). After that the room is amber: "not checked since".<input id="opt-stale" type="number" min="1" max="8760"></label>
+  <label>Keep results for (days)<input id="opt-keep" type="number" min="1" max="3650"></label>
+  <div class="err" id="opt-err" role="alert"></div>
+  <div class="row"><button type="button" data-close>Cancel</button><button type="button" class="primary" id="opt-save">Save</button></div>
+</form></dialog>
+<dialog id="cf-dlg" aria-labelledby="cf-title"><form method="dialog" id="cf-form">
+  <h2 id="cf-title"></h2><div id="cf-text" style="white-space:pre-wrap"></div>
+  <div class="row"><button type="button" data-close>Cancel</button><button value="ok" id="cf-ok" class="primary">OK</button></div>
+</form></dialog>
+<script src="openvp-auth.js"></script>
+<script src="openvp-ops.js"></script>
+<script>
+openvpAuth.init();
+const WORD = { green: "OK", amber: "Not known", red: "Problem" }, KIND = { green: "ok", amber: "warn", red: "err" };
+const state = s => pill(KIND[s] || "", WORD[s] || s);
+// A safe start: nothing here presses anything until the names are filled in, and the live block is there from the beginning.
+const TEMPLATE = `{
+  "name": "Room check",
+  "live": {
+    "requireIdleMinutes": 30,
+    "limits": {},
+    "neverPress": []
+  },
+  "tests": [
+    {
+      "name": "The program runs without errors",
+      "steps": [
+        { "wait": 1000 },
+        { "expectNoExceptions": true }
+      ]
+    }
+  ],
+  "teardown": []
+}
+`;
+let rooms = [], days = null, slots = [], drawn = "", ran = "", editing = null, picked = {};
+
+async function load() {
+  let d;
+  try { d = await api("/api/health/rooms"); } catch (e) { fail(e.message); return; }
+  rooms = d.slots;
+  const now = rooms.flatMap(r => r.checks.map(c => c.latest?.id)).join();
+  if (now !== ran || !days) { try { days = await api("/api/health/rooms/days?days=90"); ran = now; } catch (e) { fail(e.message); } }
+  const n = s => rooms.filter(r => r.status === s).length;
+  $("#sum").textContent = rooms.length ? `${n("green")} OK · ${n("amber")} not known · ${n("red")} with a problem` : "";
+  $("#empty").hidden = rooms.length > 0;
+  // Only draw when something changed, so the keyboard focus stays where it is.
+  const key = JSON.stringify([rooms.map(r => ({ ...r, idleMinutes: 0, lastTouch: 0 })), days, openvpAuth.me?.perms, Math.floor(Date.now() / 60000)]);
+  if (key !== drawn) { drawn = key; draw(); }
+}
+function act(cell, label, title, fn, perm, cls = "") {
+  const b = document.createElement("button"); b.type = "button"; b.textContent = label; b.title = title; b.className = "small " + cls; b.onclick = fn;
+  if (perm) b.dataset.perm = perm;
+  cell.append(b, " ");
+}
+const title = r => `Slot ${r.slot}${r.slotName ? " · " + r.slotName : ""}`;
+function draw() {
+  const box = $("#rooms"); box.innerHTML = "";
+  for (const r of rooms) {
+    const el = document.createElement("section"); el.className = `card room ${WORD[r.status] ? r.status : ""}`; el.setAttribute("aria-label", title(r));
+    el.innerHTML = `<h2>${state(r.status)} <span>${esc(title(r))}</span>${r.program ? `<span class="muted" style="font-weight:400">${esc(r.program)}</span>` : ""}${r.running ? pill("info", `checking: ${r.running.name}`) : r.busy ? pill("info", "checking") : ""}<span style="flex:1"></span><span class="acts"></span></h2>
+      <div class="why">${esc(r.reason)}</div>
+      <div class="muted" title="${esc(when(r.lastTested))}">${r.lastTested ? "Last checked " + esc(ago(r.lastTested)) : "Never checked"}</div>`;
+    const a = el.querySelector(".acts"), on = r.checks.some(c => c.enabled && c.kind === "suite");
+    if (r.busy) act(a, "Stop", "Stop the check. Its clean-up steps still run", () => go(`/api/slots/${r.slot}/checks/cancel`, "Stopping"), "Signal");
+    else if (on) act(a, "Check now", "Run every check of this room that is turned on, now. Presses are real", () => checkAll(r), "Signal", "primary");
+    if (r.checks.length) strip(el, r);
+    if (r.checks.length) table(el, r);
+    else { const p = document.createElement("p"); act(p, "New room check…", "Add a room check to this slot", () => edit(r.slot), "Schedule"); el.append(p); }
+    box.append(el);
+  }
+  openvpAuth.apply(box);
+}
+function strip(el, r) {
+  if (!days) return;
+  const by = Object.fromEntries((days.slots.find(s => s.slot === r.slot)?.days || []).map(d => [d.date, d]));
+  const s = document.createElement("div"); s.className = "strip"; s.setAttribute("role", "group"); s.setAttribute("aria-label", `The last ${days.days} days`);
+  const end = new Date(days.today + "T00:00:00Z"), cap = document.createElement("span");
+  const say = (date, d) => !d ? `${date}: not checked` : `${date}: ${WORD[d.status]}. ${[d.green && `${d.green} passed`, d.red && `${d.red} failed`, d.amber && `${d.amber} couldn't be done`].filter(Boolean).join(", ")}. “${d.name}”: ${d.reason}`;
+  for (let i = days.days - 1; i >= 0; i--) {
+    const date = new Date(end - i * 864e5).toISOString().slice(0, 10), d = by[date], b = document.createElement("i"); // not a button: the skins make those round and wide
+    b.className = d && WORD[d.status] ? d.status : ""; b.title = say(date, d); b.setAttribute("aria-label", b.title); if (d) { b.tabIndex = 0; b.setAttribute("role", "button"); b.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } }; }
+    const pick = () => { picked[r.slot] = date; s.querySelector(".sel")?.classList.remove("sel"); b.classList.add("sel"); cap.textContent = b.title; };
+    b.onclick = pick; if (picked[r.slot] === date) { b.classList.add("sel"); cap.textContent = b.title; }
+    s.append(b);
+  }
+  const e = document.createElement("div"); e.className = "ends"; e.innerHTML = `<span>${days.days} days ago</span>`; e.append(cap); e.insertAdjacentHTML("beforeend", "<span>today</span>");
+  el.append(s, e);
+}
+function table(el, r) {
+  const t = document.createElement("table"); t.className = "cards checks-t";
+  t.innerHTML = "<thead><tr><th>Room check</th><th>Now</th><th>Last run</th><th>Runs</th><th></th></tr></thead><tbody></tbody>";
+  for (const c of r.checks) {
+    const tr = document.createElement("tr"), suite = c.kind === "suite";
+    const runs = c.schedules.map(s => `${esc(s.when)}${s.enabled ? "" : " (off)"}`).join("<br>") || `<span class="muted">only by hand</span>`;
+    tr.innerHTML = `<td class="wrap" data-l="Check"><b>${esc(c.name)}</b> ${suite ? (c.depth === "full" ? pill("", "full") : "") : pill("", "replay")}${c.enabled ? "" : " " + pill("", "off")}${c.warning ? `<div class="note" role="note">⚠ ${esc(c.warning)}</div>` : ""}</td>
+      <td class="wrap" data-l="Now">${c.enabled ? state(c.status) : ""} ${r.checks.length > 1 || !c.enabled ? `<span class="muted">${esc(c.reason)}</span>` : ""}</td>
+      <td data-l="Last run">${c.latest ? `<span title="${esc(when(c.latest.finished))}">${esc(ago(c.latest.finished))}</span>` : `<span class="muted">never</span>`}</td>
+      <td class="wrap" data-l="Runs">${runs}</td><td class="act"></td>`;
+    const a = tr.querySelector(".act");
+    if (!r.busy) act(a, "Check now", "Run only this one, now. Presses are real", () => go(`/api/slots/${r.slot}/checks/${encodeURIComponent(c.checkId)}/run${suite ? "" : "?kind=replay"}`), suite ? "Signal" : "Recording");
+    act(a, "Results…", "What it found, test by test", () => results(r.slot, c));
+    if (suite) {
+      act(a, "Edit…", "Change the check", () => edit(r.slot, c.checkId), "Schedule");
+      act(a, "Schedule…", "Run it at a time by itself", () => { location.href = `schedules.html?slot=${r.slot}&check=${encodeURIComponent(c.checkId)}`; }, "Schedule");
+      act(a, "Delete", "Delete the check", () => remove(r.slot, c), "Schedule", "danger");
+    }
+    t.tBodies[0].append(tr);
+  }
+  const w = document.createElement("div"); w.className = "scroll-x"; w.append(t); el.append(w);
+}
+async function go(path, said) {
+  try { const r = await api(path, "POST"); flash(said || (r.run ? `${WORD[r.run.status]}: ${r.run.reason}` : "Started")); } catch (e) { fail(e.message); }
+  load();
+}
+async function checkAll(r) {
+  const c = r.checks.filter(x => x.enabled && x.kind === "suite"), warn = c.filter(x => x.warning).map(x => `“${x.name}”`);
+  if (!await confirmBox(`Check ${title(r)} now?`, `Runs ${c.map(x => `“${x.name}”`).join(", ")}. What it presses is real.${warn.length ? `\n\n${warn.join(", ")} will press things even if someone is in the room, because there is no "live" block.` : ""}`, "Check now")) return;
+  go(`/api/slots/${r.slot}/checks/run`);
+}
+async function remove(slot, c) {
+  const s = c.schedules.map(x => `“${x.name}”`);
+  if (!await confirmBox("Delete this room check?", `“${c.name}” will be deleted. This can't be undone. Its past results stay.${s.length ? `\n\nThe schedule ${s.join(", ")} will have nothing to run.` : ""}`, "Delete", true)) return;
+  try { await api(`/api/slots/${slot}/checks/${c.checkId}`, "DELETE"); flash("Deleted"); } catch (e) { fail(e.message); }
+  load();
+}
+
+// ---- results
+async function results(slot, c) {
+  $("#res-title").textContent = `Results of “${c.name}”`; $("#res-back").hidden = true; $("#res-body").innerHTML = `<p class="muted">Loading…</p>`;
+  if (!$("#res-dlg").open) $("#res-dlg").showModal();
+  try {
+    const l = await api(`/api/slots/${slot}/checks/history?limit=50&check=${encodeURIComponent(c.checkId)}`);
+    $("#res-body").innerHTML = l.length ? "" : `<p class="muted">It has never run.</p>`;
+    for (const r of l) {
+      const d = document.createElement("div"); d.className = "test";
+      d.innerHTML = `${state(r.status)} <b>${esc(when(r.finished))}</b> <span class="muted">${esc(r.who)}</span><div>${esc(r.reason)}</div>`;
+      act(d, "Tests…", "Every test of this run", () => one(slot, c, r.id)); $("#res-body").append(d);
+    }
+  } catch (e) { $("#res-body").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+}
+async function one(slot, c, id) {
+  try {
+    const r = await api(`/api/slots/${slot}/checks/history/${encodeURIComponent(id)}`), T = { PASS: ["ok", "passed"], FAIL: ["err", "failed"], ERROR: ["err", "couldn't run"], SKIPPED: ["", "not tested"] };
+    $("#res-body").innerHTML = `<p>${state(r.status)} <b>${esc(when(r.finished))}</b> ${esc(r.reason)}</p><p class="muted">Started by ${esc(r.who)} · took ${Math.max(0, Math.round((new Date(r.finished) - new Date(r.started)) / 1000))} s${r.program ? " · " + esc(r.program) : ""}</p>`
+      + (r.tests || []).map(t => `<div class="test">${pill(...(T[t.status] || ["", t.status]))} <b>${esc(t.name)}</b> <span class="muted">${(t.durationMs / 1000).toFixed(1)} s</span>${t.message ? `<div>${esc(t.message)}</div>` : ""}</div>`).join("");
+    $("#res-back").hidden = false; $("#res-back").onclick = () => results(slot, c);
+  } catch (e) { $("#res-body").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+}
+
+// ---- editor
+async function edit(slot, id) {
+  try {
+    if (!slots.length) slots = await api("/api/slots");
+    const c = id ? await api(`/api/slots/${slot}/checks/${id}`) : null;
+    editing = c ? { slot, id } : null;
+    $("#ed-title").textContent = c ? "Edit room check" : "New room check"; $("#ed-err").textContent = "";
+    $("#ed-slot").innerHTML = slots.map(x => `<option value="${x.number}">${esc(slotLabel(x))}</option>`).join(""); $("#ed-slot").value = slot || slots[0]?.number; $("#ed-slot").disabled = !!c;
+    $("#ed-name").value = c?.name || ""; $("#ed-depth").value = c?.depth || "quiet"; $("#ed-time").value = c?.timeoutSeconds ?? 300; $("#ed-stale").value = c?.staleAfterHours ?? "";
+    $("#ed-on").checked = c ? c.enabled : true; $("#ed-suite").value = c ? c.suite : TEMPLATE;
+    const w = [c?.problem, c?.warning].filter(Boolean).join(" "); $("#ed-warn").textContent = w; $("#ed-warn").hidden = !w;
+    $("#ed-dlg").showModal(); $("#ed-name").focus();
+  } catch (e) { fail(e.message); }
+}
+$("#ed-save").onclick = async () => {
+  const slot = editing?.slot ?? Number($("#ed-slot").value), stale = $("#ed-stale").value.trim();
+  const body = { name: $("#ed-name").value, depth: $("#ed-depth").value, enabled: $("#ed-on").checked, timeoutSeconds: Number($("#ed-time").value), staleAfterHours: stale === "" ? null : Number(stale), suite: $("#ed-suite").value };
+  $("#ed-err").textContent = "";
+  try {
+    const r = await api(`/api/slots/${slot}/checks${editing ? "/" + editing.id : ""}`, editing ? "PUT" : "POST", body);
+    // From now on it's this check that is edited: the warnings are shown with the editor still open, so they can be dealt with at once.
+    editing = { slot, id: r.check.id }; $("#ed-slot").disabled = true; $("#ed-title").textContent = "Edit room check";
+    flash(); load();
+    if (r.warnings.length) { $("#ed-warn").textContent = "Saved, but read this first: " + r.warnings.join(" "); $("#ed-warn").hidden = false; $("#ed-dlg").scrollTop = 0; }
+    else $("#ed-dlg").close();
+  } catch (e) { $("#ed-err").textContent = e.message; }
+};
+$("#add").onclick = () => edit();
+$("#opts").onclick = async () => { try { const s = await api("/api/checks/settings"); $("#opt-stale").value = s.staleAfterHours; $("#opt-keep").value = s.keepDays; $("#opt-err").textContent = ""; $("#opt-dlg").showModal(); } catch (e) { fail(e.message); } };
+$("#opt-save").onclick = async () => { try { await api("/api/checks/settings", "PUT", { staleAfterHours: Number($("#opt-stale").value), keepDays: Number($("#opt-keep").value) }); $("#opt-dlg").close(); flash(); load(); } catch (e) { $("#opt-err").textContent = e.message; } };
+document.addEventListener("openvp-me", () => load());
+(async () => { await load(); setInterval(load, 4000); if (location.hash === "#new") edit(); })();
+</script>
+</body>
+</html>

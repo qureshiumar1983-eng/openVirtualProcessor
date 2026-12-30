@@ -193,6 +193,44 @@ public sealed partial class OpenVpTools
         };
     }
 
+    [McpServerTool(Name = "expect_port_rx", Title = "Expect a device reply (assert)", ReadOnly = true)]
+    [Description("Waits until a device's reply matching a literal (escapes \\r \\n \\xNN work) or a regular expression arrives on a COM port or socket, or the time runs out. Returns passed true/false, the text that matched (and regex groups), the reply time, whether it came from a real device, and when it failed, what was received instead. Pass sinceMark (taken before the press) so an older reply can't make it pass, and replyToMark (matchMark from expect_port_tx) to measure from that command. real=true doesn't count simulators, the COM terminal or send_port_rx. Typical test: list_ports (keep mark) → press_button → expect_port_tx → expect_port_rx(sinceMark and replyToMark = its matchMark).")]
+    public async Task<object> ExpectPortRx(
+        [Description("Slot number, 1-based.")] int slot,
+        [Description("The COM port (COM-01, IP-ID-11/Slot-08/COM-01) or socket (socket:3) from list_ports.")] string port,
+        [Description("What the device should reply: literal text such as PWR=ON\\r, or a regular expression when regex is true.")] string text,
+        [Description("Treat text as a .NET regular expression (default false).")] bool regex = false,
+        [Description("Ignore upper/lower case (default false).")] bool ignoreCase = false,
+        [Description("Only look at what was received after this mark.")] long? sinceMark = null,
+        [Description("How long to wait, in ms (default 2000, at most 60000).")] int timeoutMs = 2000,
+        [Description("Fail if the reply took longer than this after the command it answers, in ms.")] int? maxReplyMs = null,
+        [Description("The mark of the command the reply answers. Default: the last thing the program sent before the reply.")] long? replyToMark = null,
+        [Description("Count only a reply from a real device connection (default false).")] bool real = false,
+        CancellationToken cancel = default)
+    {
+        bridge.Require(Perm.View, slot);
+        var io = P.Slot(slot).Io;
+        if (maxReplyMs is < 1 or > PortExpect.MaxTimeoutMs) throw new McpException($"maxReplyMs is 1 to {PortExpect.MaxTimeoutMs}.");
+        PortExpectResult r;
+        try
+        {
+            r = await PortExpect.WaitAsync(io, Source(io, port), new PortExpectation
+            {
+                Dir = TrafficDir.Rx, Text = text, Regex = regex, IgnoreCase = ignoreCase, SinceMark = sinceMark,
+                TimeoutMs = timeoutMs, RealOnly = real, MaxReplyMs = maxReplyMs, ReplyToMark = replyToMark
+            }, cancel);
+        }
+        catch (ArgumentException e) { throw new McpException(e.Message); }
+        return new
+        {
+            passed = r.Passed, port = r.Source.Key, label = r.Source.Label, expected = text, regex,
+            matched = r.Match.Matched ? SimText.Escape(r.Match.Text!) : null, groups = r.Match.Groups.Count > 0 ? r.Match.Groups : null,
+            matchMark = r.Match.Matched ? r.Match.Entries[^1].Mark : (long?)null, matchTime = r.Match.Time, // the reply's last piece, so the next sinceMark skips all of it
+            real = r.Real, from = r.Match.Matched ? r.From : null, replyMs = r.ReplyMs, replyTo = r.ReplyTo is { } c ? SimText.Escape(c.Text) : null,
+            waitedMs = r.WaitedMs, mark = Mark, problem = r.Problem, receivedInstead = r.Passed ? null : r.Instead, note = r.Note
+        };
+    }
+
     private static TrafficSource Source(SlotIo io, string? name)
     {
         var src = PortTraffic.Find(io, name ?? "");

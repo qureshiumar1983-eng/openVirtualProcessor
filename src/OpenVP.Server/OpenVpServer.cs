@@ -849,6 +849,11 @@ public static class OpenVpServer
             finally { uploadLocks[n - 1].Release(); }
         });
 
+        // Room checks (docs/room-checks.md). A suite's restart step takes the slot's upload lock itself, so nothing may hold that lock around a check.
+        var roomChecks = new RoomCheckService(processor, slotLocks, recordings, alerts?.Engine,
+            restart: async n => { await uploadLocks[n - 1].WaitAsync(); try { RestartSlot(n); } finally { uploadLocks[n - 1].Release(); } });
+        roomChecks.Finished += run => RoomCheckApi.Log(activity, run);
+
         // ------------------------------------------------------------------ MCP: the same load, start and stop as the endpoints above
         if (mcpEnabled)
         {
@@ -931,6 +936,8 @@ public static class OpenVpServer
             }
             var n = a.Slot ?? 0;
             if (!processor.IsValidSlot(n)) throw new InvalidOperationException($"Slot {n} doesn't exist.");
+            // Before the locks: the check judges the slot lock itself (and records it), and its restart steps take the upload lock.
+            if (a.IsRoomCheck) return await roomChecks.ExecuteScheduleAsync(d, trigger, trigger == "manual" ? Principal.Current : null);
             // A locked slot isn't changed by a schedule (a manual "Run now" by an Admin or the one who locked it still goes through).
             if (slotLocks.Blocking(n, trigger == "manual" ? Principal.Current : null) is { } held) throw new ScheduleSkippedException(SlotLocks.Message(held));
             await uploadLocks[n - 1].WaitAsync();
@@ -983,9 +990,12 @@ public static class OpenVpServer
             run.Status == "ok" ? $"Schedule “{run.Name}” ran: {run.Message}" : run.Status == "failed" ? $"Schedule “{run.Name}” failed: {run.Message}" : $"Schedule “{run.Name}” skipped: {run.Message}",
             run.Slot, Actors.Auto, null, run.Trigger == "schedule" ? null : run.Trigger);
         if (alerts != null) scheduler.Ran += alerts.Monitor.OnScheduleRun;
+        var checksApi = new RoomCheckApi(processor, roomChecks, recordings, scheduler);
+        mcp.RoomChecks = checksApi;
+        RoomCheckEndpoints.Map(app, slotApi, processor, checksApi, recordings, scheduler.Zone, Who, (c, a, t, sl) => Note(c, a, t, sl));
 
         var git = new GitConfigSync(processor.DataDirectory, processor.Slots.Count, () => secretStore.Snapshot().Values.Append(auth.Key ?? ""));
-        var gitQuiet = new HashSet<string> { "git", "backup", "backup.delete", "report", "start", "stop", "restart", "crash", "export", "push", "internet.on", "internet.off", "undo" };
+        var gitQuiet = new HashSet<string> { "git", "backup", "backup.delete", "check", "report", "start", "stop", "restart", "crash", "export", "push", "internet.on", "internet.off", "undo" };
         activity.Added += e => { if (!gitQuiet.Contains(e.Action) && !e.Action.StartsWith("share") && !e.Action.StartsWith("target")) git.RequestCommit(e.Text); };
         git.Committed += r => { if (r.Committed) activity.Add("git", "Committed the config to git: " + r.Message, null, Actors.Auto); else if (r.Hash == null && !r.Message.StartsWith("Nothing")) activity.Add("git", "Couldn't commit the config to git: " + r.Message, null, Actors.Auto); };
 
@@ -1017,7 +1027,8 @@ public static class OpenVpServer
             Processor = processor, Activity = activity, Trash = trash, Snapshots = snapshots, Versions = versions, Profiler = profiler, Backups = backups, Scheduler = scheduler,
             Locks = slotLocks, Targets = pushTargets, PushClient = pushClient, Push = pushManager, Git = git, Exporter = exporter, Importer = importer, Secrets = secretStore, SlotLocks = uploadLocks,
             Who = Who, Previews = previews, StopWatching = StopWatching,
-            Install = (n, files, start, who, how) => Install(n, files, start, who: who, how: how)
+            Install = (n, files, start, who, how) => Install(n, files, start, who: who, how: how),
+            RoomChecks = checksApi
         };
         OpsEndpoints.Map(app, slotApi, ops);
 
@@ -1213,6 +1224,7 @@ public static class OpenVpServer
         {
             var name = recordings.Store.Get(n, id)?.Name;
             if (recordings.Store.Delete(n, id, trash) is not { } t) return Results.NotFound(new { error = "There's no such recording." });
+            roomChecks.RecordingDeleted(n, id);
             Note(ctx, "recording.delete", $"Deleted the recording “{name}” of slot {n}", n);
             return Results.Ok(new { deleted = id, undo = t.Id });
         }));
@@ -1936,7 +1948,7 @@ public static class OpenVpServer
         }, (c, a, t, sl) => Note(c, a, t, sl));
 
         app.Lifetime.ApplicationStarted.Register(() => { try { integrations.Start(); } catch (Exception e) { Console.WriteLine("Integrations not started: " + e.Message); } });
-        app.Lifetime.ApplicationStopping.Register(() => { hubLink.Dispose(); scheduler.Dispose(); backups.Dispose(); git.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); crash.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); processor.Dispose(); });
+        app.Lifetime.ApplicationStopping.Register(() => { hubLink.Dispose(); scheduler.Dispose(); roomChecks.Dispose(); backups.Dispose(); git.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); crash.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); processor.Dispose(); });
         // If the process ends some other way (not a clean stop), still take cloudflared down with it.
         AppDomain.CurrentDomain.ProcessExit += (_, _) => tunnel?.Stop();
         return app;

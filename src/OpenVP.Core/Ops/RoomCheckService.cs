@@ -217,7 +217,7 @@ public sealed class RoomCheckService : IDisposable
         // Whatever else happened, a clean-up that failed matters most: someone may walk into a room that was left on.
         if (r.TeardownFailures is { Count: > 0 } left)
             return new Outcome(RoomHealth.Red, $"The room may not be back to normal: the clean-up after the check failed ({Where(left[0].Failure)}{left[0].Failure.Message}).{(bad.Count > 0 ? $" {bad.Count} of {Tests(tests.Count)} failed too." : "")}", tests);
-        if (bad.Count > 0) return new Outcome(RoomHealth.Red, $"{bad.Count} of {Tests(tests.Count)} failed; {(bad.Count > 1 ? "the first, " : "")}“{bad[0].Name}”: {bad[0].Message}", tests);
+        if (bad.Count > 0) return new Outcome(RoomHealth.Red, $"{(tests.Count == 1 ? "The test" : $"{bad.Count} of {tests.Count} tests")} failed; {(bad.Count > 1 ? "the first, " : "")}“{bad[0].Name}”: {bad[0].Message}", tests);
         if (r.Aborted != null) return Outcome.CouldNot(r.Aborted, tests);
         if (cancelled && finished.Count < r.Tests.Count) return Outcome.CouldNot(Stopped(active), tests);
         if (!cancelled && r.Tests.Any(t => t.Failure is { Index: 0 })) return new Outcome(RoomHealth.Red, "The check ran out of time before every test had run.", tests);
