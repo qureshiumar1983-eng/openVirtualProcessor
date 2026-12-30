@@ -463,6 +463,13 @@
     <dt><span class="b">Conditions</span></dt><dd>Conditional breakpoints. Add an expression such as <code>Vol &gt; 500</code> or <code>Err contains "ERR"</code>; the program pauses at a change to a signal the expression reads when it is true at that moment. With <b>marked signals</b>, the marked ones and the conditions pause; with <b>every change</b> everything pauses anyway. The paused bar says which condition stopped it. The expression language is the one watches use (see <a href="#dbg-watches">Watches</a>).</dd>
   </dl>
 
+  <h3 id="dbg-assistant">An AI assistant is debugging</h3>
+  <p class="muted">An assistant connected over MCP can pause and step a program too. The bar under the toolbar then says who it is and when the program runs again by itself.</p>
+  <dl>
+    <dt><span class="b">Take over</span></dt><dd>The program stays where it is and you carry on. It then stays stopped until you press Run. Pressing Next, or changing what it breaks on, takes over too.</dd>
+    <dt><span class="b">Run ▶▶</span></dt><dd>Ends the assistant's debugging and lets the program run. Your own marked signals and conditions, put aside meanwhile, come back.</dd>
+  </dl>
+
   <h3 id="dbg-display">Toolbar: display</h3>
   <dl>
     <dt><b>Time</b></dt><dd>Show trace times as clock time (absolute) or as time since the first row (relative).</dd>

@@ -153,6 +153,7 @@ public sealed class RoomCheckService : IDisposable
         if (slot.State == SlotState.Error) return $"The program in slot {n} has faulted and isn't running.";
         if (slot.State != SlotState.Running) return $"The program in slot {n} isn't running.";
         if (slot.Stepper.IsPaused) return $"Slot {n} is paused in the debugger.";
+        if (slot.Stepper.Hold is { } hold) return $"{hold.By} is debugging slot {n}.";
         if (_recordings?.Busy(n) is { } busy) return $"Slot {n} is {busy}.";
         return _inUse?.Invoke(n);
     }

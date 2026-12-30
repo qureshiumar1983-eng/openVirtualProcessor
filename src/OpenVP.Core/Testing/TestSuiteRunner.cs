@@ -123,8 +123,14 @@ public static class TestSuiteRunner
         else if (Unchecked(suite, options) is { } unchecked_) result.Error = unchecked_;
         else
         {
-            using var run = new SuiteRun(suite, slot, options, result, cts, cancel);
-            await run.Go(tests);
+            // A live run must reach its teardown, so no assistant may stop the program under it, and it doesn't start on a stopped one.
+            using var running = suite.Live == null ? null : slot.Stepper.KeepRunning("a live test is running");
+            if (suite.Live != null && running == null) result.Error = $"{slot.Stepper.Hold?.By ?? "An assistant"} is holding slot {slot.Number} in the debugger. Let the program run again first.";
+            else
+            {
+                using var run = new SuiteRun(suite, slot, options, result, cts, cancel);
+                await run.Go(tests);
+            }
         }
         result.Total = result.Tests.Count;
         result.PassedCount = result.Tests.Count(x => x.Status == TestStatus.Pass);

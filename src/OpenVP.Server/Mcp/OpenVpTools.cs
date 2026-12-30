@@ -383,7 +383,15 @@ public sealed partial class OpenVpTools(McpBridge bridge, IHttpContextAccessor h
 
     private static void Force(ProgramSlot s, string signal, object value)
     {
-        if (!s.ForceSignal(signal, value)) throw new McpException($"Slot {s.Number} refused to set {signal}: the program has no such signal (it may have been reloaded).");
+        bool ok;
+        if (s.Stepper.Hold == null) ok = s.ForceSignal(signal, value);
+        else
+        {
+            // At a breakpoint the change can stop on the thread that sent it: leave it waiting there, so the call comes back and the caller can step.
+            var sent = Task.Run(() => s.ForceSignal(signal, value));
+            ok = !sent.Wait(250) || sent.Result;
+        }
+        if (!ok) throw new McpException($"Slot {s.Number} refused to set {signal}: the program has no such signal (it may have been reloaded).");
     }
 
     private static object? ValueOf(ProgramSlot s, string signal) => s.Runtime?.GetSignals().FirstOrDefault(x => x.Name == signal)?.Value;

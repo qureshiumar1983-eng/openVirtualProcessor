@@ -158,6 +158,8 @@ public sealed class SlotMonitor : IDisposable
             needValues = _watch || (running && _slot.Stepper.HasConditions);
             _buf = running && Volatile.Read(ref _leases) > 0;
             subscribe = _watch || _osc || _track || needValues || _buf;
+            // Values are only kept up while needed: with a debugger already listening, older ones are stale and most are missing.
+            if (needValues && !_needValues && _subscribed) { Values.Clear(); reseed = true; }
             _needValues = needValues;
             if (subscribe && !_subscribed) { _subscribed = true; _slot.Traced += OnTrace; reseed = true; }
             else if (!subscribe && _subscribed) { _subscribed = false; _slot.Traced -= OnTrace; Values.Clear(); }
