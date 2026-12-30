@@ -98,8 +98,9 @@ public sealed class SlotPortBridge : IPortBridge
 
     public void Open(PortInfo port, Action<string> received)
     {
-        if (port.Kind == PortKind.Com) _slot.Io.Ports.Open(port.Path, port.Label, received);
-        _inner?.Open(port, received);
+        if (port.Kind != PortKind.Com) { _inner?.Open(port, received); return; }
+        var ch = _slot.Io.Ports.Open(port.Path, port.Label, received);
+        _inner?.Open(port, text => { ch.RecordRx(text, TrafficOrigin.Device); received(text); });
     }
 
     public void Close(PortInfo port)

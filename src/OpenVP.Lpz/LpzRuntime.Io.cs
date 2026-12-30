@@ -612,6 +612,7 @@ public sealed partial class LpzRuntime
 
         private async Task Run(string host, int port, CancellationToken ct)
         {
+            var target = $"{host}:{port}";
             while (!ct.IsCancellationRequested)
             {
                 using var client = new TcpClient();
@@ -626,7 +627,7 @@ public sealed partial class LpzRuntime
                         var n = await _stream.ReadAsync(buf, ct);
                         if (n == 0) break;
                         var text = Latin1(buf, n);
-                        Runtime._slot.Io.Ports.Find(_port.Path)?.RecordRx(text, "serial device server");
+                        Runtime._slot.Io.Ports.Find(_port.Path)?.RecordRx(text, Runtime._slot.Io.IsSimulator("tcp", target) ? TrafficOrigin.Simulator : TrafficOrigin.SerialServer);
                         Post(() => Runtime.DriveOut(this, 1, text));
                     }
                 }

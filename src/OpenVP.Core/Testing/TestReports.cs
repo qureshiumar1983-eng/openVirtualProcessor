@@ -23,6 +23,7 @@ public static class TestReports
                 if (f.Expected != null || f.Actual != null) sb.AppendLine($"          expected: {BuiltInSteps.Show(f.Expected)}   actual: {BuiltInSteps.Show(f.Actual)}");
                 foreach (var l in t.Log.TakeLast(8)) sb.AppendLine($"          | {l}");
             }
+            foreach (var n in t.Notes) sb.AppendLine($"          note: {n}");
             foreach (var e in t.Exceptions) sb.AppendLine($"          exception: {e}");
         }
         sb.AppendLine();

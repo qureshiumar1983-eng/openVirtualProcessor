@@ -1,19 +1,23 @@
 using System.Collections.Concurrent;
-using System.Diagnostics;
 using System.Globalization;
 using OpenVP.Core.Security;
 
 namespace OpenVP.Core.Testing;
 
 /// <summary>
-/// Step kinds that reach past the panel: what the program sends to devices (<c>expectPortTx</c>), device replies (<c>sendPortRx</c>),
+/// Step kinds that reach past the panel: what the program sends to devices (<c>expectPortTx</c>), device replies (<c>expectPortRx</c>, <c>sendPortRx</c>),
 /// simulator and EISC faults (<c>injectFault</c>, <c>clearFaults</c>), the slot's clock (<c>setClock</c>, <c>advanceClock</c>) and runtime
 /// state snapshots (<c>snapshotState</c>, <c>restoreState</c>). They use the same core code as the MCP tools of the same names.
 /// </summary>
 public static class DeviceSteps
 {
-    /// <summary>Per test and port: the mark after the last expectPortTx match, so the next one looks only at what was sent after it.</summary>
-    private static readonly ConcurrentDictionary<(int Slot, DateTimeOffset Test, string Port), long> Consumed = new();
+    /// <summary>Per test and port: where the last expectPortTx and expectPortRx matches were, so the next one looks only at what came after.</summary>
+    private static readonly ConcurrentDictionary<(int Slot, DateTimeOffset Test, string Port), Marks> Consumed = new();
+
+    /// <param name="Tx">The entry the last expectPortTx match starts in.</param>
+    /// <param name="TxEnd">The entry that match ends in: the whole command was out by then.</param>
+    /// <param name="Rx">The entry the last expectPortRx match ends in.</param>
+    private readonly record struct Marks(long? Tx, long? TxEnd, long? Rx);
 
     public static IReadOnlyList<TestStepKind> All { get; } = new[]
     {
@@ -22,45 +26,22 @@ public static class DeviceSteps
             Name = "expectPortTx", Options = new[] { "text", "regex", "ignoreCase", "timeoutMs" },
             Description = "Wait until the program sends text on a COM port or socket since the test started (or since this port's last expectPortTx match): " +
                 "{ \"expectPortTx\": \"COM-01\", \"text\": \"INPUT HDMI2\\\\r\", \"timeoutMs\": 2000 }. Escapes \\r \\n \\xNN work; \"regex\": true for a regular expression.",
+            Validate = c => CheckExpect(c, "what the program should send"),
+            Run = c => Expect(c, TrafficDir.Tx)
+        },
+        new TestStepKind
+        {
+            Name = "expectPortRx", Options = new[] { "text", "regex", "ignoreCase", "timeoutMs", "maxReplyMs", "real" },
+            Description = "Wait until the device replies on a COM port or socket since the test started (or since this port's last expectPortTx or expectPortRx match): " +
+                "{ \"expectPortRx\": \"COM-01\", \"text\": \"PWR=1\\r\", \"maxReplyMs\": 500 }. maxReplyMs: the reply must come this soon after the command expectPortTx matched (or the last one sent). " +
+                "\"real\": true doesn't count sendPortRx, the COM terminal or a simulator. The notes say where the reply came from and how long it took.",
             Validate = c =>
             {
-                c.Args.MainText("a COM port or socket");
-                if (string.IsNullOrEmpty(c.Args.String("text"))) c.Problem("\"expectPortTx\" needs \"text\": what the program should send.");
-                else if (c.Args.Bool("regex", false))
-                {
-                    try { PortTraffic.Compile(c.Args.String("text")!, c.Args.Bool("ignoreCase", false)); }
-                    catch (ArgumentException e) { c.Problem($"\"text\" in expectPortTx isn't a valid regular expression: {e.Message}"); }
-                }
-                c.Args.Int("timeoutMs", 2000, 0, 60_000);
+                CheckExpect(c, "what the device should reply");
+                c.Args.Int("maxReplyMs", 1, 1, PortExpect.MaxTimeoutMs);
+                c.Args.Bool("real", false);
             },
-            Run = async c =>
-            {
-                var port = c.Args.MainText("a COM port or socket");
-                var text = c.Args.String("text") ?? "";
-                var regex = c.Args.Bool("regex", false);
-                var ignoreCase = c.Args.Bool("ignoreCase", false);
-                var timeout = c.Args.Int("timeoutMs", 2000, 0, 60_000);
-                var pattern = regex ? text : SimText.Unescape(text);
-                var io = c.Slot.Io;
-                var src = Source(c, port);
-                if (src.Socket != null) io.Sockets.Watch();
-                var key = (c.Slot.Number, c.TestStarted, src.Key);
-                long? after = Consumed.TryGetValue(key, out var m0) ? m0 : null;
-                var sw = Stopwatch.StartNew();
-                TrafficMatch m;
-                while (true)
-                {
-                    src = PortTraffic.Find(io, src.Key) ?? src;
-                    var entries = PortTraffic.Select(src.Traffic, after, after == null ? c.TestStarted : null, max: 2000);
-                    m = PortTraffic.Search(entries, TrafficDir.Tx, pattern, regex, ignoreCase);
-                    if (m.Matched || sw.ElapsedMilliseconds >= timeout) break;
-                    await Task.Delay(20, c.Cancel);
-                }
-                if (m.Matched) { Consumed[key] = m.Mark; Trim(); return; }
-                var sent = PortTraffic.Select(src.Traffic, after, after == null ? c.TestStarted : null, TrafficDir.Tx, max: 10).Select(e => SimText.Escape(e.Text)).ToList();
-                c.Fail($"{src.Label} didn't send {(regex ? "anything matching " : "")}{text} (waited {timeout} ms).", text,
-                    sent.Count == 0 ? (src.Open ? "(nothing sent on this port)" : "(the port isn't open)") : string.Join(" | ", sent));
-            }
+            Run = c => Expect(c, TrafficDir.Rx)
         },
         new TestStepKind
         {
@@ -78,7 +59,7 @@ public static class DeviceSteps
                 var src = Source(c, c.Args.MainText("a COM port"));
                 if (src.Port is not { } ch) { c.Fail($"{src.Key} is a socket; sendPortRx works on COM ports. Attach a simulator to answer a socket."); return; }
                 var data = SimText.Unescape(c.Args.String("text") ?? "");
-                if (!ch.ToProgramRx(data, "test suite")) c.Fail($"{ch.Label} isn't open: the program isn't running or closed the port.");
+                if (!ch.ToProgramRx(data, TrafficOrigin.TestSuite)) c.Fail($"{ch.Label} isn't open: the program isn't running or closed the port.");
                 await Task.Delay(c.Args.Int("settleMs", 100, 0, 60_000), c.Cancel);
             }
         },
@@ -238,6 +219,46 @@ public static class DeviceSteps
             }
         },
     };
+
+    /// <summary>Checks what expectPortTx and expectPortRx have in common.</summary>
+    private static void CheckExpect(TestStepCheck c, string what)
+    {
+        c.Args.MainText("a COM port or socket");
+        var ignoreCase = c.Args.Bool("ignoreCase", false);
+        if (string.IsNullOrEmpty(c.Args.String("text"))) c.Problem($"\"{c.Args.Kind}\" needs \"text\": {what}.");
+        else if (c.Args.Bool("regex", false))
+        {
+            try { PortTraffic.Compile(c.Args.String("text")!, ignoreCase); }
+            catch (ArgumentException e) { c.Problem($"\"text\" in {c.Args.Kind} isn't a valid regular expression: {e.Message}"); }
+        }
+        c.Args.Int("timeoutMs", PortExpect.DefaultTimeoutMs, 0, PortExpect.MaxTimeoutMs);
+    }
+
+    /// <summary>
+    /// Runs expectPortTx or expectPortRx. An expectPortTx looks at what was sent after the last expectPortTx match on the port. A reply also
+    /// has to come after the command expectPortTx matched, so an earlier reply with the same text can't pass for it.
+    /// </summary>
+    private static async Task Expect(TestStepContext c, TrafficDir dir)
+    {
+        var rx = dir == TrafficDir.Rx;
+        var text = c.Args.String("text") ?? "";
+        int? maxReply = rx && c.Args.Has("maxReplyMs") ? c.Args.Int("maxReplyMs", 1, 1, PortExpect.MaxTimeoutMs) : null;
+        var src = Source(c, c.Args.MainText("a COM port or socket"));
+        var key = (c.Slot.Number, c.TestStarted, src.Key);
+        var marks = Consumed.GetValueOrDefault(key);
+        var unanswered = marks.Tx != null && (marks.Rx == null || marks.Tx > marks.Rx);
+        var r = await PortExpect.WaitAsync(c.Slot.Io, src, new PortExpectation
+        {
+            Dir = dir, Text = text, Regex = c.Args.Bool("regex", false), IgnoreCase = c.Args.Bool("ignoreCase", false),
+            Since = c.TestStarted, SinceMark = !rx || unanswered ? marks.Tx : marks.Rx,
+            TimeoutMs = c.Args.Int("timeoutMs", Math.Max(PortExpect.DefaultTimeoutMs, maxReply ?? 0), 0, PortExpect.MaxTimeoutMs),
+            RealOnly = rx && c.Args.Bool("real", false), MaxReplyMs = maxReply, ReplyToMark = unanswered ? marks.TxEnd : null,
+        }, c.Cancel);
+        if (r.Note is { } note) c.Notes.Add(note);
+        if (!r.Passed) c.Fail(r.Problem!, text, r.Actual(dir));
+        Consumed[key] = rx ? marks with { Rx = r.Match.Entries[^1].Mark } : marks with { Tx = r.Match.Mark, TxEnd = r.Match.Entries[^1].Mark };
+        Trim();
+    }
 
     private static TrafficSource Source(TestStepContext c, string port)
     {
