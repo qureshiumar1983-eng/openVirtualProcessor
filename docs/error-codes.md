@@ -2,7 +2,7 @@
 
 A projector says `ERR 04`. Somebody then has to find the manual to learn that the filter is clogged. With a decoder table OpenVP reads the reply itself and shows "Filter clogged. Clean the filter.", says who can do that, and raises an alert until the device says it is fine again.
 
-**The console and MCP can't use it yet.** This is the engine (`OpenVP.Core.ErrorCodes`). Until the server is wired to it, nothing is decoded.
+In the console it is **Tools → Devices → Error codes**: the slot's decoded devices with their faults, the tables, and a box to try text in. The same is available over MCP and REST (below).
 
 OpenVP only listens to what the device already answers to the program. It never asks a device anything. If the program never asks for the error status, there is nothing to decode.
 
@@ -10,7 +10,7 @@ OpenVP only listens to what the device already answers to the program. It never 
 
 **From your device's manual.** Enter them yourself, and put the manual and page in `notes`. OpenVP has no codes for any manufacturer's own protocol: a guessed code would send somebody up a ladder for nothing. Two tables come with it, and can be copied but not changed:
 
-- **PJLink class 1** (`pjlink-class1`), the public standard many projectors speak: the six error status digits (fan, lamp, temperature, cover, filter, other) and the replies ERR1 to ERR4 and ERRA. A 0 digit means "no error" or "this projector can't tell". The digits only arrive if the program sends `%1ERST ?`.
+- **PJLink class 1** (`pjlink-class1`), the public standard many projectors speak: the six error status digits (fan, lamp, temperature, cover, filter, other) and the replies ERR1 to ERR4 and ERRA. A 0 digit means "no error" or "this projector has no way to detect it". The digits only arrive if the program sends `%1ERST ?`. The meanings were checked against JBMIA's [PJLink Specifications, version 1.04 (2013-12-10)](https://pjlink.jbmia.or.jp/english/data/5-1_PJLink_eng_20131210.pdf), sections 2.3, 2.4, 4.7 and 5.1.
 - **OpenVP's generic simulators** (`generic-simulators`): their `ERR`, for trying things out.
 
 ## A table
@@ -53,13 +53,17 @@ The codes below are made up. Your tables are kept together in `data/error-tables
 
 A table is checked before it is saved, and you get everything that is wrong at once. Up to 200 tables, 500 rules each.
 
-**Try it** decodes text you paste, also with a table you haven't saved, and touches nothing live. It shows what each reply means, what it clears, and what would be active at the end.
+**Try it** decodes text you paste, also with a table you haven't saved, and touches nothing live. It shows what each reply means, what it clears, and what would be active at the end. It stops after 5 seconds if the regular expressions are too slow.
+
+Tables are shared by every slot, so only an Admin whose account isn't limited to some slots can add, change or delete one. A table that a device uses can't be deleted. `error-tables.json` is part of exports, imports (with "Replace the processor settings"), backups and Git sync.
 
 ## Choosing a table for a device
 
 In a slot, choose the COM port (`IP-ID-11/Slot-08/COM-01`, or `COM-01` if only one port has that name) or the address the program connects to (`192.168.1.50:4352`, or only the host for any port), and a table. A port or address has one table. This is saved in `devices/errortables.json` in the slot's folder, so snapshots include it. A slot with nothing chosen isn't followed at all.
 
-A reply may arrive in pieces, and one piece may hold several replies; connections aren't mixed. Text typed in the COM terminal, sent over MCP or by a test suite isn't decoded, because the device didn't say it. A device simulator on a COM port is, and the alert says it was a simulator.
+A reply may arrive in pieces, and one piece may hold several replies; connections aren't mixed. Text typed in the COM terminal, sent over MCP or by a test suite isn't decoded, because the device didn't say it. A device simulator is, on a COM port or behind a TCP or UDP address, and the fault and its alert say it was a simulator.
+
+Choosing a table needs the permission for simulators and redirects (Programmer); clearing a fault by hand needs the one for setting signals.
 
 ## Faults and alerts
 
@@ -75,4 +79,22 @@ A reply may arrive in pieces, and one piece may hold several replies; connection
 - *Text arrives, but no whole reply*: the terminators are wrong.
 - *The regular expression takes too long*: a rule that ran into the 100 ms limit three times is left out until the table is saved again or OpenVP restarts. The other rules go on.
 - Replies longer than 4,096 characters are skipped and counted. If a port receives faster than it can be decoded, text is dropped and counted; the program itself is never held up.
-- Only traffic OpenVP can see is decoded: the ports and sockets on the slot's Devices page.
+- Only traffic OpenVP can see is decoded: the ports and sockets on the slot's Devices page. That includes the TCP/IP Client and UDP/IP symbols of a SIMPL Windows program.
+- With UDP, everything that arrives on a socket counts for the address it was opened for, whoever sent it.
+
+## MCP
+
+`list_device_faults`, `device_fault_history`, `list_error_tables`, `get_error_table` and `try_error_table` only read. `decode_port_errors` and `stop_decoding_port` choose the table for a port, and `save_error_table` (Admin) adds or replaces a table. Those follow the "Allow AI testing (MCP)" rule; replacing a table needs it on every slot that uses the table.
+
+## REST
+
+| Endpoint | Permission | Does |
+|---|---|---|
+| `GET /api/error-tables`, `GET /api/error-tables/{id}` | View | The tables; one table (also its export) |
+| `POST /api/error-tables/check` | View | `{ errors, warnings }` for a table |
+| `POST /api/error-tables/try` | View | Decodes `{ tableId or table, text, terminators? }` |
+| `POST /api/error-tables`, `PUT` or `DELETE /api/error-tables/{id}` | Admin, all slots | Add, change, delete |
+| `GET /api/device-faults` | View | Devices with active faults, in the slots you may use |
+| `GET /api/slots/{n}/error-devices`, `GET …/{id}/history?limit=` | View | The slot's decoded devices; one's history |
+| `POST /api/slots/{n}/error-devices`, `PUT` or `DELETE …/{id}` | Simulator | `{ name, kind, target, tableId, enabled, terminators }` |
+| `POST /api/slots/{n}/error-devices/{id}/clear` | Signal | `{ code }`, or nothing for all. Nothing is sent to the device |

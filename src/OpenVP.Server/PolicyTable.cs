@@ -258,6 +258,22 @@ public static class PolicyTable
         Simulator POST /api/slots/{n:int}/simulators/{id}/state
         Simulator POST /api/slots/{n:int}/simulators/{id}/try
 
+        # Device error replies: decoder tables (shared by every slot), the devices they are used for, and their faults.
+        View GET /api/error-tables
+        View GET /api/error-tables/{id}
+        View POST /api/error-tables/check
+        View POST /api/error-tables/try
+        Admin POST /api/error-tables +all
+        Admin PUT /api/error-tables/{id} +all
+        Admin DELETE /api/error-tables/{id} +all
+        View GET /api/device-faults
+        View GET /api/slots/{n:int}/error-devices
+        View GET /api/slots/{n:int}/error-devices/{id}/history
+        Simulator POST /api/slots/{n:int}/error-devices
+        Simulator PUT /api/slots/{n:int}/error-devices/{id}
+        Simulator DELETE /api/slots/{n:int}/error-devices/{id}
+        Signal POST /api/slots/{n:int}/error-devices/{id}/clear
+
         # A slot's integrations and incoming webhooks.
         Integration GET /api/hooks +all
         Integration POST /api/hooks +all

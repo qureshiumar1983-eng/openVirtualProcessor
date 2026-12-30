@@ -392,6 +392,16 @@
     <dt><span class="b">Use in network redirect</span></dt><dd>Opens the redirect box with the device's address filled in.</dd>
   </dl>
 
+  <h3 id="error-codes">Error codes</h3>
+  <p class="muted">Shows a device's error replies in plain words, with what to do and who can do it. OpenVP only listens to what the device already answers the program, so nothing shows if the program never asks for errors.</p>
+  <dl>
+    <dt><span class="b">Decode a device…</span></dt><dd>Pick the COM port or the address the program connects to, and an error table. It is saved with the slot. Each new fault raises an alert, which ends when the device says the fault is gone.</dd>
+    <dt>The label next to the name</dt><dd><b>no known error reported</b> isn't a promise that the device is fine: it only means it reported nothing the table knows since OpenVP started. <b>a simulator is answering</b> means this says nothing about the real device.</dd>
+    <dt><span class="b">Clear</span> · <span class="b">History</span></dt><dd>Clear takes a fault off the list, for a device that never says a fault is gone. Nothing is sent to the device, and the fault is back if it reports it again. History lists the last 200 faults since OpenVP started.</dd>
+    <dt><span class="b">Error tables</span></dt><dd>What the replies mean, for one kind of device. PJLink class 1 comes with OpenVP. For other devices, make a table with the codes from the manual. Every slot can use a table, so only an Admin can change one. <b>Copy…</b>, <b>Export</b> and <b>Import…</b> help you start from one you have.</dd>
+    <dt><span class="b">Try it</span></dt><dd>Paste what a device sent and see what a table makes of it. Nothing live is touched.</dd>
+  </dl>
+
   <h3 id="console-access">Telnet and SSH console</h3>
   <p class="muted">Not a page: a text console like a processor's, over telnet (port 41795) and SSH (port 22). Off by default; turn it on with <code>OpenVP:TelnetEnabled</code> and <code>OpenVP:SshEnabled</code>. When on it listens on all interfaces. The password is the access key; once users exist it asks for a user name and password and applies their role (see Security). See the README for the commands (<code>ver</code>, <code>ipt</code>, <code>progreset -p:N</code>, <code>stopprog</code>, <code>info</code>, ... and the program's own commands) and the limits on sessions and wrong passwords.</p>
 

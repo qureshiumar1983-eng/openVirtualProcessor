@@ -75,7 +75,7 @@ public static class DataLayout
     /// <summary>Processor-wide settings files (relative to the data folder) that are always exported.</summary>
     public static readonly string[] SettingsFiles =
     [
-        "integrations/global.json", "alerts/config.json", "schedules.json", "targets.json", "backups.json", "versions/settings.json", "symbols.json", "primitives.json", "comports.json"
+        "integrations/global.json", "alerts/config.json", "schedules.json", "targets.json", "backups.json", "versions/settings.json", "symbols.json", "primitives.json", "comports.json", ErrorCodes.ErrorTableStore.FileName
     ];
 
     /// <summary>Files that hold credentials of their own (share-link tokens, incoming-webhook tokens). Exported only inside the encrypted secrets.</summary>
@@ -275,7 +275,8 @@ public sealed class ProcessorExporter
             var label = rel switch
             {
                 "integrations/global.json" => "integrations", "alerts/config.json" => "alerts", "schedules.json" => "schedules", "targets.json" => "targets",
-                "backups.json" => "backups", "versions/settings.json" => "versions", "symbols.json" or "primitives.json" or "comports.json" => "symbol maps", _ => rel
+                "backups.json" => "backups", "versions/settings.json" => "versions", "symbols.json" or "primitives.json" or "comports.json" => "symbol maps",
+                ErrorCodes.ErrorTableStore.FileName => "error tables", _ => rel
             };
             if (!manifest.Settings.Contains(label)) manifest.Settings.Add(label);
         }

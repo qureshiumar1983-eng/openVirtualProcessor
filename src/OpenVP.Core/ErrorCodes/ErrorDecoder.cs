@@ -147,20 +147,28 @@ internal sealed class CompiledErrorTable
         [.. _rules.Select((r, i) => (r, i)).Where(x => x.r.Match.GivenUp || x.r.ClearedBy.Any(c => c.GivenUp)).Select(x => Table.Rules[x.i].Code), .. _allClear.Any(c => c.GivenUp) ? new[] { "the all-clear" } : []];
 
     /// <param name="active">The rules that have an active fault: only their clearing replies are looked for.</param>
-    public Decoded Decode(string line, IReadOnlySet<int> active)
+    /// <param name="until">Throws <see cref="TimeoutException"/> once <see cref="Environment.TickCount64"/> is past this.</param>
+    public Decoded Decode(string line, IReadOnlySet<int> active, long until = long.MaxValue)
     {
+        void InTime() { if (Environment.TickCount64 > until) throw new TimeoutException(); }
         if (_allClear.Any(c => c.Match(line) != null)) return new(line, [], true, []);
         var hits = new List<Hit>();
         foreach (var fallback in new[] { false, true })
         {
             for (var i = 0; i < _rules.Length; i++)
+            {
+                InTime();
                 if (Table.Rules[i].Fallback == fallback && _rules[i].Match.Match(line) is { } c) hits.Add(new(i, ErrorTableFormat.Fill(Table.Rules[i].Code, c), c));
+            }
             if (hits.Count > 0) break;
         }
         var clears = new List<(int, string?[])>();
         foreach (var i in active)
             foreach (var m in _rules[i].ClearedBy)
+            {
+                InTime();
                 if (m.Match(line) is { } c) clears.Add((i, c));
+            }
         return new(line, hits, false, clears);
     }
 
@@ -255,11 +263,14 @@ public sealed record TriedReply(string Reply, IReadOnlyList<DeviceFault> Faults,
 /// <param name="Active">The faults that would be active after all of it.</param>
 /// <param name="Unended">The text doesn't end with a terminator. On a live port the last reply would wait for one.</param>
 /// <param name="Cut">There was too much text; the rest was left out.</param>
-public sealed record ErrorTryResult(IReadOnlyList<TriedReply> Replies, IReadOnlyList<DeviceFault> Active, bool Unended, bool Cut);
+/// <param name="TimedOut">The regular expressions took too long altogether; the rest of the text was left out.</param>
+public sealed record ErrorTryResult(IReadOnlyList<TriedReply> Replies, IReadOnlyList<DeviceFault> Active, bool Unended, bool Cut, bool TimedOut = false);
 
 public static class ErrorDecoder
 {
     public const int MaxTryChars = 64 * 1024, MaxTryReplies = 500;
+    /// <summary>A pasted table can hold hundreds of slow regular expressions, so a try as a whole ends after this.</summary>
+    public const int MaxTryMs = 5000;
 
     /// <summary>
     /// Decodes pasted text with a table, which needn't be saved, and touches nothing live. <c>\r</c> and <c>\xNN</c> work in it, and a line break
@@ -285,13 +296,17 @@ public static class ErrorDecoder
         if (replies.Count > MaxTryReplies) { cut = true; replies.RemoveRange(MaxTryReplies, replies.Count - MaxTryReplies); }
 
         var tried = new List<TriedReply>();
+        var until = Environment.TickCount64 + MaxTryMs;
+        var timedOut = false;
         foreach (var line in replies)
         {
-            var d = compiled.Decode(line, board.ActiveRules());
+            CompiledErrorTable.Decoded d;
+            try { d = compiled.Decode(line, board.ActiveRules(), until); }
+            catch (TimeoutException) { timedOut = true; break; }
             var (cleared, once) = board.Apply(d, now, false);
             var codes = d.Hits.Select(h => h.Code).ToHashSet(StringComparer.OrdinalIgnoreCase);
             tried.Add(new(CompiledErrorTable.Shown(line, 200), [.. once.Select(e => e.View()), .. board.Active.Where(e => codes.Contains(e.Code)).Select(e => e.View())], cleared.Select(e => e.Code).ToList(), d.AllClear));
         }
-        return new(tried, board.Active.Select(e => e.View()).ToList(), unended, cut);
+        return new(tried, board.Active.Select(e => e.View()).ToList(), unended, cut, timedOut);
     }
 }

@@ -331,7 +331,7 @@ public sealed class GitConfigSync : IDisposable
             if (Leaks(data)) { skipped.Add($"{rel}: contains a saved secret or the access key"); return; }
             plan[rel] = () => data;
         }
-        foreach (var rel in new[] { "integrations/global.json", "alerts/config.json", "schedules.json", "targets.json", "backups.json", "versions/settings.json", "symbols.json", "primitives.json", "comports.json" })
+        foreach (var rel in new[] { "integrations/global.json", "alerts/config.json", "schedules.json", "targets.json", "backups.json", "versions/settings.json", "symbols.json", "primitives.json", "comports.json", ErrorCodes.ErrorTableStore.FileName })
             AddText("processor/" + rel, Path.Combine(_data, rel.Replace('/', Path.DirectorySeparatorChar)));
         for (var n = 1; n <= _slotCount; n++)
         {

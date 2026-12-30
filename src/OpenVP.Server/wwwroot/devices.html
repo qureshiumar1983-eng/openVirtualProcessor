@@ -101,6 +101,7 @@
 <main>
   <div class="tabs" role="tablist">
     <button id="t-sim" class="active" role="tab" title="Fake devices that answer the program's COM ports and TCP/UDP connections">Simulators</button><button id="t-com" role="tab" title="What the program sends and receives on its COM ports, and a way to send it text">COM terminal</button><button id="t-sock" role="tab" title="Every TCP and UDP socket the program opens">Sockets</button><button id="t-red" role="tab" title="Send the program's connections to a device's address to a simulator instead">Redirects</button><button id="t-disc" role="tab" title="Look for devices on this network">Discover</button>
+    <button id="t-ec" role="tab" title="What devices' error replies mean, in plain words, and what to do about them">Error codes</button>
   </div>
 
   <!-- ============================================================ simulators -->
@@ -173,6 +174,85 @@
     <div id="disc-notes"></div>
     <div class="scroll-x"><table id="disc" class="cards"><thead><tr><th>Address</th><th>Name</th><th>Model / firmware</th><th>MAC</th><th>Open ports</th><th>Found by</th><th></th></tr></thead><tbody></tbody></table></div>
     <div id="disc-empty" class="muted card">Nothing yet. Click <b>Discover</b>. It checks Crestron autodiscovery (UDP 41794), mDNS and common control ports 23, 80, 443, 41794, 41795, 1515 and 4352 (PJLink) on hosts that answer ping or are in the ARP table.</div>
+  </section>
+  <!-- ============================================================ error codes (all of its page parts are in here; its script is under "error codes" below) -->
+  <section id="pane-ec" class="pane">
+    <style>
+      .ec-fault { border:1px solid var(--line); border-left:4px solid var(--warn); border-radius:8px; padding:8px 10px; background:var(--well); display:flex; flex-wrap:wrap; gap:4px 12px; align-items:start; }
+      .ec-fault.critical { border-left-color:var(--err); } .ec-fault.info, .ec-fault.over { border-left-color:var(--line); }
+      .ec-fault > div { flex:1; min-width:min(240px, 100%); overflow-wrap:anywhere; }
+      .ec-fault b.t { font-size:16px; } .ec-fault small { color:var(--muted); }
+      .ec-card h3 { margin:0; font-size:15px; display:flex; flex-wrap:wrap; gap:4px 8px; align-items:center; overflow-wrap:anywhere; }
+      .ec-card { display:flex; flex-direction:column; gap:8px; }
+      #pane-ec > * { flex:none; }
+      #pane-ec h2 { font-size:15px; margin:8px 0 0; }
+      #pane-ec .mono { overflow-wrap:anywhere; }
+      .ec-reply { display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; } .ec-reply input:not([type=checkbox]) { flex:1; min-width:140px; }
+      .ec-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr)); gap:8px; }
+      #ec-tbl-dlg .rule { grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr)); }
+    </style>
+    <div class="bar">
+      <button id="ec-new" class="primary" data-perm="Simulator" title="Choose a COM port or address and the table that explains its error replies">Decode a device…</button>
+      <span class="muted">OpenVP reads what devices already answer the program and shows known errors in plain words. It never asks a device anything itself.</span>
+    </div>
+    <div id="ec-problems"></div>
+    <div id="ec-devs" style="display:flex;flex-direction:column;gap:10px"></div>
+    <div id="ec-empty" class="muted card" hidden>No device in this slot is decoded yet. Click <b>Decode a device…</b>, pick its COM port or address and an error table.</div>
+
+    <h2>Error tables</h2>
+    <div class="bar">
+      <button id="ec-t-new" class="small" data-perm="Admin">New table…</button>
+      <button id="ec-t-import" class="small" data-perm="Admin" title="Open a table saved with Export">Import…</button><input id="ec-t-file" type="file" accept=".json,application/json" hidden>
+      <span class="muted">What a kind of device's error replies mean. Every slot can use them. Enter the codes from your device's manual.</span>
+    </div>
+    <div id="ec-t-problems"></div>
+    <div class="scroll-x"><table id="ec-tables" class="cards"><thead><tr><th>Table</th><th>For</th><th>Where the codes come from</th><th class="num">Rules</th><th></th></tr></thead><tbody></tbody></table></div>
+
+    <h2>Try it</h2>
+    <div class="card ec-card">
+      <div class="muted">Paste what a device sent and see what it means. Nothing live is touched.</div>
+      <div class="bar"><select id="ec-try-table" aria-label="Error table" style="max-width:100%"></select></div>
+      <textarea id="ec-try-text" rows="3" aria-label="Text the device sent" placeholder="%1ERST=000010\r"></textarea>
+      <div class="bar"><button id="ec-try-go">Try</button><span class="muted">\r, \n and \xNN work. A new line ends a reply too.</span></div>
+      <div id="ec-try-out" role="status"></div>
+    </div>
+
+    <dialog id="ec-dev-dlg"><form method="dialog" id="ec-dev-form">
+      <b id="ec-d-title"></b>
+      <label>Name<input id="ec-d-name" maxlength="80" placeholder="Boardroom projector" autocomplete="off"></label>
+      <label>Connected by<select id="ec-d-kind"><option value="com">A COM port of the program</option><option value="tcp">TCP: an address the program connects to</option><option value="udp">UDP: an address the program sends to</option></select></label>
+      <label><span id="ec-d-target-l"></span><input id="ec-d-target" class="mono" list="ec-d-targets" maxlength="200" autocomplete="off"><datalist id="ec-d-targets"></datalist></label>
+      <label>Error table<select id="ec-d-table"></select></label>
+      <label>A reply ends with (empty: as the table says)<input id="ec-d-ends" class="mono" autocomplete="off" placeholder="\r" title="Several with a space between them. Type none if every piece that arrives is a whole reply."></label>
+      <label class="inline"><input type="checkbox" id="ec-d-on"> On</label>
+      <div class="muted">Changing the port, the table or the ending starts this device afresh.</div>
+      <div id="ec-d-err" class="err" role="alert"></div>
+      <div class="row"><button type="button" id="ec-d-cancel">Cancel</button><button class="primary" type="submit">Save</button></div>
+    </form></dialog>
+
+    <dialog id="ec-hist-dlg" class="wide"><form method="dialog"><b id="ec-h-title"></b><div class="muted">Since OpenVP started, newest first.</div>
+      <div id="ec-h-list" style="display:flex;flex-direction:column;gap:6px"></div><div class="row"><button class="primary">Close</button></div></form></dialog>
+
+    <dialog id="ec-tbl-dlg" class="wide"><form method="dialog" id="ec-tbl-form">
+      <b id="ec-b-title"></b>
+      <fieldset id="ec-b-fields" style="border:0;padding:0;margin:0;min-width:0;display:flex;flex-direction:column;gap:10px">
+        <div class="ec-grid">
+          <label>Name<input id="ec-b-name" maxlength="80"></label><label>Kind of device<input id="ec-b-kind" maxlength="40" placeholder="projector"></label>
+          <label>Maker<input id="ec-b-maker" maxlength="80"></label><label>Models<input id="ec-b-model" maxlength="200"></label>
+          <label>A reply ends with<input id="ec-b-ends" class="mono" title="Several with a space between them. Leave empty for a device whose replies have no ending."></label>
+        </div>
+        <label>Where the codes come from (manual, revision, page)<input id="ec-b-notes" maxlength="2000"></label>
+        <div class="note">Enter the codes from your device's manual. A guessed code sends somebody to fix the wrong thing.</div>
+        <div id="ec-b-rules" style="display:flex;flex-direction:column;gap:8px"></div>
+        <div><button type="button" class="small" id="ec-b-add">Add rule</button> <span class="muted">With a regular expression, {1} in the code or the texts is what its first group caught.</span></div>
+        <div><b style="font-size:13px">Replies that mean “no fault at all”</b><div id="ec-b-clear" style="display:flex;flex-direction:column;gap:4px;margin:4px 0"></div><button type="button" class="small" id="ec-b-addclear">Add reply</button></div>
+      </fieldset>
+      <div id="ec-b-check" role="status"></div>
+      <label>Try it<textarea id="ec-b-try" rows="2" placeholder="Paste what the device sent"></textarea></label>
+      <div class="bar"><button type="button" class="small" id="ec-b-trygo">Try</button></div><div id="ec-b-tryout" role="status"></div>
+      <div id="ec-b-err" class="err" role="alert"></div>
+      <div class="row"><button type="button" id="ec-b-cancel">Close</button><button class="primary" id="ec-b-save" type="submit">Save</button></div>
+    </form></dialog>
   </section>
 </main>
 
@@ -633,11 +713,190 @@ $("#tgt-form").onsubmit = async e => {
   } catch (err) { $("#t-err").textContent = err.message; }
 };
 
+// ---- error codes ----
+TABS.ec = "t-ec"; $("#t-ec").onclick = () => showTab("ec");
+let ecDevs = null, ecTables = [], ecEdit = null, ecPainted = {}, ecDevEdit = null;
+const ecUrl = (id, rest = "") => S(`/error-devices/${encodeURIComponent(id)}${rest}`);
+const ecWhen = t => new Date(t).toLocaleString();
+const ecEnds = list => (list || []).map(t => t.replace(/ /g, "\\x20")).join(" ");
+const ecReadEnds = s => s.trim().split(/\s+/).filter(Boolean);
+// Repaints only when something changed, so the keyboard focus stays where it is.
+function ecPaint(sel, html) { if (ecPainted[sel] === html) return; ecPainted[sel] = html; const el = $(sel); el.innerHTML = html; openvpAuth.apply(el); }
+const ecNotes = list => (list || []).map(p => `<div class="note" style="margin-bottom:4px">${esc(p)}</div>`).join("");
+
+function ecFault(f, clear) {
+  const state = f.state === "active" ? "" : f.state === "once" ? "Noted once: nothing tells when it is over." : `Over since ${ecWhen(f.clearedTime)}. ${f.clearedBy || ""}`;
+  return `<div class="ec-fault ${esc(f.severity)} ${f.state === "active" ? "" : "over"}"><div><b class="t">${esc(f.title)}</b><br>${f.action ? esc(f.action) + "<br>" : ""}${f.meaning ? `<span class="muted">${esc(f.meaning)}</span><br>` : ""}
+    <span class="pill ${f.audience === "user" ? "info" : ""}">${f.audience === "user" ? "For anyone" : "Technician"}</span> <span class="pill ${f.severity === "critical" ? "err" : f.severity === "warning" ? "warn" : ""}">${esc(f.severity)}</span> ${f.fromSimulator ? `<span class="pill warn">said by a simulator, not the real device</span>` : ""}
+    <br><small class="mono">${esc(f.code)} · ${esc(f.reply)}</small><br><small>${f.count > 1 ? `${f.count} times, first ${esc(ecWhen(f.firstTime))}, last ${esc(ecWhen(f.lastTime))}` : esc(ecWhen(f.firstTime))}${state ? ` · ${esc(state)}` : ""}</small></div>
+    ${clear ? `<button class="small" data-act="clear" data-code="${esc(f.code)}" data-perm="Signal" title="Take it off the list. Nothing is sent to the device; if it reports the fault again, it is back">Clear</button>` : ""}</div>`;
+}
+const EC_STATUS = { off: ["", "off"], noTable: ["warn", "table missing"], nothingReceived: ["", "nothing received yet"], noKnownError: ["", "no known error reported"] };
+function ecDevice(d) {
+  const [cls, text] = EC_STATUS[d.status] || ["warn", `${d.faults.length} fault${d.faults.length === 1 ? "" : "s"}`];
+  return `<div class="card ec-card" data-id="${esc(d.id)}"><h3>${esc(d.name)} <span class="pill ${cls}">${text}</span>${d.simulated ? ` <span class="pill warn">a simulator is answering</span>` : ""}<span style="flex:1"></span>
+      <button class="small" data-act="hist">History</button> <button class="small" data-act="edit" data-perm="Simulator">Edit…</button> <button class="small danger" data-act="del" data-perm="Simulator">Remove</button></h3>
+    <div class="muted"><span class="mono">${esc(d.kind.toUpperCase())} ${esc(d.target)}</span> · ${esc(d.table || d.tableId)}</div>
+    ${ecNotes(d.problem ? [d.problem] : [])}${d.faults.map(f => ecFault(f, true)).join("")}
+    <small class="muted">${d.lastReply ? `Last reply ${esc(ecWhen(d.lastReply))} · ${d.replies} read` : "No reply read yet"}${d.skipped ? ` · ${d.skipped} too long` : ""}${d.dropped ? ` · ${d.dropped} pieces lost, they came too fast` : ""}${d.notKept ? ` · ${d.notKept} faults more than fit` : ""}</small></div>`;
+}
+async function refreshEc() {
+  const n = slot; let d, t;
+  try { [d, t] = await Promise.all([api(S("/error-devices")), api("/api/error-tables")]); } catch { return; }
+  if (n !== slot) return;
+  ecDevs = d; ecTables = t.tables;
+  $("#ec-empty").hidden = d.devices.length > 0;
+  ecPaint("#ec-problems", ecNotes(d.problems));
+  ecPaint("#ec-devs", d.devices.map(ecDevice).join(""));
+  ecPaint("#ec-t-problems", ecNotes(t.problems));
+  ecPaint("#ec-tables tbody", t.tables.map(x => `<tr data-id="${esc(x.id)}"><td data-l="Table"><b>${esc(x.name)}</b>${x.builtIn ? ` <span class="pill">comes with OpenVP</span>` : ""}</td>
+    <td data-l="For">${esc([x.deviceKind, x.maker, x.model].filter(Boolean).join(" · ") || "—")}</td><td data-l="From">${esc(x.notes || "—")}</td><td class="num" data-l="Rules">${x.rules}</td>
+    <td><button class="small" data-act="${x.builtIn || !openvpAuth.can("Admin") ? "view" : "edit"}">${x.builtIn || !openvpAuth.can("Admin") ? "View" : "Edit…"}</button> <button class="small" data-act="copy" data-perm="Admin">Copy…</button> <button class="small" data-act="export">Export</button>${x.builtIn ? "" : ` <button class="small danger" data-act="del" data-perm="Admin">Delete</button>`}</td></tr>`).join(""));
+  const sel = $("#ec-try-table"), was = sel.value;
+  ecPaint("#ec-try-table", ecOptions());
+  if (t.tables.some(x => x.id === was)) sel.value = was;
+}
+const ecOptions = () => ecTables.map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("");
+
+$("#ec-devs").addEventListener("click", async e => {
+  const act = e.target.dataset.act, id = e.target.closest(".ec-card")?.dataset.id; if (!act || !id) return;
+  const d = ecDevs.devices.find(x => x.id === id); if (!d) return;
+  try {
+    if (act === "edit") ecOpenDevice(d);
+    else if (act === "clear") { await api(ecUrl(id, "/clear"), "POST", { code: e.target.dataset.code }); refreshEc(); }
+    else if (act === "del") { if (await ask(`Stop decoding “${d.name}”? Its faults and history are forgotten. The table stays.`, "Remove")) { await api(ecUrl(id), "DELETE"); refreshEc(); } }
+    else if (act === "hist") {
+      const h = await api(ecUrl(id, "/history?limit=200"));
+      $("#ec-h-title").textContent = `History of ${h.name}`;
+      $("#ec-h-list").innerHTML = h.faults.map(f => ecFault(f)).join("") || `<span class="muted">No known error was reported.</span>`;
+      $("#ec-hist-dlg").showModal();
+    }
+  } catch (err) { say(err.message); }
+});
+
+// Choosing a device
+function ecTargets() {
+  const kind = $("#ec-d-kind").value;
+  $("#ec-d-target-l").textContent = kind === "com" ? "COM port" : "Address, as the program spells it (host:port, or only the host for any port)";
+  $("#ec-d-target").placeholder = kind === "com" ? "IP-ID-11/Slot-08/COM-01 or COM-01" : "192.168.1.50:4352";
+  $("#ec-d-targets").innerHTML = (ecDevs?.targets || []).filter(t => t.kind === kind).map(t => `<option value="${esc(t.target)}">${esc(t.label)}</option>`).join("");
+}
+$("#ec-d-kind").onchange = ecTargets;
+function ecOpenDevice(d) {
+  ecDevEdit = d;
+  $("#ec-d-title").textContent = d ? `Change ${d.name}` : "Decode a device's error replies";
+  $("#ec-d-name").value = d?.name || ""; $("#ec-d-kind").value = d?.kind || "com"; $("#ec-d-target").value = d?.target || ""; $("#ec-d-on").checked = d ? d.enabled : true;
+  $("#ec-d-table").innerHTML = `<option value="">Choose…</option>` + ecOptions(); $("#ec-d-table").value = d?.tableId || "";
+  $("#ec-d-ends").value = d?.terminators ? ecEnds(d.terminators) || "none" : "";
+  $("#ec-d-err").textContent = ""; ecTargets(); $("#ec-dev-dlg").showModal();
+}
+$("#ec-new").onclick = async () => { if (!ecDevs) await refreshEc(); ecOpenDevice(null); };
+$("#ec-d-cancel").onclick = () => $("#ec-dev-dlg").close();
+$("#ec-dev-form").onsubmit = async e => {
+  e.preventDefault();
+  const ends = $("#ec-d-ends").value.trim();
+  const body = { name: $("#ec-d-name").value, kind: $("#ec-d-kind").value, target: $("#ec-d-target").value, tableId: $("#ec-d-table").value, enabled: $("#ec-d-on").checked, terminators: ends === "" ? null : ends.toLowerCase() === "none" ? [] : ecReadEnds(ends) };
+  try { await api(ecDevEdit ? ecUrl(ecDevEdit.id) : S("/error-devices"), ecDevEdit ? "PUT" : "POST", body); $("#ec-dev-dlg").close(); refreshEc(); }
+  catch (err) { $("#ec-d-err").textContent = err.message; }
+};
+
+// Trying text
+async function ecTry(out, body) {
+  try {
+    const r = await api("/api/error-tables/try", "POST", body);
+    out.innerHTML = r.replies.map(x => `<div style="margin-top:6px"><span class="mono">${esc(x.reply)}</span> ${x.allClear ? `<span class="pill">no fault at all</span>` : ""}${x.cleared.length ? `<span class="pill">clears ${esc(x.cleared.join(", "))}</span>` : ""}${!x.faults.length && !x.allClear && !x.cleared.length ? `<span class="muted">not an error this table knows</span>` : ""}${x.faults.map(f => ecTried(f)).join("")}</div>`).join("")
+      + `<div style="margin-top:6px"><b>At the end:</b> ${r.active.length ? esc(r.active.map(f => f.title).join(", ")) : "no active fault"}</div>`
+      + ecNotes([r.unended && "The last reply has no ending. On a live port it would wait for one.", r.cut && "That was too much text, so the rest was left out.", r.timedOut && "The regular expressions take too long, so the rest was left out."].filter(Boolean));
+  } catch (err) { out.innerHTML = `<div class="err">${esc(err.message)}</div>`; }
+}
+const ecTried = f => `<div class="ec-fault ${esc(f.severity)}"><div><b>${esc(f.title)}</b> <span class="pill">${f.audience === "user" ? "For anyone" : "Technician"}</span><br>${esc(f.action)}<br><small class="mono">${esc(f.code)}</small></div></div>`;
+$("#ec-try-go").onclick = () => ecTry($("#ec-try-out"), { tableId: $("#ec-try-table").value, text: $("#ec-try-text").value });
+
+// Tables
+$("#ec-tables tbody").addEventListener("click", async e => {
+  const act = e.target.dataset.act, id = e.target.closest("tr")?.dataset.id; if (!act || !id) return;
+  const url = `/api/error-tables/${encodeURIComponent(id)}`;
+  try {
+    if (act === "del") { if (await ask(`Delete the error table “${ecTables.find(x => x.id === id)?.name}”?`, "Delete")) { await api(url, "DELETE"); refreshEc(); } return; }
+    const t = await api(url);
+    if (act === "export") save(`${id}.json`, JSON.stringify(t, null, 2) + "\n");
+    else if (act === "copy") ecOpenTable({ ...t, id: "", name: `${t.name} (copy)`.slice(0, 80) }, "new");
+    else ecOpenTable(t, act);
+  } catch (err) { say(err.message); }
+});
+$("#ec-t-new").onclick = () => ecOpenTable({ terminators: ["\\r", "\\n"], rules: [{}], clearedBy: [] }, "new");
+$("#ec-t-import").onclick = () => $("#ec-t-file").click();
+$("#ec-t-file").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try {
+    if (f.size > 2000000) throw new Error("That file is too big.");
+    let t; try { t = JSON.parse(await f.text()); } catch { throw new Error("That file isn't an error table (it isn't valid JSON)."); }
+    if (!t || !Array.isArray(t.rules)) throw new Error("That file isn't an error table. Import one table at a time.");
+    if (ecTables.some(x => x.id === t.id && x.builtIn)) t.id = "";
+    ecOpenTable(t, "new");
+  } catch (err) { say(err.message); }
+};
+const ecReply = (r = {}) => `<div class="ec-reply"><input class="mono" data-f="match" aria-label="Reply" value="${esc(r.match)}"><label class="inline"><input type="checkbox" data-f="regex" ${r.regex ? "checked" : ""}> regular expression</label><label class="inline"><input type="checkbox" data-f="ignoreCase" ${r.ignoreCase ? "checked" : ""}> ignore case</label><button type="button" class="small" data-x="reply">Remove</button></div>`;
+const ecOpt = (v, now, text = v) => `<option value="${v}" ${v === now ? "selected" : ""}>${text}</option>`;
+const ecRule = r => `<div class="rule ec-rule">
+  <label>Code<input data-f="code" maxlength="60" value="${esc(r.code)}" placeholder="ERR 04"></label><label>The device replies<input class="mono" data-f="match" maxlength="500" value="${esc(r.match)}" placeholder="ERR 04"></label>
+  <label>Means<input data-f="title" maxlength="120" value="${esc(r.title)}" placeholder="Filter clogged"></label><label>What to do<input data-f="action" maxlength="500" value="${esc(r.action)}" placeholder="Clean the filter."></label>
+  <label>More about it<input data-f="meaning" maxlength="500" value="${esc(r.meaning)}"></label>
+  <label>Who can do it<select data-f="audience">${ecOpt("technician", r.audience, "A technician")}${ecOpt("user", r.audience, "Anyone in the room")}</select></label>
+  <label>How bad<select data-f="severity">${ecOpt("info", r.severity || "warning", "Info")}${ecOpt("warning", r.severity || "warning", "Warning")}${ecOpt("critical", r.severity || "warning", "Critical")}</select></label>
+  <div class="full opts"><label class="inline"><input type="checkbox" data-f="regex" ${r.regex ? "checked" : ""}> Regular expression</label><label class="inline"><input type="checkbox" data-f="ignoreCase" ${r.ignoreCase ? "checked" : ""}> Ignore case</label>
+    <label class="inline" title="For “any other error number”"><input type="checkbox" data-f="fallback" ${r.fallback ? "checked" : ""}> Only if no other rule fits</label><label class="inline"><input type="checkbox" data-f="alert" ${r.alert === false ? "" : "checked"}> Raise an alert</label></div>
+  <div class="full"><small class="muted">Replies that mean this fault is gone</small><div class="ec-clears" style="display:flex;flex-direction:column;gap:4px;margin:4px 0">${(r.clearedBy || []).map(ecReply).join("")}</div>
+    <button type="button" class="small" data-x="addreply">Add reply</button> <button type="button" class="small danger" data-x="rule">Remove rule</button></div></div>`;
+function ecOpenTable(t, mode) {
+  ecEdit = { id: typeof t.id === "string" ? t.id : "", mode };
+  $("#ec-b-title").textContent = mode === "view" ? t.name : mode === "new" ? "New error table" : `Change ${t.name}`;
+  for (const [id, v] of [["name", t.name], ["kind", t.deviceKind], ["maker", t.maker], ["model", t.model], ["notes", t.notes]]) $("#ec-b-" + id).value = v || "";
+  $("#ec-b-ends").value = ecEnds(Array.isArray(t.terminators) ? t.terminators.map(String) : ["\\r", "\\n"]);
+  $("#ec-b-rules").innerHTML = t.rules.map(r => ecRule(r || {})).join(""); $("#ec-b-clear").innerHTML = (t.clearedBy || []).map(ecReply).join("");
+  $("#ec-b-fields").disabled = mode === "view"; $("#ec-b-save").hidden = mode === "view";
+  $("#ec-b-err").textContent = ""; $("#ec-b-check").innerHTML = ""; $("#ec-b-tryout").innerHTML = ""; $("#ec-b-try").value = "";
+  $("#ec-tbl-dlg").showModal(); $("#ec-tbl-dlg").scrollTop = 0;
+}
+function ecRead(el) { const o = {}; for (const i of el.querySelectorAll("[data-f]")) if (!i.closest(".ec-reply") || el.matches(".ec-reply")) o[i.dataset.f] = i.type === "checkbox" ? i.checked : i.value; return o; }
+const ecReplies = el => [...el.querySelectorAll(":scope > .ec-reply")].map(ecRead);
+const ecTable = () => ({ id: ecEdit.id, name: $("#ec-b-name").value, deviceKind: $("#ec-b-kind").value, maker: $("#ec-b-maker").value, model: $("#ec-b-model").value, notes: $("#ec-b-notes").value, terminators: ecReadEnds($("#ec-b-ends").value),
+  rules: [...document.querySelectorAll("#ec-b-rules > .ec-rule")].map(r => ({ ...ecRead(r), clearedBy: ecReplies(r.querySelector(".ec-clears")) })), clearedBy: ecReplies($("#ec-b-clear")) });
+let ecTimer, ecChecks = 0;
+function ecCheckSoon() {
+  clearTimeout(ecTimer);
+  ecTimer = setTimeout(async () => {
+    const mine = ++ecChecks;
+    try { const c = await api("/api/error-tables/check", "POST", ecTable()); if (mine === ecChecks) $("#ec-b-check").innerHTML = c.errors.map(x => `<div class="err">${esc(x)}</div>`).join("") + ecNotes(c.warnings); } catch { }
+  }, 500);
+}
+$("#ec-b-fields").addEventListener("input", ecCheckSoon);
+$("#ec-b-fields").addEventListener("click", e => {
+  const x = e.target.dataset.x;
+  if (x === "reply") e.target.closest(".ec-reply").remove(); else if (x === "rule") e.target.closest(".ec-rule").remove();
+  else if (x === "addreply") e.target.parentElement.querySelector(".ec-clears").insertAdjacentHTML("beforeend", ecReply()); else return;
+  ecCheckSoon();
+});
+$("#ec-b-add").onclick = () => $("#ec-b-rules").insertAdjacentHTML("beforeend", ecRule({}));
+$("#ec-b-addclear").onclick = () => $("#ec-b-clear").insertAdjacentHTML("beforeend", ecReply());
+$("#ec-b-trygo").onclick = () => ecTry($("#ec-b-tryout"), { table: ecTable(), text: $("#ec-b-try").value });
+$("#ec-b-cancel").onclick = () => $("#ec-tbl-dlg").close();
+$("#ec-tbl-form").onsubmit = async e => {
+  e.preventDefault();
+  if (ecEdit.mode === "view") return;
+  const t = ecTable(), there = ecTables.find(x => x.id === t.id);
+  try {
+    if (ecEdit.mode === "new" && there && !await ask(`Replace the table “${there.name}” with this one?`, "Replace")) return;
+    await api(there ? `/api/error-tables/${encodeURIComponent(t.id)}` : "/api/error-tables", there ? "PUT" : "POST", t);
+    $("#ec-tbl-dlg").close(); refreshEc();
+  } catch (err) { $("#ec-b-err").textContent = err.message; }
+};
+
 // ---- polling ----
 let timer = null;
 function poll() {
   clearInterval(timer);
-  const run = () => { if (document.hidden) return; ({ sim: refreshSims, com: pollCom, sock: pollSocks, red: refreshReds, disc: pollDisc })[tab](); };
+  const run = () => { if (document.hidden) return; ({ sim: refreshSims, com: pollCom, sock: pollSocks, red: refreshReds, disc: pollDisc, ec: refreshEc })[tab](); };
   run();
   timer = setInterval(run, tab === "com" ? 600 : tab === "disc" ? 1000 : 1500);
 }

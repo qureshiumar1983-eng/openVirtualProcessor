@@ -3,7 +3,8 @@ using OpenVP.Core.Alerts;
 namespace OpenVP.Core.ErrorCodes;
 
 /// <summary>
-/// The tables that come with OpenVP: PJLink class 1, a public standard many projectors speak, and OpenVP's own made-up simulators. There are
+/// The tables that come with OpenVP: PJLink class 1, a public standard many projectors speak (checked against JBMIA's "PJLink Specifications"
+/// version 1.04 of 2013-12-10, sections 2.3, 4.7 and 5.1), and OpenVP's own made-up simulators. There are
 /// none for a manufacturer's own protocol: those codes have to come from the device's manual.
 /// </summary>
 public static class BuiltInErrorTables
@@ -15,7 +16,7 @@ public static class BuiltInErrorTables
     private static ErrorTable MakePjLink()
     {
         var rules = new List<ErrorRule>();
-        // %1ERST=fan lamp temperature cover filter other: 0 no error (or the projector can't tell), 1 warning, 2 error.
+        // %1ERST=fan lamp temperature cover filter other: 0 no error (or the projector has no way to detect it), 1 warning, 2 error.
         void Status(int digit, string code, string warnTitle, string errorTitle, string what, FaultAudience who, string warnDo, string errorDo)
         {
             string Reply(string value) => $"^%1ERST=[012]{{{digit}}}{value}[012]{{{5 - digit}}}$";
@@ -39,10 +40,10 @@ public static class BuiltInErrorTables
             Code = code + " {1}", Match = $"^%1([A-Z0-9]{{4}})={code}$", Regex = true, IgnoreCase = true, Title = title, Meaning = meaning, Action = action, Audience = FaultAudience.Technician, Severity = severity,
             ClearedBy = [new ErrorReply { Match = $"^%1([A-Z0-9]{{4}})=(?!{code}$)", Regex = true, IgnoreCase = true }]
         });
-        Error("ERR1", "Projector doesn't know the {1} command", "The projector answered “undefined command”.", "Check which PJLink commands the projector supports, and what the program sends.", AlertSeverity.Info);
-        Error("ERR2", "Projector refused the value sent with {1}", "The projector answered “out of parameter”: it has no such input or setting.", "Check the value the program sends, for example the input number.", AlertSeverity.Info);
-        Error("ERR3", "Projector can't do {1} right now", "The projector answered “unavailable time”. That is normal while it is off, warming up or cooling down.", "Wait until it is on and warmed up. If it goes on, check when the program sends the command.", AlertSeverity.Info);
-        Error("ERR4", "Projector reports a failure ({1})", "The projector answered “projector failure”.", "Look at the projector's own menu or status lights, and at its PJLink error status (ERST).", AlertSeverity.Critical);
+        Error("ERR1", "Projector doesn't know the {1} command", "The projector answered “undefined command”: it doesn't have this one. A projector without a lamp answers LAMP this way.", "Check which PJLink commands the projector supports, and what the program sends.", AlertSeverity.Info);
+        Error("ERR2", "Projector refused the value sent with {1}", "The projector answered “out of parameter”: it has no such input, setting or mute.", "Check the value the program sends, for example the input number.", AlertSeverity.Info);
+        Error("ERR3", "Projector can't do {1} right now", "The projector answered “unavailable time”. That is normal in standby, while the lamp starts and while it switches inputs.", "Wait until it is on and warmed up. If it goes on, check when the program sends the command.", AlertSeverity.Info);
+        Error("ERR4", "Projector reports a failure ({1})", "The projector answered “projector/display failure”, so it couldn't do what was asked.", "Look at the projector's own menu or status lights, and at its PJLink error status (ERST).", AlertSeverity.Critical);
         rules.Add(new ErrorRule
         {
             Code = "ERRA", Match = "PJLINK ERRA", IgnoreCase = true, Title = "Projector refused the PJLink password", Meaning = "The password the program uses isn't the projector's.",
@@ -51,7 +52,7 @@ public static class BuiltInErrorTables
         });
         return ErrorTableFormat.Clean(new ErrorTable
         {
-            Id = PjLink, Name = "PJLink class 1", DeviceKind = "projector", Notes = "The error replies of the public PJLink class 1 standard. The status digits only show when the program asks for them (%1ERST ?).",
+            Id = PjLink, Name = "PJLink class 1", DeviceKind = "projector", Notes = "The error replies of PJLink class 1, from JBMIA's PJLink Specifications version 1.04 (2013-12-10). The status digits only show when the program asks for them (%1ERST ?).",
             Terminators = ["\\r"], Rules = rules
         });
     }
