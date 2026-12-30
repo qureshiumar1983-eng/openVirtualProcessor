@@ -190,6 +190,9 @@ public static class PolicyTable
         View POST /api/slots/{n:int}/playbooks/sessions/{sid}/answer
         View POST /api/slots/{n:int}/playbooks/sessions/{sid}/decline
         View POST /api/slots/{n:int}/playbooks/sessions/{sid}/stop
+        # Symptom troubleshooter. Looking changes nothing; the offered fix presses or sets one confirmed control.
+        View POST /api/slots/{n:int}/troubleshoot
+        Signal POST /api/slots/{n:int}/troubleshoot/fix +lock
 
         # Set or pulse signals (a panel, the debugger force, the REST API).
         Signal POST /api/slots/{n:int}/signals +lock

@@ -30,6 +30,9 @@ public sealed class McpBridge(Processor processor, Authz authz)
     public OpenVP.Core.ErrorCodes.DeviceFaultEngine? DeviceFaults { get; set; }
     /// <summary>Fix playbooks and their sessions (OpenVpTools.Playbooks.cs).</summary>
     public PlaybooksHost? Playbooks { get; set; }
+    /// <summary>What is wrong in a room, by symptom (OpenVpTools.Troubleshoot.cs), and the feed its fixes are noted in.</summary>
+    public OpenVP.Core.Troubleshooting.Troubleshooter? Troubleshooter { get; set; }
+    public ActivityLog? Activity { get; set; }
 
     /// <summary>Load a program from a file on this computer: (slot, path, start, who) → null when it loaded, else why not.</summary>
     public Func<int, string, bool, string, Task<string?>>? LoadFromPath { get; set; }

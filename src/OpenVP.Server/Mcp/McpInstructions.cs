@@ -77,6 +77,9 @@ public static class McpInstructions
         kept in a slot (list_room_checks, save_room_check, delete_room_check) that the user can schedule at night; run_room_check runs one now. Follow the
         write_room_check prompt to write one: explore without pressing, "live" block, teardown to off, volume limits, and the user approves before it is saved.
 
+        Someone says a room has no picture, no sound and so on: troubleshoot_room names the likely cause and may offer one fix; ask the person before
+        apply_room_fix. When it can't tell, go on with a playbook.
+
         Fixing a known fault with someone in the room: find_playbooks for the symptom, alert or failed test, start_playbook, then playbook_step one step at a
         time. You are the go-between: ask the person each question and pass on what they answer; continue on a step in phase agree presses a real control.
 

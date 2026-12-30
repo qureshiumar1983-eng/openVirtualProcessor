@@ -285,12 +285,36 @@ public sealed class PlaybookEngine : IDisposable
     {
         if (!by.IsApproved(act.ApprovedFor)) return $"It isn't approved for {(by.Caller == PlaybookCaller.Automatic ? "automatic use" : "a " + by.Caller.ToString().ToLowerInvariant())}.";
         if (s.ActRuns.GetValueOrDefault(act.Id) >= _o.MaxRunsPerAct) return $"It was already done {_o.MaxRunsPerAct} times.";
+        return WhyNotAct(s.Where.Slot, act.Action.Do, by);
+    }
+
+    /// <summary>What stops someone from doing something in a slot now, whichever playbook or fix it belongs to: the permission, the slot, or its lock. Null when nothing does.</summary>
+    /// <param name="action">A <see cref="PlaybookAction"/> kind: press, set or restart.</param>
+    public string? WhyNotAct(int slot, string action, PlaybookActor by)
+    {
         if (by.Who is { } who)
         {
-            var need = act.Action.Do == PlaybookAction.Restart ? Perm.Operate : Perm.Signal;
-            if (!who.Has(need) || !who.CanSlot(s.Where.Slot)) return $"{by.Name} doesn't have the permission for it ({need} on slot {s.Where.Slot}).";
+            var need = action == PlaybookAction.Restart ? Perm.Operate : Perm.Signal;
+            if (!who.Has(need) || !who.CanSlot(slot)) return $"{by.Name} doesn't have the permission for it ({need} on slot {slot}).";
         }
-        return _locks?.Blocking(s.Where.Slot, by.Caller == PlaybookCaller.Automatic ? null : by.Who) is { } l ? SlotLocks.Message(l) : null;
+        return _locks?.Blocking(slot, by.Caller == PlaybookCaller.Automatic ? null : by.Who) is { } l ? SlotLocks.Message(l) : null;
+    }
+
+    /// <summary>
+    /// Does one action outside a session, for a fix a person just agreed to, by the same rules: permission, slot and lock are checked now, it takes its turn with
+    /// the actions of sessions, and it has the same time limit. Throws <see cref="PlaybookSessionException"/> when it isn't allowed or something else is being tried.
+    /// </summary>
+    public async Task<PlaybookActOutcome> RunOnceAsync(PlaybookActRequest request)
+    {
+        if (request.By.Caller == PlaybookCaller.Automatic) throw new PlaybookSessionException(PlaybookRefusal.Forbidden, "A person has to agree to this.");
+        if (WhyNotAct(request.Slot, request.Action.Do, request.By) is { } why) throw new PlaybookSessionException(PlaybookRefusal.Forbidden, why);
+        lock (_gate) if (_disposed || !_acting.Add(request.Slot)) throw new PlaybookSessionException(PlaybookRefusal.Busy, "Something else is being tried in this room right now. Try again in a moment.");
+        using var cancel = new CancellationTokenSource();
+        var work = Task.Run(() => _executor.RunAsync(request, cancel.Token));
+        _ = work.ContinueWith(_ => { lock (_gate) _acting.Remove(request.Slot); }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+        try { return await work.WaitAsync(_o.ActTimeout).ConfigureAwait(false); }
+        catch (TimeoutException) { cancel.Cancel(); return new(PlaybookActStatus.Failed, $"It didn't finish within {_o.ActTimeout.TotalSeconds:0} s."); }
+        catch (Exception e) { return new(PlaybookActStatus.Failed, e.Message); }
     }
 
     private void Refuse(Session s, string why, DateTimeOffset now, PlaybookActor by, List<Action> after)

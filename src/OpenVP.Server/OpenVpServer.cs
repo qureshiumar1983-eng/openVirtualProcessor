@@ -1059,6 +1059,10 @@ public static class OpenVpServer
         reloaders["playbooks"] = playbooks.Store.Reload;
         mcp.Playbooks = playbooks;
         PlaybookEndpoints.Map(app, slotApi, playbooks, (c, a, t, sl) => Note(c, a, t, sl));
+        gitQuiet.Add("troubleshoot.fix");
+        mcp.Troubleshooter = new OpenVP.Core.Troubleshooting.Troubleshooter(processor, rooms, playbooks.Engine, deviceFaults);
+        mcp.Activity = activity;
+        TroubleshootEndpoints.Map(slotApi, mcp.Troubleshooter, activity);
 
         // Community and Labs: experimental switches, remote EISC links, plugins, the compatibility dashboard with its issue report, and the example library.
         var labs = new LabsStore(processor.DataDirectory, key => cfg.GetValue<bool?>(key));
