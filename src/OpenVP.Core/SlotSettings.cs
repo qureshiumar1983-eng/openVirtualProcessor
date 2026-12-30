@@ -18,6 +18,9 @@ public sealed record CrashPolicy
     public int StuckSeconds { get; init; }
     /// <summary>Count an unhandled exception in a program event handler as a crash. Off by default: such an exception is only logged.</summary>
     public bool FaultOnUnhandled { get; init; }
+    /// <summary>With <c>limited</c>: when the restarts are used up, load the slot's known-good version once instead of staying stopped
+    /// (see <see cref="Ops.KnownGoodService"/>). Off by default; the other modes ignore it.</summary>
+    public bool FallBackToKnownGood { get; init; }
 }
 
 /// <summary>What a slot loads again after OpenVP restarts: the uploaded copy, or the file on disk it was loaded from.</summary>
@@ -118,6 +121,7 @@ public sealed record SlotSettings
                             "windowMinutes" => c with { WindowMinutes = Int(q) },
                             "stuckSeconds" => c with { StuckSeconds = Int(q) },
                             "faultOnUnhandled" => c with { FaultOnUnhandled = Bool(q) },
+                            "fallBackToKnownGood" => c with { FallBackToKnownGood = Bool(q) },
                             _ => c
                         };
                     s = s with { Crash = c };

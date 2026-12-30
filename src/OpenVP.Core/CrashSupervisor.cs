@@ -6,17 +6,37 @@ public sealed record CrashDecision(bool Restart, string Text);
 /// <summary>What the console shows for a slot's crash handling.</summary>
 public sealed record CrashStatus(string Mode, int RestartsInWindow, DateTimeOffset? LastTime, string? LastAction, string? LastReason);
 
+/// <summary>What the supervisor can do when a slot's restarts are used up. <see cref="Run"/> null: nothing, and <see cref="Text"/> says why.</summary>
+public sealed record CrashFallbackPlan(string Text, Func<CrashFallbackResult>? Run = null);
+
+/// <param name="Done">Another version was loaded and started.</param>
+/// <param name="Changed">Someone changed the slot meanwhile, so it was left to them.</param>
+public sealed record CrashFallbackResult(bool Done, bool Changed = false, string? Why = null);
+
+/// <summary>The last resort of <see cref="CrashPolicy.FallBackToKnownGood"/>; see <see cref="Ops.KnownGoodService"/>.</summary>
+public interface ICrashFallback
+{
+    /// <summary>Why this crashed slot has to stay stopped whatever its policy says, or null.</summary>
+    string? StaysStopped(ProgramSlot slot, string reason);
+    /// <param name="generation">The crashed program's <see cref="ProgramSlot.Generation"/>.</param>
+    CrashFallbackPlan Plan(ProgramSlot slot, int generation, int crashes, string reason);
+}
+
 /// <summary>
 /// Acts on a program that faults: stays stopped, restarts it, or restarts it a limited number of times. A fault is a slot
 /// going to Error after it was running (<see cref="ProgramSlot.Fault"/>: an unhandled exception when the slot's policy
 /// counts those, or one event running longer than the policy's stuck time). A program that fails to load or start is not
 /// a fault, so a broken program is never restarted over and over: when a restart itself fails, the slot stays in Error.
+/// With <see cref="CrashPolicy.FallBackToKnownGood"/> a slot whose limited restarts are used up is handed to <see cref="Fallback"/> once.
 /// </summary>
 public sealed class CrashSupervisor : IDisposable
 {
     /// <summary>Even with plain "restart", this many restarts inside <see cref="LoopWindow"/> mean a restart loop, and the slot stays stopped.</summary>
     public const int LoopLimit = 10;
     public static readonly TimeSpan LoopWindow = TimeSpan.FromMinutes(1);
+
+    /// <summary>How the decision starts in <see cref="Acted"/> when the slot goes back to its known-good version. If that fails, <see cref="Acted"/> is raised again.</summary>
+    public const string GoingBack = "going back to the known-good version";
 
     private sealed class State
     {
@@ -93,6 +113,9 @@ public sealed class CrashSupervisor : IDisposable
     /// <summary>Raised when the policy acts on a crash: slot number, what it decided ("restarting", "staying stopped"...) and why.</summary>
     public event Action<int, string, string>? Acted;
 
+    /// <summary>What to do for a slot that may fall back. Null: nothing, it stays stopped.</summary>
+    public ICrashFallback? Fallback { get; set; }
+
     private void OnFault(ProgramSlot slot, string reason) => Task.Run(() => Handle(slot, reason));
 
     /// <summary>Applies the slot's policy to a fault. Runs on its own thread; returns when it has restarted the slot or left it stopped.</summary>
@@ -102,20 +125,52 @@ public sealed class CrashSupervisor : IDisposable
         var st = _state[slot.Number - 1];
         var generation = slot.Generation;
         var path = slot.ProgramPath;
+        var policy = slot.Settings.Crash;
+        string? held = null;
+        try { held = Fallback?.StaysStopped(slot, reason); } catch (Exception e) { slot.Log("Warning", $"Crash policy: {e.Message}"); }
         CrashDecision d;
+        int crashes;
         lock (st)
         {
             var now = _now();
             st.Restarts.RemoveAll(t => now - t > TimeSpan.FromDays(1));
-            d = Decide(slot.Settings.Crash, st.Restarts, now);
+            d = held != null ? new(false, held) : Decide(policy, st.Restarts, now);
+            crashes = st.Restarts.Count(t => now - t <= TimeSpan.FromMinutes(policy.WindowMinutes)) + 1;
             st.LastTime = now;
             st.Crashes++;
             st.LastReason = reason;
             st.LastAction = d.Restart ? "restarted" : "stopped";
             if (d.Restart && path != null) { st.Restarts.Add(now); st.TotalRestarts++; }
         }
+        CrashFallbackPlan? plan = null;
+        if (!d.Restart && held == null && policy is { Mode: CrashPolicy.Limited, FallBackToKnownGood: true })
+        {
+            try { plan = Fallback?.Plan(slot, generation, crashes, reason) ?? new("OpenVP has no known-good versions here"); }
+            catch (Exception e) { plan = new(e.Message); }
+            d = d with { Text = plan.Run != null ? plan.Text : $"{d.Text}; it can't go back to a known-good version: {plan.Text}" };
+        }
         slot.Log(d.Restart ? "Warning" : "Error", $"Crash policy: {d.Text} ({reason}).");
         try { Acted?.Invoke(slot.Number, d.Text, reason); } catch { }
+        if (plan?.Run is { } run)
+        {
+            CrashFallbackResult r;
+            try { r = run(); } catch (Exception e) { r = new(false, false, e.Message); }
+            if (r.Done)
+            {
+                lock (st) { st.LastAction = "went back"; st.Restarts.Clear(); }
+                return;
+            }
+            if (r.Changed)
+            {
+                slot.Log("Notice", $"Crash policy: {r.Why}");
+                return;
+            }
+            var text = $"couldn't go back to the known-good version, so it stays stopped: {r.Why}";
+            slot.Log("Error", $"Crash policy: {text}");
+            try { Acted?.Invoke(slot.Number, text, reason); } catch { }
+            if (slot.Generation == generation) StopRuntime(slot);
+            return;
+        }
         if (!d.Restart || path == null)
         {
             if (d.Restart) { lock (st) st.LastAction = "stopped"; slot.Log("Error", "Crash policy: there is no program file to restart from; the slot stays stopped."); }

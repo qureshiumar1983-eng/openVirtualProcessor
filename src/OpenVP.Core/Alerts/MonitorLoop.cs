@@ -92,6 +92,7 @@ public sealed class MonitorLoop : IDisposable
     /// <summary>The crash supervisor acted on a fault (see <see cref="CrashSupervisor.Acted"/>).</summary>
     public void OnCrash(int slotNumber, string what, string why)
     {
+        if (what.StartsWith(CrashSupervisor.GoingBack, StringComparison.Ordinal)) return; // KnownGoodService raises its own alert, and a second call follows if it can't
         var s = _processor.Slot(slotNumber);
         if (what.StartsWith("restarting", StringComparison.OrdinalIgnoreCase))
             _engine.Raise(new AlertCandidate(AlertKinds.CrashRestart, $"crash.restart:{slotNumber}", AlertSeverity.Warning, $"{Label(s)} crashed and is being restarted",
