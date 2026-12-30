@@ -233,7 +233,7 @@ public sealed class AlertEngine : IDisposable
             Id = Guid.NewGuid().ToString("N")[..12], Key = $"test:{channelId}:{now.ToUnixTimeMilliseconds()}", Kind = AlertKinds.Test, Severity = AlertSeverity.Info,
             Title = $"Test message for {ch.Name}", Message = "This is a test from OpenVP. If you can read it, this channel works.", FirstTime = now, LastTime = now, State = "event"
         };
-        var res = await SendDirectAsync(e, "test", [ch], n => n, retry: false, timeout);
+        var res = await SendDirectAsync(e, "test", [ch], (_, n) => n, retry: false, timeout);
         return res[0];
     }
 
@@ -241,7 +241,9 @@ public sealed class AlertEngine : IDisposable
     /// Sends a health report to the given channels (those that exist and are enabled), outside the rules, records it in the history and waits for
     /// every channel's outcome. <paramref name="build"/> turns the prepared notification into the report's own (HTML and facts).
     /// </summary>
-    public async Task<AlertView> SendReportAsync(string title, string text, string? html, IReadOnlyList<KeyValuePair<string, string>> facts, IEnumerable<string> channelIds, TimeSpan? timeout = null)
+    /// <param name="change">Last changes for one channel. The history keeps <paramref name="text"/> as it is.</param>
+    public async Task<AlertView> SendReportAsync(string title, string text, string? html, IReadOnlyList<KeyValuePair<string, string>> facts, IEnumerable<string> channelIds, TimeSpan? timeout = null,
+        Func<AlertChannel, Notification, Notification>? change = null)
     {
         var cfg = _config();
         var chans = channelIds.Distinct().Select(cfg.Channel).Where(c => c is { Enabled: true }).Select(c => c!).ToList();
@@ -257,11 +259,11 @@ public sealed class AlertEngine : IDisposable
             RaiseChanged();
             throw new InvalidOperationException("The report has no channel to go to. Choose at least one enabled channel.");
         }
-        await SendDirectAsync(e, "report", chans, n => n with { Html = html }, retry: true, timeout);
+        await SendDirectAsync(e, "report", chans, (ch, n) => change?.Invoke(ch, n with { Html = html }) ?? n with { Html = html }, retry: true, timeout);
         lock (_gate) return View(e);
     }
 
-    private async Task<List<AlertDeliveryView>> SendDirectAsync(Entry e, string evt, IReadOnlyList<AlertChannel> chans, Func<Notification, Notification> shape, bool retry, TimeSpan? timeout)
+    private async Task<List<AlertDeliveryView>> SendDirectAsync(Entry e, string evt, IReadOnlyList<AlertChannel> chans, Func<AlertChannel, Notification, Notification> shape, bool retry, TimeSpan? timeout)
     {
         var cfg = _config();
         var now = _clock();
@@ -275,7 +277,7 @@ public sealed class AlertEngine : IDisposable
                 var d = new Delivery { Time = now, ChannelId = ch.Id, ChannelName = ch.Name, Event = evt };
                 e.Deliveries.Add(d);
                 var tcs = new TaskCompletionSource<DeliveryOutcome>(TaskCreationOptions.RunContinuationsAsynchronously);
-                var note = shape(MakeNotification(e, evt, cfg, now));
+                var note = shape(ch, MakeNotification(e, evt, cfg, now));
                 try
                 {
                     _dispatcher.Enqueue(ch, note, retry, o => { lock (_gate) { d.Status = o.Ok ? "sent" : "failed"; d.Attempts = o.Attempts; d.Ms = o.Ms; d.Note = o.Note; MarkDirty(); } tcs.TrySetResult(o); RaiseChanged(); });

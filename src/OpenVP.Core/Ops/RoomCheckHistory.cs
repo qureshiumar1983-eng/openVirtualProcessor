@@ -16,7 +16,9 @@ public static class RoomHealth
 }
 
 /// <summary>One test of a run. <see cref="Message"/> says why it didn't pass.</summary>
-public sealed record RoomCheckTest(string Name, string Status, long DurationMs, string? Message = null)
+/// <param name="What">When a check of a signal or a device's reply failed: the signal, or the port's key. The room status finds it in the room model.</param>
+/// <param name="Expected">The value that signal should have had: <c>true</c>, <c>false</c>, a number or a text.</param>
+public sealed record RoomCheckTest(string Name, string Status, long DurationMs, string? Message = null, string? What = null, string? Expected = null)
 {
     /// <summary>It passed, but only on a retry.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool Flaky { get; init; }

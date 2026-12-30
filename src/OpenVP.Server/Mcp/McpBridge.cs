@@ -26,6 +26,8 @@ public sealed class McpBridge(Processor processor, Authz authz)
     public OpenVP.Panels.CipProbeManager? CipProbes { get; set; }
     /// <summary>Saved room checks and their results (OpenVpTools.RoomChecks.cs).</summary>
     public RoomCheckApi? RoomChecks { get; set; }
+    /// <summary>The rooms in plain words (get_room_health with plain).</summary>
+    public OpenVP.Core.Ops.RoomStatusService? RoomStatus { get; set; }
 
     /// <summary>The slots' known-good program versions (OpenVpTools.KnownGood.cs).</summary>
     public OpenVP.Core.Ops.KnownGoodService? KnownGood { get; set; }

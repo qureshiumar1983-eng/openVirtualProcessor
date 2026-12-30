@@ -2,7 +2,7 @@
 
 A room check is a [test suite](test-suites.md) saved in a slot under a name, so OpenVP can run it by itself: every night at 03:30, press a few things, see that the program answers, and say so in the morning. A schedule can also replay a recording.
 
-Open **Monitor → Room health** in the console: every slot green, amber or red with the reason, when it was last checked, the last 90 days, and its checks to run, read and edit.
+Open **Monitor → Room health** in the console: every slot green, amber or red with the reason, when it was last checked, the last 90 days, and its checks to run, read and edit. For everyone else there is the [Room status](room-status.md) page and its morning message.
 
 ## Green, red, amber
 
