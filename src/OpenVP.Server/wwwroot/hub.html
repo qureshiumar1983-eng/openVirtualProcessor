@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="openvp-theme.css">
+<link rel="stylesheet" href="openvp-skins.css">
+<link rel="stylesheet" href="openvp-ops.css">
+<script src="openvp-theme.js"></script>
+<title>OpenVP Hub link</title>
+</head>
+<body>
+<header>
+  <h1>Hub</h1>
+  <span id="saved" role="status" aria-live="polite"></span>
+  <span class="sp"></span>
+  <button class="theme-btn" data-theme-toggle></button>
+  <a href="/">Console</a>
+  <a href="help.html#hub" target="openvp-help">Help</a>
+</header>
+<main>
+  <div id="fail" class="note" role="alert" hidden></div>
+  <div class="card" id="now" hidden>
+    <h2>This OpenVP is on a hub</h2>
+    <p><span id="st"></span> <span id="msg"></span></p>
+    <p class="muted"><span class="mono" id="url"></span> · as <b id="name"></b> · <span id="calls"></span></p>
+    <div class="bar"><button id="toggle"></button> <button id="leave" class="danger">Leave the hub…</button></div>
+  </div>
+  <div class="card">
+    <h2 id="ftitle">Connect to a hub</h2>
+    <p class="muted">An OpenVP Hub lets an AI assistant reach many OpenVPs through one address. This OpenVP opens the connection itself, so nothing has to be opened in the firewall. The hub's admin adds this site and gives you an address and a code.</p>
+    <div class="stack">
+      <div class="form" id="enroll">
+        <label>Hub address<input id="f-url" class="mono" maxlength="300" placeholder="https://hub.example.com"></label>
+        <label>Code<input id="f-code" class="mono" maxlength="20" placeholder="XXXXX-XXXXX" autocomplete="off"></label>
+      </div>
+      <label>What people on the hub may do here, at most
+        <select id="f-scope">
+          <option value="read-only">Read-only: look at logs, signals and panels</option>
+          <option value="operator">Operator: also press, set values, start and stop</option>
+          <option value="programmer">Programmer: also load programs, which is running code on this computer</option>
+        </select></label>
+      <label class="inline"><input type="checkbox" id="f-all" checked> Share every slot</label>
+      <div class="checks" id="f-slots" hidden></div>
+      <div class="note">Whatever you choose, a slot can only be changed through the hub when <b>Allow AI testing (MCP)</b> is ticked in that slot's settings.</div>
+      <div class="err" id="err" role="alert"></div>
+      <div class="bar"><button class="primary" id="go">Connect</button></div>
+    </div>
+  </div>
+</main>
+<dialog id="cf-dlg" aria-labelledby="cf-title"><form method="dialog" id="cf-form">
+  <h2 id="cf-title"></h2><div id="cf-text" style="white-space:pre-wrap"></div>
+  <div class="row"><button type="button" data-close>Cancel</button><button value="ok" id="cf-ok" class="primary">OK</button></div>
+</form></dialog>
+<script src="openvp-auth.js"></script>
+<script src="openvp-ops.js"></script>
+<script>
+openvpAuth.init();
+let link = null, filled = false;
+const kinds = { connected: ["ok", "connected"], connecting: ["info", "connecting"], reconnecting: ["warn", "reconnecting"], refused: ["err", "refused"], off: ["", "off"] };
+function show(l) {
+  link = l; const s = l.settings;
+  $("#now").hidden = !s; $("#enroll").hidden = !!s; $("#ftitle").textContent = s ? "What the hub may do here" : "Connect to a hub"; $("#go").textContent = s ? "Save" : "Connect";
+  if (!s) return;
+  const [k, t] = kinds[l.state] || ["", l.state];
+  $("#st").innerHTML = pill(k, t); $("#msg").textContent = l.message + (l.nextTry ? " Next try " + when(l.nextTry) + "." : "");
+  $("#url").textContent = s.url; $("#name").textContent = s.name; $("#calls").textContent = `${num(l.calls)} call${l.calls === 1 ? "" : "s"} since OpenVP started`;
+  $("#toggle").textContent = s.enabled ? "Switch off" : "Switch on";
+  if (!filled) { filled = true; $("#f-scope").value = s.scope; $("#f-all").checked = !s.slots; for (const c of $$(".f-slot")) c.checked = !s.slots || s.slots.includes(Number(c.value)); $("#f-slots").hidden = !s.slots; }
+}
+const load = async () => { try { show(await api("/api/hub-link")); } catch (e) { fail(e.message); } };
+$("#f-all").onchange = () => { $("#f-slots").hidden = $("#f-all").checked; };
+$("#go").onclick = async () => {
+  $("#err").textContent = ""; $("#go").disabled = true;
+  const body = { scope: $("#f-scope").value, slots: $("#f-all").checked ? null : $$(".f-slot").filter(c => c.checked).map(c => Number(c.value)) };
+  try {
+    if (link?.settings) { show(await api("/api/hub-link", "PUT", body)); flash(); }
+    else { show(await api("/api/hub-link/enroll", "POST", { ...body, url: $("#f-url").value, code: $("#f-code").value })); $("#f-code").value = ""; flash("Joined"); }
+  } catch (e) { $("#err").textContent = e.message; }
+  $("#go").disabled = false;
+};
+$("#toggle").onclick = async () => { try { show(await api("/api/hub-link", "PUT", { enabled: !link.settings.enabled })); } catch (e) { fail(e.message); } };
+$("#leave").onclick = async () => {
+  if (!await confirmBox("Leave the hub?", "The hub can't reach this OpenVP any more. To come back you need a new code from the hub.", "Leave", true)) return;
+  try { filled = false; show(await api("/api/hub-link", "DELETE")); } catch (e) { fail(e.message); }
+};
+(async () => {
+  try { const slots = await api("/api/slots"); $("#f-slots").innerHTML = slots.map(s => `<label><input type="checkbox" class="f-slot" value="${s.number}" checked> ${esc(slotLabel(s))}</label>`).join(""); } catch (e) { fail(e.message); }
+  await load(); setInterval(() => { if (!document.hidden) load(); }, 3000);
+})();
+</script>
+</body>
+</html>

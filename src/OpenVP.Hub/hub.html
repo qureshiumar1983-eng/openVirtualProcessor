@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenVP Hub</title>
+<style>
+  :root { color-scheme:light dark; --bg:light-dark(#f5f6f8,#14171c); --card:light-dark(#fff,#1d2128); --line:light-dark(#d9dde3,#343a45); --dim:light-dark(#5d6673,#9aa4b2); --accent:#2f6fed; --ok:light-dark(#18794e,#4cc38a); --err:light-dark(#c62a2f,#ff8589); }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.5 system-ui,sans-serif; background:var(--bg); }
+  header { display:flex; gap:1rem; align-items:center; padding:.7rem 1.2rem; background:var(--card); border-bottom:1px solid var(--line); }
+  h1 { font-size:1.05rem; margin:0; } h2 { font-size:1rem; margin:0; }
+  main { max-width:1100px; margin:1.2rem auto; padding:0 1rem; display:grid; gap:1rem; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:1rem; min-width:0; }
+  .head { display:flex; gap:.6rem; align-items:center; flex-wrap:wrap; margin-bottom:.6rem; } .sp { flex:1; }
+  .scroll { overflow-x:auto; } table { border-collapse:collapse; width:100%; } th,td { text-align:left; padding:.45rem .6rem .45rem 0; border-top:1px solid var(--line); vertical-align:top; } th { color:var(--dim); font-weight:500; border-top:0; }
+  td.act { white-space:nowrap; text-align:right; }
+  .dim { color:var(--dim); } .err { color:var(--err); } code { font:13px ui-monospace,Menlo,Consolas,monospace; overflow-wrap:anywhere; }
+  button,input,select { font:inherit; padding:.35rem .7rem; border-radius:6px; border:1px solid var(--line); background:var(--bg); color:inherit; } button { cursor:pointer; } button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+  .led { display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--dim); margin-right:.4rem; } .led.on { background:var(--ok); }
+  dialog { border:1px solid var(--line); border-radius:8px; background:var(--card); color:inherit; width:min(34rem,94vw); } dialog::backdrop { background:#0007; }
+  dialog label { display:block; margin:.7rem 0; } dialog label > input:not([type=checkbox]), dialog select { display:block; width:100%; margin-top:.2rem; }
+  .row { display:flex; gap:.5rem; justify-content:flex-end; margin-top:1rem; } .pick { max-height:14rem; overflow:auto; border:1px solid var(--line); border-radius:6px; padding:.3rem .7rem; } .pick label { margin:.2rem 0; }
+  .secret { display:block; padding:.7rem; border:1px dashed var(--accent); border-radius:6px; font-size:15px; margin:.6rem 0; user-select:all; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<header><h1>OpenVP Hub</h1><span class="dim" id="sum"></span><span class="sp"></span><button id="out" hidden>Sign out</button></header>
+<main>
+  <form class="card" id="login"><h2>Sign in</h2><p class="dim">The admin key was printed when the hub first started, and is in <code>admin-key.txt</code> in its data folder.</p>
+    <input id="key" type="password" aria-label="Admin key" autocomplete="current-password" required> <button class="primary">Sign in</button> <span class="err" id="lerr" role="alert"></span></form>
+  <div id="app" hidden style="display:grid;gap:1rem">
+    <div class="err" id="fail" role="alert" hidden></div>
+    <section class="card"><div class="head"><h2>Sites</h2><input id="find" type="search" placeholder="Find a site" aria-label="Find a site"><span class="sp"></span><button class="primary" id="addsite">Add site</button></div>
+      <div class="scroll"><table><thead><tr><th>Site</th><th>State</th><th>Programs</th><th>The site allows</th><th></th></tr></thead><tbody id="sites"></tbody></table></div><p class="dim" id="nosites" hidden>No sites yet. Add one to get a code for it.</p></section>
+    <section class="card"><div class="head"><h2>People</h2><span class="sp"></span><button class="primary" id="addperson">Add person</button></div>
+      <div class="scroll"><table><thead><tr><th>Name</th><th>Access</th><th>Sites</th><th></th></tr></thead><tbody id="people"></tbody></table></div><p class="dim" id="nopeople" hidden>Nobody can use the hub from Claude yet. Add yourself first.</p></section>
+    <section class="card"><div class="head"><h2>Audit log</h2><span class="dim">newest first</span></div>
+      <div class="scroll"><table><thead><tr><th>When</th><th>Who</th><th>What</th><th>Slot</th><th>Result</th></tr></thead><tbody id="audit"></tbody></table></div></section>
+  </div>
+</main>
+<dialog id="dlg"><form method="dialog" id="dform"><h2 id="dt"></h2><div id="db"></div><div class="err" id="de" role="alert"></div><div class="row"><button type="button" id="dc">Cancel</button><button class="primary" id="dok">Save</button></div></form></dialog>
+<script>
+"use strict";
+const $ = id => document.getElementById(id), esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+let key = null, sites = [], people = [], timer = 0;
+try { key = sessionStorage.getItem("hubkey"); } catch { }
+async function api(path, method = "GET", body) {
+  const r = await fetch("admin/api" + path, { method, headers: { authorization: "Bearer " + key, ...(body ? { "content-type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  const d = r.status === 204 ? null : await r.json().catch(() => null);
+  if (r.status === 401) { signOut(); $("lerr").textContent = d?.error || ""; throw new Error("Signed out."); }
+  if (!r.ok) throw new Error(d?.error || r.statusText);
+  return d;
+}
+const when = t => t ? new Date(t).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "never";
+function signOut() { key = null; try { sessionStorage.removeItem("hubkey"); } catch { } clearInterval(timer); $("app").hidden = true; $("login").hidden = false; $("out").hidden = true; $("sum").textContent = ""; }
+async function load() {
+  const [s, p, a] = await Promise.all([api("/sites"), api("/people"), api("/audit?n=100")]);
+  sites = s; people = p; draw();
+  $("audit").innerHTML = a.map(e => `<tr><td>${esc(when(e.time))}</td><td>${esc(e.user || "")}</td><td>${esc(e.text)}</td><td>${esc(e.slot ?? "")}</td><td>${esc(e.detail || "")}</td></tr>`).join("");
+  $("fail").hidden = true;
+}
+function draw() {
+  const q = $("find").value.trim().toLowerCase(), focus = document.activeElement?.dataset?.f;
+  $("sum").textContent = `${sites.filter(s => s.online).length} of ${sites.length} sites online`;
+  $("nosites").hidden = sites.length > 0; $("nopeople").hidden = people.length > 0;
+  $("sites").innerHTML = sites.filter(s => !q || (s.name + " " + s.id).toLowerCase().includes(q)).map(s => `<tr><td><b>${esc(s.name)}</b><br><code class="dim">${esc(s.id)}</code></td>
+    <td><span class="led ${s.online ? "on" : ""}"></span>${s.online ? "Online" : s.enrolled ? "Offline" : "Not set up"}<br><span class="dim">${s.online ? "since " + esc(when(s.since)) : s.enrolled ? "last seen " + esc(when(s.lastSeen)) : s.codeExpires ? "code works until " + esc(when(s.codeExpires)) : ""}${s.version ? " · v" + esc(s.version) : ""}</span></td>
+    <td>${(s.programs || []).filter(p => p.program).map(p => `${p.slot}: ${esc(p.name || p.program)} <span class="dim">${esc(p.state)}</span>`).join("<br>")}</td>
+    <td>${s.online ? esc(s.scope) + (s.slots ? `<br><span class="dim">slots ${esc(s.slots.join(", "))}</span>` : "") : ""}</td>
+    <td class="act"><button data-f="c${esc(s.id)}" data-do="code" data-id="${esc(s.id)}">New code</button> <button data-f="r${esc(s.id)}" data-do="rename" data-id="${esc(s.id)}">Rename</button> <button data-f="d${esc(s.id)}" data-do="delsite" data-id="${esc(s.id)}">Remove</button></td></tr>`).join("");
+  $("people").innerHTML = people.map(p => `<tr><td><b>${esc(p.name)}</b></td><td>${esc(p.scope)}</td><td>${p.sites ? p.sites.length ? esc(p.sites.map(i => sites.find(s => s.id === i)?.name || i).join(", ")) : "none" : "all"}</td>
+    <td class="act"><button data-f="e${esc(p.id)}" data-do="edit" data-id="${esc(p.id)}">Edit</button> <button data-f="t${esc(p.id)}" data-do="token" data-id="${esc(p.id)}">New token</button> <button data-f="x${esc(p.id)}" data-do="delperson" data-id="${esc(p.id)}">Remove</button></td></tr>`).join("");
+  if (focus) document.querySelector(`[data-f="${CSS.escape(focus)}"]`)?.focus();
+}
+// One dialog for everything. save() may throw (the message shows and the dialog stays) or return HTML to show as a last page.
+function ask(title, body, ok, save) {
+  $("dt").textContent = title; $("db").innerHTML = body; $("de").textContent = ""; $("dok").textContent = ok; $("dc").hidden = false; $("dok").disabled = false;
+  $("dform").onsubmit = async e => {
+    e.preventDefault(); $("dok").disabled = true; $("de").textContent = "";
+    try { const next = await save(); await load().catch(() => { }); if (!next) return $("dlg").close(); $("db").innerHTML = next; $("dok").textContent = "Done"; $("dc").hidden = true; $("dform").onsubmit = x => { x.preventDefault(); $("dlg").close(); $("db").innerHTML = ""; }; }
+    catch (x) { $("de").textContent = x.message; } finally { $("dok").disabled = false; }
+  };
+  if (!$("dlg").open) $("dlg").showModal();
+  $("db").querySelector("input,select")?.focus();
+}
+$("dc").onclick = () => $("dlg").close();
+const hubUrl = location.href.replace(/[?#].*$/, "").replace(/\/$/, "");
+const codePage = r => `<p>On the OpenVP at <b>${esc(r.site.name)}</b>, open the <b>Hub</b> page and enter:</p><p>Address <code class="secret">${esc(hubUrl)}</code>Code <code class="secret">${esc(r.code)}</code></p><p class="dim">The code works once, until ${esc(when(r.site.codeExpires))}. It isn't shown again.</p>`;
+const tokenPage = r => `<p>Give this token to <b>${esc(r.person.name)}</b>. It isn't shown again.</p><code class="secret">${esc(r.token)}</code><p>Claude Code:</p><code class="secret">claude mcp add --transport http openvp-hub ${esc(hubUrl)}/mcp --header "Authorization: Bearer ${esc(r.token)}"</code><p>Claude on the web, desktop or phone: add a custom connector with the address <code>${esc(hubUrl)}/mcp</code>, then enter the token on the sign-in page.</p>`;
+function personForm(p) {
+  const opt = (v, t) => `<option value="${v}"${(p?.scope || "read-only") === v ? " selected" : ""}>${t}</option>`;
+  return `<label>Name<input id="f-name" maxlength="60" required value="${esc(p?.name || "")}"></label>
+    <label>Access<select id="f-scope">${opt("read-only", "Read-only: look at logs, signals and panels")}${opt("operator", "Operator: also press, set, start and stop")}${opt("programmer", "Programmer: also load programs (runs code at the site)")}</select></label>
+    <p class="dim">Each site also has its own limit, and the lower one counts.</p>
+    <label><input type="checkbox" id="f-all"${!p || !p.sites ? " checked" : ""}> All sites, also ones added later</label>
+    <div class="pick" id="f-sites">${sites.map(s => `<label><input type="checkbox" value="${esc(s.id)}"${p?.sites?.includes(s.id) ? " checked" : ""}> ${esc(s.name)}</label>`).join("") || "No sites yet."}</div>`;
+}
+const personBody = () => ({ name: $("f-name").value, scope: $("f-scope").value, sites: $("f-all").checked ? null : [...document.querySelectorAll("#f-sites input:checked")].map(i => i.value) });
+function wirePerson() { const t = () => $("f-sites").hidden = $("f-all").checked; $("f-all").onchange = t; t(); }
+$("addsite").onclick = () => ask("Add site", `<label>Name<input id="f-name" maxlength="60" required placeholder="Torys – 6th floor"></label>`, "Get code", async () => codePage(await api("/sites", "POST", { name: $("f-name").value })));
+$("addperson").onclick = () => { ask("Add person", personForm(), "Get token", async () => tokenPage(await api("/people", "POST", personBody()))); wirePerson(); };
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-do]"); if (!b) return;
+  const id = encodeURIComponent(b.dataset.id), s = sites.find(x => x.id === b.dataset.id), p = people.find(x => x.id === b.dataset.id);
+  ({
+    code: () => ask("New code", `<p>Make a new code for <b>${esc(s.name)}</b>? Its present connection keeps working until the code is used, then only the OpenVP that used it can connect.</p>`, "Get code", async () => codePage(await api(`/sites/${id}/code`, "POST"))),
+    rename: () => ask("Rename site", `<label>Name<input id="f-name" maxlength="60" required value="${esc(s.name)}"></label><p class="dim">Its id stays <code>${esc(s.id)}</code>.</p>`, "Save", async () => { await api("/sites/" + id, "PUT", { name: $("f-name").value }); }),
+    delsite: () => ask("Remove site", `<p>Remove <b>${esc(s.name)}</b>? Its connection ends now, and it needs a new code to come back. Nothing at the site itself changes.</p>`, "Remove", async () => { await api("/sites/" + id, "DELETE"); }),
+    edit: () => { ask("Edit person", personForm(p), "Save", async () => { await api("/people/" + id, "PUT", personBody()); }); wirePerson(); },
+    token: () => ask("New token", `<p>Make a new token for <b>${esc(p.name)}</b>? The old one stops now, and they are signed out everywhere.</p>`, "Get token", async () => tokenPage(await api(`/people/${id}/token`, "POST"))),
+    delperson: () => ask("Remove person", `<p>Remove <b>${esc(p.name)}</b>? They lose access now.</p>`, "Remove", async () => { await api("/people/" + id, "DELETE"); })
+  })[b.dataset.do]();
+});
+$("find").oninput = draw; $("out").onclick = signOut;
+async function open() {
+  try { await load(); } catch (e) { if (key) $("lerr").textContent = e.message; return; }
+  try { sessionStorage.setItem("hubkey", key); } catch { }
+  $("login").hidden = true; $("app").hidden = false; $("out").hidden = false; $("key").value = ""; $("lerr").textContent = "";
+  clearInterval(timer); timer = setInterval(() => { if (!document.hidden && !$("dlg").open) load().catch(e => { if (key) { $("fail").textContent = "Couldn't refresh: " + e.message; $("fail").hidden = false; } }); }, 10000);
+}
+$("login").onsubmit = e => { e.preventDefault(); key = $("key").value.trim(); open(); };
+if (key) open();
+</script>
+</body>
+</html>

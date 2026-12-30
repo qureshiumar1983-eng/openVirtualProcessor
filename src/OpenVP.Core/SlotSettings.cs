@@ -61,7 +61,7 @@ public sealed record SlotSettings
     /// <summary>Let anyone who can reach the console call this slot's web-scripting (CWS) server with no sign-in. Off by default: calls then need the Signal permission.</summary>
     public bool CwsPublic { get; init; }
     /// <summary>"Allow AI testing (MCP)": the user marked this slot as safe for an AI assistant to press buttons, load programs and so on over MCP.
-    /// Only checked when <c>OpenVP:McpRequireTestSlot</c> is on. Set from the console or the REST API, never over MCP.</summary>
+    /// Checked when <c>OpenVP:McpRequireTestSlot</c> is on, and always for calls through the OpenVP Hub. Set from the console or the REST API, never over MCP.</summary>
     public bool McpTesting { get; init; }
     public ProgramMemory? Program { get; init; }
 

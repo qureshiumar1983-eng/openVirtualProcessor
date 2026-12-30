@@ -88,8 +88,8 @@ public sealed class McpBridge(Processor processor, Authz authz)
     /// <summary>OpenVP:McpRequireTestSlot: MCP tools may only change slots the user marked "Allow AI testing (MCP)".</summary>
     public bool RequireTestSlot { get; set; }
 
-    /// <summary>Whether MCP tools may change this slot now: always when <see cref="RequireTestSlot"/> is off, else only when it is marked for testing.</summary>
-    public bool AllowsTesting(ProgramSlot s) => !RequireTestSlot || s.Settings.McpTesting;
+    /// <summary>Whether MCP tools may change this slot now: always when <see cref="RequireTestSlot"/> is off and the call isn't from the hub, else only when it is marked for testing.</summary>
+    public bool AllowsTesting(ProgramSlot s) => !(RequireTestSlot || Principal.Current?.ViaHub == true) || s.Settings.McpTesting;
 
     /// <summary>The refusal an assistant gets on a slot that isn't marked for testing: what to ask the user, and that it can't do it itself.</summary>
     public static string NotATestSlot(int n) =>

@@ -67,6 +67,7 @@
     <a href="#versions">Versions</a>
     <a href="#schedules">Schedules</a>
     <a href="#push">Push</a>
+    <a href="#hub">Hub</a>
     <a href="#alerts">Alerts</a>
     <a href="#security">Security</a>
     <a href="#metrics">Metrics</a>
@@ -111,6 +112,7 @@
     <dt><span class="b">Monitor → Metrics</span></dt><dd>Opens the <a href="#metrics">Metrics</a> page: CPU, memory and how busy each slot is.</dd>
     <dt id="top-backups"><span class="b">Tools → Backups</span></dt><dd>Opens <a href="#backups">Backups and export</a>: export or import the whole processor, daily backups and Git-backed config.</dd>
     <dt id="top-schedules"><span class="b">Tools → Schedules</span></dt><dd>Opens <a href="#schedules">Schedules</a>: restart a slot nightly, load a program, run a backup or set a signal at a time.</dd>
+    <dt id="top-hub"><span class="b">Tools → Hub</span></dt><dd>Opens <a href="#hub">Hub</a>: connect this OpenVP to an OpenVP Hub.</dd>
     <dt id="top-push"><span class="b">Tools → Push</span></dt><dd>Opens <a href="#push">Push to other machines</a>: send a program version or a whole export to other OpenVP servers.</dd>
     <dt><span class="b">Panels → Test panel</span></dt><dd>Opens a blank <a href="#panel">test panel</a>. Type the IP ID you want and click Connect.</dd>
     <dt><span class="b">Help</span></dt><dd>Opens this page.</dd>
@@ -721,6 +723,19 @@
     <dt>Next run · Last run</dt><dd>When it will run next, and how the last run went (hover for the message). A one-off shows <b>done</b> after it has run.</dd>
     <dt><span class="b">Run now</span></dt><dd>Runs the action now, whatever the time.</dd>
     <dt>Run history</dt><dd>The last runs with their result: <b>ok</b>, <b>failed</b> (with the reason) or <b>skipped</b> (missed, or the previous run was still going). A failed run raises a <b>schedule.failed</b> alert. Every run is in the Activity feed as <b>auto</b>.</dd>
+  </dl>
+</section>
+
+<section id="hub">
+  <h2>Hub</h2>
+  <p class="muted">Open it with <b>Hub ↗</b>. An OpenVP Hub lets an AI assistant reach many OpenVPs, each at its own site, through one address. This OpenVP opens the connection to the hub, so nothing has to be opened in the firewall.</p>
+  <dl>
+    <dt>Hub address and code</dt><dd>The hub's admin adds this site and gives you both. The code works once, for 24 hours.</dd>
+    <dt>What people on the hub may do here</dt><dd><b>Read-only</b> looks at logs, signals and panels. <b>Operator</b> also presses, sets values, starts and stops. <b>Programmer</b> also loads programs, which is running code on this computer. A person's own access on the hub can only make it less, never more, and nobody is an Admin through the hub.</dd>
+    <dt>Share every slot</dt><dd>Untick it to choose the slots the hub may see.</dd>
+    <dt>Changing a slot</dt><dd>Through the hub, a slot can only be changed when <b>Allow AI testing (MCP)</b> is ticked in its settings. Reading always works.</dd>
+    <dt><span class="b">Switch off</span></dt><dd>Ends the connection and keeps the settings. Saving a change also restarts the connection, which ends calls that are running.</dd>
+    <dt><span class="b">Leave the hub…</span></dt><dd>Forgets the hub and its key. You need a new code to come back.</dd>
   </dl>
 </section>
 

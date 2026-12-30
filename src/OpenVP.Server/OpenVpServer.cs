@@ -10,6 +10,7 @@ using OpenVP.Core;
 using OpenVP.Core.Alerts;
 using OpenVP.Core.Community;
 using OpenVP.Core.Eisc;
+using OpenVP.Core.Hub;
 using OpenVP.Core.Labs;
 using OpenVP.Core.Plugins;
 using OpenVP.Core.Ops;
@@ -1025,6 +1026,15 @@ public static class OpenVpServer
         var eiscLinks = new RemoteEiscStore(processor.DataDirectory);
         var appVersion = typeof(OpenVpServer).Assembly.GetName().Version?.ToString(3) ?? "0.1.0";
         var eisc = new RemoteEiscManager(processor, eiscLinks, pushTargets, () => labs.IsOn(LabsCatalog.RemoteEisc), RemoteEiscManager.LoadOrCreateInstanceId(processor.DataDirectory), appVersion);
+        // The OpenVP Hub (docs/hub.md): an outbound link over which people on the hub use this OpenVP's MCP tools, within the access set on the Hub page.
+        var hubCalls = new HubCalls { Self = () => HubCalls.PickSelf(app.Urls, tunnelPort) };
+        authz.HubTicket = hubCalls.Find;
+        var hubLink = new SiteConnector(processor.DataDirectory, secretStore, RemoteEiscManager.LoadOrCreateInstanceId(processor.DataDirectory), appVersion,
+            (call, ct) => mcpEnabled ? hubCalls.RunAsync(call, ct) : throw new InvalidOperationException("MCP is switched off at this site (OpenVP:McpEnabled)."),
+            () => processor.Slots.Select(s => new HubProgram(s.Number, s.Settings.Name, s.Runtime?.ProgramName, s.State.ToString())).ToList(),
+            (a, t) => activity.Add(a, t, null, Actors.Auto));
+        HubLinkEndpoints.Map(app, hubLink, processor, (c, a, t) => Note(c, a, t));
+        app.Lifetime.ApplicationStarted.Register(hubLink.Start);
         var plugins = new PluginHost(processor, processor.DataDirectory, () => labs.IsOn(LabsCatalog.Plugins), (a, t) => activity.Add(a, t, null, Actors.Auto));
         var cipProbes = new CipProbeManager(() => labs.IsOn(LabsCatalog.CipDeviceProbe));
         mcp.CipProbes = cipProbes;
@@ -1926,7 +1936,7 @@ public static class OpenVpServer
         }, (c, a, t, sl) => Note(c, a, t, sl));
 
         app.Lifetime.ApplicationStarted.Register(() => { try { integrations.Start(); } catch (Exception e) { Console.WriteLine("Integrations not started: " + e.Message); } });
-        app.Lifetime.ApplicationStopping.Register(() => { scheduler.Dispose(); backups.Dispose(); git.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); crash.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); processor.Dispose(); });
+        app.Lifetime.ApplicationStopping.Register(() => { hubLink.Dispose(); scheduler.Dispose(); backups.Dispose(); git.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); crash.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); processor.Dispose(); });
         // If the process ends some other way (not a clean stop), still take cloudflared down with it.
         AppDomain.CurrentDomain.ProcessExit += (_, _) => tunnel?.Stop();
         return app;

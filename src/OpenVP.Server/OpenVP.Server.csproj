@@ -36,6 +36,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../OpenVP.Core/OpenVP.Core.csproj" />
+    <ProjectReference Include="../OpenVP.Hub/OpenVP.Hub.csproj" />
     <ProjectReference Include="../OpenVP.SimplSharpHost/OpenVP.SimplSharpHost.csproj" />
     <ProjectReference Include="../OpenVP.Simpl/OpenVP.Simpl.csproj" />
     <ProjectReference Include="../OpenVP.Panels/OpenVP.Panels.csproj" />

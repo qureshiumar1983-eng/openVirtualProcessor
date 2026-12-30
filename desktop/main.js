@@ -431,6 +431,7 @@ function setMenu() {
       page('Schedules', '#nav-schedules', 'schedules.html'),
       page('Backups', '#backup-link', 'backup.html'),
       page('Push to other machines', '#nav-push', 'targets.html'),
+      page('Hub', '#nav-hub', 'hub.html'),
       { type: 'separator' },
       page('Templates…', '#tpl-open', '/'),
       page('Examples', '#nav-examples', 'examples.html'),

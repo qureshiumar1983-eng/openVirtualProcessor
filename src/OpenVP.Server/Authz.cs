@@ -29,6 +29,8 @@ public sealed class Authz
     public AuthThrottle LoginThrottle { get; }
     /// <summary>Whether a slot's web-scripting (CWS) server may be called with no sign-in (the slot's own setting). Set by the server; nothing is public until it is.</summary>
     public Func<int, bool> CwsPublic { get; set; } = _ => false;
+    /// <summary>Tickets for calls relayed from the OpenVP Hub (see <see cref="HubCalls"/>). Set by the server.</summary>
+    public Func<string, Principal?> HubTicket { get; set; } = _ => null;
 
     private readonly ConcurrentDictionary<string, DateTimeOffset> _denials = new();
 
@@ -83,6 +85,8 @@ public sealed class Authz
         foreach (var v in presented)
         {
             if (Key.Enabled && Key.Matches(v)) return Principal.AccessKey(ip);
+            // A ticket only opens /mcp: it stands for one tool call, not for the REST API.
+            if (ctx.Request.Path.StartsWithSegments("/mcp") && HubTicket(v) is { } hub) return hub;
             if (TokenStore.LooksLikeToken(v))
             {
                 var r = Tokens.Validate(v, ip);

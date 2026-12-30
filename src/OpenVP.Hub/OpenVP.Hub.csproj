@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The OpenVP Hub without its MCP endpoint (which needs the MCP SDK and is in OpenVP.Server, HubCommand.cs). No packages. See docs/hub.md. -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../OpenVP.Core/OpenVP.Core.csproj" />
+    <EmbeddedResource Include="hub.html" LogicalName="hub.html" />
+  </ItemGroup>
+</Project>

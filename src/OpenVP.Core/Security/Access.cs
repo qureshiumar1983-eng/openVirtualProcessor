@@ -94,6 +94,8 @@ public sealed class Principal
     public string? UserId { get; init; }
     public string? TokenId { get; init; }
     public string Ip { get; init; } = "";
+    /// <summary>A person calling through the OpenVP Hub. Such a call may only change slots marked "Allow AI testing (MCP)", whatever the settings say.</summary>
+    public bool ViaHub { get; init; }
 
     public bool Has(Perm p) => Perms.Contains(p);
     public bool IsAdmin => Perms.Contains(Perm.Admin);

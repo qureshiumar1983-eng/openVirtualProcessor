@@ -593,6 +593,8 @@ Then ask, for example, *"load bin/Room.cpz into slot 1, press every button on pa
 
 **Sign-in and permissions** are the same as the [REST API](#rest-api). Each tool checks what its REST twin needs: reading needs View, pressing needs Signal, start and stop need Operate, loading and `check_compatibility` need LoadProgram, and so on. A read-only [API token](#api-tokens) can look but not press; a token limited to some slots sees only those. Everything an assistant changes is in the activity feed and the audit log like any other change, and presses, starts, stops, restarts, uploads and URL loads are marked `(MCP)`. Pages on other sites can't call `/mcp`. To turn it off: `OpenVP:McpEnabled=false`.
 
+**Many sites.** To reach OpenVPs in many buildings from one address, run an **OpenVP Hub** (`openvp hub`) and connect each OpenVP to it on its Hub page (`/hub.html`). Each site opens the connection itself, every tool takes the `site` it is for, a new site is read-only until someone there allows more, and only slots ticked **Allow AI testing (MCP)** can be changed. See **[docs/hub.md](docs/hub.md)**.
+
 For unit tests of the C# in a SIMPL# program, the assistant runs the project's own tests as usual (`dotnet test`). The MCP tools test the program running in OpenVP, from the panel's side.
 
 ### Debugger
@@ -1255,6 +1257,8 @@ Every endpoint needs a credential except the [public ones](#public-endpoints) (s
 | GET · PUT | `/api/labs` · `/api/labs/{id}` | The [Labs](#labs) features with `enabled`, `warning`, `forcedBy` · Admin: `{"enabled":true}` |
 | GET · POST | `/api/eisc-links` | Admin. [Remote EISC](#remote-eisc) links with their live `status`, incoming links and push targets · add `{"name","targetId","localSlot","localIpId","remoteSlot","remoteIpId","enabled"}` |
 | PUT · DELETE | `/api/eisc-links/{id}` | Admin. Change · remove a link |
+| GET · PUT · DELETE | `/api/hub-link` | Admin. The [hub](docs/hub.md) link: its state and settings · change any of `{"enabled","scope","slots"}` (`slots` null for all) · leave the hub |
+| POST | `/api/hub-link/enroll` | Admin. Join a hub: `{"url","code","scope","slots"}` |
 | GET · POST | `/api/cip-probes` | Admin. The [CIP device probes](#cip-device-probe) and whether the Labs switch is on · start one: `{"host","port","ipId","signOn":"long"\|"short","waitSeconds"}` (409 while off) |
 | GET · DELETE | `/api/cip-probes/{id}` | Admin. A probe's records after `?since=` (at most `?max=`, default 500), its command joins and log · disconnect and remove it |
 | POST | `/api/cip-probes/{id}/joins` | Admin. Send a feedback join: `{"kind":"digital","join":3,"value":true}` (or `"join":"so5.a2"`; `smartObject` optional) |

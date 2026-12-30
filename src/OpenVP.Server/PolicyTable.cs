@@ -298,6 +298,10 @@ public static class PolicyTable
         Admin PUT /api/eisc-links/{id}
         Admin DELETE /api/eisc-links/{id}
         Admin PUT /api/labs/{id}
+        Admin GET /api/hub-link
+        Admin PUT /api/hub-link
+        Admin DELETE /api/hub-link
+        Admin POST /api/hub-link/enroll
         Admin GET /api/cip-probes
         Admin POST /api/cip-probes
         Admin GET /api/cip-probes/{id}
