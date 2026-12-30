@@ -258,6 +258,14 @@ public static class PolicyTable
         Simulator POST /api/slots/{n:int}/simulators/{id}/state
         Simulator POST /api/slots/{n:int}/simulators/{id}/try
 
+        # Watched devices: alerts when a device stops answering the program.
+        View GET /api/slots/{n:int}/watched-devices
+        View GET /api/slots/{n:int}/watched-devices/suggestions
+        View GET /api/slots/{n:int}/watched-devices/{id}/reply-times
+        Simulator POST /api/slots/{n:int}/watched-devices
+        Simulator PUT /api/slots/{n:int}/watched-devices/{id}
+        Simulator DELETE /api/slots/{n:int}/watched-devices/{id}
+
         # A slot's integrations and incoming webhooks.
         Integration GET /api/hooks +all
         Integration POST /api/hooks +all

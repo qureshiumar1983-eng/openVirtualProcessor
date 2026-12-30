@@ -400,6 +400,7 @@ public static class OpenVpServer
 
         slotApi.MapGet("", (int n) => SlotDto(processor.Slot(n)));
         DeviceEndpoints.MapSlot(slotApi, processor, (c, a, t, sl) => Note(c, a, t, sl));
+        DeviceWatchEndpoints.MapSlot(slotApi, processor, (c, a, t, sl) => Note(c, a, t, sl));
 
         // MQTT, outgoing and incoming webhooks, OSC, Art-Net, Prometheus and REST per signal (OpenVP.Core.Integrations).
         var integrations = new OpenVP.Core.Integrations.IntegrationsHost(processor, () => new MqttNetTransport());

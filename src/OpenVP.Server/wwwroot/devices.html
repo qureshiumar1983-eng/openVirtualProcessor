@@ -76,6 +76,7 @@
   .rule .opts { display:flex; gap:12px; flex-wrap:wrap; align-items:end; }
   .note { padding:6px 8px; border:1px solid var(--warn-line); background:var(--warn-box); border-radius:6px; font-size:12px; }
   .scroll-x { overflow-x:auto; }
+  #pane-watch > * { flex:none; }
   @media (max-width: 700px) {
     header, main { padding-left:12px; padding-right:12px; }
     .rule { grid-template-columns:1fr; }
@@ -100,7 +101,7 @@
 </header>
 <main>
   <div class="tabs" role="tablist">
-    <button id="t-sim" class="active" role="tab" title="Fake devices that answer the program's COM ports and TCP/UDP connections">Simulators</button><button id="t-com" role="tab" title="What the program sends and receives on its COM ports, and a way to send it text">COM terminal</button><button id="t-sock" role="tab" title="Every TCP and UDP socket the program opens">Sockets</button><button id="t-red" role="tab" title="Send the program's connections to a device's address to a simulator instead">Redirects</button><button id="t-disc" role="tab" title="Look for devices on this network">Discover</button>
+    <button id="t-sim" class="active" role="tab" title="Fake devices that answer the program's COM ports and TCP/UDP connections">Simulators</button><button id="t-com" role="tab" title="What the program sends and receives on its COM ports, and a way to send it text">COM terminal</button><button id="t-sock" role="tab" title="Every TCP and UDP socket the program opens">Sockets</button><button id="t-red" role="tab" title="Send the program's connections to a device's address to a simulator instead">Redirects</button><button id="t-watch" role="tab" title="Get an alert when a device stops answering the program">Watched devices</button><button id="t-disc" role="tab" title="Look for devices on this network">Discover</button>
   </div>
 
   <!-- ============================================================ simulators -->
@@ -161,6 +162,20 @@
     </div>
     <div class="scroll-x"><table id="reds" class="cards"><thead><tr><th>Program connects to</th><th>Goes to</th><th>Protocol</th><th>On</th><th>Note</th><th></th></tr></thead><tbody></tbody></table></div>
     <div id="reds-empty" class="muted card">No redirects. Add one to point a device's address (say 192.168.1.50:23) at a simulator.</div>
+  </section>
+
+  <!-- ============================================================ watched devices -->
+  <section id="pane-watch" class="pane">
+    <div class="bar">
+      <button id="w-new" class="primary">Watch a device…</button>
+      <span class="muted">Know when a display, DSP or other device stops answering the program. OpenVP only listens to what they already say to each other; it never sends anything itself. Alerts go out through the rules on the <a href="alerts.html">Alerts</a> page.</span>
+    </div>
+    <div id="w-err" class="note" role="status" hidden></div>
+    <div class="scroll-x"><table id="watches" class="cards"><thead><tr><th>Device</th><th>State</th><th>Last sent</th><th>Last reply</th><th>Reply time</th><th></th></tr></thead><tbody></tbody></table></div>
+    <div id="watches-empty" class="muted card">No watched devices in this slot yet. Pick one below, or click <b>Watch a device…</b>.</div>
+    <b>Used by the program, not watched</b>
+    <div class="scroll-x"><table id="w-sugs" class="cards"><thead><tr><th>Port or address</th><th>What it is</th><th class="num">Sent</th><th class="num">Received</th><th></th></tr></thead><tbody></tbody></table></div>
+    <div id="w-sugs-empty" class="muted card">Nothing to add. The COM ports and network addresses a running program uses are listed here until you watch them.</div>
   </section>
 
   <!-- ============================================================ discover -->
@@ -226,6 +241,23 @@
   <div class="row"><button value="cancel" type="button" id="r-cancel">Cancel</button><button class="primary" id="r-ok" type="submit">Save</button></div>
 </form></dialog>
 
+<!-- watched device -->
+<dialog id="w-dlg"><form method="dialog" id="w-form">
+  <b id="w-title">Watch a device</b>
+  <label>Name<input id="w-name" maxlength="100" placeholder="Boardroom display" autocomplete="off"></label>
+  <label>The program reaches it by<select id="w-kind"><option value="com">COM port</option><option value="tcp">Network, TCP</option><option value="udp">Network, UDP</option></select></label>
+  <label><span id="w-target-t"></span><input id="w-target" class="mono" list="w-targets" maxlength="200" required autocomplete="off"><datalist id="w-targets"></datalist></label>
+  <label>Time it has to answer (seconds)<input id="w-within" type="number" min="0.1" max="600" step="any" required></label>
+  <label>Not answering after this many sends in a row without a reply<input id="w-misses" type="number" min="1" max="100" required></label>
+  <label class="w-tcp">Not answering after this long without a connection (seconds, 0 = ignore the connection)<input id="w-closed" type="number" min="0" max="86400" required></label>
+  <label class="inline w-tcp"><input type="checkbox" id="w-byprog"> Also when the program itself hung up</label>
+  <label>An answer counts as recent for (minutes)<input id="w-nodata" type="number" min="1" max="10080" required></label>
+  <label>How bad the alert is<select id="w-sev"><option>Info</option><option>Warning</option><option>Critical</option></select></label>
+  <label class="inline"><input type="checkbox" id="w-on"> On</label>
+  <div id="w-dlg-err" class="err"></div>
+  <div class="row"><button value="cancel" type="button" id="w-cancel">Cancel</button><button class="primary" type="submit">Save</button></div>
+</form></dialog>
+
 <!-- discovered device as a simulator target -->
 <dialog id="tgt-dlg"><form method="dialog" id="tgt-form">
   <b>Add <span id="t-ip"></span> as a simulator target</b>
@@ -277,7 +309,7 @@ class Term {
 function save(name, text) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
 
 // ---- tabs ----
-const TABS = { sim: "t-sim", com: "t-com", sock: "t-sock", red: "t-red", disc: "t-disc" };
+const TABS = { sim: "t-sim", com: "t-com", sock: "t-sock", red: "t-red", watch: "t-watch", disc: "t-disc" };
 function showTab(t) {
   tab = t;
   for (const [k, id] of Object.entries(TABS)) { $("#" + id).classList.toggle("active", k === t); $("#pane-" + k).classList.toggle("on", k === t); }
@@ -578,6 +610,82 @@ $("#red-form").onsubmit = async e => {
   catch (err) { $("#r-err").textContent = err.message; }
 };
 
+// ---- watched devices ----
+let watchData = [], watchSugs = [], watchEdit = null;
+const WATCH_PILL = { Healthy: "ok", NotAnswering: "err" };   // "no data" stays grey: nobody knows, so it's never green
+const when = t => { if (!t) return "never"; const d = new Date(t), hms = clock(t).slice(0, 8); return d.toDateString() === new Date().toDateString() ? hms : `${d.toLocaleDateString()} ${hms}`; };
+const span = ms => ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`;
+// Only when something changed, so a button isn't replaced under the pointer.
+function setRows(sel, html) { const el = $(sel); if (el._html !== html) { el._html = html; el.innerHTML = html; } }
+const watchErr = m => { $("#w-err").textContent = m || ""; $("#w-err").hidden = !m; };
+async function refreshWatches() {
+  const n = slot; let d, sugs;
+  try { [d, sugs] = await Promise.all([api(S("/watched-devices")), api(S("/watched-devices/suggestions"))]); }
+  catch (e) { if (n === slot) { watchData = []; watchSugs = []; setRows("#watches tbody", ""); setRows("#w-sugs tbody", ""); $("#watches-empty").hidden = $("#w-sugs-empty").hidden = true; watchErr(e.message); } return; }
+  if (n !== slot) return;
+  watchData = d.watches; watchSugs = sugs;
+  watchErr(d.loadError);
+  $("#watches-empty").hidden = watchData.length > 0; $("#w-sugs-empty").hidden = sugs.length > 0; $("#w-sugs").hidden = !sugs.length; $("#watches").hidden = !watchData.length;
+  setRows("#watches tbody", watchData.map(v => {
+    const w = v.watch, r = v.replyTimes;
+    return `<tr data-id="${esc(w.id)}"><td data-l="Device"><b>${esc(w.name)}</b><br><small class="muted">${esc(w.kind.toUpperCase())} <span class="mono" style="overflow-wrap:anywhere">${esc(w.target)}</span></small></td>
+      <td data-l="State"><span class="pill ${WATCH_PILL[v.state] || ""}">${esc(v.stateText)}</span>${v.answeredBy ? ` <span class="pill warn" style="white-space:normal" title="The real device may be off or missing">answered by ${esc(v.answeredBy)}, not the device</span>` : ""}
+        <br><small>${esc(v.detail)}</small>${v.connection ? `<br><small class="muted">Connection: ${esc(v.connection)}</small>` : ""}</td>
+      <td data-l="Last sent" class="mono">${esc(when(v.lastSent))}</td><td data-l="Last reply" class="mono">${esc(when(v.lastReply))}</td>
+      <td data-l="Reply time">${r.count ? `usually ${span(r.medianMs)}<br><small class="muted">slowest ${span(r.worstMs)} · last ${span(r.lastMs)} · ${r.count} repl${r.count === 1 ? "y" : "ies"}</small>` : "—"}</td>
+      <td style="white-space:nowrap"><button class="small" data-act="edit">Edit…</button> <button class="small" data-act="toggle">${w.enabled ? "Turn off" : "Turn on"}</button> <button class="small danger" data-act="del">Remove</button></td></tr>`;
+  }).join(""));
+  setRows("#w-sugs tbody", sugs.map((s, i) => `<tr data-i="${i}"><td class="mono" data-l="Port or address" style="overflow-wrap:anywhere"><b>${esc(s.target)}</b></td>
+    <td data-l="What it is">${esc(s.label)}${s.hasAnswered ? "" : `<br><small class="muted">nothing has come back from it yet</small>`}</td>
+    <td class="num" data-l="Sent">${bytes(s.bytesSent)}</td><td class="num" data-l="Received">${bytes(s.bytesReceived)}</td>
+    <td><button class="small" data-act="add">Watch</button></td></tr>`).join(""));
+}
+$("#watches tbody").addEventListener("click", async e => {
+  const v = watchData.find(x => x.watch.id === e.target.closest("tr")?.dataset.id), act = e.target.dataset.act; if (!v || !act) return;
+  const url = S(`/watched-devices/${encodeURIComponent(v.watch.id)}`);
+  try {
+    if (act === "edit") return openWatch(v.watch);
+    if (act === "toggle") await api(url, "PUT", { enabled: !v.watch.enabled });
+    else if (await ask(`Stop watching “${v.watch.name}”? There will be no alert when it stops answering.`, "Remove")) await api(url, "DELETE");
+    refreshWatches();
+  } catch (err) { say(err.message); }
+});
+$("#w-sugs tbody").addEventListener("click", async e => {
+  if (e.target.dataset.act !== "add") return;
+  const s = watchSugs[Number(e.target.closest("tr").dataset.i)], url = S("/watched-devices"); if (!s) return;
+  if (!s.hasAnswered && !await ask(`Nothing has come back from ${s.target} yet. If this device never replies, it will always be called “not answering”. Watch it anyway?`, "Watch")) return;
+  try { await api(url, "POST", { kind: s.kind, target: s.target, name: s.kind === "com" ? s.label.slice(0, 100) : "" }); refreshWatches(); }
+  catch (err) { say(err.message); }
+});
+function watchFields() {
+  const k = $("#w-kind").value, tcp = k === "tcp";
+  $("#w-target-t").textContent = k === "com" ? "COM port" : "Address, as the program spells it (host:port)";
+  $("#w-target").placeholder = k === "com" ? "COM-01 or IP-ID-11/Slot-08/COM-01" : "192.168.1.50:23";
+  $("#w-targets").innerHTML = watchSugs.filter(s => s.kind === k).map(s => `<option value="${esc(s.target)}">`).join("");
+  for (const l of document.querySelectorAll(".w-tcp")) l.hidden = !tcp;
+  $("#w-closed").disabled = !tcp;
+}
+$("#w-kind").onchange = watchFields;
+function openWatch(w) {
+  watchEdit = w?.id ?? null;
+  w ??= { name: "", kind: "com", target: "", enabled: true, replyWithinMs: 3000, misses: 3, closedForSeconds: 60, closedByProgramCounts: false, noDataAfterMinutes: 60, severity: "Warning" };
+  $("#w-title").textContent = watchEdit ? "Edit watched device" : "Watch a device";
+  $("#w-name").value = w.name; $("#w-kind").value = w.kind; $("#w-target").value = w.target; $("#w-within").value = w.replyWithinMs / 1000; $("#w-misses").value = w.misses;
+  $("#w-closed").value = w.closedForSeconds; $("#w-byprog").checked = w.closedByProgramCounts; $("#w-nodata").value = w.noDataAfterMinutes; $("#w-sev").value = w.severity; $("#w-on").checked = w.enabled;
+  $("#w-dlg-err").textContent = ""; watchFields();
+  $("#w-dlg").showModal();
+}
+$("#w-new").onclick = () => openWatch(null);
+$("#w-cancel").onclick = () => $("#w-dlg").close();
+$("#w-form").onsubmit = async e => {
+  e.preventDefault();
+  const body = { name: $("#w-name").value, kind: $("#w-kind").value, target: $("#w-target").value, enabled: $("#w-on").checked, replyWithinMs: Math.round(Number($("#w-within").value) * 1000), misses: Number($("#w-misses").value),
+    closedByProgramCounts: $("#w-byprog").checked, noDataAfterMinutes: Number($("#w-nodata").value), severity: $("#w-sev").value };
+  if (body.kind === "tcp") body.closedForSeconds = Number($("#w-closed").value);
+  try { await api(S("/watched-devices") + (watchEdit ? "/" + encodeURIComponent(watchEdit) : ""), watchEdit ? "PUT" : "POST", body); $("#w-dlg").close(); refreshWatches(); }
+  catch (err) { $("#w-dlg-err").textContent = err.message; }
+};
+
 // ---- discovery ----
 let discData = null;
 async function pollDisc() {
@@ -637,7 +745,7 @@ $("#tgt-form").onsubmit = async e => {
 let timer = null;
 function poll() {
   clearInterval(timer);
-  const run = () => { if (document.hidden) return; ({ sim: refreshSims, com: pollCom, sock: pollSocks, red: refreshReds, disc: pollDisc })[tab](); };
+  const run = () => { if (document.hidden) return; ({ sim: refreshSims, com: pollCom, sock: pollSocks, red: refreshReds, watch: refreshWatches, disc: pollDisc })[tab](); };
   run();
   timer = setInterval(run, tab === "com" ? 600 : tab === "disc" ? 1000 : 1500);
 }

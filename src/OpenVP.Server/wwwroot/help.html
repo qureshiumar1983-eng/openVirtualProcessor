@@ -107,7 +107,7 @@
   <h3 id="top-bar">Top bar</h3>
   <p class="muted">The pages are grouped in menus: <b>Panels</b>, <b>Tools</b>, <b>Monitor</b> (its count shows active alerts), <b>Admin</b> and <b>Help</b>. Click a menu or press <kbd>↓</kbd> on it, use the arrow keys to move, <kbd>Enter</kbd> to open and <kbd>Esc</kbd> to close. The command palette (<kbd>Ctrl</kbd> <kbd>K</kbd>) finds every page too. In the desktop app the same menus are in the app's own menu bar (after File, Edit and View), and the page doesn't repeat them; there the Monitor menu shows the number of active alerts in its name.</p>
   <dl>
-    <dt id="top-devices"><span class="b">Tools → Devices</span></dt><dd>Opens the <a href="#devices">Devices</a> page for the selected slot: simulators, COM terminal, sockets, redirects and discovery.</dd>
+    <dt id="top-devices"><span class="b">Tools → Devices</span></dt><dd>Opens the <a href="#devices">Devices</a> page for the selected slot: simulators, COM terminal, sockets, redirects, watched devices and discovery.</dd>
     <dt id="top-templates"><span class="b">Tools → Templates</span></dt><dd>Starter projects to download, see <a href="#templates">Templates</a>.</dd>
     <dt><span class="b">Monitor → Metrics</span></dt><dd>Opens the <a href="#metrics">Metrics</a> page: CPU, memory and how busy each slot is.</dd>
     <dt id="top-backups"><span class="b">Tools → Backups</span></dt><dd>Opens <a href="#backups">Backups and export</a>: export or import the whole processor, daily backups and Git-backed config.</dd>
@@ -358,7 +358,7 @@
     <dt><span class="b">Try</span></dt><dd>Type a message (escapes <code>\r \n \xNN</code> work) and see what a copy of the simulator would reply and after how long. The real state and the program are not touched.</dd>
     <dt><span class="b">Edit rules…</span></dt><dd>The rule editor. Each rule: <b>When received</b> (text, or a regular expression, optionally ignoring case), <b>Reply</b> and <b>After (ms)</b>, and <b>Set state</b> (<code>power=1</code>, one per line). In a reply <code>{1}</code> is a regex group and <code>{name}</code> a state value (<code>{vol:D3}</code> pads to 3 digits); a value like <code>{vol}+5</code> is worked out. <b>Timed messages</b> are sent on their own every N ms. <b>Connect messages</b> go out when a client connects or the program opens the port. <b>Starting state</b> lists the state's first values.</dd>
     <dt><span class="b">Turn off</span> · <span class="b">Reset state</span> · <span class="b">Remove</span></dt><dd>Off keeps the simulator but stops it answering. Reset puts the starting state back. Remove deletes it.</dd>
-    <dt>Saved</dt><dd>Simulators, redirects and the IP ID remap are saved with the slot (and in its snapshots).</dd>
+    <dt>Saved</dt><dd>Simulators, redirects, watched devices and the IP ID remap are saved with the slot (and in its snapshots).</dd>
   </dl>
 
   <h3 id="com-terminal">COM terminal</h3>
@@ -381,6 +381,17 @@
   <dl>
     <dt><span class="b">New redirect…</span></dt><dd><b>Program connects to</b>: <code>192.168.1.50:23</code> (or just a host for any port, or <code>*</code> for any host). <b>Send it to</b>: one of this slot's TCP/UDP simulators, or another <code>host:port</code>. You can limit it to TCP or UDP. The most specific entry wins. The On box switches one off without deleting it.</dd>
     <dt>Where it applies</dt><dd>When the program opens a SIMPL# <code>TCPClient</code> or sends from a <code>UDPServer</code>, or uses a SIMPL+ TCP client or UDP socket. The log says when a redirect was used. <code>SecureTCPClient</code> is not redirected.</dd>
+  </dl>
+
+  <h3 id="device-watch">Watched devices</h3>
+  <p class="muted">Get an alert when a display, DSP or other device stops answering the program. OpenVP only listens to what they already say to each other; it never sends anything itself.</p>
+  <dl>
+    <dt><span class="b">Watch</span> · <span class="b">Watch a device…</span></dt><dd>The lower list has the COM ports and addresses the program uses that aren't watched; <b>Watch</b> adds one with the usual settings. It asks first when nothing has ever come back from the device: one that never replies would always be called not answering. <b>Watch a device…</b> lets you type the port or address yourself.</dd>
+    <dt>The state</dt><dd><b>Answering</b>: it replied in time, and recently. <b>No data</b>: nobody has talked to it lately, so nobody knows; not a fault, and not proof that it works. <b>Not answering</b>: it missed several sends in a row, or its connection has been down too long. <b>Program not running</b> and <b>Watch is off</b> raise no alert.</dd>
+    <dt>answered by …, not the device</dt><dd>A simulator or a redirect answers in the device's place, so the state says nothing about the real one.</dd>
+    <dt>Reply time</dt><dd>The usual (median), slowest and newest of the last 200 replies. They start again when OpenVP restarts.</dd>
+    <dt><span class="b">Edit…</span> · <span class="b">Turn off</span> · <span class="b">Remove</span></dt><dd>Edit sets the name used in alerts, how long the device has to answer, how many misses count, how long it may be without a connection (TCP) and how bad the alert is. Off keeps the settings.</dd>
+    <dt>Alerts</dt><dd>The kind is <b>A watched device stopped answering</b>; pick it in a rule on the <a href="#alerts">Alerts</a> page. The alert ends when the device answers again.</dd>
   </dl>
 
   <h3 id="discover">Discover</h3>

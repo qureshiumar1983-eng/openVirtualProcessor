@@ -32,6 +32,8 @@ public static class McpInstructions
         read_port_traffic shows TX/RX. With no real device, create_simulator from a profile (projector, display, dsp, switcher) or JSON rules and
         attach_simulator to the program's COM port; for a program that connects to a device's IP, a tcp simulator plus add_redirect to sim:<id>.
         send_port_rx fakes a device reply on a COM port. get_simulator_state / set_simulator_state read and change what the fake device holds.
+        list_watched_devices says whether each watched device answers the program (NoData means nobody asked it lately, not that it works); watch_device adds
+        one, so an alert goes out when it stops answering.
 
         Failure handling: inject_fault on a simulator (offline, delay, drop, garbage, disconnect, refuse_connections) or an EISC ('eisc:XX', down),
         press, check the program's feedback and exceptions, then clear_faults (or give durationMs) and check it recovers. list_faults shows what's active.
