@@ -210,6 +210,12 @@ public sealed class KnownGoodService : ICrashFallback, IDisposable
             whyNot == null ? $"When the restarts are used up, it goes back to {Title(to!)}." : $"It wouldn't go back to a known-good version: {whyNot}.", last);
     }
 
+    /// <summary>The last time the slot went back, while nobody has acknowledged it or loaded another program; else null. From memory, so lists can ask for every slot.</summary>
+    public KnownGoodFallback? OpenFallback(int slot)
+    {
+        lock (Of(slot).Gate) return Of(slot).Last is { Open: true } f ? f : null;
+    }
+
     // ------------------------------------------------------------------ going back
 
     private static bool Allowed(ProgramSlot slot) => slot.Settings.Crash is { Mode: CrashPolicy.Limited, FallBackToKnownGood: true };

@@ -130,6 +130,7 @@ public static class PolicyTable
         View GET /api/slots/{n:int}/summary
         View GET /api/slots/{n:int}/traces
         View GET /api/slots/{n:int}/traces/{id}
+        View GET /api/slots/{n:int}/known-good
         View GET /api/slots/{n:int}/versions
         View POST /api/slots/{n:int}/versions/diff
         View GET /api/slots/{n:int}/versions/{id}/download
@@ -220,6 +221,7 @@ public static class PolicyTable
         AlertAck POST /api/alerts/{id}/ack
         AlertAck POST /api/alerts/{id}/mute
         AlertAck POST /api/alerts/{id}/unmute
+        AlertAck POST /api/slots/{n:int}/known-good/acknowledge
 
         # Lock and unlock a slot.
         LockSlot DELETE /api/slots/{n:int}/lock
@@ -245,6 +247,8 @@ public static class PolicyTable
         LoadProgram PUT /api/slots/{n:int}/settings
         LoadProgram POST /api/slots/{n:int}/snapshots/{id}/restore +lock
         LoadProgram POST /api/slots/{n:int}/unload +lock
+        LoadProgram DELETE /api/slots/{n:int}/known-good
+        LoadProgram POST /api/slots/{n:int}/known-good
         LoadProgram DELETE /api/slots/{n:int}/versions/{id}
         LoadProgram PUT /api/slots/{n:int}/versions/{id}
         LoadProgram POST /api/slots/{n:int}/versions/{id}/load +lock

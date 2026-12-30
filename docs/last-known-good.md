@@ -2,8 +2,6 @@
 
 When a slot's program keeps crashing, the [crash policy](../README.md#autostart-and-crash-policy) can restart it or leave it stopped. With this option a slot can do one more thing: go back, once, to the last version of the program that passed its room check.
 
-> **Not wired yet.** The engine described here is in `OpenVP.Core`. The web console, the REST API and the MCP tools don't offer it yet.
-
 ## The known-good version
 
 Each slot has at most one. The newest mark counts, and a version gets it in one of two ways:
@@ -47,7 +45,24 @@ A program that fails to load or start is not a crash, as before. That includes a
 
 The alert (**crash.fallback**, a warning) stays up, also after OpenVP restarts, until someone acknowledges it or loads another program into the slot. Restarting the same program or passing a check doesn't clear it. Until then, any crash leaves the slot stopped. After it is acknowledged, the crash policy works as usual again.
 
-To undo it, load the version that crashed again, or roll back to the snapshot. That version is kept, whatever the limit, until another program is loaded. If it crashes its way through the restarts again, that is a new round and the slot goes back again.
+To undo it, choose **Undo…** in the message on the console, load the version that crashed again from **Program versions**, or roll back to the snapshot (that also brings back NVRAM and User files). That version is kept, whatever the limit, until another program is loaded. If it crashes its way through the restarts again, that is a new round and the slot goes back again.
+
+A program that was loaded from a path isn't watched for changes any more after the slot went back, or auto-reload would bring the crashing file back. Load it from its path again when it is fixed.
+
+## Console, REST and MCP
+
+- **Slot settings**: the checkbox *Then go back to the known-good version* under the crash policy, with what it would do now beside it.
+- **Program versions**: the *known good* badge, **Mark known-good** and **Remove mark**.
+- A message above the status board after a slot went back, with **Acknowledge** and **Undo…**.
+
+| Method | Path | Permission | |
+|---|---|---|---|
+| GET | `/api/slots/{n}/known-good` | View | The mark, whether it would go back or why not, and the last time it did |
+| POST | `/api/slots/{n}/known-good` | LoadProgram | Marks `{versionId, note}`, both optional; no id is the loaded version |
+| DELETE | `/api/slots/{n}/known-good` | LoadProgram | Removes the mark |
+| POST | `/api/slots/{n}/known-good/acknowledge` | AlertAck | Acknowledges that it went back, like the alert's own button |
+
+The switch is `crash.fallBackToKnownGood` in `PUT /api/slots/{n}/settings`. The MCP tools are `get_known_good` and `mark_known_good`; an assistant can't acknowledge, because that is there for a person.
 
 ## Where it is kept
 
