@@ -194,6 +194,7 @@ public static class OpsEndpoints
             backups = s.Backups.List().Select(BackupDto)
         };
 
+        s.BackupsView = State;
         app.MapGet("/api/backups", () => State());
 
         app.MapPut("/api/backups/settings", (HttpContext ctx, JsonElement body) =>
@@ -215,13 +216,15 @@ public static class OpsEndpoints
             catch (ArgumentException e) { return Error(400, e.Message); }
         });
 
-        app.MapPost("/api/backups/run", async (HttpContext ctx) =>
+        app.MapPost("/api/backups/run", (HttpContext ctx) => RunBackup(ctx, ""));
+        s.RunBackup = RunBackup;
+        async Task<IResult> RunBackup(HttpContext ctx, string via)
         {
             var info = await Task.Run(() => s.Backups.RunNow("manual"));
             if (info == null) return Results.Json(new { error = s.Backups.Settings.LastOk == false ? s.Backups.Settings.LastMessage : "A backup is already running.", state = State() }, statusCode: 500);
-            s.Activity.Add("backup", $"Backed up the processor ({info.File}, {info.Size / 1024.0 / 1024.0:0.#} MB)", null, s.Who(ctx));
+            s.Activity.Add("backup", $"Backed up the processor ({info.File}, {info.Size / 1024.0 / 1024.0:0.#} MB){via}", null, s.Who(ctx));
             return Results.Ok(new { backup = BackupDto(info), state = State() });
-        });
+        }
 
         app.MapGet("/api/backups/{id}/download", (string id) =>
             s.Backups.PathOf(id) is { } p ? Results.File(new FileStream(p, FileMode.Open, FileAccess.Read, FileShare.ReadWrite), "application/octet-stream", Path.GetFileName(p)) : Error(404, "There's no such backup."));
@@ -287,11 +290,13 @@ public static class OpsEndpoints
             how = v.How, who = v.Who, lastHow = v.LastHow, lastWho = v.LastWho, note = v.Note, available = s.Versions.FolderOf(n, v.Id) != null, current = v.Id == current
         };
 
-        slotApi.MapGet("/versions", (int n) =>
+        object VersionsView(int n)
         {
             var cur = CurrentId(n);
-            return Results.Ok(new { keep = s.Versions.Keep, current = cur, program = s.Processor.Slot(n).Runtime?.ProgramName, versions = s.Versions.List(n).Select(v => VersionDto(n, v, cur)) });
-        });
+            return new { keep = s.Versions.Keep, current = cur, program = s.Processor.Slot(n).Runtime?.ProgramName, versions = s.Versions.List(n).Select(v => VersionDto(n, v, cur)) };
+        }
+        s.VersionsView = VersionsView;
+        slotApi.MapGet("/versions", (int n) => Results.Ok(VersionsView(n)));
 
         app.MapGet("/api/versions/settings", () => new { keep = s.Versions.Keep });
         app.MapPut("/api/versions/settings", (HttpContext ctx, JsonElement body) =>
@@ -350,12 +355,14 @@ public static class OpsEndpoints
         });
 
         // {"a":"loaded"|"<version id>","b":"loaded"|"<id>"}, optionally "aSlot" / "bSlot" to compare across slots (default: the slot in the address).
-        slotApi.MapPost("/versions/diff", async (int n, JsonElement body) =>
+        slotApi.MapPost("/versions/diff", (int n, JsonElement body) => Diff(n, Str(body, "a"), Int(body, "aSlot"), Str(body, "b"), Int(body, "bSlot")));
+        s.DiffVersions = Diff;
+        async Task<IResult> Diff(int n, string? aWhat, int? aSlot, string? bWhat, int? bSlot)
         {
             (string Label, string Folder, string Main)? Side(string? what, int? slot)
             {
                 var sl = slot ?? n;
-                if (!s.Processor.IsValidSlot(sl)) return null;
+                if (!s.Processor.IsValidSlot(sl) || OpenVP.Core.Security.Principal.Current?.CanSlot(sl) == false) return null; // another slot than the address: checked here
                 if (what == "loaded")
                 {
                     var slotObj = s.Processor.Slot(sl);
@@ -367,8 +374,8 @@ public static class OpsEndpoints
                 var folder = s.Versions.FolderOf(sl, what);
                 return v == null || folder == null ? null : ($"{v.Name} ({v.Id[..7]}, {v.LoadedAt.ToLocalTime():yyyy-MM-dd HH:mm})", folder, v.File);
             }
-            var a = Side(Str(body, "a"), Int(body, "aSlot"));
-            var b = Side(Str(body, "b"), Int(body, "bSlot"));
+            var a = Side(aWhat, aSlot);
+            var b = Side(bWhat, bSlot);
             if (a == null || b == null) return Error(404, "One of the two programs isn't there (no program loaded, or the version's files are gone).");
             try
             {
@@ -381,7 +388,7 @@ public static class OpsEndpoints
                 return Results.Ok(new { a = report.A, b = report.B, identical = report.Identical, summary = report.Summary, notes = report.Notes, sections = report.Sections.Select(x => new { title = x.Title, added = x.Added, removed = x.Removed, changed = x.Changed, items = x.Items }), text = report.Text() });
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return Error(500, e.Message); }
-        });
+        }
     }
 
     // =================================================================== text file editor
@@ -406,22 +413,27 @@ public static class OpsEndpoints
         }
         static string KindOf(string name) => Path.GetExtension(name).ToLowerInvariant() switch { ".json" => "json", ".xml" => "xml", _ => "text" };
 
-        slotApi.MapGet("/files/text", (int n, string? root, string? path) => Guard(() =>
+        slotApi.MapGet("/files/text", (int n, string? root, string? path) => ReadText(n, root, path));
+        s.ReadText = ReadText;
+        IResult ReadText(int n, string? root, string? path) => Guard(() =>
         {
             var f = FileOf(n, root, path);
             var t = TextFileEditor.Read(f);
             return Results.Ok(new { name = Path.GetFileName(f), kind = KindOf(f), text = t.Text, tag = t.Tag, size = t.Size, modified = t.Modified, newline = t.Newline, encoding = t.Encoding, maxBytes = TextFileEditor.MaxBytes });
-        }));
+        });
 
-        slotApi.MapPut("/files/text", (int n, string? root, string? path, HttpContext ctx, JsonElement body) => Guard(() =>
+        slotApi.MapPut("/files/text", (int n, string? root, string? path, HttpContext ctx, JsonElement body) =>
+            SaveText(ctx, n, root, path, Str(body, "text"), Str(body, "tag"), "", Bool(body, "force") ?? false, Bool(body, "allowInvalid") ?? false));
+        s.SaveText = (ctx, n, root, path, text, tag, via) => SaveText(ctx, n, root, path, text, tag, via);
+        IResult SaveText(HttpContext ctx, int n, string? root, string? path, string? newText, string? tag, string via, bool force = false, bool allowInvalid = false) => Guard(() =>
         {
             var f = FileOf(n, root, path);
-            var text = Str(body, "text") ?? throw new ArgumentException("Send {\"text\": \"…\", \"tag\": \"…\"}.");
-            var (state, undo) = TextFileEditor.Save(f, text, Str(body, "tag"), s.Trash, n, Bool(body, "force") ?? false, Bool(body, "allowInvalid") ?? false);
+            var text = newText ?? throw new ArgumentException("Send {\"text\": \"…\", \"tag\": \"…\"}.");
+            var (state, undo) = TextFileEditor.Save(f, text, tag, s.Trash, n, force, allowInvalid);
             var rel = Path.GetRelativePath(SlotFiles.Resolve(s.Processor.Slot(n).Directory, root, ""), f).Replace('\\', '/');
-            s.Activity.Add("file.edit", $"Edited {rel} in the {root?.ToUpperInvariant()} folder of slot {n}", n, s.Who(ctx), null, $"{state.Size} bytes");
+            s.Activity.Add("file.edit", $"Edited {rel} in the {root?.ToUpperInvariant()} folder of slot {n}{via}", n, s.Who(ctx), null, $"{state.Size} bytes");
             return Results.Ok(new { saved = true, tag = state.Tag, size = state.Size, modified = state.Modified, undo });
-        }));
+        });
 
         slotApi.MapPost("/files/validate", (JsonElement body) =>
         {
@@ -465,6 +477,7 @@ public static class OpsEndpoints
                 ? Error(403, "Loading a program from a path only works when you set it up from the computer OpenVP runs on.")
                 : d.Action is { IsRoomCheck: true } a && a.Slot is int n && s.Processor.IsValidSlot(n) ? RoomCheckEndpoints.Refuse(s.RoomChecks.Needs(a), "put this on a schedule") ?? Results.Ok() : Results.Ok();
 
+        s.SchedulesView = State;
         app.MapGet("/api/schedules", () => State());
 
         app.MapPost("/api/schedules", (HttpContext ctx, JsonElement body) =>

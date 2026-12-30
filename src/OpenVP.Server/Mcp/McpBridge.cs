@@ -31,6 +31,16 @@ public sealed class McpBridge(Processor processor, Authz authz)
     /// <summary>Fix playbooks and their sessions (OpenVpTools.Playbooks.cs).</summary>
     public PlaybooksHost? Playbooks { get; set; }
 
+    // The rest of the console (OpenVpTools.Console.cs).
+    /// <summary>Alerts, uptime and metrics history; null when OpenVP:Alerts is off.</summary>
+    public OpenVP.Core.Alerts.AlertsHost? Alerts { get; set; }
+    /// <summary>Program versions, schedules, backups and the text file editor.</summary>
+    public OpsServices? Ops { get; set; }
+    /// <summary>A folder of a slot's NVRAM or User files (GET /api/slots/{n}/files): (slot, root, path).</summary>
+    public Func<int, string?, string?, IResult>? ListFiles { get; set; }
+    /// <summary>A slot's support bundle as a zip: (slot, with the program's files).</summary>
+    public Func<ProgramSlot, bool, byte[]>? SupportBundle { get; set; }
+
     /// <summary>Load a program from a file on this computer: (slot, path, start, who) → null when it loaded, else why not.</summary>
     public Func<int, string, bool, string, Task<string?>>? LoadFromPath { get; set; }
     public Func<int, Task>? Start { get; set; }

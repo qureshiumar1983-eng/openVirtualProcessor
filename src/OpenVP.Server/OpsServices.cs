@@ -34,6 +34,22 @@ public sealed class OpsServices
     public required RoomCheckApi RoomChecks { get; init; }
     /// <summary>Called with a push target's id after it was deleted (remote EISC links that used it go with it).</summary>
     public Action<string>? TargetRemoved { get; set; }
+
+    // The code behind some endpoints, filled in by OpsEndpoints.Map for the MCP tools (Mcp/OpenVpTools.Console.cs). Each checks nothing: the tool does.
+    /// <summary>GET /api/schedules, only what the caller may see.</summary>
+    public Func<object> SchedulesView { get; set; } = null!;
+    /// <summary>GET /api/slots/{n}/versions.</summary>
+    public Func<int, object> VersionsView { get; set; } = null!;
+    /// <summary>POST /api/slots/{n}/versions/diff: (slot, a, a's slot, b, b's slot).</summary>
+    public Func<int, string?, int?, string?, int?, Task<IResult>> DiffVersions { get; set; } = null!;
+    /// <summary>GET /api/backups.</summary>
+    public Func<object> BackupsView { get; set; } = null!;
+    /// <summary>POST /api/backups/run; the text is added to the activity entry.</summary>
+    public Func<HttpContext, string, Task<IResult>> RunBackup { get; set; } = null!;
+    /// <summary>GET /api/slots/{n}/files/text: (slot, root, path).</summary>
+    public Func<int, string?, string?, IResult> ReadText { get; set; } = null!;
+    /// <summary>PUT /api/slots/{n}/files/text: (request, slot, root, path, text, tag, added to the activity entry).</summary>
+    public Func<HttpContext, int, string?, string?, string, string?, string, IResult> SaveText { get; set; } = null!;
 }
 
 /// <summary>Uploaded or backup export files waiting in <c>data/tmp/previews</c> between the preview and the import.</summary>

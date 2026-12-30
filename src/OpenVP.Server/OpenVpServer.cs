@@ -1051,6 +1051,8 @@ public static class OpenVpServer
             RoomChecks = checksApi
         };
         OpsEndpoints.Map(app, slotApi, ops);
+        mcp.Ops = ops;
+        mcp.Alerts = alerts;
 
         // Fix playbooks (docs/playbooks.md). Names such as @display.on are answered by the slots' room models: pass the server's RoomModels as "rooms" where it is
         // built; with null those steps are passed over and the person is asked instead.
@@ -1324,7 +1326,7 @@ public static class OpenVpServer
             }
         });
 
-        DebugEndpoints.Map(app, slotApi, processor, activity, sl => SummaryDto(SummaryOf(sl)), CompatText, Who);
+        mcp.SupportBundle = DebugEndpoints.Map(app, slotApi, processor, activity, sl => SummaryDto(SummaryOf(sl)), CompatText, Who);
         CoverageEndpoints.Map(slotApi, processor, (c, a, t, sl) => Note(c, a, t, sl));
         RoomEndpoints.Map(slotApi, rooms, (c, a, t, sl) => Note(c, a, t, sl));
 
@@ -1347,7 +1349,9 @@ public static class OpenVpServer
 
         string Rel(string? path) => (path ?? "").Replace('\\', '/').Trim('/');
 
-        slotApi.MapGet("/files", (int n, string? root, string? path) => Files(() =>
+        slotApi.MapGet("/files", (int n, string? root, string? path) => ListFiles(n, root, path));
+        mcp.ListFiles = ListFiles;
+        IResult ListFiles(int n, string? root, string? path) => Files(() =>
         {
             var dir = SlotFiles.Resolve(processor.Slot(n).Directory, root, path);
             if (!Directory.Exists(dir)) return Results.NotFound(new { error = "No such folder." });
@@ -1361,7 +1365,7 @@ public static class OpenVpServer
             var programTag = processor.Slot(n).Runtime?.ProgramIdTag;
             var programFolder = programTag is null ? null : SlotFiles.FolderName(programTag);
             return Results.Ok(new { root = r, path = Rel(path), programPath = ProgramPathOf(r, Rel(path)), programFolder, entries, missing = Missing(n) });
-        }));
+        });
 
         // Files and folders the program looked for and didn't find (config files not put in place yet),
         // with the folder each one belongs in, so the console can offer to create it.

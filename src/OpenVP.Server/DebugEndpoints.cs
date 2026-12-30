@@ -18,7 +18,8 @@ internal static class DebugEndpoints
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    public static void Map(WebApplication app, RouteGroupBuilder slotApi, Processor processor, ActivityLog activity,
+    /// <returns>Builds a slot's support bundle (a zip), for the MCP tool that reads one.</returns>
+    public static Func<ProgramSlot, bool, byte[]> Map(WebApplication app, RouteGroupBuilder slotApi, Processor processor, ActivityLog activity,
         Func<ProgramSlot, object?> summary, Func<ProgramSlot, string> compat, Func<HttpContext, string> who)
     {
         var traces = new TraceStore(processor.DataDirectory);
@@ -297,6 +298,8 @@ internal static class DebugEndpoints
             activity.Add("support-bundle", $"Support bundle for slot {n}{(includeProgram == true ? " (with program files)" : "")}", n, who(ctx));
             return Results.File(bytes, "application/zip", $"openvp-support-slot{n:00}-{DateTime.Now:yyyyMMdd-HHmmss}.zip");
         });
+
+        return BuildBundle;
 
         byte[] BuildBundle(ProgramSlot s, bool includeProgram)
         {
