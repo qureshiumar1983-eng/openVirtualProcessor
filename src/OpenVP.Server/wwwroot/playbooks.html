@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="openvp-theme.css">
+<link rel="stylesheet" href="openvp-skins.css">
+<link rel="stylesheet" href="openvp-ops.css">
+<script src="openvp-theme.js"></script>
+<title>OpenVP: fix a problem</title>
+<style>
+  /* The steps are read by someone standing in a room with a phone: large, plain, one thing at a time. */
+  #pane-fix { max-width:640px; width:100%; margin:0 auto; }
+  .big { display:flex; flex-direction:column; gap:10px; }
+  #pane-fix .big button { min-height:58px; height:auto; font-size:18px !important; line-height:1.3; padding:12px 18px !important; text-align:left; border-radius:14px !important; width:100%; }
+  #pane-fix .big button small { display:block; font-size:14px; font-weight:400; color:var(--muted); margin-top:2px; }
+  .q { font-size:20px; font-weight:600; margin:6px 0 2px; }
+  .step { font-size:22px; line-height:1.4; margin:0; overflow-wrap:anywhere; }
+  #step:focus, #step:focus-visible { outline:none !important; }
+  #run .card { padding:18px 16px; display:flex; flex-direction:column; gap:16px; }
+  .busy { display:flex; align-items:center; gap:10px; font-size:16px; color:var(--muted); }
+  .busy i { width:20px; height:20px; flex:none; border-radius:50%; border:3px solid var(--line); border-top-color:var(--accent); animation:spin 1s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  @media (prefers-reduced-motion:reduce) { .busy i { animation:none; } }
+  .result { font-size:16px; font-weight:600; padding:8px 12px; border-radius:8px; }
+  .result.ok { background:var(--ok-bg); color:var(--ok-fg); } .result.warn { background:var(--warn-bg); color:var(--warn-fg); }
+  .sum { white-space:pre-wrap; overflow-wrap:anywhere; background:var(--well); border:1px solid var(--line); border-radius:6px; padding:8px 10px; font-size:13px; margin:8px 0 0; }
+  summary { cursor:pointer; color:var(--muted); }
+  #fix-slot { font-size:16px; min-height:44px; width:100%; }
+  .opt { display:flex; gap:8px; align-items:center; font-size:15px; min-height:32px; }
+  .pb { display:flex; flex-direction:column; gap:4px; }
+  .pb .bar button { min-height:32px; }
+  #ed-text { min-height:min(60vh, 560px); white-space:pre; overflow:auto; tab-size:2; }
+  #ed-problems li { overflow-wrap:anywhere; margin:3px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Fix a problem</h1>
+  <span id="saved" role="status" aria-live="polite"></span>
+  <span class="sp"></span>
+  <span id="who-chip"></span>
+  <button class="theme-btn" data-theme-toggle></button>
+  <a href="/">Console</a>
+  <a href="help.html#playbooks" target="openvp-help">Help</a>
+</header>
+<main>
+  <div id="fail" class="note" role="alert" hidden></div>
+  <div class="tabs" id="tabs"><button id="t-fix">Fix a problem</button><button id="t-books">Playbooks</button></div>
+
+  <div class="pane" id="pane-fix">
+    <div id="pick" class="big">
+      <label class="q" for="fix-slot">Which room?</label>
+      <select id="fix-slot"></select>
+      <label class="opt" id="as-row"><input type="checkbox" id="as-user"> Only the steps for someone in the room</label>
+      <div class="q" id="what-q">What is wrong?</div>
+      <div id="symptoms" class="big"></div>
+      <div id="matches" class="big"></div>
+      <div id="open-list" class="big"></div>
+    </div>
+    <div id="run" hidden></div>
+  </div>
+
+  <div class="pane" id="pane-books">
+    <div id="book-list" class="stack">
+      <p class="muted" style="margin:0">A playbook leads someone through fixing one known fault. The built-in ones work in any room; change them, or write your own for your equipment.</p>
+      <div id="book-problems"></div>
+      <div class="bar"><button id="b-new" class="primary" data-perm="LoadProgram">New playbook</button></div>
+      <div id="books" class="stack"></div>
+    </div>
+    <div id="editor" class="stack" hidden>
+      <div class="bar"><button id="ed-back">← All playbooks</button><b id="ed-title"></b><span class="sp"></span><button id="ed-delete" class="danger" data-perm="LoadProgram"></button><button id="ed-check">Check</button><button id="ed-save" class="primary" data-perm="LoadProgram">Save</button></div>
+      <div id="ed-problems" role="status" aria-live="polite"></div>
+      <textarea id="ed-text" spellcheck="false" aria-label="The playbook as JSON"></textarea>
+      <details><summary>Names you can use instead of a signal</summary><table id="ed-names"></table></details>
+    </div>
+  </div>
+</main>
+<dialog id="cf-dlg" aria-labelledby="cf-title"><form method="dialog" id="cf-form">
+  <h2 id="cf-title"></h2><div id="cf-text" style="white-space:pre-wrap"></div>
+  <div class="row"><button type="button" data-close>Cancel</button><button value="ok" id="cf-ok" class="primary">OK</button></div>
+</form></dialog>
+<script src="openvp-auth.js"></script>
+<script src="openvp-ops.js"></script>
+<script>
+"use strict";
+openvpAuth.init();
+const params = new URLSearchParams(location.search);
+let lib = null, slots = [], ses = null, drawn = "", timer = null, busy = false, editing = null;
+
+// ---------------------------------------------------------------- tabs
+function showTab(t) {
+  for (const x of ["fix", "books"]) { $("#t-" + x).classList.toggle("active", x === t); $("#t-" + x).setAttribute("aria-pressed", x === t); $("#pane-" + x).classList.toggle("on", x === t); }
+  history.replaceState(null, "", location.pathname + location.search + (t === "books" ? "#books" : ""));
+}
+$("#t-fix").onclick = () => showTab("fix");
+$("#t-books").onclick = () => { showTab("books"); drawBooks(); };
+
+// ---------------------------------------------------------------- choosing
+const slot = () => Number($("#fix-slot").value);
+// Where a session is, or what it is about, stays in the address: reloading the page goes on where you were.
+function remember(changes) {
+  for (const [k, v] of Object.entries(changes)) if (v == null || v === "") params.delete(k); else params.set(k, v);
+  const q = params.toString(); history.replaceState(null, "", location.pathname + (q ? "?" + q : "") + location.hash);
+}
+const situation = symptom => ({ symptoms: symptom ? [symptom] : [], deviceId: params.get("device"), alertKind: params.get("alert"), failedTest: params.get("test") });
+
+function drawPick() {
+  const known = params.get("alert") || params.get("test");
+  $("#symptoms").innerHTML = known ? "" : lib.symptoms.map(s => `<button data-sym="${esc(s.id)}">${esc(s.label)}</button>`).join("");
+  $("#symptoms").hidden = !!known; $("#what-q").textContent = known ? "What to try" : "What is wrong?";
+  $("#matches").innerHTML = "";
+  for (const b of $$("[data-sym]")) b.onclick = () => find(b.dataset.sym);
+  if (known) find(null);
+}
+async function find(symptom) {
+  if (!slot()) return fail("There is no room to choose: no slot has a program.");
+  try {
+    const r = await api(`/api/slots/${slot()}/playbooks/match`, "POST", situation(symptom));
+    const tech = r.you !== "user" && !$("#as-user").checked;
+    $("#symptoms").hidden = true;
+    $("#what-q").textContent = r.matches.length ? "What to try" : "There's no playbook for this";
+    $("#matches").innerHTML = r.matches.map(m => {
+      const about = lib.playbooks.find(p => p.id === m.id)?.description;
+      return `<button data-start="${esc(m.id)}">${esc(m.title)}${about ? `<small>${esc(about)}</small>` : ""}</button>` +
+        (tech ? `<details><summary>Why this one</summary><ul>${[...m.reasons, ...m.notes].map(x => `<li>${esc(x)}</li>`).join("")}</ul></details>` : "");
+    }).join("") + `<button id="other">← Something else is wrong</button>`;
+    $("#other").onclick = () => { remember({ alert: null, test: null, device: null }); drawPick(); };
+    for (const b of $$("[data-start]")) b.onclick = () => start(b.dataset.start, symptom);
+  } catch (e) { fail(e.message); }
+}
+async function start(id, symptom) {
+  if (busy) return; busy = true;
+  try { open(await api(`/api/slots/${slot()}/playbooks/sessions`, "POST", { playbookId: id, situation: situation(symptom), as: $("#as-user").checked ? "user" : undefined })); }
+  catch (e) { fail(e.message); }
+  busy = false;
+}
+async function drawOpen() {
+  $("#open-list").innerHTML = "";
+  if (!slot()) return;
+  try {
+    const list = await api(`/api/slots/${slot()}/playbooks/sessions?active=true`);
+    if (!list.length) return;
+    $("#open-list").innerHTML = `<div class="q">Already being worked on</div>` + list.map(s => `<button data-open="${esc(s.id)}">${esc(s.title)}<small>Started by ${esc(s.startedBy)}, ${esc(ago(s.started))}</small></button>`).join("");
+    for (const b of $$("[data-open]")) b.onclick = () => resume(b.dataset.open);
+  } catch (e) { fail(e.message); }
+}
+$("#fix-slot").onchange = () => { remember({ slot: slot() }); drawPick(); drawOpen(); };
+$("#as-user").onchange = () => { if ($("#symptoms").hidden && !params.get("alert") && !params.get("test")) drawPick(); };
+
+// ---------------------------------------------------------------- one step at a time
+function open(v) { remember({ slot: v.situation.slot, session: v.id }); $("#pick").hidden = true; $("#tabs").hidden = true; $("#run").hidden = false; drawn = ""; show(v); }
+async function resume(id) {
+  try { open(await api(`/api/slots/${slot()}/playbooks/sessions/${encodeURIComponent(id)}`)); }
+  catch (e) { leave(); fail(e.message); }
+}
+function leave() {
+  clearTimeout(timer); ses = null; remember({ session: null });
+  $("#run").hidden = true; $("#pick").hidden = false; $("#tabs").hidden = false; drawPick(); drawOpen();
+}
+const RISK = { low: "This is safe to do.", medium: "This interrupts what is on now.", high: "This can end a meeting that is going on." };
+const left = s => s == null ? "" : s >= 90 ? `up to ${Math.ceil(s / 60)} minutes` : `up to ${s} seconds`;
+const RESULT = { "fixed": ["ok", "Fixed"], "not-fixed": ["warn", "Not fixed"], "escalate": ["warn", "Someone has to look at this"] };
+
+function show(v) {
+  ses = v; clearTimeout(timer);
+  const waiting = v.phase === "check" || v.phase === "act";
+  const key = v.id + "/" + v.seq + "/" + v.phase;
+  if (key !== drawn) { drawn = key; drawStep(v); }
+  const t = $("#left"); if (t) t.textContent = v.phase === "act" ? "Working on it…" : `Checking, ${left(v.step.secondsLeft)}…`;
+  if (v.phase !== "over") timer = setTimeout(poll, waiting || v.step?.secondsLeft != null ? 1000 : 10000);
+}
+function drawStep(v) {
+  const s = v.step, over = v.phase === "over";
+  let h = `<div class="muted">${esc(v.title)}</div>`;
+  if (over) h += `<div class="result ${RESULT[v.result][0]}">${RESULT[v.result][1]}</div>`;
+  h += `<p class="step" id="step" tabindex="-1">${esc(over ? v.message : s.text)}</p>`;
+  if (!over && s.photo) h += `<div class="muted">See the photo “${esc(s.photo)}”.</div>`;
+  if (v.phase === "agree") h += `<div class="muted">OpenVP can do this for you. ${esc(RISK[s.risk] || "")}</div>`;
+  if (v.phase === "check" || v.phase === "act") h += `<div class="busy"><i></i><span id="left"></span></div>`;
+  h += `<div class="big">`;
+  if (v.phase === "read") h += `<button class="primary" data-do="continue">Done, go on</button>`;
+  if (v.phase === "answer") h += s.answers.map(a => `<button data-answer="${esc(a.id)}">${esc(a.text)}</button>`).join("");
+  if (v.phase === "agree") h += `<button class="primary" data-do="continue">Do it</button><button data-do="decline">Skip this</button>`;
+  if (over) h += `<button class="primary" id="again">Back to the start</button>`;
+  h += `</div>`;
+  if (over) h += `<details><summary>Summary for whoever takes over</summary><div class="sum" id="sum">${esc(v.summary)}</div><p><button id="copy">Copy the summary</button></p></details>`;
+  else h += `<div><button id="stop">Stop here</button></div>`;
+  $("#run").innerHTML = `<div class="card">${h}</div>`;
+  for (const b of $$("#run [data-do]")) b.onclick = () => act(b.dataset.do);
+  for (const b of $$("#run [data-answer]")) b.onclick = () => act("answer", b.dataset.answer);
+  if (over) {
+    $("#again").onclick = () => { remember({ alert: null, test: null, device: null }); leave(); };
+    $("#copy").onclick = async () => { try { await navigator.clipboard.writeText(v.summary); flash("Copied"); } catch { getSelection().selectAllChildren($("#sum")); fail("This browser can't copy from here. The summary is selected: copy it yourself."); } };
+  } else $("#stop").onclick = async () => { if (await confirmBox("Stop here?", "The problem is then noted as not fixed.", "Stop")) act("stop"); };
+  $("#step").focus();   // a screen reader reads each new step
+}
+const url = what => `/api/slots/${ses.situation.slot}/playbooks/sessions/${encodeURIComponent(ses.id)}${what ? "/" + what : ""}`;
+async function act(what, answer) {
+  if (busy) return; busy = true; clearTimeout(timer);
+  for (const b of $$("#run button")) b.disabled = true;
+  try { drawn = ""; show(await api(url(what), "POST", { seq: ses.seq, answer })); busy = false; }
+  catch (e) { busy = false; if (e.status !== 409) fail(e.message); drawn = ""; poll(); }
+}
+async function poll() {
+  if (!ses) return;
+  const id = ses.id;
+  try { const v = await api(url("")); if (ses?.id === id && !busy) show(v); }
+  catch (e) { if (ses?.id !== id) return; if (e.status === 404) { leave(); fail(e.message); } else { fail(e.message); timer = setTimeout(poll, 5000); } }
+}
+
+// ---------------------------------------------------------------- the playbooks
+const SOURCE = { "built-in": ["", "built in"], own: ["info", "made here"], changed: ["warn", "changed here"] };
+const mayEdit = () => openvpAuth.can("LoadProgram") && !openvpAuth.me?.slots;
+async function loadLib() { lib = await api("/api/playbooks"); }
+function drawBooks() {
+  if (!lib) return;
+  $("#b-new").hidden = !mayEdit();
+  $("#book-problems").innerHTML = lib.problems.map(p => `<div class="note"><b>${esc(p.file)}</b> isn't used: ${esc(p.message)}</div>`).join("");
+  $("#books").innerHTML = lib.playbooks.map(p => `<div class="card pb"><h2>${esc(p.title)} ${pill(...SOURCE[p.source])} ${p.enabled ? "" : pill("err", "turned off")}</h2>
+    ${p.description ? `<p>${esc(p.description)}</p>` : ""}
+    <div class="muted">${p.steps} steps · version ${p.version} · <code>${esc(p.id)}</code></div>
+    <div class="bar"><button data-edit="${esc(p.id)}">${mayEdit() ? "Edit" : "View"}</button>${mayEdit() ? `<button data-copy="${esc(p.id)}">Make a copy</button>` : ""}</div></div>`).join("");
+  for (const b of $$("[data-edit]")) b.onclick = () => edit(b.dataset.edit, false);
+  for (const b of $$("[data-copy]")) b.onclick = () => edit(b.dataset.copy, true);
+}
+const STARTER = { id: "my-playbook", title: "What is wrong, in a few words", description: "", appliesTo: { symptoms: ["no-picture"] }, steps: [
+  { id: "look", kind: "say", text: "What the person should do.", next: "ask" },
+  { id: "ask", kind: "ask", text: "Does it work now?", answers: [{ id: "yes", text: "Yes", next: "fixed" }, { id: "no", text: "No", next: "escalate" }] },
+  { id: "fixed", kind: "end", result: "fixed", text: "It works again." },
+  { id: "escalate", kind: "end", result: "escalate", text: "A technician has to look at it." }] };
+async function edit(id, copy) {
+  try {
+    const p = id ? await api(`/api/playbooks/${encodeURIComponent(id)}`) : null;
+    const body = p ? p.playbook : STARTER;
+    if (copy) { body.id = (body.id.slice(0, 58) + "-copy"); body.title += " (copy)"; body.version = 1; }
+    editing = p && !copy ? { id: p.id, version: p.version, source: p.source } : { id: null, version: 0, source: null };
+    openEditor(editing.id ? p.title : "New playbook", JSON.stringify(body, null, 2));
+  } catch (e) { fail(e.message); }
+}
+function openEditor(title, text) {
+  $("#ed-title").textContent = title; $("#ed-text").value = text; editing.text = text; $("#ed-problems").innerHTML = "";
+  $("#ed-text").readOnly = !mayEdit(); $("#ed-save").hidden = !mayEdit();
+  $("#ed-delete").hidden = !mayEdit() || !editing.id || editing.source === "built-in"; $("#ed-delete").textContent = editing.source === "changed" ? "Bring back the original" : "Delete";
+  $("#ed-names").innerHTML = lib.names.map(n => `<tr><td><code>${esc(n.name)}</code></td><td>${esc(n.meaning)}</td></tr>`).join("");
+  $("#book-list").hidden = true; $("#editor").hidden = false; openvpAuth.apply();
+}
+function closeEditor() { editing = null; $("#editor").hidden = true; $("#book-list").hidden = false; drawBooks(); }
+async function check() {
+  const r = await fetch("/api/playbooks/check", { method: "POST", headers: { "content-type": "application/json" }, body: $("#ed-text").value });
+  if (openvpAuth.check(r)) throw new Error("Log in first.");
+  const c = await r.json(); if (!r.ok) throw new Error(c.error);
+  $("#ed-problems").innerHTML = c.valid ? `<div class="result ok">No problems found.</div>` : `<div class="note"><b>${c.problems.length} problem${c.problems.length > 1 ? "s" : ""}:</b><ul>${c.problems.map(p => `<li>${p.step ? `<code>${esc(p.step)}</code> ` : ""}${esc(p.message)}</li>`).join("")}</ul></div>`;
+  return c;
+}
+$("#ed-check").onclick = () => check().catch(e => fail(e.message));
+$("#ed-save").onclick = async () => {
+  try {
+    const c = await check(); if (!c.valid) return;
+    // Another id in the text is another playbook: it must not exist yet.
+    const same = c.id === editing.id, text = $("#ed-text").value;
+    const r = await fetch(`/api/playbooks/${encodeURIComponent(c.id)}?expectedVersion=${same ? editing.version : 0}`, { method: "PUT", headers: { "content-type": "application/json" }, body: text });
+    if (openvpAuth.check(r)) return;
+    const j = await r.json(); if (!r.ok) throw new Error(j.error);
+    editing = { id: j.id, version: j.version, source: j.source }; openEditor(j.title, JSON.stringify(j.playbook, null, 2)); flash("Saved"); await loadLib();
+  } catch (e) { fail(e.message); }
+};
+$("#ed-delete").onclick = async () => {
+  const back = editing.source === "changed";
+  if (!await confirmBox(back ? "Bring back the original?" : "Delete this playbook?", back ? "Your changes to it are deleted. This can't be undone." : "This can't be undone.", back ? "Bring back" : "Delete", true)) return;
+  try { await api(`/api/playbooks/${encodeURIComponent(editing.id)}`, "DELETE"); await loadLib(); closeEditor(); flash(back ? "Brought back" : "Deleted"); } catch (e) { fail(e.message); }
+};
+$("#ed-back").onclick = async () => { if (mayEdit() && $("#ed-text").value !== editing.text && !await confirmBox("Leave without saving?", "What you changed is lost.", "Leave", true)) return; closeEditor(); };
+$("#b-new").onclick = () => edit(null, false);
+addEventListener("beforeunload", e => { if (editing && mayEdit() && $("#ed-text").value !== editing.text) e.preventDefault(); });
+
+// ---------------------------------------------------------------- start
+function applyMe() { $("#as-row").hidden = !openvpAuth.can("Operate"); drawBooks(); }
+document.addEventListener("openvp-me", applyMe);
+(async () => {
+  showTab(location.hash === "#books" ? "books" : "fix");
+  try {
+    [slots] = await Promise.all([api("/api/slots"), loadLib()]);
+    const rooms = slots.filter(s => s.program || s.file), want = Number(params.get("slot"));
+    if (want && !rooms.some(s => s.number === want)) { const s = slots.find(s => s.number === want); if (s) rooms.push(s); }
+    $("#fix-slot").innerHTML = rooms.map(s => `<option value="${s.number}">${esc(s.name || s.program || s.file || "Slot " + s.number)} (slot ${s.number})</option>`).join("") || `<option value="">No slot has a program</option>`;
+    if (rooms.some(s => s.number === want)) $("#fix-slot").value = want;
+    applyMe();
+    if (params.get("session")) return resume(params.get("session"));
+    drawPick(); drawOpen();
+  } catch (e) { fail(e.message); }
+})();
+</script>
+</body>
+</html>

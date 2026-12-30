@@ -2,7 +2,19 @@
 
 A playbook says how to fix one known fault, step by step, for three audiences: the person in the room, the technician on site and the programmer. OpenVP picks the playbooks that fit a situation, walks someone through one, checks and presses things in the room where it is allowed to, and ends with *fixed*, *not fixed*, or *escalate* and a summary of what was tried.
 
-> **Not wired yet.** The engine is in OpenVP.Core (`OpenVP.Core.Playbooks`). There are no pages, REST endpoints or MCP tools for it yet, so for now it can only be used from code. Playbook files put in `data/playbooks/` are read once the server uses the store.
+In the console: **Monitor → Fix a problem** (`/playbooks.html`). It works on a phone, one large step at a time, and an active alert has a **How to fix it** link to it. The **Playbooks** tab lists, checks and edits them. An AI assistant can do the same over MCP, and there is a [REST API](#rest).
+
+## Who gets which steps
+
+That always follows from the account, never from what a request asks for:
+
+| Account | Works through it as |
+|---|---|
+| Viewer, read-only token | user |
+| Technician, operator token | technician |
+| Programmer, Admin, access key, this computer | programmer |
+
+Someone can choose to get *fewer* steps (`"as": "user"`, or **Only the steps for someone in the room** on the page) to help a person who is standing there. Asking for more is refused. An account that may not set signals never presses anything, also not for a step that is approved for users.
 
 ## The built-in ones
 
@@ -102,7 +114,46 @@ A name that starts with `@` isn't a signal of the program but a name that is loo
 - `@program.running`: the slot's program is running
 - `@device.online`: the device the fault is about is connected (for a panel or device in the IP table, given by its IP ID)
 
-The built-in playbooks also use `@room.on`, `@room.power-on`, `@display.on`, `@display.power-on`, `@audio.muted`, `@audio.mute-off`, `@mic.muted` and `@mic.mute-off`. Nothing supplies those until rooms can be described in OpenVP; until then those steps are passed over and the person is asked instead.
+The others come from the slot's [room model](room-model.md), and only from what a person confirmed in it:
+
+| Name | From the room model |
+|---|---|
+| `@room.on`, `@room.power-on` | the room's power feedback and command |
+| `@audio.muted`, `@audio.mute-off` | the room's own mute feedback and command (not a device's) |
+| `@display.on`, `@display.online`, `@display.power-on` | the display's or projector's power, online and power command |
+| `@mic.muted`, `@mic.mute-off` | the microphone's mute feedback and command |
+| `@device.online` | the online feedback of the device the fault is about, given by its id or name in the room model |
+
+"The display" is the one the fault is about; if that isn't given, the only one. With two and nothing that says which, there is no answer. Nor is there one while the program has never set the feedback, or while the device is offline and has only its last report. A toggle is pressed only when it is known to be off. A command that sets a value instead of pulsing a button isn't used.
+
+When a name has no answer the playbook goes on with the step for that, which in the built-in ones asks the person. The device's kind, maker and model, and the room's type, are also taken from the room model when a playbook is looked for.
+
+## REST
+
+Send and get JSON. Words are written as in the file (`not-fixed`, `built-in`).
+
+| Request | Needs | |
+|---|---|---|
+| `GET /api/playbooks` | View | All playbooks, files that couldn't be read, the known symptoms and names |
+| `GET /api/playbooks/{id}` | View | One playbook |
+| `POST /api/playbooks/check` | View | Body: a playbook. Returns `valid` and the `problems` |
+| `PUT /api/playbooks/{id}?expectedVersion=` | LoadProgram, all slots | Saves one. 409 when someone changed it meanwhile (`0`: it must be new) |
+| `DELETE /api/playbooks/{id}` | LoadProgram, all slots | Deletes one, or brings the built-in one back |
+| `POST /api/slots/{n}/playbooks/match` | View | Body: `symptoms`, `alertKind`, `failedTest`, `deviceId`, `deviceKind`, `maker`, `model`, `roomType` |
+| `GET /api/slots/{n}/playbooks/sessions?active=true` | View | The slot's sessions |
+| `POST /api/slots/{n}/playbooks/sessions` | View | Starts one: `playbookId`, `situation` (as for match), `as` |
+| `GET /api/slots/{n}/playbooks/sessions/{sid}` | View | Where it is; ask about once a second while `phase` is `check` or `act` |
+| `POST …/{sid}/continue`, `/answer`, `/decline`, `/stop` | View | Send the `seq` of the step you see (and `answer`). 409 when it is out of date |
+
+View is enough to read along; each action then needs Signal (a restart: Operate) on that slot, and a locked slot refuses it.
+
+## MCP
+
+`find_playbooks`, `list_playbooks`, `get_playbook`, `check_playbook`, `save_playbook`, `start_playbook`, `playbook_step` and `get_playbook_session`. The permissions are the same. Going ahead with an action also follows the "Allow AI testing (MCP)" rule for the slot, and because a playbook works in every slot, `save_playbook` needs every slot with a program to be marked when that rule applies (`OpenVP:McpRequireTestSlot`, or a call through the Hub). There is no tool to delete one.
+
+## Activity, export and backup
+
+Every action that ran or was refused, and how each session ended, is in the activity feed and the audit log; an assistant's are marked (MCP). Playbooks made or changed here are part of an export, a backup and the Git-backed config, with the processor's settings. Importing replaces those with the same id and leaves the others. A `set` action's value is plain text in all of these, so never put a password in a playbook.
 
 ## Limits
 
@@ -111,4 +162,4 @@ The built-in playbooks also use `@room.on`, `@room.power-on`, `@display.on`, `@d
 - One action runs at a time in a slot. It counts as failed after 3 minutes; a restart that takes longer still finishes.
 - Checks look twice a second, so a signal that is true for less than that can be missed.
 - A processor can have 500 playbooks besides the built-in ones, each at most 256 KB and 100 steps.
-- Playbooks don't start by themselves. A step's photo is only an id; storing and showing photos isn't part of this.
+- Playbooks don't start by themselves. A step's photo is only an id: the page names the photo but can't show it. Failed test suites have no link to the page; open it with `?slot=1&test=<name>`. There is no page for people without an account.

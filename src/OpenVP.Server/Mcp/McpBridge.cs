@@ -16,6 +16,8 @@ public sealed class McpBridge(Processor processor, Authz authz)
     public SlotRecordings? Recordings { get; set; }
     /// <summary>The CIP device probes (Labs: cip-device-probe); the probe tools refuse while it is null or the switch is off.</summary>
     public OpenVP.Panels.CipProbeManager? CipProbes { get; set; }
+    /// <summary>Fix playbooks and their sessions (OpenVpTools.Playbooks.cs).</summary>
+    public PlaybooksHost? Playbooks { get; set; }
 
     /// <summary>Load a program from a file on this computer: (slot, path, start, who) → null when it loaded, else why not.</summary>
     public Func<int, string, bool, string, Task<string?>>? LoadFromPath { get; set; }

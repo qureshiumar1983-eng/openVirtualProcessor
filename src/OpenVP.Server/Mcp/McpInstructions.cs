@@ -55,6 +55,9 @@ public static class McpInstructions
         setPanel, expectPanel and expectPanelPage, and load it with "panels". Resources: openvp://slots and
         openvp://slot/{n}[/log|/signals|/controls|/exceptions|/panels], openvp://slot/{n}/panel/{ipId}.
 
+        Fixing a known fault with someone in the room: find_playbooks for the symptom, alert or failed test, start_playbook, then playbook_step one step at a
+        time. You are the go-between: ask the person each question and pass on what they answer; continue on a step in phase agree presses a real control.
+
         Presses are real: whatever the program drives (serial ports, relays, other slots over EISC) reacts. Don't press buttons on a slot that runs a live
         system unless the user asked you to. A slot locked in the console ("live event") refuses changes. If a tool says a slot isn't marked for AI testing,
         don't look for a way around it: ask the user to tick "Allow AI testing (MCP)" in that slot's settings, or use a slot where list_slots shows

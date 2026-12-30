@@ -78,6 +78,13 @@ public static class DataLayout
         "integrations/global.json", "alerts/config.json", "schedules.json", "targets.json", "backups.json", "versions/settings.json", "symbols.json", "primitives.json", "comports.json"
     ];
 
+    /// <summary>The fix playbooks made or changed here, one file each in <c>data/playbooks</c>. They are exported with the settings.</summary>
+    public static IEnumerable<string> PlaybookFiles(string data)
+    {
+        var dir = Path.Combine(data, "playbooks");
+        return Directory.Exists(dir) ? Directory.EnumerateFiles(dir, "*.json").Where(f => f.EndsWith(".json", StringComparison.Ordinal)).Order(StringComparer.Ordinal).ToList() : [];
+    }
+
     /// <summary>Files that hold credentials of their own (share-link tokens, incoming-webhook tokens). Exported only inside the encrypted secrets.</summary>
     public static readonly string[] SecretFiles = ["shares.json", "integrations/hooks.json"];
 
@@ -278,6 +285,11 @@ public sealed class ProcessorExporter
                 "backups.json" => "backups", "versions/settings.json" => "versions", "symbols.json" or "primitives.json" or "comports.json" => "symbol maps", _ => rel
             };
             if (!manifest.Settings.Contains(label)) manifest.Settings.Add(label);
+        }
+        foreach (var f in DataLayout.PlaybookFiles(_data))
+        {
+            Add(zip, "processor/playbooks/" + Path.GetFileName(f), f);
+            if (!manifest.Settings.Contains("playbooks")) manifest.Settings.Add("playbooks");
         }
         if (_options?.Invoke() is { } opt)
         {

@@ -144,6 +144,21 @@ public static class PolicyTable
         View * /ws/metrics
         View * /ws/trace
 
+        # Fix playbooks. Sessions need only View: the engine checks Signal or Operate, the slot and its lock before each action, and reading along in a locked room must work.
+        View GET /api/playbooks
+        View GET /api/playbooks/{id}
+        View POST /api/playbooks/check
+        LoadProgram PUT /api/playbooks/{id} +all
+        LoadProgram DELETE /api/playbooks/{id} +all
+        View POST /api/slots/{n:int}/playbooks/match
+        View GET /api/slots/{n:int}/playbooks/sessions
+        View POST /api/slots/{n:int}/playbooks/sessions
+        View GET /api/slots/{n:int}/playbooks/sessions/{sid}
+        View POST /api/slots/{n:int}/playbooks/sessions/{sid}/continue
+        View POST /api/slots/{n:int}/playbooks/sessions/{sid}/answer
+        View POST /api/slots/{n:int}/playbooks/sessions/{sid}/decline
+        View POST /api/slots/{n:int}/playbooks/sessions/{sid}/stop
+
         # Set or pulse signals (a panel, the debugger force, the REST API).
         Signal POST /api/slots/{n:int}/signals +lock
         Signal PUT /api/slots/{n:int}/signals/{name} +lock

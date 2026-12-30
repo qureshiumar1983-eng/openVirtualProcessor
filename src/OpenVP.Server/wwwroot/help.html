@@ -69,6 +69,7 @@
     <a href="#push">Push</a>
     <a href="#hub">Hub</a>
     <a href="#alerts">Alerts</a>
+    <a href="#playbooks">Playbooks</a>
     <a href="#security">Security</a>
     <a href="#metrics">Metrics</a>
     <a href="#panel">Test panel</a>
@@ -965,6 +966,19 @@
     <dt>Command joins · Records</dt><dd>Every join the processor sends the device (← cmd), every feedback join sent back (→ fb), and every frame OpenVP did not recognise, as hex. Those unknown frames are how the device handshake will be worked out. Each probe keeps its last 50,000 records. <span class="b">Export JSON</span> saves them.</dd>
     <dt><span class="b">Send feedback</span></dt><dd>Sends a digital, analog or serial join (optionally on a smart object) to the processor, as the device would. It reaches the real program: use a test program, not a live system.</dd>
     <dt>MCP</dt><dd><code>list_cip_probes</code>, <code>start_cip_probe</code>, <code>read_cip_probe</code>, <code>send_cip_probe_join</code> and <code>stop_cip_probe</code> do the same for an AI assistant, with an Admin token.</dd>
+  </dl>
+</section>
+
+<section id="playbooks">
+  <h2>Fix a problem (playbooks)</h2>
+  <p class="muted">Monitor → <b>Fix a problem</b>. A playbook leads someone through fixing one known fault, one step at a time. OpenVP checks what it can by itself.</p>
+  <dl>
+    <dt>Which steps you get</dt><dd>That follows from your account: a Viewer gets the steps for someone in the room, a Technician also the technical ones, a Programmer everything. Tick <b>Only the steps for someone in the room</b> when you help a person who is standing there.</dd>
+    <dt><span class="b">Do it</span> · <span class="b">Skip this</span></dt><dd>Shown when OpenVP can do something itself, such as pressing the button that turns the display on. Nothing is pressed until you choose Do it. It needs the permission to set signals (or to restart a program), and a locked slot refuses it.</dd>
+    <dt>At the end</dt><dd>The problem is fixed, or it says who has to look at it. <b>Copy the summary</b> takes along what was asked, checked and done. The page address keeps your place: reloading it goes on where you were, until OpenVP restarts or nobody goes on for 30 minutes.</dd>
+    <dt>The <b>Playbooks</b> tab</dt><dd>All playbooks, the built-in ones too. Only an account that may load programs in every slot can change them. Saving a built-in one keeps your version; <b>Bring back the original</b> undoes that. The format is in <code>docs/playbooks.md</code>.</dd>
+    <dt><span class="b">Check</span></dt><dd>Lists every problem in what you typed without saving it. Save does the same check and refuses a playbook with problems.</dd>
+    <dt>From an alert</dt><dd><b>How to fix it</b> on an active alert opens the playbooks that fit it.</dd>
   </dl>
 </section>
 

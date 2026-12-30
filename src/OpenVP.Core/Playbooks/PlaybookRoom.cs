@@ -25,7 +25,12 @@ public interface IPlaybookNames
 {
     /// <summary>The program's signal, or control id or label, for a name (without the @) in this situation; null when this room has none.</summary>
     string? Find(PlaybookSituation where, string name);
+    /// <summary>Whether a name is so, when more than one signal's value says it. Null: not answered here, so <see cref="Find"/> is asked for a signal.</summary>
+    PlaybookNameState? State(PlaybookSituation where, string name) => null;
 }
+
+/// <param name="IsSo">True or false, or null when it can't be told now.</param>
+public readonly record struct PlaybookNameState(bool? IsSo);
 
 /// <summary>The values a condition needs, read at one moment.</summary>
 /// <param name="Values">What could be read, by the name asked for (with its @).</param>
@@ -85,6 +90,7 @@ public sealed class SlotPlaybookRoom(Processor processor, IPlaybookNames? names 
             var signal = name;
             if (name.StartsWith('@'))
             {
+                if (State(where, name[1..]) is { } state) { if (state.IsSo is { } so) values[name] = so; continue; }
                 signal = Find(where, name[1..]);
                 if (signal == null)
                 {
@@ -109,6 +115,12 @@ public sealed class SlotPlaybookRoom(Processor processor, IPlaybookNames? names 
     {
         try { return names?.Find(where, name) is { Length: > 0 } s ? s : null; }
         catch (Exception) { return null; /* a lookup that fails has nothing to offer */ }
+    }
+
+    private PlaybookNameState? State(PlaybookSituation where, string name)
+    {
+        try { return names?.State(where, name); }
+        catch (Exception) { return null; }
     }
 
     /// <summary>What OpenVP knows without a map of the room. The value is null when it can't be told now (the program hasn't registered the device yet).</summary>
