@@ -2,7 +2,7 @@
 
 A room check is a [test suite](test-suites.md) saved in a slot under a name, so OpenVP can run it by itself: every night at 03:30, press a few things, see that the program answers, and say so in the morning. A schedule can also replay a recording.
 
-Open **Monitor → Room health** in the console: every slot green, amber or red with the reason, when it was last checked, the last 90 days, and its checks to run, read and edit. For everyone else there is the [Room status](room-status.md) page and its morning message.
+Open **Monitor → Room health** in the console: every slot green, amber or red with the reason, when it was last checked, the last 90 days, and its checks to run, read and edit, and the [next step](next-step.md) for each room that isn't green. For everyone else there is the [Room status](room-status.md) page and its morning message.
 
 ## Green, red, amber
 
@@ -77,7 +77,7 @@ They are also copied by [Git-backed config](../README.md#git-backed-config), wit
 | `get_health_run` | One result with every test, or the latest results |
 | `list_room_checks` | The slot's checks and their `flaky` tests; with `checkId` also the suite |
 | `save_room_check`, `delete_room_check` | Add, change or delete a check |
-| `run_room_check` | Run a check, or replay a recording as one. After `waitSeconds` it goes on by itself |
+| `run_room_check` | Run a check, or replay a recording as one; `failedFirst` begins with what failed last time. After `waitSeconds` it goes on by itself |
 | `cancel_room_check` | Stop it |
 
 The permissions are the ones above, and the tools that change anything (saving, deleting, running, stopping) follow the rule for [test slots](../README.md#testing-with-an-ai-assistant-mcp): where MCP may only change slots marked **Allow AI testing (MCP)**, that goes for saved checks too. No MCP tool makes a schedule; a person decides what runs at night. If a schedule already runs a check, a change made over MCP counts from the next run.
@@ -93,7 +93,7 @@ The `write_room_check` prompt has the assistant look at the room without pressin
 | `GET`, `POST /api/slots/{n}/checks` | The slot's checks; add one (`name`, `suite`, `depth`, `enabled`, `timeoutSeconds`, `staleAfterHours`, `tags`, `excludeTags`) |
 | `GET`, `PUT`, `DELETE /api/slots/{n}/checks/{id}` | One check, with its suite and `flaky` tests. A PUT changes only the fields it has |
 | `POST /api/slots/{n}/checks/{id}/run` | Run one; `?kind=replay` with a recording's id. `200` with the result if it was over at once, else `202` |
-| `POST /api/slots/{n}/checks/run` | Run all that are turned on, one after the other (`202`) |
+| `POST /api/slots/{n}/checks/run` | Run all that are turned on, one after the other (`202`). `?failedFirst=true`: [what failed last time first](next-step.md) |
 | `POST /api/slots/{n}/checks/cancel` | Stop |
 | `GET /api/slots/{n}/checks/history` | Results: `limit`, `check`, `status`, `before`; `/history/{run}` for one with its tests |
 | `GET`, `PUT /api/checks/settings` | `staleAfterHours`, `keepDays` (changing them is for Admins) |

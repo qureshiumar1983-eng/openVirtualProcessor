@@ -9,11 +9,11 @@ One page and one message each morning that say how every room is, for people who
 > \- Lobby: the planned check didn't run, because OpenVP was off at the time
 > OK: Boardroom 1, Boardroom 2, …
 
-It reports what the [room checks](room-checks.md) found. It never starts a check and never changes a room, so put the checks' schedules well before the message.
+It reports what the [room checks](room-checks.md) found. By itself it never starts a check and never changes a room, so put the checks' schedules well before the message.
 
 ## The page
 
-**Monitor → Room status** (`status.html`): each room with **OK**, **Problem** or **Not checked**, problems first, in large type for a phone or a wall. It updates itself every minute and prints without its buttons. It needs View, and an account limited to some slots sees only their rooms.
+**Monitor → Room status** (`status.html`): each room with **OK**, **Problem** or **Not checked**, problems first, in large type for a phone or a wall. It updates itself every minute and prints without its buttons. It needs View, and an account limited to some slots sees only their rooms. Accounts that may run checks also get the [next step](next-step.md) for each room that isn't OK, **Start guided fix** and **Check now**.
 
 ## Where the words come from
 

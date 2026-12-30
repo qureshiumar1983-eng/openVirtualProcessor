@@ -28,6 +28,8 @@ public sealed class McpBridge(Processor processor, Authz authz)
     public RoomCheckApi? RoomChecks { get; set; }
     /// <summary>The rooms in plain words (get_room_health with plain).</summary>
     public OpenVP.Core.Ops.RoomStatusService? RoomStatus { get; set; }
+    /// <summary>What to do about each room that isn't OK (get_room_health with plain, and the pages).</summary>
+    public OpenVP.Core.Ops.NextSteps? NextSteps { get; set; }
 
     /// <summary>The slots' known-good program versions (OpenVpTools.KnownGood.cs).</summary>
     public OpenVP.Core.Ops.KnownGoodService? KnownGood { get; set; }

@@ -24,14 +24,25 @@ public static class RoomStatusWords
         return IsTechnical(t.Name) || string.IsNullOrWhiteSpace(t.Name) ? "one of its tests failed" : $"the test “{t.Name.Trim()}” failed";
     }
 
-    private static string? FromModel(string what, string? expected, RoomModel model)
+    /// <summary>What a failed test looked at, when a person confirmed it: the device (null: the room itself), what it says (null: whether the device answers) and the state it waited for.</summary>
+    internal static (RoomDevice? Device, string? Meaning, string? Wanted)? About(RoomCheckTest t, RoomModel? model)
+    {
+        if (t.What is not { } what || model == null || Find(what, model) is not { } f) return null;
+        return (f.Device, f.Role?.Meaning, f.Role is { } r ? Wanted(r, what, t.Expected) : null);
+    }
+
+    private static string? FromModel(string what, string? expected, RoomModel model) =>
+        Find(what, model) is not { } f ? null : f.Role is { } r ? Sentence(f.Device, r.Meaning, Wanted(r, what, expected), expected) : $"{It(f.Device)} didn't answer as expected";
+
+    /// <summary>The confirmed device whose port this is (no role), or the confirmed feedback role that uses this signal.</summary>
+    private static (RoomDevice? Device, RoomRole? Role)? Find(string what, RoomModel model)
     {
         var devices = model.DeviceList.Where(d => d.Origin.Confirmed).ToList();
-        if (devices.FirstOrDefault(d => Same(d.Connection?.ComPort, what) || Same(d.Connection?.Socket, what)) is { } port) return $"{It(port)} didn't answer as expected";
+        if (devices.FirstOrDefault(d => Same(d.Connection?.ComPort, what) || Same(d.Connection?.Socket, what)) is { } port) return (port, null);
         foreach (var (_, d, r) in model.AllRoles())
         {
             if (r.IsCommand || !r.Origin.Confirmed || d?.Origin.Confirmed == false) continue;
-            if (r.Controls().Any(c => Same(RoomSignals.NameOf(c, false), what))) return Sentence(d, r.Meaning, Wanted(r, what, expected), expected);
+            if (r.Controls().Any(c => Same(RoomSignals.NameOf(c, false), what))) return (d, r);
         }
         return null;
     }

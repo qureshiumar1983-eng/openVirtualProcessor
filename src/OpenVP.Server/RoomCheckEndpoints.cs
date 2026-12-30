@@ -12,12 +12,24 @@ namespace OpenVP.Server;
 /// Room checks for the REST API, the Room health page and the MCP tools (docs/room-checks.md): what a check needs, what to warn about, starting and
 /// stopping runs, and the shapes both sides answer with. The engine is <see cref="RoomCheckService"/>.
 /// </summary>
-public sealed class RoomCheckApi(Processor processor, RoomCheckService service, SlotRecordings recordings, Scheduler scheduler)
+public sealed class RoomCheckApi(Processor processor, RoomCheckService service, SlotRecordings recordings, Scheduler scheduler, OpenVP.Core.Rooms.RoomModels? rooms = null)
 {
     private readonly ConcurrentDictionary<int, CancellationTokenSource> _batches = new();
 
     public RoomCheckService Service => service;
     public RoomCheckStore Store => service.Store;
+    /// <summary>"Check now" that begins with what failed last time (docs/next-step.md).</summary>
+    public RoomRecheck Recheck { get; } = new(service, rooms);
+
+    /// <summary>Why the caller can't have the room checked now, in words for anyone, or null.</summary>
+    public string? WhyNotCheck(int slot, Principal? caller)
+    {
+        var checks = Store.List(slot).Where(c => c.Enabled).ToList();
+        if (checks.Count == 0) return "No check is set up for this room.";
+        if (processor.Slot(slot).State != SlotState.Running) return "The room's program isn't running.";
+        try { return caller == null || checks.SelectMany(Needs).All(caller.Has) ? null : "This room's check does things your account isn't allowed to do."; }
+        catch (ArgumentException) { return "The check itself needs attention from a technician."; }
+    }
 
     // ------------------------------------------------------------------ what a check needs, and what to warn about
 
@@ -82,20 +94,22 @@ public sealed class RoomCheckApi(Processor processor, RoomCheckService service, 
     }
 
     /// <summary>Runs these checks one after the other. A cancel ends the whole row.</summary>
-    public void StartAll(int slot, IReadOnlyList<RoomCheck> checks, string who, Principal? by)
+    /// <param name="failedFirst">Begin with only the tests that failed last time; <see cref="Recheck"/> says how it goes.</param>
+    public Task StartAll(int slot, IReadOnlyList<RoomCheck> checks, string who, Principal? by, bool failedFirst = false, string trigger = RoomCheckRequest.Manual)
     {
         ThrowIfBusy(slot);
         var cts = new CancellationTokenSource();
         if (!_batches.TryAdd(slot, cts)) throw new InvalidOperationException($"Slot {slot} is already being checked.");
-        _ = Observed(Task.Run(async () =>
+        return Observed(Task.Run(async () =>
         {
             try
             {
+                if (failedFirst) { await Recheck.RunAsync(slot, checks, trigger, who, by, cts.Token); return; }
                 foreach (var c in checks)
                 {
                     if (cts.IsCancellationRequested) return;
                     if (Store.Get(slot, c.Id) == null) continue; // deleted meanwhile
-                    await service.RunAsync(new RoomCheckRequest(slot, c.Id, Who: who, By: by));
+                    await service.RunAsync(new RoomCheckRequest(slot, c.Id, Trigger: trigger, Who: who, By: by));
                 }
             }
             finally { _batches.TryRemove(slot, out _); }
@@ -184,12 +198,13 @@ public sealed class RoomCheckApi(Processor processor, RoomCheckService service, 
     };
 
     /// <summary>The line in the activity feed for a run a person or an assistant asked for; the scheduler writes its own.</summary>
-    public static void Log(ActivityLog activity, RoomCheckRun run)
+    /// <param name="part">Only the tests that failed last time were run.</param>
+    public static void Log(ActivityLog activity, RoomCheckRun run, bool part = false)
     {
         if (run.Trigger == RoomCheckRequest.Schedule) return;
         var p = Principal.Current; // the caller of the request that started the run
         var who = p == null ? run.Who : Actors.FromAddress(p.Ip, p.Kind == PrincipalKind.Local || (IPAddress.TryParse(p.Ip, out var ip) && IPAddress.IsLoopback(ip)));
-        activity.Add("check", $"{(run.Kind == RoomCheckRun.Replay ? "Replay of" : "Room check")} “{run.Name}” in slot {run.Slot} {(run.Status switch { RoomHealth.Green => "passed", RoomHealth.Red => "failed", _ => "wasn't done" })}"
+        activity.Add("check", $"{(run.Kind == RoomCheckRun.Replay ? "Replay of" : "Room check")} “{run.Name}” in slot {run.Slot}{(part ? ", only what failed last time," : "")} {(run.Status switch { RoomHealth.Green => "passed", RoomHealth.Red => "failed", _ => "wasn't done" })}"
             + $"{(run.Trigger == RoomCheckRequest.Mcp ? " (MCP)" : "")}: {run.Reason}", run.Slot, who);
     }
 }
@@ -328,15 +343,15 @@ internal static class RoomCheckEndpoints
             catch (ArgumentException e) { return Error(400, e.Message); }
         });
 
-        // "Check now" for the slot: every check that is switched on, one after the other.
-        slotApi.MapPost("/checks/run", (int n, HttpContext ctx) =>
+        // "Check now" for the slot: every check that is switched on, one after the other. With failedFirst, what failed last time runs before that.
+        slotApi.MapPost("/checks/run", (int n, bool? failedFirst, HttpContext ctx) =>
         {
             try
             {
                 var checks = service.Store.List(n).Where(c => c.Enabled).ToList();
                 if (checks.Count == 0) return Error(409, $"Slot {n} has no room check that is switched on.");
                 if (Refuse(checks.SelectMany(RoomCheckApi.Needs).Distinct(), "run every room check of this slot") is { } no) return no;
-                api.StartAll(n, checks, Person(ctx), Principal.Current);
+                _ = api.StartAll(n, checks, Person(ctx), Principal.Current, failedFirst ?? false);
                 return Results.Json(new { running = true, checks = checks.Count }, statusCode: 202);
             }
             catch (InvalidOperationException e) { return Error(409, e.Message); }

@@ -21,6 +21,9 @@
   .checks-t { margin-top:8px; }
   .checks-t .note { margin-top:4px; }
   .test { padding:5px 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere; } .test:last-child { border-bottom:0; }
+  .nx { margin-top:8px; padding-top:8px; border-top:1px solid var(--line); overflow-wrap:anywhere; } .nx-why { margin:2px 0; padding-left:20px; color:var(--text2); }
+  .nx-state { margin-bottom:4px; font-weight:600; } .nx-state.green { color:var(--ok-fg); } .nx-state.amber { color:var(--warn-fg); } .nx-state.red { color:var(--err-fg); }
+  .nx-acts { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:8px; } .nx-acts:empty { display:none; }
   #ed-suite { min-height:260px; white-space:pre; overflow:auto; tab-size:2; }
 </style>
 </head>
@@ -82,6 +85,7 @@
 </form></dialog>
 <script src="openvp-auth.js"></script>
 <script src="openvp-ops.js"></script>
+<script src="openvp-next.js"></script>
 <script>
 openvpAuth.init();
 const WORD = { green: "OK", amber: "Not known", red: "Problem" }, KIND = { green: "ok", amber: "warn", red: "err" };
@@ -106,7 +110,7 @@ const TEMPLATE = `{
   "teardown": []
 }
 `;
-let rooms = [], days = null, slots = [], drawn = "", ran = "", editing = null, picked = {};
+let next = {}, nextFor = "", rooms = [], days = null, slots = [], drawn = "", ran = "", editing = null, picked = {};
 
 async function load() {
   let d;
@@ -114,11 +118,14 @@ async function load() {
   rooms = d.slots;
   const now = rooms.flatMap(r => r.checks.map(c => c.latest?.id)).join();
   if (now !== ran || !days) { try { days = await api("/api/health/rooms/days?days=90"); ran = now; } catch (e) { fail(e.message); } }
+  // What to do about each room, for accounts that may run checks: asked again when a result came in, while a check runs, and once a minute.
+  const ask = JSON.stringify([rooms.map(r => [r.slot, r.status, r.busy, r.lastTested, r.program]), now, Math.floor(Date.now() / 60000)]);
+  if (openvpAuth.can("Signal") && (ask !== nextFor || rooms.some(r => r.busy))) { try { next = Object.fromEntries((await api("/api/status/rooms")).rooms.map(r => [r.slot, r])); nextFor = ask; } catch (e) { fail(e.message); } }
   const n = s => rooms.filter(r => r.status === s).length;
   $("#sum").textContent = rooms.length ? `${n("green")} OK · ${n("amber")} not known · ${n("red")} with a problem` : "";
   $("#empty").hidden = rooms.length > 0;
   // Only draw when something changed, so the keyboard focus stays where it is.
-  const key = JSON.stringify([rooms.map(r => ({ ...r, idleMinutes: 0, lastTouch: 0 })), days, openvpAuth.me?.perms, Math.floor(Date.now() / 60000)]);
+  const key = JSON.stringify([rooms.map(r => ({ ...r, idleMinutes: 0, lastTouch: 0 })), days, next, openvpAuth.me?.perms, Math.floor(Date.now() / 60000)]);
   if (key !== drawn) { drawn = key; draw(); }
 }
 function act(cell, label, title, fn, perm, cls = "") {
@@ -136,8 +143,10 @@ function draw() {
       <div class="muted" title="${esc(when(r.lastTested))}">${r.lastTested ? "Last checked " + esc(ago(r.lastTested)) : "Never checked"}</div>`;
     const a = el.querySelector(".acts"), on = r.checks.some(c => c.enabled && c.kind === "suite");
     if (r.busy) act(a, "Stop", "Stop the check. Its clean-up steps still run", () => go(`/api/slots/${r.slot}/checks/cancel`, "Stopping"), "Signal");
-    else if (on) act(a, "Check now", "Run every check of this room that is turned on, now. Presses are real", () => checkAll(r), "Signal", "primary");
+    else if (on) act(a, "Check now", "Run what failed last time, then every check of this room that is turned on. Presses are real", () => checkAll(r), "Signal", "primary");
     act(a, "Reports…", "Reports of the last runs, to print and sign, also of test suites an assistant ran", () => reports(r));
+    const nx = next[r.slot];
+    if (nx) { el.insertAdjacentHTML("beforeend", nextHtml(nx)); nextButtons(el, nx, load, false); }
     if (r.checks.length) strip(el, r);
     if (r.checks.length) table(el, r);
     else { const p = document.createElement("p"); act(p, "New room check…", "Add a room check to this slot", () => edit(r.slot), "Schedule"); el.append(p); }
@@ -189,8 +198,8 @@ async function go(path, said) {
 }
 async function checkAll(r) {
   const c = r.checks.filter(x => x.enabled && x.kind === "suite"), warn = c.filter(x => x.warning).map(x => `“${x.name}”`);
-  if (!await confirmBox(`Check ${title(r)} now?`, `Runs ${c.map(x => `“${x.name}”`).join(", ")}. What it presses is real.${warn.length ? `\n\n${warn.join(", ")} will press things even if someone is in the room, because there is no "live" block.` : ""}`, "Check now")) return;
-  go(`/api/slots/${r.slot}/checks/run`);
+  if (!await confirmBox(`Check ${title(r)} now?`, `Runs ${c.map(x => `“${x.name}”`).join(", ")}. What failed last time runs first. What it presses is real.${warn.length ? `\n\n${warn.join(", ")} will press things even if someone is in the room, because there is no "live" block.` : ""}`, "Check now")) return;
+  go(`/api/slots/${r.slot}/checks/run?failedFirst=true`);
 }
 async function remove(slot, c) {
   const s = c.schedules.map(x => `“${x.name}”`);
