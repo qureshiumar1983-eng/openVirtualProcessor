@@ -159,7 +159,7 @@ public sealed class PushClient
 
     public static string FingerprintOf(X509Certificate cert) => Convert.ToHexString(SHA256.HashData(cert.GetRawCertData()));
 
-    private HttpClient Client(PushTarget t, TimeSpan timeout)
+    internal HttpClient Client(PushTarget t, TimeSpan timeout)
     {
         var handler = _handlerFactory?.Invoke(t) ?? new SocketsHttpHandler
         {
@@ -176,7 +176,7 @@ public sealed class PushClient
         return c;
     }
 
-    private static string Explain(Exception e) => e switch
+    internal static string Explain(Exception e) => e switch
     {
         TaskCanceledException or TimeoutException => "No answer in time.",
         HttpRequestException { InnerException: System.Security.Authentication.AuthenticationException a } => "The secure connection failed: " + a.Message + " If the other OpenVP uses a self-signed certificate, fetch its certificate and trust it for this target.",
@@ -184,7 +184,7 @@ public sealed class PushClient
         _ => e.Message
     };
 
-    private static async Task<string> ErrorText(HttpResponseMessage r)
+    internal static async Task<string> ErrorText(HttpResponseMessage r)
     {
         if (r.StatusCode == HttpStatusCode.Unauthorized) return "The other OpenVP refused the access key or token.";
         var body = "";

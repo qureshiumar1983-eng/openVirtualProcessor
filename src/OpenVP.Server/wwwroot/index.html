@@ -2564,6 +2564,7 @@ function paletteItems() {
   add("Room health: is every room OK?", "Room health", () => window.open("health.html", "openvp-health"), "room check status green amber red nightly test suite");
   add("New schedule", "Schedules", () => window.open("schedules.html#new", "openvp-schedules"), "cron timer nightly");
   add("Push a program or export to other OpenVP machines", "Push", () => window.open(`targets.html?slot=${sel}#push`, "openvp-push"), "deploy send other server targets");
+  add("Staged deploy: one room after the other, tested, back if it fails", "Push", () => window.open("targets.html#deploy", "openvp-push"), "rollout safe deploy rooms quiet time night");
   add("Push targets", "Push", () => window.open("targets.html", "openvp-push"), "other openvp servers");
   add("Hub: connect this OpenVP to a hub", "Hub", () => window.open("hub.html", "openvp-hub"), "remote sites mcp ai assistant claude cloud enroll");
   add("Open help", "new window", () => window.open("help.html#console", "openvp-help"), "docs");
