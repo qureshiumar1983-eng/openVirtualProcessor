@@ -11,7 +11,7 @@ public sealed partial class OpenVpTools
 {
     private (OpsServices Ops, Principal By) Deploys()
     {
-        var p = bridge.Require(Perm.LoadProgram);
+        var p = bridge.Require(Perm.Admin); // it uses the targets' saved keys, like a push
         if (!p.AllSlots) throw new McpException("Your account is limited to some slots, and a deploy reaches other machines, so it can't use deploys.");
         return (bridge.Ops ?? throw new McpException("Deploys aren't available."), p);
     }

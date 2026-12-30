@@ -86,7 +86,7 @@ public static class DeployApiTests
         Assert.Equal(400, a.Post("/api/deploys", new { slot = 1, rooms = "x" }).Status, "a body that isn't right");
         Assert.Equal(404, a.Get("/api/deploys/0123456789").Status, "no such deploy");
 
-        foreach (var (scope, slots, status) in new[] { ("operator", (int[]?)null, 403), ("programmer", [1], 403), ("programmer", null, 200) })
+        foreach (var (scope, slots, status) in new[] { ("operator", (int[]?)null, 403), ("programmer", null, 403), ("admin", [1], 403), ("admin", null, 200) })
         {
             using var c = new SecClient(a, Token(a, scope, slots));
             var r = c.Get("/api/deploys");
@@ -115,8 +115,8 @@ public static class DeployApiTests
             finally { c.DisposeAsync().AsTask().GetAwaiter().GetResult(); }
         }
         Dictionary<string, object?> Args(string action) => new() { ["action"] = action, ["slot"] = 1, ["rooms"] = new[] { room }, ["idleMinutes"] = 0 };
-        var prog = Token(a, "programmer");
-        Assert.True(Call(Token(a, "operator"), "deploy_program", Args("start")).Text.Contains("LoadProgram") && Call(Token(a, "programmer", [1]), "get_deploys", new()).Text.Contains("limited to some slots"), "who may");
+        var prog = Token(a, "admin");
+        Assert.True(Call(Token(a, "operator"), "deploy_program", Args("start")).Text.Contains("Admin") && Call(Token(a, "admin", [1]), "get_deploys", new()).Text.Contains("limited to some slots"), "who may");
         var p = Call(prog, "deploy_program", Args("plan"));
         Assert.True(!p.Error && p.Text.Contains("Allow AI testing"), "the plan says the room isn't for testing: " + p.Text);
         Assert.True(Call(prog, "deploy_program", Args("start")) is { Error: true } no && no.Text.Contains("Allow AI testing"), "and it isn't started");

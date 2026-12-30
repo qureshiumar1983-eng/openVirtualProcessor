@@ -40,7 +40,7 @@ At most 10 deploys can be unfinished, a slot can be in only one of them, and the
 
 ## Permissions
 
-Here, a deploy needs **LoadProgram** for every slot. It doesn't need Admin: such an account sees the targets' names, not their addresses or keys. On the target it can do what the target's saved key may do there. A **programmer** token is enough.
+Here, a deploy needs **Admin** for every slot, like a push, because it uses the targets' saved keys. On the target it can do what the target's saved key may do there; a **programmer** token as that key is enough.
 
 A target's slot lock is respected even if the saved key is an Admin's.
 
