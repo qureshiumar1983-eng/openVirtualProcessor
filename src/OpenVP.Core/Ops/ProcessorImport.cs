@@ -323,7 +323,7 @@ public sealed class ProcessorImporter
             {
                 "integrations/global.json" => "integrations", "alerts/config.json" => "alerts", "schedules.json" => "schedules", "targets.json" => "targets",
                 "backups.json" => "backups", "versions/settings.json" => "versions", "shares.json" => "shares", "integrations/hooks.json" => "hooks",
-                ErrorCodes.ErrorTableStore.FileName => "error tables", "hooks", "roomchecks.json" => "room checks", _ => "symbols"
+                ErrorCodes.ErrorTableStore.FileName => "error tables", "roomchecks.json" => "room checks", _ => "symbols"
             });
         }
         // Playbooks are laid over what is here: one with the same id is replaced, the others stay.

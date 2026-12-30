@@ -75,7 +75,7 @@ public static class DataLayout
     /// <summary>Processor-wide settings files (relative to the data folder) that are always exported.</summary>
     public static readonly string[] SettingsFiles =
     [
-        "integrations/global.json", "alerts/config.json", "schedules.json", "targets.json", "backups.json", "versions/settings.json", "symbols.json", "primitives.json", "comports.json", ErrorCodes.ErrorTableStore.FileName"roomchecks.json"
+        "integrations/global.json", "alerts/config.json", "schedules.json", "targets.json", "backups.json", "versions/settings.json", "symbols.json", "primitives.json", "comports.json", ErrorCodes.ErrorTableStore.FileName, "roomchecks.json"
     ];
 
     /// <summary>The fix playbooks made or changed here, one file each in <c>data/playbooks</c>. They are exported with the settings.</summary>
@@ -283,7 +283,7 @@ public sealed class ProcessorExporter
             {
                 "integrations/global.json" => "integrations", "alerts/config.json" => "alerts", "schedules.json" => "schedules", "targets.json" => "targets",
                 "backups.json" => "backups", "versions/settings.json" => "versions", "symbols.json" or "primitives.json" or "comports.json" => "symbol maps",
-                ErrorCodes.ErrorTableStore.FileName => "error tables", "symbol maps", "roomchecks.json" => "room checks", _ => rel
+                ErrorCodes.ErrorTableStore.FileName => "error tables", "roomchecks.json" => "room checks", _ => rel
             };
             if (!manifest.Settings.Contains(label)) manifest.Settings.Add(label);
         }

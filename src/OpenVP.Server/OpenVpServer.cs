@@ -1055,7 +1055,7 @@ public static class OpenVpServer
         // Fix playbooks (docs/playbooks.md). Names such as @display.on are answered by the slots' room models: pass the server's RoomModels as "rooms" where it is
         // built; with null those steps are passed over and the person is asked instead.
         var playbooks = new PlaybooksHost(processor, slotLocks, activity,
-            n => Task.Run(async () => { await uploadLocks[n - 1].WaitAsync(); try { RestartSlot(n); } finally { uploadLocks[n - 1].Release(); } }), rooms: null);
+            n => Task.Run(async () => { await uploadLocks[n - 1].WaitAsync(); try { RestartSlot(n); } finally { uploadLocks[n - 1].Release(); } }), rooms: rooms);
         reloaders["playbooks"] = playbooks.Store.Reload;
         mcp.Playbooks = playbooks;
         PlaybookEndpoints.Map(app, slotApi, playbooks, (c, a, t, sl) => Note(c, a, t, sl));
