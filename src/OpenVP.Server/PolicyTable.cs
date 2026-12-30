@@ -204,6 +204,12 @@ public static class PolicyTable
         Signal POST /api/slots/{n:int}/scripts/{id}/run +lock
         Signal POST /api/slots/{n:int}/scripts/stop
 
+        # Triggers. Saving one also needs what its actions need (TriggerService); a script it starts asks the slot lock before each step. Switching off always works.
+        View GET /api/slots/{n:int}/triggers
+        Schedule POST /api/slots/{n:int}/triggers
+        Schedule PUT /api/slots/{n:int}/triggers/{id}
+        Schedule DELETE /api/slots/{n:int}/triggers/{id}
+
         # Set or pulse signals (a panel, the debugger force, the REST API).
         Signal POST /api/slots/{n:int}/signals +lock
         Signal PUT /api/slots/{n:int}/signals/{name} +lock

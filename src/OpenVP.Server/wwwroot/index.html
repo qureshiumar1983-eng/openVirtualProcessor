@@ -701,6 +701,7 @@
       <div id="scr-status" role="status" aria-live="polite"></div>
       <div id="scr-clean" class="scr-bad" role="alert"></div>
       <div id="scr-log" class="mono" tabindex="0" role="log" aria-label="What the script did" hidden></div>
+      <div id="trg"></div>
     </section>
     <section class="wpanel" role="tabpanel" aria-labelledby="wt-shares" id="shares-sec" data-help="shared-panels">
       <h2 class="sec-t" title="Links you have given out. Revoke one and it stops working at once.">Shared panels</h2>
@@ -1376,6 +1377,7 @@ function select(n) {
   refreshSlots(); refreshIpTable(); connectLog(); loadLog(); fPath = ""; refreshFiles(); refreshHistory();
   if (typeof resetRecordings === "function") resetRecordings();
   window.resetScripts?.();
+  window.resetTriggers?.();
 }
 
 $("#open-debugger").onclick = () => window.open(`debugger.html?slot=${sel}`, `openvp-debugger-${sel}`);
@@ -3058,5 +3060,6 @@ refreshActivity(); setInterval(() => { if (!document.hidden) refreshActivity(); 
 setInterval(() => { if (!document.hidden) refreshIpTable(); }, 2000);
 </script>
 <script src="openvp-scripts.js"></script>
+<script src="openvp-triggers.js"></script>
 </body>
 </html>

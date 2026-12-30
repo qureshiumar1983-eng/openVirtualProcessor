@@ -86,6 +86,9 @@ public static class McpInstructions
         Doing something with loops, conditions or waits: write a script instead of many calls. save_script (checkOnly first) keeps one in a slot, run_script runs a
         saved or unsaved one on the processor, script_status follows or stops it. Give it a teardown, and a "live" block for a room people use.
 
+        Doing something by itself when something happens (an expression comes true, an exception, a crash, a silent device, a fault, an alert): list_triggers, save_trigger.
+        Agree it with the user first. A trigger whose script acts on the room is saved switched off, and a person switches it on in the console.
+
         Known-good programs: get_known_good says which version of a slot's program last passed a room check or was approved by a person, whether the slot would
         go back to it when it keeps crashing, and the last time it did. mark_known_good marks one: only a version that is known to work.
 
