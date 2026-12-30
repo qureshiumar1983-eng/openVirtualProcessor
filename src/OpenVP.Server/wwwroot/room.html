@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="openvp-theme.css">
+<link rel="stylesheet" href="openvp-skins.css">
+<link rel="stylesheet" href="openvp-ops.css">
+<script src="openvp-theme.js"></script>
+<title>OpenVP room model</title>
+<style>
+  #now-list { list-style:none; margin:6px 0 0; padding:0; }
+  #now-list li { padding:5px 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere; } #now-list li:last-child { border-bottom:none; }
+  #now-list .unk { color:var(--muted); }
+  details summary { cursor:pointer; color:var(--muted); font-size:12px; } details.why { display:inline-block; margin-left:6px; vertical-align:top; } details.why[open] { display:block; margin-left:0; }
+  .item { border-top:1px solid var(--line); padding:8px 0; display:flex; flex-wrap:wrap; gap:6px 12px; align-items:flex-start; }
+  .item .what { flex:1 1 300px; min-width:0; overflow-wrap:anywhere; }
+  .item .acts { display:flex; flex-wrap:wrap; gap:4px; }
+  .item ul { margin:4px 0 0 1.2em; padding:0; font-size:12px; color:var(--muted); }
+  .owner h2 .sp { flex:1; }
+  .vals { margin-top:3px; font-size:13px; }
+  .vrow { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)) auto; gap:4px; margin-bottom:4px; align-items:end; }
+  @media (max-width: 700px) { .vrow { grid-template-columns:1fr 1fr; border:1px solid var(--line); border-radius:6px; padding:6px; } .item .acts button { min-height:34px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Room model</h1>
+  <label class="muted" style="display:flex;gap:6px;align-items:center;min-width:0">Slot <select id="slot" aria-label="Program slot" style="max-width:62vw"></select></label>
+  <span id="saved" role="status" aria-live="polite"></span>
+  <span class="sp"></span>
+  <span id="who-chip"></span>
+  <button class="theme-btn" data-theme-toggle></button>
+  <a href="/">Console</a>
+  <a href="help.html#room-model" target="openvp-help">Help</a>
+</header>
+<main>
+  <div id="fail" class="note" role="alert" hidden></div>
+  <div id="loaderr" class="note" role="alert" hidden></div>
+  <div class="card">
+    <h2><span id="now-title">The room now</span></h2>
+    <ul id="now-list" aria-live="polite"></ul>
+    <p id="now-skipped" class="muted" hidden></p>
+    <label style="display:flex;gap:6px;align-items:center;font-size:13px;margin-top:6px"><input type="checkbox" id="now-all"> Also show suggestions nobody has confirmed</label>
+  </div>
+  <div class="card" id="check-card" hidden>
+    <h2>Does it fit the program? <span id="check-pill"></span></h2>
+    <p id="check-text"></p>
+    <details id="check-more"><summary>What was found</summary><ul id="check-list" style="margin:4px 0 0 1.2em;padding:0;font-size:13px"></ul></details>
+  </div>
+  <div class="card">
+    <h2>What the signals mean <span id="todo"></span></h2>
+    <p class="muted">This says what the program's signals mean in the room. OpenVP can suggest it, but only you can say whether it is right: look at the reasons, change what is wrong, and confirm each item. Items nobody confirmed are never used for an action.</p>
+    <div id="cant" class="note" hidden></div>
+    <div class="bar" style="margin-top:8px">
+      <button id="suggest" class="primary" data-perm="LoadProgram" title="Add what OpenVP makes of the program's names, panels and devices, for you to review">Suggest from the program</button>
+      <button id="add-role" data-perm="LoadProgram" title="Say what a signal means for the whole room">Add to the room…</button>
+      <button id="add-dev" data-perm="LoadProgram" title="Add a display, projector, microphone or other device">Add a device…</button>
+      <button id="edit-room" data-perm="LoadProgram">Name the room…</button>
+      <span class="sp"></span>
+      <button id="del-model" class="danger" data-perm="LoadProgram">Delete all…</button>
+    </div>
+    <p id="none" class="muted" hidden>This slot has no room model yet. Start with <b>Suggest from the program</b>, or add things yourself.</p>
+  </div>
+  <div id="owners" style="display:flex;flex-direction:column;gap:10px"></div>
+  <div class="card" id="plan-card" hidden>
+    <h2>What would it do?</h2>
+    <p class="muted">Shows what a request comes down to. Nothing is carried out.</p>
+    <form id="plan-form" class="form">
+      <label>Request<select id="plan-act"></select></label>
+      <label id="plan-vwrap">Choice<input id="plan-val" list="plan-vals" autocomplete="off"><datalist id="plan-vals"></datalist></label>
+      <button>Show me</button>
+    </form>
+    <div id="plan-out" role="status" style="margin-top:8px"></div>
+  </div>
+</main>
+
+<dialog id="role-dlg" class="wide" aria-labelledby="role-title"><form method="dialog" id="role-form" onsubmit="return false" class="stack" autocomplete="off">
+  <h2 id="role-title"></h2>
+  <div class="form">
+    <label>What it is about<select id="r-meaning"></select></label>
+    <label>Which way<select id="r-dir"><option value="feedback">It tells how things are</option><option value="command">It makes something happen</option></select></label>
+    <label>Signal<input id="r-control" class="mono" list="sigs" maxlength="300"></label>
+  </div>
+  <p class="muted" id="r-hint" style="margin:0"></p>
+  <div class="form" id="r-range"><label>Signal value at 0 %<input type="number" id="r-min" placeholder="0"></label><label>Signal value at 100 %<input type="number" id="r-max" placeholder="65535"></label></div>
+  <div id="r-values"><div id="r-rows"></div><button type="button" class="small" id="r-add">Add a value</button></div>
+  <datalist id="sigs"></datalist>
+  <div class="err" id="r-err" role="alert"></div>
+  <div class="row"><button type="button" data-close>Cancel</button><button type="button" class="primary" id="r-save">Save, to be confirmed</button></div>
+</form></dialog>
+<dialog id="dev-dlg" aria-labelledby="dev-title"><form method="dialog" id="dev-form" onsubmit="return false" class="stack" autocomplete="off">
+  <h2 id="dev-title"></h2>
+  <div class="form">
+    <label>Name<input id="d-name" maxlength="60" placeholder="Left projector"></label>
+    <label>Kind<select id="d-kind"></select></label>
+    <label>Maker (optional)<input id="d-maker" maxlength="60"></label>
+    <label>Model (optional)<input id="d-model" maxlength="60"></label>
+  </div>
+  <p class="muted" style="margin:0">How the program reaches it, if you know:</p>
+  <div class="form">
+    <label>IP ID<input id="d-ip" class="mono" maxlength="4" placeholder="03"></label>
+    <label>COM port<input id="d-com" class="mono" maxlength="300"></label>
+    <label>Network address<input id="d-sock" class="mono" maxlength="300" placeholder="10.0.0.5:4352"></label>
+  </div>
+  <div class="err" id="d-err" role="alert"></div>
+  <div class="row"><button type="button" data-close>Cancel</button><button type="button" class="primary" id="d-save">Save, to be confirmed</button></div>
+</form></dialog>
+<dialog id="room-dlg" aria-labelledby="room-title"><form method="dialog" id="room-form" onsubmit="return false" class="stack" autocomplete="off">
+  <h2 id="room-title">The room</h2>
+  <label>Name<input id="m-name" maxlength="60" placeholder="Boardroom"></label>
+  <label>Type<input id="m-type" maxlength="60" placeholder="boardroom, classroom, …"></label>
+  <div class="err" id="m-err" role="alert"></div>
+  <div class="row"><button type="button" data-close>Cancel</button><button type="button" class="primary" id="m-save">Save</button></div>
+</form></dialog>
+<dialog id="cf-dlg" aria-labelledby="cf-title"><form method="dialog" id="cf-form">
+  <h2 id="cf-title"></h2><div id="cf-text" style="white-space:pre-wrap"></div>
+  <div class="row"><button type="button" data-close>Cancel</button><button value="ok" id="cf-ok" class="primary">OK</button></div>
+</form></dialog>
+<script src="openvp-auth.js"></script>
+<script src="openvp-ops.js"></script>
+<script>
+"use strict";
+let slot = Number(new URLSearchParams(location.search).get("slot")) || 1, slots = [], data = null, editing = null, seq = 0;
+const S = p => `/api/slots/${slot}/room-model${p || ""}`;
+const MEAN = { power: "Power", source: "Source", input: "Input", volume: "Volume", mute: "Mute", online: "Online", position: "Up or down", error: "Error" };
+const clone = o => JSON.parse(JSON.stringify(o));
+const model = () => data?.model || { name: "", type: "", roles: [], devices: [] };
+const canEdit = () => openvpAuth.can("LoadProgram");
+
+// ---- now
+async function loadState() {
+  const mine = seq;
+  let s; try { s = await api(S("/state" + ($("#now-all").checked ? "?unconfirmed=1" : ""))); } catch (e) { if (mine === seq) $("#now-list").innerHTML = `<li class="unk">${esc(e.message)}</li>`; return; }
+  if (mine !== seq) return;   // another slot was picked meanwhile
+  $("#now-title").textContent = s.name ? `${s.name} now` : "The room now";
+  const items = [...s.room, ...s.devices.flatMap(d => d.items)];
+  const open = new Set([...document.querySelectorAll("#now-list details[open]")].map(d => d.dataset.ref));
+  const html = s.problem || !items.length ? s.text.split("\n").map(t => `<li class="unk">${esc(t)}</li>`).join("") : items.map(i => {
+    const cut = i.text.indexOf(" is unknown: ");   // the reason names signals: it stays behind "Why?"
+    const text = !i.known && cut > 0 ? i.text.slice(0, cut) + " is unknown." : i.text;
+    return `<li class="${i.known ? "" : "unk"}">${esc(text)}${i.confirmed ? "" : " " + pill("warn", "not confirmed")}${!i.known && i.reason ? ` <details class="why" data-ref="${esc(i.ref)}"${open.has(i.ref) ? " open" : ""}><summary>Why?</summary><span class="muted">${esc(i.reason[0].toUpperCase() + i.reason.slice(1))}.</span></details>` : ""}</li>`;
+  }).join("");
+  if ($("#now-list").dataset.html !== html) { $("#now-list").innerHTML = html; $("#now-list").dataset.html = html; }
+  $("#now-skipped").hidden = !s.unconfirmed; $("#now-skipped").textContent = s.unconfirmed ? `${s.unconfirmed} more ${s.unconfirmed === 1 ? "thing" : "things"} could be read once confirmed.` : "";
+}
+
+// ---- the model
+function valuesHtml(r) {
+  const sig = c => c ? `<code>${esc(c)}</code>` : "";
+  const v = (r.values || []).map(x => {
+    const c = x.control || r.control;
+    if (r.direction === "command") return `<b>${esc(x.name)}</b>: ${(x.do || (x.value == null ? "pulse" : "set")) === "set" ? `set ${sig(c)} to <code>${esc(x.value)}</code>` : `press ${sig(c)}`}`;
+    return `<b>${esc(x.name)}</b>: when ${x.when ? `<code>${esc(x.when)}</code>` : `${sig(c)} is ${x.value == null ? "on" : `<code>${esc(x.value)}</code>`}`}`;
+  });
+  if (r.meaning === "volume" && r.control) v.unshift(`${r.direction === "command" ? "set" : "read from"} ${sig(r.control)}, ${esc(r.min ?? 0)} to ${esc(r.max ?? 65535)} is 0 to 100 %`);
+  else if (!v.length) v.push(`read from ${sig(r.control)}`);
+  return v.join("<br>");
+}
+function originHtml(o) {
+  if (o?.confirmed) return `${pill("ok", "confirmed")} <span class="muted">by ${esc(o.confirmedBy)}, ${esc(when(o.confirmedAt))}</span>`;
+  const c = o?.confidence;
+  return pill("warn", "to confirm") + (c == null ? "" : ` <span class="muted">${c >= 0.8 ? "OpenVP is fairly sure" : c >= 0.5 ? "OpenVP thinks so" : "a guess"} (${Math.round(c * 100)} %)</span>`);
+}
+const evidence = o => o?.evidence?.length ? `<ul aria-label="Why">${o.evidence.map(e => `<li>${esc(e)}</li>`).join("")}</ul>` : "";
+function button(box, label, title, fn, cls = "", why = null) {
+  const b = document.createElement("button"); b.textContent = label; b.title = why || title; b.className = "small " + cls; b.disabled = !!why;
+  if (!why) b.setAttribute("data-perm", "LoadProgram");
+  b.onclick = fn; box.appendChild(b);
+}
+function confirmButtons(box, o, ref, name) {
+  if (o?.confirmed) button(box, "Take back", `Make “${name}” a suggestion again`, () => act("/unconfirm", ref));
+  else button(box, "Confirm", `Yes, this is right: ${name}`, () => act("/confirm", ref), "primary", data.whyNotConfirm);
+}
+async function act(path, ref) { await change(() => api(S(path), "POST", { refs: [ref], revision: data.revision })); }
+
+function draw() {
+  const m = data.model;
+  $("#loaderr").hidden = !data.loadError; $("#loaderr").textContent = data.loadError ? data.loadError + " Saving a new one keeps the old file." : "";
+  $("#none").hidden = !!m; $("#del-model").hidden = !m;
+  $("#todo").innerHTML = !m ? "" : data.unconfirmed ? pill("warn", `${data.unconfirmed} to confirm`) : pill("ok", "all confirmed");
+  $("#cant").hidden = !(m && data.unconfirmed && data.whyNotConfirm && canEdit()); $("#cant").textContent = data.whyNotConfirm || "";
+  const box = $("#owners"); box.innerHTML = "";
+  const card = (d, i) => {
+    const roles = d ? d.roles || [] : m.roles || [], owner = d ? d.id : "room", c = document.createElement("section"); c.className = "card owner";
+    const kind = d && (data.kinds.find(k => k.id === d.kind)?.name || d.kind);
+    c.innerHTML = `<h2>${d ? esc(d.name) : `The room${m.name ? ": " + esc(m.name) : ""}`} ${d ? pill("", kind) : m.type ? pill("", m.type) : ""}<span class="sp"></span><span class="acts" style="display:flex;gap:4px;flex-wrap:wrap"></span></h2>`;
+    if (d) {
+      const x = d.connection || {}, bits = [[d.maker, d.model].filter(Boolean).map(esc).join(" "), x.ipId && `IP ID <code>${esc(x.ipId)}</code>`, x.comPort && `COM port <code>${esc(x.comPort)}</code>`, x.socket && `network <code>${esc(x.socket)}</code>`].filter(Boolean);
+      const p = document.createElement("div"); p.className = "item"; p.style.borderTop = "none";
+      p.innerHTML = `<div class="what">${originHtml(d.origin)}${bits.length ? `<div class="vals">${bits.join(" · ")}</div>` : ""}${evidence(d.origin)}</div><div class="acts"></div>`;
+      // Confirming a device with this button confirms all of it, so it is only offered when no item of it still needs a look.
+      if (d.origin?.confirmed && roles.length === 0 || !d.origin?.confirmed && roles.every(r => r.origin?.confirmed)) confirmButtons(p.querySelector(".acts"), d.origin, d.id, d.name);
+      else if (!d.origin?.confirmed) p.querySelector(".what").insertAdjacentHTML("beforeend", `<div class="muted" style="font-size:12px">Confirmed together with the first thing you confirm below.</div>`);
+      c.appendChild(p);
+      const h = c.querySelector("h2 .acts");
+      button(h, "Edit…", "Change the device's name, kind or connection", () => openDev(i));
+      button(h, "Remove", "Remove this device from the model", () => removeDev(i), "danger");
+    }
+    roles.forEach((r, j) => {
+      const label = `${MEAN[r.meaning] || r.meaning}: ${r.direction === "command" ? "how to change it" : "how to tell"}`, row = document.createElement("div"); row.className = "item";
+      row.innerHTML = `<div class="what"><b>${esc(label)}</b> ${originHtml(r.origin)}<div class="vals">${valuesHtml(r)}</div>${evidence(r.origin)}</div><div class="acts"></div>`;
+      const a = row.querySelector(".acts");
+      confirmButtons(a, r.origin, `${owner}/${r.meaning}-${r.direction}`, `${d ? d.name : "The room"}, ${label}`);
+      button(a, "Edit…", "Change this item", () => openRole(d ? i : -1, j));
+      button(a, "Remove", "Remove this item from the model", () => removeRole(d ? i : -1, j, label), "danger");
+      c.appendChild(row);
+    });
+    if (d) { const more = document.createElement("div"); more.className = "item"; button(more, "Add to this device…", "Say what a signal means for this device", () => openRole(i, -1)); c.appendChild(more); }
+    box.appendChild(c);
+  };
+  if (m?.roles?.length) card(null, -1);
+  (m?.devices || []).forEach(card);
+  drawPlan(); openvpAuth.apply();
+}
+async function drawCheck() {
+  const mine = seq;
+  $("#check-card").hidden = !data.model; if (!data.model) return;
+  try {
+    const c = await api(S("/check")); if (mine !== seq) return;
+    $("#check-text").textContent = c.text; $("#check-pill").innerHTML = !c.program ? "" : c.drifted ? pill("err", "the program changed") : c.ok ? pill("ok", "yes") : pill("err", "no");
+    $("#check-more").hidden = !c.findings.length; if (c.drifted || !c.ok) $("#check-more").open = true;
+    $("#check-list").innerHTML = c.findings.map(f => `<li>${pill(f.severity === "error" ? "err" : f.severity === "warning" ? "warn" : "info", f.severity === "info" ? "note" : f.severity)} ${esc(f.message)}${f.suggestion ? " " + esc(f.suggestion) : ""} <span class="muted">(${esc(f.ref)})</span></li>`).join("");
+  } catch (e) { if (mine === seq) { $("#check-text").textContent = e.message; $("#check-pill").innerHTML = ""; } }
+}
+async function load() {
+  const mine = ++seq;
+  try { const d = await api(S()); if (mine !== seq) return; data = d; draw(); } catch (e) { fail(e.message); return; }
+  loadState(); drawCheck();
+}
+// Every change goes through here: a refused one says why, and one based on an old copy shows the new one.
+async function change(fn) {
+  try { await fn(); flash("Saved"); await load(); return null; }
+  catch (e) { if (e.status === 409) { for (const d of $$("dialog[open]")) d.close(); await load(); fail("Someone else changed the room model meanwhile. The page shows the new version: look again and redo your change."); return null; } return e.message; }
+}
+const orFail = async p => { const e = await p; if (e) fail(e); };
+const put = m => change(() => api(S("?revision=" + data.revision), "PUT", m));
+
+$("#suggest").onclick = () => orFail(change(() => api(S("/proposal"), "POST", {})));
+$("#del-model").onclick = async () => { if (await confirmBox("Delete the room model?", "Everything in it goes, including what was confirmed.", "Delete", true)) orFail(change(() => api(S(), "DELETE"))); };
+async function removeDev(i) { const m = clone(model()); if (!await confirmBox("Remove this device?", `“${m.devices[i].name}” and what its signals mean are removed from the model.`, "Remove", true)) return; m.devices.splice(i, 1); orFail(put(m)); }
+async function removeRole(i, j, label) { const m = clone(model()); if (!await confirmBox("Remove this item?", `“${label}” is removed from the model.`, "Remove", true)) return; (i < 0 ? m : m.devices[i]).roles.splice(j, 1); orFail(put(m)); }
+
+$("#edit-room").onclick = () => { $("#m-name").value = model().name || ""; $("#m-type").value = model().type || ""; $("#m-err").textContent = ""; $("#room-dlg").showModal(); };
+$("#m-save").onclick = async () => { const m = clone(model()); m.name = $("#m-name").value; m.type = $("#m-type").value; const e = await put(m); if (e) $("#m-err").textContent = e; else $("#room-dlg").close(); };
+
+function openDev(i) {
+  editing = i; const d = i < 0 ? {} : model().devices[i], c = d.connection || {};
+  $("#dev-title").textContent = i < 0 ? "Add a device" : "Change the device"; $("#d-err").textContent = "";
+  $("#d-kind").innerHTML = data.kinds.map(k => `<option value="${esc(k.id)}">${esc(k.name)}</option>`).join(""); $("#d-kind").value = d.kind || "display";
+  $("#d-name").value = d.name || ""; $("#d-maker").value = d.maker || ""; $("#d-model").value = d.model || ""; $("#d-ip").value = c.ipId || ""; $("#d-com").value = c.comPort || ""; $("#d-sock").value = c.socket || "";
+  $("#dev-dlg").showModal(); $("#d-name").focus();
+}
+$("#add-dev").onclick = () => openDev(-1);
+$("#d-save").onclick = async () => {
+  const m = clone(model()), d = editing < 0 ? { roles: [] } : m.devices[editing];
+  Object.assign(d, { name: $("#d-name").value, kind: $("#d-kind").value, maker: $("#d-maker").value || null, model: $("#d-model").value || null, connection: { ipId: $("#d-ip").value || null, comPort: $("#d-com").value || null, socket: $("#d-sock").value || null } });
+  if (editing < 0) (m.devices ||= []).push(d);
+  const e = await put(m); if (e) $("#d-err").textContent = e; else $("#dev-dlg").close();
+};
+
+// ---- one item
+function row(v = {}) {
+  const cmd = $("#r-dir").value === "command", el = document.createElement("div"); el.className = "vrow";
+  el.innerHTML = `<label>Name<input data-k="name" maxlength="60" value="${esc(v.name)}" placeholder="on"></label><label>Signal<input data-k="control" class="mono" list="sigs" maxlength="300" value="${esc(v.control)}" placeholder="same as above"></label>
+    <label>${cmd ? "Set it to (empty: press)" : "When it is (empty: on)"}<input data-k="value" class="mono" maxlength="300" value="${esc(v.value)}"></label>`
+    + (cmd ? `<label>How<select data-k="do"><option value="">automatic</option><option value="pulse">press</option><option value="set">set</option></select></label>` : `<label>Or a condition<input data-k="when" class="mono" value="${esc(v.when)}" placeholder="Lamp=1 and Cooling=0"></label>`)
+    + `<button type="button" class="small" title="Remove this value" aria-label="Remove this value">✕</button>`;
+  if (cmd) el.querySelector("select").value = v.do || "";
+  el.querySelector("button").onclick = () => el.remove(); $("#r-rows").appendChild(el);
+}
+const rowsNow = () => [...document.querySelectorAll("#r-rows .vrow")].map(el => { const v = {}; for (const i of el.querySelectorAll("[data-k]")) if (i.value !== "") v[i.dataset.k] = i.value; return v; }).filter(v => Object.keys(v).length);
+function roleShape() {
+  const vol = $("#r-meaning").value === "volume", cmd = $("#r-dir").value === "command", ro = ["online", "error"].includes($("#r-meaning").value);
+  if (ro) $("#r-dir").value = "feedback"; $("#r-dir").disabled = ro;
+  $("#r-range").hidden = !vol; $("#r-values").hidden = vol && !cmd;
+  $("#r-hint").textContent = vol ? (cmd ? "Give the level signal, or values called up and down, or both." : "Give the signal that carries the level.")
+    : !cmd && ["power", "mute", "online", "error"].includes($("#r-meaning").value) ? "One on/off signal is enough: high means yes. Add values only when it works differently."
+    : "Add one value for each choice, such as on and off, or HDMI 1 and HDMI 2.";
+}
+function openRole(i, j) {
+  editing = [i, j]; const own = i < 0 ? model() : model().devices[i], r = j < 0 ? { direction: "feedback" } : own.roles[j];
+  $("#role-title").textContent = `${j < 0 ? "Add to" : "Change"} ${i < 0 ? "the room" : own.name}`; $("#r-err").textContent = "";
+  $("#r-meaning").innerHTML = (i < 0 ? data.roomMeanings : data.deviceMeanings).map(x => `<option value="${esc(x)}">${esc(MEAN[x] || x)}</option>`).join("");
+  if (r.meaning) $("#r-meaning").value = r.meaning; $("#r-dir").value = r.direction; $("#r-control").value = r.control || ""; $("#r-min").value = r.min ?? ""; $("#r-max").value = r.max ?? "";
+  $("#r-rows").innerHTML = ""; (r.values || []).forEach(row); roleShape(); loadSignals(); $("#role-dlg").showModal();
+}
+$("#add-role").onclick = () => openRole(-1, -1);
+$("#r-add").onclick = () => row();
+$("#r-meaning").onchange = () => { const was = rowsNow(); roleShape(); $("#r-rows").innerHTML = ""; was.forEach(row); };
+$("#r-dir").onchange = $("#r-meaning").onchange;
+$("#r-save").onclick = async () => {
+  const [i, j] = editing, m = clone(model()), own = i < 0 ? m : m.devices[i], vol = $("#r-meaning").value === "volume", numb = s => $(s).value === "" ? null : Number($(s).value);
+  const r = { meaning: $("#r-meaning").value, direction: $("#r-dir").value, control: $("#r-control").value || null, values: $("#r-values").hidden ? null : rowsNow().map(v => ({ name: "", ...v })), min: vol ? numb("#r-min") : null, max: vol ? numb("#r-max") : null };
+  own.roles ||= [];
+  if (j < 0) own.roles.push(r); else own.roles[j] = { ...r, origin: own.roles[j].origin };
+  const e = await put(m); if (e) $("#r-err").textContent = e; else $("#role-dlg").close();
+};
+let sigsFor = 0;
+async function loadSignals() {
+  if (sigsFor === slot) return;
+  const n = slot;
+  try { const all = await api(`/api/slots/${n}/signals`); if (n !== slot) return; sigsFor = n; $("#sigs").innerHTML = all.slice(0, 5000).map(s => `<option value="${esc(s.name)}">${esc(s.kind)}</option>`).join(""); } catch { /* typing the name still works */ }
+}
+
+// ---- plan
+function drawPlan() {
+  const a = data.actions || [], keep = $("#plan-act").value; $("#plan-card").hidden = !a.length; $("#plan-out").innerHTML = "";
+  $("#plan-act").innerHTML = a.map((x, i) => `<option value="${i}">${esc(x.target === "room" ? "The room" : x.target)}: ${esc(x.action)}</option>`).join(""); if (keep && a[keep]) $("#plan-act").value = keep;
+  planShape();
+}
+function planShape() { const x = (data.actions || [])[$("#plan-act").value]; const v = x?.values || []; $("#plan-vwrap").hidden = !v.length; $("#plan-vals").innerHTML = v.map(t => `<option value="${esc(t)}">`).join(""); $("#plan-val").value = ""; $("#plan-val").placeholder = v.join(", "); }
+$("#plan-act").onchange = () => { planShape(); $("#plan-out").innerHTML = ""; };
+$("#plan-form").onsubmit = async e => {
+  e.preventDefault(); const x = data.actions[$("#plan-act").value]; if (!x) return;
+  try {
+    const p = await api(S("/plan"), "POST", { action: x.action, target: x.target, value: $("#plan-val").value || null });
+    $("#plan-out").innerHTML = `<p>${pill(p.ok ? "ok" : "warn", p.ok ? "can be done" : "can't be done")} ${esc(p.text)}</p>` + (p.now ? `<p class="muted">Now: ${esc(p.now.text)}</p>` : "") + (p.steps.length ? `<ol style="margin:4px 0 0 1.2em;padding:0">${p.steps.map(s => `<li>${esc(s.text)}</li>`).join("")}</ol>` : "") + `<p class="muted">Nothing was carried out.</p>`;
+  } catch (err) { $("#plan-out").textContent = err.message; }
+};
+
+$("#now-all").onchange = loadState;
+(async () => {
+  await openvpAuth.init();
+  try { slots = await api("/api/slots"); } catch (e) { fail(e.message); return; }
+  $("#slot").innerHTML = slots.map(s => `<option value="${s.number}">${esc(slotLabel(s))}</option>`).join("");
+  if (!slots.some(s => s.number === slot)) slot = slots[0]?.number || 1;
+  $("#slot").value = slot; $("#slot").onchange = () => { slot = Number($("#slot").value); data = null; $("#owners").innerHTML = ""; history.replaceState(null, "", "?slot=" + slot); load(); };
+  await load(); setInterval(() => { if (!document.hidden && data) loadState(); }, 2000);
+})();
+document.addEventListener("openvp-me", () => openvpAuth.apply());
+</script>
+</body>
+</html>

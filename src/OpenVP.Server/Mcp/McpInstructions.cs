@@ -48,6 +48,10 @@ public static class McpInstructions
         the reason), trace_signals (take a mark, act, then since=mark) for the exact order of changes, diff_state save/diff for net state,
         panel_screenshot to see the panel as a user does (output=text works without a browser).
 
+        The room in plain words: get_room_state says what the room is doing, from a room model that says what the signals mean (get_room_model,
+        check_room_model after a program change). With no model, propose_room_model suggests one and save_room_model saves it unconfirmed. Only a person can
+        confirm items, in the console (Tools, Room model): ask them. plan_room_action shows what "turn on the display" would do and never does it.
+
         Keeping tests: start_coverage before testing and get_coverage after lists buttons never pressed, feedback never changed and logic never reached.
         Write durable tests as a test suite (*.openvp-test.json next to the program; validate_test_suite lists the step kinds); run_test_suite runs it,
         and `openvp test <suite> --program <file>` runs the same file in CI. Prompts: smoke_test_slot, test_button, regression_check,

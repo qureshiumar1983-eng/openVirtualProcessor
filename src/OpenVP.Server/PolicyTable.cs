@@ -144,6 +144,18 @@ public static class PolicyTable
         View * /ws/metrics
         View * /ws/trace
 
+        # Room model. Plan and proposal change nothing. Confirming also takes a person: RoomEndpoints refuses tokens, the access key and hub calls.
+        View GET /api/slots/{n:int}/room-model
+        View GET /api/slots/{n:int}/room-model/check
+        View GET /api/slots/{n:int}/room-model/proposal
+        View GET /api/slots/{n:int}/room-model/state
+        View POST /api/slots/{n:int}/room-model/plan
+        LoadProgram PUT /api/slots/{n:int}/room-model +lock
+        LoadProgram DELETE /api/slots/{n:int}/room-model +lock
+        LoadProgram POST /api/slots/{n:int}/room-model/proposal +lock
+        LoadProgram POST /api/slots/{n:int}/room-model/confirm +lock
+        LoadProgram POST /api/slots/{n:int}/room-model/unconfirm +lock
+
         # Set or pulse signals (a panel, the debugger force, the REST API).
         Signal POST /api/slots/{n:int}/signals +lock
         Signal PUT /api/slots/{n:int}/signals/{name} +lock

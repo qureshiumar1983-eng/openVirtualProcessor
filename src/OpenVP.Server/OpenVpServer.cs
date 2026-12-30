@@ -87,6 +87,7 @@ public static class OpenVpServer
         processor.LogWritten += e => Console.WriteLine($"{e.Time:HH:mm:ss} [slot {e.Slot:00}] {e.Level,-7} {e.Message}");
         foreach (var slot in processor.Slots) slot.Io.Start(); // simulators that were left on
         builder.Services.AddSingleton(processor);
+        var rooms = new OpenVP.Core.Rooms.RoomModels(processor);   // before any program is restored, so what one sets as it starts is seen
         builder.Services.AddResponseCompression(o =>
         {
             o.EnableForHttps = true; // off by default because of BREACH; these responses are program data, not pages that echo a secret
@@ -225,6 +226,7 @@ public static class OpenVpServer
             var cp = Principal.Current;
             audit.Add(e.Action, e.Text, e.User ?? (e.Who == Actors.Auto ? "auto" : null), cp is { Ip.Length: > 0 } ? cp.Ip : e.Who, e.Slot, e.Detail);
         };
+        rooms.Drifted += c => activity.Add("room.drift", $"Slot {c.Slot}: {c.Text} See the room model.", c.Slot, Actors.Auto);
         crash.Acted += (n, what, why) => activity.Add("crash", $"Slot {n} crashed ({why}): {what}", n, Actors.Auto);
         var checker = new ReadinessChecker(processor.DataDirectory);
         var templates = Templates.Default();
@@ -854,6 +856,7 @@ public static class OpenVpServer
         {
             var mcpHttp = app.Services.GetRequiredService<IHttpContextAccessor>();
             mcp.Recordings = recordings;
+            mcp.Rooms = rooms;
             mcp.SlotDto = SlotDto;
             mcp.Who = c => c == null ? Actors.ThisComputer : Who(c);
             mcp.Note = (action, text, slot) => { if (mcpHttp.HttpContext is { } c) Note(c, action, text, slot); else activity.Add(action, text, slot, Actors.ThisComputer); };
@@ -1286,6 +1289,7 @@ public static class OpenVpServer
 
         DebugEndpoints.Map(app, slotApi, processor, activity, sl => SummaryDto(SummaryOf(sl)), CompatText, Who);
         CoverageEndpoints.Map(slotApi, processor, (c, a, t, sl) => Note(c, a, t, sl));
+        RoomEndpoints.Map(slotApi, rooms, (c, a, t, sl) => Note(c, a, t, sl));
 
         // ------------------------------------------------------------------ slot files (\NVRAM and \USER)
 
@@ -1936,7 +1940,7 @@ public static class OpenVpServer
         }, (c, a, t, sl) => Note(c, a, t, sl));
 
         app.Lifetime.ApplicationStarted.Register(() => { try { integrations.Start(); } catch (Exception e) { Console.WriteLine("Integrations not started: " + e.Message); } });
-        app.Lifetime.ApplicationStopping.Register(() => { hubLink.Dispose(); scheduler.Dispose(); backups.Dispose(); git.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); crash.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); processor.Dispose(); });
+        app.Lifetime.ApplicationStopping.Register(() => { hubLink.Dispose(); scheduler.Dispose(); backups.Dispose(); git.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); crash.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); rooms.Dispose(); processor.Dispose(); });
         // If the process ends some other way (not a clean stop), still take cloudflared down with it.
         AppDomain.CurrentDomain.ProcessExit += (_, _) => tunnel?.Stop();
         return app;

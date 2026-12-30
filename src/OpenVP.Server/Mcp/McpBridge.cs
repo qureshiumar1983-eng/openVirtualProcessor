@@ -14,6 +14,8 @@ public sealed class McpBridge(Processor processor, Authz authz)
     public Processor Processor { get; } = processor;
     public Authz Authz { get; } = authz;
     public SlotRecordings? Recordings { get; set; }
+    /// <summary>What the slots' signals mean in their rooms (OpenVpTools.Room.cs). The tools never confirm: that takes a person in the console.</summary>
+    public OpenVP.Core.Rooms.RoomModels? Rooms { get; set; }
     /// <summary>The CIP device probes (Labs: cip-device-probe); the probe tools refuse while it is null or the switch is off.</summary>
     public OpenVP.Panels.CipProbeManager? CipProbes { get; set; }
 
