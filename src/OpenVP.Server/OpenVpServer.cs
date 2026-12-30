@@ -424,6 +424,11 @@ public static class OpenVpServer
         var snapshots = new SlotSnapshots(processor.DataDirectory);
         // Every program that goes into a slot is kept as a version (data/versions), so it can be loaded again, downloaded and compared.
         var versions = new ProgramVersions(processor.DataDirectory);
+        // The flight recorder: the last minutes of each slot that has it on, saved when something goes wrong. Made before saved programs are restored, so a failing start is captured.
+        var flight = new FlightRecorder(processor, n => FlightEndpoints.KeptVersion(processor, versions, n));
+        flight.Saved += i => activity.Add("flight", $"The flight recorder saved a capture in slot {i.Slot}: {i.Reason}", i.Slot, Actors.Auto);
+        FlightEndpoints.Map(slotApi, flight, (c, a, t, sl) => Note(c, a, t, sl), Who);
+        mcp.Flight = flight;
 
         static string FormatSize(long b) => b switch
         {
@@ -985,14 +990,14 @@ public static class OpenVpServer
         if (alerts != null) scheduler.Ran += alerts.Monitor.OnScheduleRun;
 
         var git = new GitConfigSync(processor.DataDirectory, processor.Slots.Count, () => secretStore.Snapshot().Values.Append(auth.Key ?? ""));
-        var gitQuiet = new HashSet<string> { "git", "backup", "backup.delete", "report", "start", "stop", "restart", "crash", "export", "push", "internet.on", "internet.off", "undo" };
+        var gitQuiet = new HashSet<string> { "git", "flight", "backup", "backup.delete", "report", "start", "stop", "restart", "crash", "export", "push", "internet.on", "internet.off", "undo" };
         activity.Added += e => { if (!gitQuiet.Contains(e.Action) && !e.Action.StartsWith("share") && !e.Action.StartsWith("target")) git.RequestCommit(e.Text); };
         git.Committed += r => { if (r.Committed) activity.Add("git", "Committed the config to git: " + r.Message, null, Actors.Auto); else if (r.Hash == null && !r.Message.StartsWith("Nothing")) activity.Add("git", "Couldn't commit the config to git: " + r.Message, null, Actors.Auto); };
 
         var importer = new ProcessorImporter(processor, snapshots, secretStore, versions)
         {
             BeforeSlot = StopWatching,
-            AfterSlotFiles = n => { processor.Slot(n).Io.Reload(); integrations.Store.ReloadSlot(n); crash.ClearHistory(n); },
+            AfterSlotFiles = n => { processor.Slot(n).Io.Reload(); integrations.Store.ReloadSlot(n); crash.ClearHistory(n); flight.Reload(n); },
             Loader = (n, path, start) => { try { processor.LoadProgram(n, path, start); return null; } catch (Exception e) { return Readiness.Explain(e); } },
             RecentRestored = list => recent.MergePaths(list),
             SettingsReplaced = what =>
@@ -1936,7 +1941,7 @@ public static class OpenVpServer
         }, (c, a, t, sl) => Note(c, a, t, sl));
 
         app.Lifetime.ApplicationStarted.Register(() => { try { integrations.Start(); } catch (Exception e) { Console.WriteLine("Integrations not started: " + e.Message); } });
-        app.Lifetime.ApplicationStopping.Register(() => { hubLink.Dispose(); scheduler.Dispose(); backups.Dispose(); git.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); crash.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); processor.Dispose(); });
+        app.Lifetime.ApplicationStopping.Register(() => { hubLink.Dispose(); scheduler.Dispose(); backups.Dispose(); git.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); crash.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); processor.Dispose(); });
         // If the process ends some other way (not a clean stop), still take cloudflared down with it.
         AppDomain.CurrentDomain.ProcessExit += (_, _) => tunnel?.Stop();
         return app;

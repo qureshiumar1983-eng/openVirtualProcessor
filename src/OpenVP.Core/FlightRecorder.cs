@@ -101,6 +101,9 @@ public sealed class FlightRecorder : IDisposable
     /// InvalidOperationException if they can't be saved. Switching off saves a capture that is still collecting, and forgets the rest.</summary>
     public FlightSettings Configure(int slot, Func<FlightSettings, FlightSettings> change) => Of(slot).Configure(change);
 
+    /// <summary>Reads a slot's settings from its <c>flight.json</c> again, after an import replaced the file, and switches recording on or off to match.</summary>
+    public void Reload(int slot) => Of(slot).Reload();
+
     public FlightSettings Enable(int slot) => Configure(slot, s => s with { Enabled = true });
     public FlightSettings Disable(int slot) => Configure(slot, s => s with { Enabled = false });
 
@@ -126,8 +129,9 @@ public sealed class FlightRecorder : IDisposable
     public bool Delete(int slot, string? id) => Store.Delete(_processor.Slot(slot).Number, id);
 
     /// <summary>A capture as plain text (see <see cref="FlightText.Render"/>), or null if there's no such capture.</summary>
-    public string? Text(int slot, string? id, int maxEvents = FlightText.DefaultMaxEvents, IReadOnlyCollection<string>? kinds = null) =>
-        Get(slot, id) is { } c ? FlightText.Render(c, maxEvents, kinds) : null;
+    public string? Text(int slot, string? id, int maxEvents = FlightText.DefaultMaxEvents, IReadOnlyCollection<string>? kinds = null,
+        double? fromSeconds = null, double? toSeconds = null, int? maxCharacters = null) =>
+        Get(slot, id) is { } c ? FlightText.Render(c, maxEvents, kinds, fromSeconds, toSeconds, maxCharacters) : null;
 
     internal static string OneLine(string? s)
     {
@@ -220,16 +224,35 @@ internal sealed class SlotFlight : IDisposable
 
     public void Load()
     {
+        if (Read() is not { } s) return;
+        lock (_config) { _settings = s; if (s.Enabled) Start(); }
+    }
+
+    public void Reload()
+    {
+        var s = Read() ?? new FlightSettings();
+        lock (_config)
+        {
+            if (_disposed) return;
+            _settings = s;
+            if (s.Enabled && !_on) Start();
+            else if (!s.Enabled && _on) Stop();
+        }
+    }
+
+    // The saved settings, or null if there are none or they can't be read.
+    private FlightSettings? Read()
+    {
         FlightSettings s;
         try
         {
-            if (!File.Exists(SettingsPath)) return;
+            if (!File.Exists(SettingsPath)) return null;
             s = JsonSerializer.Deserialize<FlightSettings>(File.ReadAllText(SettingsPath), IntegrationFiles.Json) ?? new FlightSettings();
         }
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
         {
             _slot.Log("Warning", $"Ignoring unreadable {SettingsPath}, so the flight recorder is off: {e.Message}");
-            return;
+            return null;
         }
         try { s = s.Validated(); }
         catch (ArgumentException e)
@@ -237,7 +260,7 @@ internal sealed class SlotFlight : IDisposable
             _slot.Log("Warning", $"Some settings in {SettingsPath} were ignored: {e.Message}");
             s = new FlightSettings { Enabled = s.Enabled, OnFault = s.OnFault, OnException = s.OnException, OnWatch = s.OnWatch };
         }
-        lock (_config) { _settings = s; if (s.Enabled) Start(); }
+        return s;
     }
 
     public FlightSettings Configure(Func<FlightSettings, FlightSettings> change)

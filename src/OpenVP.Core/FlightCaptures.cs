@@ -289,7 +289,20 @@ public static class FlightText
 
     /// <param name="maxEvents">Show at most this many events: those nearest the trigger, with half the room kept for everything that isn't a signal change.</param>
     /// <param name="kinds">Only these <see cref="FlightKinds"/>; null or empty shows all.</param>
-    public static string Render(FlightCapture c, int maxEvents = DefaultMaxEvents, IReadOnlyCollection<string>? kinds = null)
+    /// <param name="fromSeconds">Only events from this time on, in seconds from the trigger (negative is before it).</param>
+    /// <param name="toSeconds">Only events up to this time, in seconds from the trigger.</param>
+    /// <param name="maxCharacters">About the longest text wanted: fewer events are shown until it fits.</param>
+    public static string Render(FlightCapture c, int maxEvents = DefaultMaxEvents, IReadOnlyCollection<string>? kinds = null, double? fromSeconds = null, double? toSeconds = null, int? maxCharacters = null)
+    {
+        var text = RenderAll(c, maxEvents, kinds, fromSeconds, toSeconds, out var shown);
+        if (maxCharacters is not { } max) return text;
+        max = Math.Max(200, max);
+        while (text.Length > max && shown > 1)
+            text = RenderAll(c, Math.Min(shown - 1, (int)((long)shown * max / text.Length)), kinds, fromSeconds, toSeconds, out shown);
+        return text.Length <= max ? text : text[..max] + "\n(cut here: the text was too long)\n";
+    }
+
+    private static string RenderAll(FlightCapture c, int maxEvents, IReadOnlyCollection<string>? kinds, double? fromSeconds, double? toSeconds, out int count)
     {
         maxEvents = Math.Max(1, maxEvents);
         var sb = new StringBuilder();
@@ -314,9 +327,14 @@ public static class FlightText
         foreach (var n in c.Notes) Line("Note", n);
 
         var wanted = kinds is { Count: > 0 } ? c.Events.Where(e => kinds.Contains(e.Kind, StringComparer.OrdinalIgnoreCase)).ToList() : c.Events;
+        var ofKind = wanted.Count;
+        if (fromSeconds != null || toSeconds != null)
+            wanted = wanted.Where(e => e.T >= (fromSeconds ?? double.MinValue) * 1000 && e.T <= (toSeconds ?? double.MaxValue) * 1000).ToList();
         var shown = Nearest(wanted, maxEvents);
+        count = shown.Count;
         sb.Append($"\nTimeline ({(shown.Count == wanted.Count ? $"{shown.Count}" : $"{shown.Count} of {wanted.Count}")} events; seconds are from the trigger");
-        if (wanted.Count < c.Events.Count) sb.Append($"; {c.Events.Count - wanted.Count} of other kinds not shown");
+        if (ofKind < c.Events.Count) sb.Append($"; {c.Events.Count - ofKind} of other kinds not shown");
+        if (wanted.Count < ofKind) sb.Append($"; {ofKind - wanted.Count} outside the chosen time not shown");
         if (shown.Count < wanted.Count) sb.Append("; the ones nearest the trigger are shown, so there are gaps");
         sb.Append(")\n");
         foreach (var e in shown)
