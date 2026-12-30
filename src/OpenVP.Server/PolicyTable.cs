@@ -148,6 +148,22 @@ public static class PolicyTable
         View * /ws/metrics
         View * /ws/trace
 
+        # Room checks. Saving and running one also need what its steps need (RoomCheckEndpoints); a run judges the slot lock itself, so the result says so.
+        View GET /api/health/rooms
+        View GET /api/health/rooms/days
+        View GET /api/checks/settings
+        Admin PUT /api/checks/settings
+        View GET /api/slots/{n:int}/checks
+        View GET /api/slots/{n:int}/checks/{id}
+        View GET /api/slots/{n:int}/checks/history
+        View GET /api/slots/{n:int}/checks/history/{run}
+        Schedule POST /api/slots/{n:int}/checks
+        Schedule PUT /api/slots/{n:int}/checks/{id}
+        Schedule DELETE /api/slots/{n:int}/checks/{id}
+        Signal POST /api/slots/{n:int}/checks/run
+        Signal POST /api/slots/{n:int}/checks/cancel
+        Signal POST /api/slots/{n:int}/checks/{id}/run
+
         # Set or pulse signals (a panel, the debugger force, the REST API).
         Signal POST /api/slots/{n:int}/signals +lock
         Signal PUT /api/slots/{n:int}/signals/{name} +lock

@@ -66,6 +66,7 @@
     <a href="#backups">Backups</a>
     <a href="#versions">Versions</a>
     <a href="#schedules">Schedules</a>
+    <a href="#health">Room health</a>
     <a href="#push">Push</a>
     <a href="#hub">Hub</a>
     <a href="#alerts">Alerts</a>
@@ -740,12 +741,27 @@
   <h2>Schedules</h2>
   <p class="muted">Open it with <b>Schedules ↗</b>. Times are the processor's local time zone (shown at the top) and follow daylight saving. A time that doesn't exist on the day the clocks go forward (02:30 when 02:00 jumps to 03:00) runs once, just after the gap. A time that happens twice when the clocks go back (01:30) runs the first time, except a schedule that runs every hour or every few minutes, which keeps running through the repeated hour.</p>
   <dl>
-    <dt><span class="b">New schedule…</span></dt><dd>Name it, choose what it does, and when. Actions: restart a slot (load its program again and start it), start, stop, load a program version into a slot, load a program file from this computer (only when you set it up on this computer), set a signal to a value, pulse a digital signal, or back up the processor. When: once, every day, on certain days of the week, or advanced (a cron expression: minute hour day-of-month month day-of-week, with lists, ranges, steps and day or month names). The next few run times are shown as you type.</dd>
+    <dt><span class="b">New schedule…</span></dt><dd>Name it, choose what it does, and when. Actions: restart a slot (load its program again and start it), start, stop, load a program version into a slot, load a program file from this computer (only when you set it up on this computer), set a signal to a value, pulse a digital signal, run a <a href="#health">room check</a>, replay a recording and compare it, or back up the processor. When: once, every day, on certain days of the week, or advanced (a cron expression: minute hour day-of-month month day-of-week, with lists, ranges, steps and day or month names). The next few run times are shown as you type.</dd>
     <dt>Run it once if OpenVP wasn't running</dt><dd>If OpenVP was stopped (or the computer asleep) at the time, a schedule with this ticked runs once when OpenVP starts, as long as the missed time was within 24 hours. Otherwise the missed run is skipped and the history says so. Several missed times are one run.</dd>
     <dt>On</dt><dd>Turns a schedule off without deleting it. Turning it back on doesn't catch up on what it missed.</dd>
     <dt>Next run · Last run</dt><dd>When it will run next, and how the last run went (hover for the message). A one-off shows <b>done</b> after it has run.</dd>
     <dt><span class="b">Run now</span></dt><dd>Runs the action now, whatever the time.</dd>
     <dt>Run history</dt><dd>The last runs with their result: <b>ok</b>, <b>failed</b> (with the reason) or <b>skipped</b> (missed, or the previous run was still going). A failed run raises a <b>schedule.failed</b> alert. Every run is in the Activity feed as <b>auto</b>.</dd>
+  </dl>
+</section>
+
+<section id="health">
+  <h2>Room health</h2>
+  <p class="muted">Open it with <b>Monitor → Room health</b>. It says for every slot whether the room still works, from room checks: test suites kept in the slot that press a few things and look at the answer.</p>
+  <dl>
+    <dt>Green, amber, red</dt><dd><b>Green</b>: every check that is turned on passed, and recently. <b>Amber</b>: nobody knows. The room was locked or in use, the program wasn't running, or the last result is too old. <b>Red</b>: a test failed, or the room couldn't be put back to normal. The sentence next to it says why. A red check raises a <b>check.failed</b> alert that clears when the check passes again.</dd>
+    <dt>The strip</dt><dd>One bar per day for 90 days. A day is red when anything failed that day, even if it passed later. Low amber bars are days on which it couldn't be tested; grey is a day without a check. Point at a bar, or tap it, to read what happened.</dd>
+    <dt><span class="b">Check now</span></dt><dd>Runs the room's checks now, one after the other. Presses are real. <span class="b">Stop</span> ends it; the clean-up steps still run.</dd>
+    <dt><span class="b">New room check…</span> · <span class="b">Edit…</span></dt><dd>A name, the test suite as JSON, a time limit and how long a result counts. You need the permissions its steps need, such as Operate for a restart. An AI assistant can write one for you: ask it to use the <code>write_room_check</code> prompt.</dd>
+    <dt>The warning about a "live" block</dt><dd>A check that presses things on a schedule runs with nobody watching. A <code>"live"</code> block in the suite makes it wait until no panel was touched for a while, stop when someone touches one, and keep the volume under a limit. Without it the check presses whatever it says, whoever is in the room.</dd>
+    <dt><span class="b">Schedule…</span></dt><dd>Opens a new <a href="#schedules">schedule</a> for this check. In the schedule's history amber is <b>skipped</b>.</dd>
+    <dt><span class="b">Results…</span></dt><dd>The last results and, for each, every test with why it failed.</dd>
+    <dt><span class="b">Settings…</span></dt><dd>For Admins: how many hours a result counts (36), and how many days results are kept (90).</dd>
   </dl>
 </section>
 

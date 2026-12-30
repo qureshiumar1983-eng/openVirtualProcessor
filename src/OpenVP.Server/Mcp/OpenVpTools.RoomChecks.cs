@@ -1,0 +1,144 @@
+using System.ComponentModel;
+using ModelContextProtocol;
+using ModelContextProtocol.Server;
+using OpenVP.Core.Ops;
+using OpenVP.Core.Security;
+
+namespace OpenVP.Server.Mcp;
+
+/// <summary>
+/// Room checks over MCP: saved suites that tell whether a room still works (docs/room-checks.md). Saving and running need what the suite's steps need,
+/// and a slot that may be changed over MCP; the work is the same as behind the Room health page (<see cref="RoomCheckApi"/>).
+/// </summary>
+public sealed partial class OpenVpTools
+{
+    private RoomCheckApi Checks => bridge.RoomChecks ?? throw new McpException("Room checks aren't available.");
+
+    /// <summary>The caller may do everything the check's steps do. No lock check: a run judges the lock itself, so the result says the slot was locked.</summary>
+    private void RequireAll(int slot, RoomCheck c)
+    {
+        IReadOnlyList<Perm> needs;
+        try { needs = RoomCheckApi.Needs(c); }
+        catch (ArgumentException e) { throw new McpException(e.Message); }
+        foreach (var p in needs) bridge.Require(p, slot);
+    }
+
+    [McpServerTool(Name = "get_room_health", Title = "How the rooms are", ReadOnly = true, Idempotent = true)]
+    [Description("How the rooms are according to their saved room checks: green (every check passed recently), amber (couldn't be tested, or out of date: nobody knows) or red (something failed), each with the reason in one sentence, when it was last tested, which check is running now, and how long no panel has been touched (idleMinutes). Start here for \"are my rooms OK?\". Use get_health_run for the tests of one result.")]
+    public object GetRoomHealth([Description("Only this slot, 1-based. Default: every slot that has a program or a check.")] int? slot = null)
+    {
+        var p = bridge.Require(Perm.View, slot);
+        var s = Checks.Service;
+        return new { slots = (slot is { } n ? [s.Health(n)] : s.HealthAll().Where(h => p.CanSlot(h.Slot))).Select(Checks.Health).ToList() };
+    }
+
+    [McpServerTool(Name = "get_health_run", Title = "Results of room checks", ReadOnly = true, Idempotent = true)]
+    [Description("One result of a room check with every test and why it failed (give run, an id from get_room_health or from this tool), or, without run, the slot's latest results, newest first, to see since when a room fails.")]
+    public object GetHealthRun(
+        [Description("Slot number, 1-based.")] int slot,
+        [Description("The result's id. Leave out for the list.")] string? run = null,
+        [Description("List: only results of this room check or recording (its id).")] string? checkId = null,
+        [Description("List: only green, amber or red.")] string? status = null,
+        [Description("List: how many (default 20, at most 500).")] int limit = 20)
+    {
+        bridge.Require(Perm.View, slot);
+        var h = Checks.Service.History;
+        if (!string.IsNullOrWhiteSpace(run)) return h.Get(slot, run.Trim()) is { } r ? RoomCheckApi.Run(r) : throw new McpException($"Slot {slot} has no result \"{run}\" (any more).");
+        var st = status?.Trim().ToLowerInvariant();
+        if (st is not (null or "" or RoomHealth.Green or RoomHealth.Amber or RoomHealth.Red)) throw new McpException("status is green, amber or red.");
+        return new { slot, runs = h.Query(slot, limit, string.IsNullOrWhiteSpace(checkId) ? null : checkId.Trim(), string.IsNullOrEmpty(st) ? null : st).Select(RoomCheckApi.Brief).ToList() };
+    }
+
+    [McpServerTool(Name = "list_room_checks", Title = "List room checks", ReadOnly = true, Idempotent = true)]
+    [Description("The slot's saved room checks: id, name, depth, on or off, whether the suite has a \"live\" block and a teardown, the schedules that run it, and a warning when it presses things without a live block. With checkId also the suite's JSON, to read or change it.")]
+    public object ListRoomChecks([Description("Slot number, 1-based.")] int slot, [Description("Only this check, with its suite.")] string? checkId = null)
+    {
+        bridge.Require(Perm.View, slot);
+        if (!string.IsNullOrWhiteSpace(checkId))
+            return Checks.Store.Get(slot, checkId.Trim()) is { } c ? Checks.Check(slot, c, suite: true) : throw new McpException($"Slot {slot} has no room check \"{checkId}\". list_room_checks shows them.");
+        return new { slot, checks = Checks.Store.List(slot).Select(x => Checks.Check(slot, x)).ToList() };
+    }
+
+    [McpServerTool(Name = "save_room_check", Title = "Save a room check", Destructive = true)]
+    [Description("Saves a test suite (the run_test_suite format) as a named room check that the user can put on a schedule, or changes one (give id; what you leave out stays as it is). Presses are real and nobody may be watching: give the suite a \"live\" block (requireIdleMinutes, limits for volume, neverPress) and a teardown that turns the room off, "
+        + "and show the user the suite, with every risky control named, and get their yes before you save it. The write_room_check prompt is the full plan. Needs the Schedule permission and whatever the suite's steps need. Saving doesn't run it and doesn't schedule it: the user does that on the Schedules page. But a schedule that already runs the check uses the new suite from then on. Read the warnings in the result and pass them on.")]
+    public object SaveRoomCheck(
+        [Description("Slot number, 1-based.")] int slot,
+        [Description("The check's name, e.g. Boardroom every night. Needed for a new check.")] string? name = null,
+        [Description("The suite as JSON text. Needed for a new check. \"program\" and \"slot\" in it are ignored; \"panels\" and files aren't allowed.")] string? suite = null,
+        [Description("quiet (meant to be safe while nobody watches) or full (exercises the room). Only a label; OpenVP doesn't compare it with the steps. Default quiet.")] string? depth = null,
+        [Description("The id of the check to change. Leave out to add one.")] string? id = null,
+        [Description("Off: schedules skip it and it doesn't count towards the room's health. Default true.")] bool? enabled = null,
+        [Description("Stop the run, and call it failed, after this many seconds (1 to 1800, default 300).")] int? timeoutSeconds = null,
+        [Description("Hours until a result is out of date (default: the general setting, 36). 0 goes back to the general setting.")] int? staleAfterHours = null)
+    {
+        bridge.Require(Perm.Schedule, slot);
+        RoomCheck Apply(RoomCheck c)
+        {
+            c = c with
+            {
+                Name = name ?? c.Name, Suite = suite ?? c.Suite, Depth = depth ?? c.Depth, Enabled = enabled ?? c.Enabled, TimeoutSeconds = timeoutSeconds ?? c.TimeoutSeconds,
+                StaleAfterHours = staleAfterHours is { } h ? h == 0 ? null : h : c.StaleAfterHours
+            };
+            RequireAll(slot, c);
+            return c;
+        }
+        try
+        {
+            var saved = string.IsNullOrWhiteSpace(id) ? Checks.Store.Add(slot, Apply(new RoomCheck()), P.Slot(slot), bridge.Recordings)
+                : Checks.Store.Update(slot, id.Trim(), Apply, P.Slot(slot), bridge.Recordings) ?? throw new McpException($"Slot {slot} has no room check \"{id}\". list_room_checks shows them.");
+            bridge.Note?.Invoke("check.save", $"{(string.IsNullOrWhiteSpace(id) ? "Added" : "Changed")} the room check “{saved.Check.Name}” in slot {slot} (MCP)", slot);
+            return Checks.Saved(slot, saved);
+        }
+        catch (ArgumentException e) { throw new McpException(e.Message); }
+    }
+
+    [McpServerTool(Name = "delete_room_check", Title = "Delete a room check", Destructive = true)]
+    [Description("Deletes a saved room check. This can't be undone. Its past results stay. A schedule that runs it finds nothing to run and is skipped; the result names those schedules.")]
+    public object DeleteRoomCheck([Description("Slot number, 1-based.")] int slot, [Description("The check's id, from list_room_checks.")] string checkId)
+    {
+        bridge.Require(Perm.Schedule, slot);
+        checkId = (checkId ?? "").Trim();
+        var name = Checks.Store.Get(slot, checkId)?.Name;
+        var schedules = Checks.SchedulesOf(slot, RoomCheckRun.Suite, checkId).Select(v => v.Def.Name).ToList();
+        if (!Checks.Store.Delete(slot, checkId)) throw new McpException($"Slot {slot} has no room check \"{checkId}\". list_room_checks shows them.");
+        bridge.Note?.Invoke("check.delete", $"Deleted the room check “{name ?? checkId}” of slot {slot} (MCP)", slot);
+        return new { deleted = checkId, name, schedulesLeftWithoutACheck = schedules };
+    }
+
+    [McpServerTool(Name = "run_room_check", Title = "Run a room check")]
+    [Description("Runs a saved room check now, or replays a recording as one, and returns green, red or amber with the reason and every test. Presses are real. Amber means it couldn't be tested (locked, in use, no program), which isn't a failure: don't look for a way around it. The result counts towards the room's health and a red one raises an alert. "
+        + "If it takes longer than waitSeconds it goes on by itself and the result says running: ask get_room_health until it is done, or stop it with cancel_room_check.")]
+    public async Task<object> RunRoomCheck(
+        [Description("Slot number, 1-based.")] int slot,
+        [Description("The check's id, from list_room_checks. Give this or recordingId.")] string? checkId = null,
+        [Description("A recording's id, from list_recordings, to replay at its original speed.")] string? recordingId = null,
+        [Description("How long to wait for the result (0 to 240, default 50).")] int waitSeconds = 50,
+        CancellationToken cancel = default)
+    {
+        checkId = string.IsNullOrWhiteSpace(checkId) ? null : checkId.Trim();
+        recordingId = string.IsNullOrWhiteSpace(recordingId) ? null : recordingId.Trim();
+        if ((checkId == null) == (recordingId == null)) throw new McpException("Give checkId or recordingId.");
+        var p = bridge.Require(Perm.Signal, slot);
+        if (recordingId != null) bridge.Require(Perm.Recording, slot);
+        else RequireAll(slot, Checks.Store.Get(slot, checkId) ?? throw new McpException($"Slot {slot} has no room check \"{checkId}\". list_room_checks shows them."));
+
+        // The call's own token only counts while the call waits: once it has answered, the check goes on.
+        var stop = new CancellationTokenSource();
+        Task<RoomCheckRun> run;
+        try { run = Checks.Start(new RoomCheckRequest(slot, checkId, recordingId, RoomCheckRequest.Mcp, (p.ActivityUser ?? bridge.Who(http.HttpContext)) + " (MCP)", p), stop.Token); }
+        catch (Exception e) when (e is KeyNotFoundException or InvalidOperationException) { throw new McpException(e.Message); }
+        try { return RoomCheckApi.Run(await run.WaitAsync(TimeSpan.FromSeconds(Math.Clamp(waitSeconds, 0, 240)), cancel)); }
+        catch (TimeoutException) { return new { running = true, slot, checkId, recordingId, note = "Still running. get_room_health shows when it is done; cancel_room_check stops it." }; }
+        catch (OperationCanceledException) { stop.Cancel(); throw; }
+    }
+
+    [McpServerTool(Name = "cancel_room_check", Title = "Stop a room check")]
+    [Description("Stops the room check running in a slot. Its teardown still runs, so the room is put back, and the result is amber.")]
+    public object CancelRoomCheck([Description("Slot number, 1-based.")] int slot)
+    {
+        var p = bridge.Require(Perm.Signal, slot);
+        if (!Checks.Cancel(slot, (p.ActivityUser ?? bridge.Who(http.HttpContext)) + " (MCP)")) throw new McpException($"No room check is running in slot {slot}.");
+        return new { slot, cancelled = true };
+    }
+}

@@ -160,6 +160,7 @@ public static class OpsEndpoints
                 ImportResult result;
                 try { result = await Task.Run(() => s.Importer.Apply(path, req)); }
                 finally { foreach (var n in affected) s.SlotLocks[n - 1].Release(); }
+                s.RoomChecks.Service.Reload(); // its settings and results may have come with the import
                 var ok = result.Slots.Count(x => x.Ok);
                 consume = true;
                 s.Activity.Add(req.How, $"{(req.How == "restore" ? "Restored" : "Imported")} {ok} slot{(ok == 1 ? "" : "s")} from {(preview.Machine is { Length: > 0 } m ? "an export made on " + m : "an export file")}{(result.SettingsReplaced ? " and replaced the processor settings" : "")}", null, req.Who,
@@ -438,7 +439,8 @@ public static class OpsEndpoints
         object Dto(ScheduleView v) => new
         {
             id = v.Def.Id, name = v.Def.Name, enabled = v.Def.Enabled, mode = v.Def.Mode, time = v.Def.Time, days = v.Def.Days, cron = v.Def.Cron, at = v.Def.At, runMissed = v.Def.RunMissed,
-            action = new { type = v.Def.Action.Type, slot = v.Def.Action.Slot, versionId = v.Def.Action.VersionId, path = v.Def.Action.Path, signal = v.Def.Action.Signal, value = v.Def.Action.Value, startAfter = v.Def.Action.StartAfter },
+            action = new { type = v.Def.Action.Type, slot = v.Def.Action.Slot, versionId = v.Def.Action.VersionId, path = v.Def.Action.Path, signal = v.Def.Action.Signal, value = v.Def.Action.Value, startAfter = v.Def.Action.StartAfter, checkId = v.Def.Action.CheckId, recordingId = v.Def.Action.RecordingId },
+            actionText = v.Def.Action.IsRoomCheck ? s.RoomChecks.Service.DescribeAction(v.Def.Action) : null, warning = s.RoomChecks.Unattended(v.Def.Action),
             summary = v.Summary, nextRun = v.NextRun, nextRunLocal = Local(v.NextRun), running = v.Running,
             lastRun = v.Def.LastRun, lastRunLocal = Local(v.Def.LastRun), lastResult = v.Def.LastResult, lastOk = v.Def.LastOk, runs = v.Def.Runs,
             done = v.Def.Mode == "once" && !v.Def.Enabled && v.Def.Runs > 0
@@ -447,17 +449,21 @@ public static class OpsEndpoints
         object State() => new
         {
             zone = s.Scheduler.Zone.Id, zoneName = s.Scheduler.Zone.DisplayName, now = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, s.Scheduler.Zone).ToString("yyyy-MM-dd HH:mm"),
-            schedules = s.Scheduler.List().Select(Dto), history = s.Scheduler.History(60).Select(Run)
+            schedules = s.Scheduler.List().Where(v => Visible(v.Def.Action.Slot)).Select(Dto), history = s.Scheduler.History(60).Where(r => Visible(r.Slot)).Select(Run)
         };
+        // A run's message can now say what a room check found, so an account limited to some slots only gets the schedules of those.
+        static bool Visible(int? slot) => slot is not { } n || (OpenVP.Core.Security.Principal.Current?.CanSlot(n) ?? true);
 
         ScheduleDef Read(JsonElement b)
         {
             var d = JsonSerializer.Deserialize<ScheduleDef>(b.GetRawText(), Web) ?? throw new ArgumentException("Send the schedule as JSON.");
             return d;
         }
+        // A room check on a schedule runs with nobody's rights, so whoever sets it up needs the rights of its steps.
         IResult Check(HttpContext ctx, ScheduleDef d) =>
             d.Action?.Type == ScheduleAction.LoadPath && !ApiAuth.IsDirectLocal(ctx)
-                ? Error(403, "Loading a program from a path only works when you set it up from the computer OpenVP runs on.") : Results.Ok();
+                ? Error(403, "Loading a program from a path only works when you set it up from the computer OpenVP runs on.")
+                : d.Action is { IsRoomCheck: true } a && a.Slot is int n && s.Processor.IsValidSlot(n) ? RoomCheckEndpoints.Refuse(s.RoomChecks.Needs(a), "put this on a schedule") ?? Results.Ok() : Results.Ok();
 
         app.MapGet("/api/schedules", () => State());
 
@@ -504,6 +510,15 @@ public static class OpsEndpoints
         {
             var d = s.Scheduler.Get(id);
             if (d == null) return Error(404, "There's no such schedule.");
+            if (d.Action.IsRoomCheck)
+            {
+                // A check can take half an hour: start it, and let the page ask how it went.
+                try { if (RoomCheckEndpoints.Refuse(s.RoomChecks.Needs(d.Action), "run this") is { } no) return no; }
+                catch (ArgumentException) { /* the check is gone; the run says so in the history */ }
+                if (s.Scheduler.List().FirstOrDefault(v => v.Def.Id == id) is { Running: true }) return Error(409, "That schedule is already running.");
+                _ = s.Scheduler.RunNowAsync(id);
+                return Results.Json(new { running = true, state = State() }, statusCode: 202);
+            }
             var run = await s.Scheduler.RunNowAsync(id);
             if (run == null) return Error(409, "That schedule is already running.");
             return Results.Ok(new { run = Run(run), state = State() });

@@ -16,7 +16,9 @@ public sealed partial class OpenVpTools
     [McpServerTool(Name = "run_test_suite", Title = "Run a test suite")]
     [Description("Runs a saved test suite (the *.openvp-test.json format, see validate_test_suite) against a slot's program and returns PASS/FAIL/ERROR per test with the failing step, expected vs actual, duration, and log lines and exceptions from that test. "
         + "Each test runs the suite's setup steps, then its own steps, and stops at its first failed step. Step kinds: press, set, wait, expect, expectLog, expectNoExceptions, restart, replay, and for the real loaded panel project pressPanel, setPanel, expectPanel, expectPanelPage (see validate_test_suite for all of them). "
-        + "Write a suite for behaviour you've checked by hand so it can be run again after every change, and saved next to the program for CI (openvp test). Presses are real, like press_button.")]
+        + "Write a suite for behaviour you've checked by hand so it can be run again after every change, and saved next to the program for CI (openvp test). Presses are real, like press_button. "
+        + "\"teardown\" steps run after a test (or after the whole suite) whatever happened, to put things back. In a room people use, give the suite a \"live\" block: it then only starts when no panel was touched for a while, stops when someone touches one, and keeps to its limits. "
+        + "outcome is PASSED, FAILED, ERROR, or ABORTED: couldn't test because the room was in use, which isn't a failure (try later, don't remove the live block). A flaky test passed only on a second try. teardownFailures means the room may not be back to normal: tell the user at once.")]
     public async Task<object> RunTestSuite(
         [Description("Slot number, 1-based. Default: the suite's \"slot\", else 1.")] int? slot = null,
         [Description("The suite as JSON text, e.g. {\"name\":\"Room\",\"setup\":[{\"restart\":true}],\"tests\":[{\"name\":\"Power on\",\"steps\":[{\"press\":\"Power On\"},{\"expect\":\"power_fb\",\"value\":true}]}]}. Give this or path.")] string? suite = null,
@@ -31,7 +33,7 @@ public sealed partial class OpenVpTools
         var check = TestSuiteValidator.Validate(s0, null);
         if (!check.Valid) throw new McpException("The suite has problems; nothing was run:\n" + string.Join("\n", check.Problems.Select(Problem)));
         // A step kind may need more than pressing (restart needs Operate, replay needs Recording): check those before anything runs.
-        var kinds = s0.Setup.Concat(s0.Matching(test).SelectMany(t => t.Steps)).Select(st => st.KindIn(TestStepRegistry.Default)).Distinct();
+        var kinds = s0.StepsToRun(test).Select(st => st.KindIn(TestStepRegistry.Default)).Distinct();
         foreach (var perm in kinds.Select(k => k.Permission).OfType<Perm>().Distinct()) bridge.Require(perm, n, locks: true);
         var local = http.HttpContext is { } ctx && ApiAuth.IsDirectLocal(ctx);
         if (s0.Panels.Count > 0)
@@ -42,6 +44,7 @@ public sealed partial class OpenVpTools
         }
         if (loadProgram)
         {
+            if (s0.Live != null) throw new McpException("A live suite tests the program that is running; it doesn't load one. Leave out loadProgram, or remove \"live\" from the suite.");
             bridge.Require(Perm.LoadProgram, n, locks: true);
             if (!local) throw new McpException("loadProgram only works when the MCP client runs on the computer OpenVP runs on. Load the program in the web console, then run the suite.");
             if (s0.Program == null) throw new McpException("The suite has no \"program\" to load.");
@@ -55,17 +58,19 @@ public sealed partial class OpenVpTools
         var result = await TestSuiteRunner.RunAsync(s0, s, new TestRunOptions
         {
             Filter = test, Recordings = bridge.Recordings, BaseDirectory = s0.BaseDirectory, AllowFiles = local,
-            Restart = bridge.Restart, Timeout = TimeSpan.FromSeconds(Math.Clamp(timeoutSeconds, 1, 1800))
+            TeardownPermissionsChecked = true, Restart = bridge.Restart, Timeout = TimeSpan.FromSeconds(Math.Clamp(timeoutSeconds, 1, 1800))
         });
-        bridge.Note?.Invoke("test", $"Ran the test suite \"{s0.Name}\" in slot {n} (MCP): {(result.Passed ? "PASS" : "FAIL")}, {result.PassedCount} passed, {result.Failed} failed, {result.Errors} errors", n);
-        return new { passed = result.Passed, summary = TestReports.Text(result), result };
+        bridge.Note?.Invoke("test", $"Ran the test suite \"{s0.Name}\" in slot {n} (MCP): {result.Outcome}, {result.PassedCount} passed, {result.Failed} failed, {result.Errors} errors"
+            + $"{(result.AbortedCount > 0 ? $", {result.AbortedCount} aborted" : "")}{(result.FlakyCount > 0 ? $", {result.FlakyCount} flaky" : "")}{(result.TeardownFailures is { Count: > 0 } left ? $", {left.Count} clean-up steps failed" : "")}", n);
+        return new { passed = result.Passed, outcome = result.Outcome, summary = TestReports.Text(result), result };
     }
 
     [McpServerTool(Name = "validate_test_suite", Title = "Check a test suite", ReadOnly = true, Idempotent = true)]
     [Description("Checks a test suite without running it: JSON shape, unknown step kinds, unknown or mistyped options (e.g. timeout instead of timeoutMs), bad values, and, against the slot's loaded program, controls and signals that don't exist and recordings that aren't there. "
-        + "Format: { \"name\", \"program\"?, \"slot\"?, \"setup\": [steps], \"tests\": [{ \"name\", \"steps\": [steps] }] }. A step is one object named by its kind: "
+        + "Format: { \"name\", \"program\"?, \"slot\"?, \"setup\": [steps], \"tests\": [{ \"name\", \"steps\": [steps], \"teardown\"?: [steps] }], \"teardown\"?: [steps], \"teardownTimeoutSeconds\"?: 30, "
+        + "\"live\"?: { \"requireIdleMinutes\": 30, \"abortOnTouch\": true, \"limits\": {\"Volume\": \"40%\"}, \"neverPress\": [\"*Evacuate*\"], \"retries\": 1, \"allow\": [step kinds] } }. With a live block, every step a live run would refuse is listed too. A step is one object named by its kind: "
         + "{\"press\":\"<control>\",\"holdMs\":100}, {\"set\":\"<control>\",\"value\":32768}, {\"wait\":500}, {\"expect\":\"<signal or control>\",\"value\":true,\"timeoutMs\":2000}, "
-        + "{\"expectLog\":\"<text or /regex/>\",\"level\":\"Warning\"}, {\"expectNoExceptions\":true}, {\"restart\":true}, {\"replay\":\"<recording id, name or file>\"}. Controls are ids, labels or signal names from list_controls.")]
+        + "{\"expectLog\":\"<text or /regex/>\",\"level\":\"Warning\"}, {\"expectNoExceptions\":true}, {\"expectPortTx\":\"<port>\",\"text\":\"PWR ON\\\\r\"}, {\"expectPortRx\":\"<port>\",\"text\":\"OK\",\"real\":true}, {\"restart\":true}, {\"replay\":\"<recording id, name or file>\"}. Controls are ids, labels or signal names from list_controls.")]
     public object ValidateTestSuite(
         [Description("Slot whose program names are checked against. Default: the suite's \"slot\", else 1. Names aren't checked if the slot is empty.")] int? slot = null,
         [Description("The suite as JSON text. Give this or path.")] string? suite = null,

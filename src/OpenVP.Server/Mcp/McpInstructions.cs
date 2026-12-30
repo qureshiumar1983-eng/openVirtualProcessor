@@ -30,7 +30,8 @@ public static class McpInstructions
         list_controls / press_button with that IP ID's joins.
 
         Devices: list_ports (keep its mark), press, then expect_port_tx with the command (e.g. INPUT HDMI2\r) and sinceMark asserts what the program sent;
-        read_port_traffic shows TX/RX. With no real device, create_simulator from a profile (projector, display, dsp, switcher) or JSON rules and
+        expect_port_rx asserts the device's reply and says whether a real device
+        sent it; read_port_traffic shows TX/RX. With no real device, create_simulator from a profile (projector, display, dsp, switcher) or JSON rules and
         attach_simulator to the program's COM port; for a program that connects to a device's IP, a tcp simulator plus add_redirect to sim:<id>.
         send_port_rx fakes a device reply on a COM port. get_simulator_state / set_simulator_state read and change what the fake device holds.
         list_watched_devices says whether each watched device answers the program (NoData means nobody asked it lately, not that it works); watch_device adds
@@ -64,9 +65,13 @@ public static class McpInstructions
         Keeping tests: start_coverage before testing and get_coverage after lists buttons never pressed, feedback never changed and logic never reached.
         Write durable tests as a test suite (*.openvp-test.json next to the program; validate_test_suite lists the step kinds); run_test_suite runs it,
         and `openvp test <suite> --program <file>` runs the same file in CI. Prompts: smoke_test_slot, test_button, regression_check,
-        investigate_failure, write_test_suite, test_failure_handling, walk_the_panel, panel_test_plan. Suites test the real panel with pressPanel,
+        investigate_failure, write_test_suite, write_room_check, test_failure_handling, walk_the_panel, panel_test_plan. Suites test the real panel with pressPanel,
         setPanel, expectPanel and expectPanelPage, and load it with "panels". Resources: openvp://slots and
         openvp://slot/{n}[/log|/signals|/controls|/exceptions|/panels], openvp://slot/{n}/panel/{ipId}.
+
+        Room health: get_room_health says how each room is (green, amber = nobody knows, red) from its saved room checks, get_health_run why. Checks are suites
+        kept in a slot (list_room_checks, save_room_check, delete_room_check) that the user can schedule at night; run_room_check runs one now. Follow the
+        write_room_check prompt to write one: explore without pressing, "live" block, teardown to off, volume limits, and the user approves before it is saved.
 
         Presses are real: whatever the program drives (serial ports, relays, other slots over EISC) reacts. Don't press buttons on a slot that runs a live
         system unless the user asked you to. A slot locked in the console ("live event") refuses changes. If a tool says a slot isn't marked for AI testing,

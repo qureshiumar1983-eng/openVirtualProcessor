@@ -98,7 +98,7 @@ public static class GitCli
 /// <summary>
 /// Keeps a git repository in step with the processor's configuration. After a change (a program load, settings, files), a text-friendly copy of what matters is written to the
 /// repository and committed, with a message taken from the Activity entry. Copied: each slot's <c>slot.json</c>, device simulators and integrations (with webhook secrets and auth headers
-/// removed), watches, the text files in NVRAM and User, and the program files; and the processor-wide alert and integration settings, schedules and push targets. Never copied:
+/// removed), room checks, watches, the text files in NVRAM and User, and the program files; and the processor-wide alert and integration settings, schedules and push targets. Never copied:
 /// the access key, saved secrets, share-link and incoming-webhook tokens, push-target keys, and any file whose name suggests a secret or whose text contains a saved secret or the access key.
 /// Commits are debounced: at most one every <see cref="Debounce"/> (30 s by default), so a burst of changes is one commit.
 /// </summary>
@@ -331,7 +331,7 @@ public sealed class GitConfigSync : IDisposable
             if (Leaks(data)) { skipped.Add($"{rel}: contains a saved secret or the access key"); return; }
             plan[rel] = () => data;
         }
-        foreach (var rel in new[] { "integrations/global.json", "alerts/config.json", "schedules.json", "targets.json", "backups.json", "versions/settings.json", "symbols.json", "primitives.json", "comports.json", ErrorCodes.ErrorTableStore.FileName })
+        foreach (var rel in new[] { "integrations/global.json", "alerts/config.json", "schedules.json", "targets.json", "backups.json", "versions/settings.json", "symbols.json", "primitives.json", "comports.json", ErrorCodes.ErrorTableStore.FileName })"roomchecks.json" })
             AddText("processor/" + rel, Path.Combine(_data, rel.Replace('/', Path.DirectorySeparatorChar)));
         for (var n = 1; n <= _slotCount; n++)
         {
@@ -339,7 +339,7 @@ public sealed class GitConfigSync : IDisposable
             var prefix = $"slots/{n:00}/";
             AddText(prefix + "slot.json", Path.Combine(slotDir, "slot.json"));
             AddText(prefix + "debug.json", Path.Combine(slotDir, "debug.json"));
-            foreach (var d in new[] { "devices", "nvram", "user" })
+            foreach (var d in new[] { "devices", "nvram", "user", "checks" })
             {
                 var dir = Path.Combine(slotDir, d);
                 if (!Directory.Exists(dir)) continue;

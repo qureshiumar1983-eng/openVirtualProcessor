@@ -52,6 +52,12 @@ public sealed record RoomCheckRun
 }
 
 /// <summary>
+/// One day of a slot: red when anything failed that day, else green when anything passed, else amber (every try was in vain). <see cref="Name"/> and
+/// <see cref="Reason"/> are the last run's with that status.
+/// </summary>
+public sealed record RoomCheckDay(DateOnly Date, string Status, int Green, int Amber, int Red, string Name, string Reason);
+
+/// <summary>
 /// Results on disk: <c>history/roomchecks/slot01.jsonl</c> in the data folder, a line per run. Each slot keeps at most <see cref="MaxRuns"/> runs and about
 /// <see cref="MaxBytes"/>, none older than the time asked for. A line that can't be read is skipped.
 /// </summary>
@@ -110,6 +116,25 @@ public sealed class RoomCheckHistory
         lock (_gate)
             return Read(slot).Where(r => (checkId == null || r.CheckId == checkId) && (status == null || r.Status == status) && (before == null || r.Finished < before))
                 .Reverse().Take(Math.Clamp(limit, 1, MaxQuery)).ToList();
+    }
+
+    /// <summary>One run by its id, or null when it isn't kept (any more).</summary>
+    public RoomCheckRun? Get(int slot, string id) { lock (_gate) return Read(slot).LastOrDefault(r => r.Id == id); }
+
+    /// <summary>The slot's last <paramref name="days"/> days, oldest first, without the days on which nothing ran. A day belongs to the time zone given.</summary>
+    public IReadOnlyList<RoomCheckDay> Days(int slot, int days, TimeZoneInfo zone)
+    {
+        DateOnly DayOf(DateTimeOffset t) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(t, zone).DateTime);
+        var first = DayOf(_clock()).AddDays(1 - Math.Clamp(days, 1, 366));
+        List<RoomCheckRun> runs;
+        lock (_gate) runs = Read(slot);
+        return runs.GroupBy(r => DayOf(r.Finished)).Where(g => g.Key >= first).OrderBy(g => g.Key).Select(g =>
+        {
+            int green = g.Count(r => r.Status == RoomHealth.Green), red = g.Count(r => r.Status == RoomHealth.Red);
+            var status = red > 0 ? RoomHealth.Red : green > 0 ? RoomHealth.Green : RoomHealth.Amber;
+            var last = g.Last(r => r.Status == status);
+            return new RoomCheckDay(g.Key, status, green, g.Count() - green - red, red, last.Name, last.Reason);
+        }).ToList();
     }
 
     /// <summary>For each check and recording that ever ran in the slot: the latest run, and the latest that tested the room (green or red).</summary>

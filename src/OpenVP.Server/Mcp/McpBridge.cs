@@ -20,6 +20,8 @@ public sealed class McpBridge(Processor processor, Authz authz)
     public OpenVP.Core.Logs.LogStore? Logs { get; set; }
     /// <summary>The CIP device probes (Labs: cip-device-probe); the probe tools refuse while it is null or the switch is off.</summary>
     public OpenVP.Panels.CipProbeManager? CipProbes { get; set; }
+    /// <summary>Saved room checks and their results (OpenVpTools.RoomChecks.cs).</summary>
+    public RoomCheckApi? RoomChecks { get; set; }
 
     /// <summary>The decoder tables for device error replies, and the faults read with them.</summary>
     public OpenVP.Core.ErrorCodes.ErrorTableStore? ErrorTables { get; set; }

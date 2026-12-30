@@ -45,6 +45,13 @@ public sealed class OpenVpPrompts(McpBridge bridge)
         [Description("Where to save the suite; leave out for next to the program.")] string? path = null) =>
         Plan(slot, McpPromptText.WriteSuite(slot, string.IsNullOrWhiteSpace(path) ? null : path.Trim()));
 
+    [McpServerPrompt(Name = "write_room_check", Title = "Write a room check")]
+    [Description("Explores a slot without pressing anything and proposes a room check that can run every night in a real room: live block, volume limits, teardown to off, and every risky control listed for you to approve before it is saved.")]
+    public string WriteRoomCheck(
+        [Description("Slot number, 1-based.")] int slot,
+        [Description("What matters most in this room, e.g. \"the projector and the call system\"; leave out for the basics.")] string? focus = null) =>
+        Plan(slot, McpPromptText.WriteRoomCheck(slot, string.IsNullOrWhiteSpace(focus) ? null : focus.Trim()));
+
     [McpServerPrompt(Name = "test_failure_handling", Title = "Test device failure handling")]
     [Description("Makes a device misbehave (offline, slow, dropped replies, garbage, disconnects, EISC down) and checks the program copes and recovers.")]
     public string TestFailureHandling(
@@ -176,7 +183,7 @@ internal static class McpPromptText
         3. read_signals {slot} for the signals the expectation is about, to know where they start. If the expectation is about a device
            (a serial or network command), call list_ports {slot}, note the port and keep the returned mark.
         4. press_button {slot} with the control id. Read its changes, timeline, log and exceptions. For a device: expect_port_tx {slot} with the command
-           and sinceMark, then, if a simulator is attached, get_simulator_state; with no simulator, send_port_rx the device's reply to test the feedback path.
+           and sinceMark, and expect_port_rx for the device's answer (it says whether a real device sent it); then, if a simulator is attached, get_simulator_state; with no simulator, send_port_rx the device's reply to test the feedback path.
         5. wait_for_signal {slot} for each signal the expectation names, with the expected value and a sensible timeoutMs (the time the user gave, else 2000). This is the pass/fail check.
         6. If it failed: read_log {slot}, get_exceptions {slot}, and read_signals {slot} to see what did change; explain_signal {slot} on the signal
            that should have changed shows which input of which symbol is holding it.
@@ -195,12 +202,49 @@ internal static class McpPromptText
         3. start_coverage {slot}. Explore: for each control, press_button / set_value and note what feedback and port traffic it causes.
            Keep the behaviour that looks intended; ask the user when it's unclear.
         4. Write the suite as JSON (see docs/test-suites.md; validate_test_suite tells you the step kinds and their options): one test per behaviour,
-           press/set then expect (feedback), expectPortTx (device commands), sendPortRx (device replies), expectNoExceptions.
+           press/set then expect (feedback), expectPortTx (device commands), expectPortRx (the device's answer), sendPortRx (a made-up reply), expectNoExceptions.
            Use advanceClock for long delays, and injectFault/clearFaults for a test of how a device failure is handled.
         5. validate_test_suite, then run_test_suite {slot} until it passes for the right reasons. get_coverage {slot}: add tests for what no test reached.
         6. Save it {(path == null ? "next to the program as <Program>.openvp-test.json" : "as " + path)} and tell the user the CLI line: openvp test <suite> --program <file>.
 
         Report the tests written, what they cover, what they don't (coverage), and any behaviour that looked wrong.
+        """;
+
+    public static string WriteRoomCheck(int slot, string? focus) => $$"""
+        Propose a room check for OpenVP slot {{slot}}: a short test suite that runs by itself, usually at night, in a real room with nobody watching, and says in the
+        morning whether the room works.{{(focus == null ? "" : $" What matters most to the user: {focus}.")}}
+
+        Until the user has approved the suite, only look. Don't press, set, restart, replay, load, send or save anything: no press_button, set_value,
+        press_panel_button, test_all_buttons, control_slot, send_port_rx or run_test_suite. This is someone's room.
+
+        1. get_slot {{slot}}, get_room_health {{slot}} and list_room_checks {{slot}}: what is loaded, what is checked already, and how long the panel has been idle.
+        2. list_panels {{slot}}, then list_panel_controls {{slot}} (the designer's labels) and check_panel_wiring {{slot}}; without a panel project, list_controls {{slot}}.
+        3. For the buttons that turn the room on and off, choose a source and set the volume: find_signals and explain_signal {{slot}} to see what they drive and
+           which feedback proves it worked. read_signals {{slot}} for the values now. list_ports {{slot}} and read_port_traffic {{slot}}: which devices are real and what they answer.
+        4. Sort the controls:
+           - Needed: the few that show the room works (on, one source, off).
+           - Risky: anything that could disturb people, move something or reach outside this room. For example evacuation, emergency, paging, door or lock, lift,
+             screen, blinds, building lights, combined rooms, dialling or answering a call, power off for a rack, reboot, reset, delete, save a preset, volume up.
+           - Unknown: controls whose effect you can't tell from the wiring. Treat them as risky.
+        5. Write the suite (validate_test_suite lists the step kinds):
+           - "live": { "requireIdleMinutes": 30, "abortOnTouch": true, "limits": { "<every volume control>": "30%" }, "neverPress": [ every risky and unknown control ] }.
+             Holding a volume-up button gets past a limit on the slider, so volume buttons go in neverPress. Don't use "allow" unless the user asks for it.
+           - "tests": few and short. Each presses something and then expects feedback; for a real device also expectPortTx and expectPortRx with "real": true.
+             Give warm-up times room (timeoutMs). Leave out what you couldn't confirm.
+           - "teardown": turns the room off and expects the feedback that it is off, so the room is never left on. Set teardownTimeoutSeconds longer than the
+             cool-down. If you can't find a reliable way to turn the room off, say so and propose a check that only looks (expect steps, no presses).
+        6. validate_test_suite {{slot}} with it, and fix what it reports. It sends nothing.
+
+        Then stop and show the user:
+        - what the check does, step by step, in plain words, and what someone in the room would see and hear;
+        - every control it presses or sets, with its label;
+        - the risky and unknown controls, and that they are in neverPress. If a test really needs one, ask about that control by name; a general yes doesn't cover it;
+        - the volume limit, the idle time, and how long the check takes;
+        - what it doesn't cover.
+
+        Only after a clear yes to this suite: save_room_check {{slot}} (depth quiet unless it exercises the whole room), and pass on its warnings. Offer to run it once
+        while somebody is in the room to watch (run_room_check). The user puts it on a schedule on the Schedules page ("Run a room check"); you can't.
+        If the user changes the suite, show it again before saving.
         """;
 
     public static string FailureHandling(int slot, string device) => $"""
