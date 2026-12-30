@@ -92,7 +92,9 @@ public static class HubMcpTests
         r = Call(c, "press_button", Press("torys", 2)); Assert.True(r.Error && r.Text.Contains("slot 2"), "a slot that isn't shared is refused: " + r.Text);
         r = Call(c, "load_program", new() { ["site"] = "torys", ["slot"] = 1, ["path"] = "/x.lpz" }); Assert.True(r.Error && r.Text.Contains("LoadProgram"), "operator can't load: " + r.Text);
 
-        // The access key's owner locks the slot: the hub is refused like anyone else.
+        Assert.Equal(200, a.Post("/api/slots/1/lock", new { reason = "live event" }).Status, "locked");
+        r = Call(c, "press_button", Press("torys")); Assert.True(r.Error && r.Text.Contains("live event"), "a locked slot refuses the hub like anyone else: " + r.Text);
+        Assert.True(a.Delete("/api/slots/1/lock").Status is 200 or 204, "unlocked");
         var unknown = Call(c, "press_button", new() { ["site"] = "torys", ["slot"] = 1, ["control"] = "no_such" });
         Assert.True(unknown.Error && unknown.Text.Contains("no control or signal"), "a tool's own error comes through: " + unknown.Text);
 

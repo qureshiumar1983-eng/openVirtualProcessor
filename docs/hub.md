@@ -31,9 +31,11 @@ The hub is the same program as OpenVP, started with `hub`:
 ```bash
 openvp hub --urls=http://127.0.0.1:8090 --Hub:PublicUrl=https://hub.example.com
 # or, with the OpenVP image:
-docker run -d --name openvp-hub -v openvp-hub:/app/hub-data -p 127.0.0.1:8090:8090 openvp:latest \
+docker run -d --name openvp-hub --no-healthcheck -v openvp-hub:/app/hub-data -p 127.0.0.1:8090:8090 openvp:latest \
   hub --urls=http://0.0.0.0:8090 --Hub:PublicUrl=https://hub.example.com
 ```
+
+(`--no-healthcheck` because the image's own check is for a processor. The hub answers `/healthz`.)
 
 Put it behind something that provides HTTPS and passes WebSockets (Caddy, nginx, a cloud load balancer) and set `Hub:PublicUrl` to the address people use. Run **one** copy: sites hold a connection to it, so two copies behind a load balancer would each see only some of the sites. Back up `hub-data`.
 

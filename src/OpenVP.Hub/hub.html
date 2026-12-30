@@ -57,7 +57,8 @@ async function api(path, method = "GET", body) {
 const when = t => t ? new Date(t).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "never";
 function signOut() { key = null; try { sessionStorage.removeItem("hubkey"); } catch { } clearInterval(timer); $("app").hidden = true; $("login").hidden = false; $("out").hidden = true; $("sum").textContent = ""; }
 async function load() {
-  const [s, p, a] = await Promise.all([api("/sites"), api("/people"), api("/audit?n=100")]);
+  const s = await api("/sites");   // alone first, so a wrong key counts as one try
+  const [p, a] = await Promise.all([api("/people"), api("/audit?n=100")]);
   sites = s; people = p; draw();
   $("audit").innerHTML = a.map(e => `<tr><td>${esc(when(e.time))}</td><td>${esc(e.user || "")}</td><td>${esc(e.text)}</td><td>${esc(e.slot ?? "")}</td><td>${esc(e.detail || "")}</td></tr>`).join("");
   $("fail").hidden = true;
