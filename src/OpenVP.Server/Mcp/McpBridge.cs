@@ -14,6 +14,8 @@ public sealed class McpBridge(Processor processor, Authz authz)
     public Processor Processor { get; } = processor;
     public Authz Authz { get; } = authz;
     public SlotRecordings? Recordings { get; set; }
+    /// <summary>The log on disk (query_log, summarize_log); null when it is switched off.</summary>
+    public OpenVP.Core.Logs.LogStore? Logs { get; set; }
     /// <summary>The CIP device probes (Labs: cip-device-probe); the probe tools refuse while it is null or the switch is off.</summary>
     public OpenVP.Panels.CipProbeManager? CipProbes { get; set; }
 

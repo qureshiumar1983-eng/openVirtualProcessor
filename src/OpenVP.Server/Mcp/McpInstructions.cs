@@ -16,6 +16,7 @@ public static class McpInstructions
         3. list_controls to see every button, slider and text field on the program's panel.
         4. press_button / set_value to use them. Each returns the control's feedback before and after, every signal that changed, log lines and exceptions.
         5. wait_for_signal to assert a value that arrives later. read_signals, read_log and get_exceptions to look closer.
+           For what happened earlier (hours or days ago, before a restart): summarize_log shows what the stored log is full of, query_log searches it.
         6. test_all_buttons for a quick smoke test; replay_recording runs a recording as a regression test (start_recording / stop_recording make one).
 
         The real panel: when the room's touch-panel project is loaded (list_panels; load_panel loads a .vtz/.c3p/.openvp-sg.json or .ch5z for an

@@ -17,3 +17,4 @@ Only the latest release gets fixes. The desktop app updates itself from the Rele
 - Keep the access key on (it is by default) and don't share it.
 - Don't expose port 8080 to the internet; use it on a trusted network or behind a VPN.
 - Only load programs you trust.
+- Whatever a program prints, passwords included, is kept in `data/logs` for 30 days by default (files only the OpenVP account can read on Linux and macOS). Treat that folder like a password file, or set `OpenVP:LogStore=false` to keep the log in memory only.

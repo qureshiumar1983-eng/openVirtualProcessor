@@ -2585,6 +2585,7 @@ function paletteItems() {
   add("Clear the slot selection", "bulk", () => $("#bulk-clear").click(), "bulk none");
   add("Go to the log filter", "L", () => { $("#log-sec").classList.remove("collapsed"); logw.focusFilter(); }, "search");
   add(`Open the full-page log for slot ${sel}`, "new window", () => $("#log-full").click(), "log errors warnings");
+  add(`Search the log history of slot ${sel}`, "new window", () => window.open(`log.html?slot=${sel}&tab=history`, `openvp-log-${sel}`), "log stored older days noisy errors");
   add(`Download a support bundle for slot ${sel}`, "zip", () => $("#bundle-open").click(), "support help diagnostics logs");
   add("Find a signal in all slots", "F", () => sf.focus(), "search name debugger");
   for (const h of palSig) add(`Signal: ${h.signal}`, `slot ${h.slot} · ${h.program} · opens the debugger`, () => openSignal(h), `${h.signal} ${h.kind} slot ${h.slot} ${h.program} find`);
