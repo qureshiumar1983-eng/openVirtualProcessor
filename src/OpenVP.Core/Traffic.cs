@@ -90,6 +90,7 @@ public sealed class PortChannel
         Interlocked.Add(ref _tx, text.Length);
         Traffic.Add(TrafficDir.Tx, text, "program");
         _io.DeviceWatches.ComTraffic(this, sent: true);
+        _io.Ports.Notify(this, TrafficDir.Tx, text, "program");
         _io.Simulators.OnComTx(this, text);
     }
 
@@ -103,6 +104,7 @@ public sealed class PortChannel
         Interlocked.Add(ref _rx, text.Length);
         Traffic.Add(TrafficDir.Rx, text, origin);
         if (origin == "simulator") _io.DeviceWatches.ComTraffic(this, sent: false); // text typed by a person or a test isn't the device answering
+        _io.Ports.Notify(this, TrafficDir.Rx, text, origin);
         deliver(text);
         return true;
     }
@@ -114,6 +116,7 @@ public sealed class PortChannel
         Interlocked.Add(ref _rx, text.Length);
         Traffic.Add(TrafficDir.Rx, text, origin);
         _io.DeviceWatches.ComTraffic(this, sent: false);
+        _io.Ports.Notify(this, TrafficDir.Rx, text, origin);
     }
 }
 
@@ -125,6 +128,14 @@ public sealed class PortHub
     private readonly Dictionary<string, PortChannel> _ports = new(StringComparer.OrdinalIgnoreCase);
 
     internal PortHub(SlotIo io) { _io = io; }
+
+    /// <summary>
+    /// Text went through one of the slot's COM ports: port key, direction, the whole text, origin. Costs nothing until someone subscribes,
+    /// and survives program reloads. Handlers run on the thread that carried the text and must be cheap.
+    /// </summary>
+    public event Action<string, TrafficDir, string, string>? TrafficSeen;
+
+    internal void Notify(PortChannel ch, TrafficDir dir, string text, string origin) => TrafficSeen?.Invoke(ch.Key, dir, text, origin);
 
     public IReadOnlyList<PortChannel> All { get { lock (_gate) return _ports.Values.OrderBy(p => p.Key, StringComparer.OrdinalIgnoreCase).ToList(); } }
 
@@ -223,7 +234,9 @@ public sealed class SocketRecord
     {
         if (count <= 0) return;
         Interlocked.Add(ref _out, count);
-        Traffic.Add(TrafficDir.Tx, Encoding.Latin1.GetString(data, offset, count), "program");
+        var text = Encoding.Latin1.GetString(data, offset, count);
+        Traffic.Add(TrafficDir.Tx, text, "program");
+        _table.Notify(this, TrafficDir.Tx, text, "program");
         _table.Devices?.SocketTraffic(this, sent: true);
     }
 
@@ -233,8 +246,10 @@ public sealed class SocketRecord
     {
         if (count <= 0) return;
         Interlocked.Add(ref _in, count);
-        Traffic.Add(TrafficDir.Rx, Encoding.Latin1.GetString(data, offset, count),
-            _table.IsSimulator?.Invoke(Protocol, from ?? RedirectedTo ?? Remote) == true ? TrafficOrigin.Simulator : TrafficOrigin.Remote);
+        var text = Encoding.Latin1.GetString(data, offset, count);
+        var origin = _table.IsSimulator?.Invoke(Protocol, from ?? RedirectedTo ?? Remote) == true ? TrafficOrigin.Simulator : TrafficOrigin.Remote;
+        Traffic.Add(TrafficDir.Rx, text, origin);
+        _table.Notify(this, TrafficDir.Rx, text, origin);
         _table.Devices?.SocketTraffic(this, sent: false);
     }
 
@@ -264,6 +279,16 @@ public sealed class SocketTable
     internal DeviceWatches? Devices { get; set; }
     /// <summary>Whether a protocol and address (<c>tcp</c>, <c>127.0.0.1:9001</c>) is one of OpenVP's device simulators.</summary>
     internal Func<string, string, bool>? IsSimulator { get; init; }
+    /// <summary>
+    /// Data went through one of the slot's sockets: its name (<c>socket:3 TCPClient 10.0.0.5:23</c>), direction, the whole text (Latin-1),
+    /// origin. Costs nothing until someone subscribes. Handlers run on the thread that carried the data and must be cheap.
+    /// </summary>
+    public event Action<string, TrafficDir, string, string>? TrafficSeen;
+
+    internal void Notify(SocketRecord s, TrafficDir dir, string text, string origin)
+    {
+        if (TrafficSeen is { } seen) seen($"socket:{s.Id} {s.Kind} {s.Remote}".TrimEnd(), dir, text, origin);
+    }
 
     /// <summary>Somebody asked to see sockets in the last 30 seconds.</summary>
     public bool Watched => Environment.TickCount64 < Interlocked.Read(ref _watchedUntil);
