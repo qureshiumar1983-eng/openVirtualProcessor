@@ -219,6 +219,7 @@ public static class OpenVpServer
         trash.Purge();
         var recent = new RecentPrograms(processor.DataDirectory);
         var crash = new CrashSupervisor(processor, stuckCheck: TimeSpan.FromSeconds(1));
+        KnownGoodService? knownGood = null; // made below, once versions, alerts and room checks exist
         // Who did what and when, kept in data/activity.jsonl (see ActivityLog). "who" is as good as OpenVP can tell today; user accounts will add a name.
         var activity = new ActivityLog(processor.DataDirectory);
         // Everything in the activity feed is also written to the tamper-evident audit log, with the caller's address (except what OpenVP does on its own at start-up).
@@ -303,6 +304,7 @@ public static class OpenVpServer
             return new
             {
                 mode = c.Mode, maxRestarts = c.MaxRestarts, windowMinutes = c.WindowMinutes, stuckSeconds = c.StuckSeconds, faultOnUnhandled = c.FaultOnUnhandled,
+                fallBackToKnownGood = c.FallBackToKnownGood, wentBack = knownGood?.OpenFallback(s.Number)?.Id,
                 restarts = st.RestartsInWindow,
                 last = st.LastTime is null ? null : new { time = st.LastTime, action = st.LastAction, reason = st.LastReason }
             };
@@ -475,7 +477,7 @@ public static class OpenVpServer
         object SnapshotDto(SnapshotInfo i) => new { id = i.Id, time = i.Time, program = i.Program, file = i.File, reason = i.Reason, size = i.Size, skipped = i.Skipped?.Length ?? 0 };
 
         // Replace the slot's program files and load the program, which is files[0]. Call with the slot's upload lock held.
-        IResult Install(int n, IReadOnlyList<(string Name, byte[] Data)> files, bool start, ProgramMemory? memory = null, string? fromPath = null, string[]? extra = null, string who = Actors.ThisComputer, string? logAs = "load", string? how = null)
+        IResult Install(int n, IReadOnlyList<(string Name, byte[] Data)> files, bool start, ProgramMemory? memory = null, string? fromPath = null, string[]? extra = null, string who = Actors.ThisComputer, string? logAs = "load", string? how = null, bool snapshot = true)
         {
             how ??= logAs == "auto-reload" ? "auto-reload" : fromPath != null ? "path" : "upload";
             var dir = Path.Combine(uploads, $"slot{n:00}");
@@ -484,7 +486,7 @@ public static class OpenVpServer
             // The slot stays locked throughout, so a start/stop/unload request waits instead of interleaving.
             return processor.WithSlotLocked(n, slot =>
             {
-                if (slot.Runtime != null) TrySnapshot(slot, SlotSnapshots.BeforeLoad, "before loading.", out _);
+                if (snapshot && slot.Runtime != null) TrySnapshot(slot, SlotSnapshots.BeforeLoad, "before loading.", out _);
                 slot.Unload();
                 if (Directory.Exists(dir)) Directory.Delete(dir, true);
                 Directory.CreateDirectory(dir);
@@ -870,6 +872,30 @@ public static class OpenVpServer
             restart: async n => { await uploadLocks[n - 1].WaitAsync(); try { RestartSlot(n); } finally { uploadLocks[n - 1].Release(); } });
         roomChecks.Finished += run => RoomCheckApi.Log(activity, run);
 
+        // Last known good (docs/last-known-good.md). It proves which version is loaded by watching the loads, so it is made before saved programs are restored.
+        knownGood = new KnownGoodService(processor, versions, roomChecks, slotLocks, alerts?.Engine);
+        knownGood.Noted += (n, action, text, who) => activity.Add(action, text, n, who);
+        crash.Fallback = knownGood;
+        // On the crash supervisor's thread.
+        knownGood.Loader = l =>
+        {
+            Principal.Current = null; // nobody asked for this: whoever loaded the crashing program must not be named for it
+            uploadLocks[l.Slot - 1].Wait();
+            try
+            {
+                processor.WithSlotLocked(l.Slot, slot =>
+                {
+                    if (!TrySnapshot(slot, "before going back", "before going back to the known-good version.", out var snap)) throw new IOException("the snapshot couldn't be saved");
+                    if (!l.Begin(snap?.Id)) return 0; // it says no: leave the slot alone
+                    StopWatching(l.Slot); // or auto-reload brings the crashing file back
+                    Install(l.Slot, l.Files, true, who: Actors.Auto, logAs: null, how: "known-good", snapshot: false);
+                    return 0;
+                });
+            }
+            finally { uploadLocks[l.Slot - 1].Release(); }
+        };
+        mcp.KnownGood = knownGood;
+
         // ------------------------------------------------------------------ MCP: the same load, start and stop as the endpoints above
         if (mcpEnabled)
         {
@@ -1014,6 +1040,7 @@ public static class OpenVpServer
         var git = new GitConfigSync(processor.DataDirectory, processor.Slots.Count, () => secretStore.Snapshot().Values.Append(auth.Key ?? ""));
         var gitQuiet = new HashSet<string> { "git", "flight", "backup", "backup.delete", "check", "report", "start", "stop", "restart", "crash", "export", "push", "internet.on", "internet.off", "undo" };
         activity.Added += e => { if (!gitQuiet.Contains(e.Action) && !e.Action.StartsWith("share") && !e.Action.StartsWith("target")) git.RequestCommit(e.Text); };
+        gitQuiet.UnionWith(["knowngood.mark", "knowngood.clear", "knowngood.fallback", "knowngood.ack"]); // kept with the versions, which aren't in git
         gitQuiet.UnionWith(["playbook", "playbook.act"]); // working through a playbook changes no settings (saving one does)
         git.Committed += r => { if (r.Committed) activity.Add("git", "Committed the config to git: " + r.Message, null, Actors.Auto); else if (r.Hash == null && !r.Message.StartsWith("Nothing")) activity.Add("git", "Couldn't commit the config to git: " + r.Message, null, Actors.Auto); };
 
@@ -1048,7 +1075,7 @@ public static class OpenVpServer
             Locks = slotLocks, Targets = pushTargets, PushClient = pushClient, Push = pushManager, Git = git, Exporter = exporter, Importer = importer, Secrets = secretStore, SlotLocks = uploadLocks,
             Who = Who, Previews = previews, StopWatching = StopWatching,
             Install = (n, files, start, who, how) => Install(n, files, start, who: who, how: how),
-            RoomChecks = checksApi
+            RoomChecks = checksApi, KnownGood = knownGood
         };
         OpsEndpoints.Map(app, slotApi, ops);
 
@@ -1978,7 +2005,7 @@ public static class OpenVpServer
         }, (c, a, t, sl) => Note(c, a, t, sl));
 
         app.Lifetime.ApplicationStarted.Register(() => { try { integrations.Start(); } catch (Exception e) { Console.WriteLine("Integrations not started: " + e.Message); } });
-        app.Lifetime.ApplicationStopping.Register(() => { hubLink.Dispose(); playbooks.Dispose(); scheduler.Dispose(); roomChecks.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); crash.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); rooms.Dispose(); processor.Dispose(); logs?.Dispose(); });
+        app.Lifetime.ApplicationStopping.Register(() => { hubLink.Dispose(); playbooks.Dispose(); scheduler.Dispose(); crash.Dispose(); knownGood.Dispose(); roomChecks.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); rooms.Dispose(); processor.Dispose(); logs?.Dispose(); });
         // If the process ends some other way (not a clean stop), still take cloudflared down with it.
         AppDomain.CurrentDomain.ProcessExit += (_, _) => tunnel?.Stop();
         return app;

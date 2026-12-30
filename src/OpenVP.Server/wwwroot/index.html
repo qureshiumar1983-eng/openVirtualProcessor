@@ -285,6 +285,9 @@
   .bpres { display:flex; gap:3px; flex-wrap:wrap; margin-top:3px; min-height:0; }
   .av { width:20px; height:20px; border-radius:50%; background:var(--active); border:1px solid var(--accent); display:inline-grid; place-items:center; font-size:9px; font-weight:700; color:var(--text); cursor:help; flex:none; }
   .av.dbg { border-color:var(--warn); background:var(--warn-bg); color:var(--warn-fg); }
+  #kg-banner { margin:12px 16px 0; padding:8px 10px; border:1px solid var(--warn-line); background:var(--warn-box); border-radius:6px; display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; }
+  #kg-banner[hidden] { display:none; }
+  #kg-text { flex:1 1 300px; font-size:13px; overflow-wrap:anywhere; }
   #lock-banner { margin:6px 0; padding:6px 8px; border:1px solid var(--warn-line); background:var(--warn-box); border-radius:6px; }
   #pres-sel { display:inline-flex; gap:4px; align-items:center; flex-wrap:wrap; }
   .bcrash { margin-top:4px; font-size:12px; color:var(--warn-fg); overflow-wrap:anywhere; }
@@ -519,6 +522,12 @@
     <div id="lock-banner" hidden role="status"></div>
   </div>
 </section>
+<div id="kg-banner" role="status" hidden>
+  <span id="kg-text"></span>
+  <a id="kg-versions">Versions</a>
+  <button id="kg-undo" data-perm="LoadProgram" title="Load the version that crashed again">Undo…</button>
+  <button id="kg-ack" data-perm="AlertAck" title="You have seen it: the alert is cleared, and the crash policy works as usual again">Acknowledge</button>
+</div>
 <section id="board" data-help="status-board">
   <h2 class="sec-t" title="Every slot at a glance. Click a tile to select that slot. Tick the boxes to start, stop, restart or unload several at once.">Status board</h2>
   <div id="board-tiles"></div>
@@ -586,6 +595,7 @@
             <select id="set-crash"><option value="stop">Stay stopped</option><option value="restart">Restart</option><option value="limited">Restart a few times, then stop</option></select></label>
           <label class="fld" id="set-max-l" title="At most this many restarts in the window below">Restarts<input type="number" id="set-max" min="1" max="100"></label>
           <label class="fld" id="set-win-l" title="Counting restarts over this many minutes">in (minutes)<input type="number" id="set-win" min="1" max="1440"></label>
+          <label class="fld chk" id="set-kg-l" title="When the restarts are used up, load the version that last passed a room check, or that a person marked, once. A snapshot is saved first and an alert tells you."><input type="checkbox" id="set-kg"> Then go back to the known-good version <span id="set-kg-note" class="muted"></span></label>
           <label class="fld" title="Count the slot as crashed when one event runs this long (the stuck-slot detector). 0 = never. At least 2.">Stuck after (s)<input type="number" id="set-stuck" min="0" max="3600"></label>
           <label class="fld chk" title="An unhandled exception in a program's event handler counts as a crash. Off: it is only logged."><input type="checkbox" id="set-fault"> Unhandled exception = crash</label>
           <label class="fld chk" title="Web API (CWS): a program's HttpCwsServer is served at /cws/{slot}/... Normally it needs a sign-in with the Signal permission. Tick this to let anyone who can reach this console call it with no sign-in (on the internet tunnel it is never served)."><input type="checkbox" id="set-cws"> Web API (CWS) is public: no sign-in <span id="set-cws-note" class="muted"></span></label>
@@ -862,7 +872,7 @@ async function refreshSlots() {
       curRoom = s.roomId;
       document.title = `OpenVP · slot ${s.number}${s.name ? " " + s.name : ""}`;
       $("#sel-name").textContent = s.name ? "· " + s.name : "";
-      fillSettings(s); renderLockPresence(s);
+      fillSettings(s); renderLockPresence(s); refreshKnownGood(s);
       document.querySelectorAll(".room-tag").forEach(e => e.textContent = typeof s.roomId === "string" ? ` · room ${s.roomId}` : "");
       const hasRoom = typeof s.roomId === "string";
       document.querySelectorAll(".roomcol").forEach(e => e.style.display = hasRoom ? "" : "none");
@@ -1014,7 +1024,7 @@ function renderBoard() {
       + (s.watching ? `<span class="bbadge auto" title="${esc("Reloads when this file changes: " + s.watching)}">auto-reload</span>` : "")
       + (pol ? `<span class="bbadge pol" title="${esc("Crash policy: " + pol + (s.crash.stuckSeconds ? `; counts the slot as crashed after ${s.crash.stuckSeconds} s stuck` : ""))}">↻ ${s.crash.mode === "restart" ? "restart" : "≤" + s.crash.maxRestarts + "/" + s.crash.windowMinutes + "m"}</span>` : "");
     const last = s.crash.last;
-    const crashLine = last ? `<div class="bcrash" title="${esc(last.reason || "")}">↯ ${esc(new Date(last.time).toLocaleTimeString())} crashed: ${esc(last.action)}${s.crash.restarts ? ` (${s.crash.restarts} restart${s.crash.restarts === 1 ? "" : "s"} in the window)` : ""}</div>` : "";
+    const crashLine = last ? `<div class="bcrash" title="${esc(last.reason || "")}">↯ ${esc(new Date(last.time).toLocaleTimeString())} crashed: ${esc(last.action === "went back" ? "went back to the known-good version" : last.action)}${s.crash.restarts ? ` (${s.crash.restarts} restart${s.crash.restarts === 1 ? "" : "s"} in the window)` : ""}</div>` : "";
     const nm = s.name ? `<span class="bname" title="${esc(s.name)}">${esc(s.name)}</span>` : "";
     const room = typeof s.roomId === "string" ? `<span class="broom mono">${esc(s.roomId)}</span>` : "";
     const label = `Slot ${s.number}${s.name ? " " + s.name : ""}${typeof s.roomId === "string" ? ", room " + s.roomId : ""}: ${s.program ?? "empty"}, ${st}`;
@@ -2299,7 +2309,8 @@ function fillSettings(s) {
   $("#set-cws-note").textContent = (s.cws && s.cws.length ? "served at " + s.cws.map(p => "/cws/" + s.number + (p ? "/" + p : "")).join(", ") : "") + (s.cwsPublic ? " - anyone who can reach this console can call it" : "");
   $("#set-mcp").checked = !!s.mcpTesting;
   $("#set-mcp-note").textContent = s.mcpRequireTestSlot ? (s.mcpTesting ? "- an AI assistant may press buttons here" : "- AI assistants can only read this slot") : (s.mcpTesting ? "- also through a hub" : "- only needed for changes through a hub (OpenVP:McpRequireTestSlot is off)");
-  $("#set-max-l").hidden = $("#set-win-l").hidden = s.crash.mode !== "limited";
+  $("#set-max-l").hidden = $("#set-win-l").hidden = $("#set-kg-l").hidden = s.crash.mode !== "limited";
+  $("#set-kg").checked = !!s.crash.fallBackToKnownGood;
   const box = $("#set-colors");
   if (box.dataset.cur !== (s.color ?? "") || !box.children.length) {
     box.dataset.cur = s.color ?? ""; box.innerHTML = "";
@@ -2335,11 +2346,48 @@ $("#set-delay").oninput = e => saveSetting({ startDelaySeconds: +e.target.value 
 $("#set-crash").onchange = e => saveSetting({ crash: { mode: e.target.value } }, true);
 $("#set-max").oninput = e => saveSetting({ crash: { maxRestarts: +e.target.value } });
 $("#set-win").oninput = e => saveSetting({ crash: { windowMinutes: +e.target.value } });
+$("#set-kg").onchange = e => saveSetting({ crash: { fallBackToKnownGood: e.target.checked } }, true);
 $("#set-stuck").oninput = e => saveSetting({ crash: { stuckSeconds: +e.target.value || 0 } });
 $("#set-cws").onchange = e => saveSetting({ cwsPublic: e.target.checked }, true);
 $("#set-mcp").onchange = e => saveSetting({ mcpTesting: e.target.checked }, true);
 $("#set-fault").onchange = e => saveSetting({ crash: { faultOnUnhandled: e.target.checked } }, true);
 addEventListener("beforeunload", () => { if (pendingSet) flushSettings(); });
+
+// ------------------------------------------------------------------ last known good: the note beside the checkbox, and the banner after a slot went back
+// Asked for only while one of the two is on screen.
+let kgStatus = null;
+async function refreshKnownGood(s) {
+  const n = s.number, wantNote = s.crash.mode === "limited" && $("#slot-set").open;
+  if (!s.crash.wentBack) $("#kg-banner").hidden = true;
+  if (kgStatus?.slot !== n) { kgStatus = null; $("#kg-banner").hidden = true; $("#set-kg-note").textContent = ""; }
+  if (!s.crash.wentBack && !wantNote) return;
+  let k; try { k = await api(`/api/slots/${n}/known-good`); } catch { return; }
+  if (sel !== n) return;
+  kgStatus = k;
+  $("#set-kg-note").textContent = "- " + (k.enabled ? k.text : k.version ? `“${k.version.name}” is marked` : "no version is marked yet: a passed room check or Program versions does that");
+  const f = k.fallback, open = f && !f.ackTime && !f.replaced;
+  $("#kg-banner").hidden = !open;
+  if (!open) return;
+  const what = f.result === "done" ? `went back to the known-good version “${f.toName}” (${f.toVersion.slice(0, 7)})` : f.result === "failed" ? `couldn't go back to the known-good version “${f.toName}” (${f.toVersion.slice(0, 7)})` : `was going back to the known-good version “${f.toName}” (${f.toVersion.slice(0, 7)}) when OpenVP stopped`;
+  const text = `Slot ${n} ${what} on ${new Date(f.time).toLocaleString()}, because “${f.fromName}” (${f.fromVersion.slice(0, 7)}) crashed ${f.crashes} time${f.crashes === 1 ? "" : "s"}.`
+    + (f.result === "failed" ? " The slot is stopped." : f.crashedToo ? " The known-good version crashed too, so the slot is stopped." : f.result === "done" ? "" : " Look at what is loaded.");
+  if ($("#kg-text").textContent !== text) $("#kg-text").textContent = text; // unchanged: a screen reader doesn't read it again
+  $("#kg-text").title = [f.reason && "Last crash: " + f.reason, f.error].filter(Boolean).join("\n");
+  $("#kg-versions").href = `versions.html?slot=${n}`;
+}
+$("#slot-set").addEventListener("toggle", () => { const s = boardSlots.find(x => x.number === sel); if (s) refreshKnownGood(s); });
+$("#kg-ack").onclick = async () => {
+  const n = kgStatus?.slot; if (!n) return;
+  try { await api(`/api/slots/${n}/known-good/acknowledge`, { method: "POST" }); } catch (e) { fail(e); }
+  refreshSlots();
+};
+$("#kg-undo").onclick = async () => {
+  const n = kgStatus?.slot, f = kgStatus?.fallback; if (!n || !f) return;
+  if (!confirm(`Load “${f.fromName}” (${f.fromVersion.slice(0, 7)}) into slot ${n} again?\n\nThis is the version that crashed ${f.crashes} time${f.crashes === 1 ? "" : "s"}, so it may crash again. What is loaded now is saved as a snapshot first.`)) return;
+  if (!await warnDebuggers(n, "load")) return;
+  try { await api(`/api/slots/${n}/versions/${f.fromVersion}/load`, jsonPost({ start: true })); toast(`Loaded “${f.fromName}” into slot ${n} again.`); } catch (e) { fail(e); }
+  refreshAllSoon(n);
+};
 
 // ------------------------------------------------------------------ phone: sticky slot selector, collapsible sections
 $("#strip-slot").onchange = e => select(+e.target.value);

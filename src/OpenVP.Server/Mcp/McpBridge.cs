@@ -25,6 +25,9 @@ public sealed class McpBridge(Processor processor, Authz authz)
     /// <summary>Saved room checks and their results (OpenVpTools.RoomChecks.cs).</summary>
     public RoomCheckApi? RoomChecks { get; set; }
 
+    /// <summary>The slots' known-good program versions (OpenVpTools.KnownGood.cs).</summary>
+    public OpenVP.Core.Ops.KnownGoodService? KnownGood { get; set; }
+
     /// <summary>The decoder tables for device error replies, and the faults read with them.</summary>
     public OpenVP.Core.ErrorCodes.ErrorTableStore? ErrorTables { get; set; }
     public OpenVP.Core.ErrorCodes.DeviceFaultEngine? DeviceFaults { get; set; }

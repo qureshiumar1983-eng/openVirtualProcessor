@@ -31,6 +31,7 @@
       <span class="sp"></span>
       <button id="cmp-open" title="Compare two versions, or a version with the program loaded now">Compare…</button>
     </div>
+    <div id="kg" class="muted" role="status"></div>
     <div class="scroll-x"><table id="tbl" class="cards"><thead><tr><th>Last loaded</th><th>Program</th><th>How</th><th class="num">Loads</th><th class="num">Size</th><th>Note</th><th></th></tr></thead><tbody></tbody></table></div>
     <div id="empty" class="muted" hidden>No versions yet. Load a program into this slot.</div>
   </div>
@@ -75,14 +76,18 @@ async function init() {
 async function load() {
   $("#slotn").textContent = slot; $("#report-card").hidden = true;
   const s = slots.find(x => x.number === slot); $("#prog").textContent = s?.program ? `${s.program} (${s.state})` : "empty";
-  try { data = await api(S("/versions")); } catch (e) { fail(e.message); return; }
+  let kg = null;
+  try { [data, kg] = await Promise.all([api(S("/versions")), api(S("/known-good"))]); } catch (e) { fail(e.message); return; }
+  const m = kg.mark;
+  $("#kg").textContent = !data.versions.length ? "" : !m ? "No version is marked known-good. A room check that passes marks the version it tested, or mark one yourself."
+    : `Known-good since ${when(m.time)}: ${m.how === "check" ? `“${m.checkName}” passed` : `marked by ${m.who}${m.why ? ` (${m.why})` : ""}`}. ${kg.enabled ? kg.text : "The slot's crash policy doesn't go back to it by itself."}`;
   const tb = $("#tbl tbody"); tb.innerHTML = "";
   $("#empty").hidden = data.versions.length > 0; $("#tbl").hidden = data.versions.length === 0;
   for (const v of data.versions) {
     const tr = document.createElement("tr");
     const how = v.how === v.lastHow ? v.how : `${v.how}, last by ${v.lastHow}`;
     tr.innerHTML = `<td data-l="Last loaded">${esc(when(v.loadedAt))}<br><span class="muted">${esc(ago(v.loadedAt))}</span></td>
-      <td class="wrap" data-l="Program"><b>${esc(v.name)}</b> ${v.current ? pill("ok", "loaded now") : ""}${v.available ? "" : pill("err", "files missing")}<br><span class="muted mono">${esc(v.file)}${v.files.length > 1 ? ` + ${v.files.length - 1} file${v.files.length === 2 ? "" : "s"}` : ""} · ${esc(v.kind || "")} · ${esc(v.id.slice(0, 7))}</span></td>
+      <td class="wrap" data-l="Program"><b>${esc(v.name)}</b> ${v.current ? pill("ok", "loaded now") : ""}${v.knownGood ? " " + pill("ok", "known good", $("#kg").textContent) : ""}${v.available ? "" : pill("err", "files missing")}<br><span class="muted mono">${esc(v.file)}${v.files.length > 1 ? ` + ${v.files.length - 1} file${v.files.length === 2 ? "" : "s"}` : ""} · ${esc(v.kind || "")} · ${esc(v.id.slice(0, 7))}</span></td>
       <td class="wrap" data-l="How">${esc(how)}<br><span class="muted">${esc(v.lastWho)}</span></td>
       <td class="num" data-l="Loads">${num(v.loads)}</td><td class="num muted" data-l="Size">${fmtSize(v.size)}</td>
       <td class="wrap" data-l="Note">${v.note ? esc(v.note) : `<span class="muted">—</span>`}</td><td class="act"></td>`;
@@ -91,6 +96,8 @@ async function load() {
     btn("Load this version", "Load these files into the slot and start them. The current state is saved as a snapshot first.", () => loadVersion(v), "primary", !v.available);
     btn("Download", "Download the program (a zip when it has a .sig or sidecar files)", () => { location.href = S(`/versions/${v.id}/download`); }, "", !v.available);
     btn("Note…", "Add or change a note about this version", () => editNote(v));
+    if (v.knownGood) btn("Remove mark", "This version is no longer known-good. The next room check that passes marks the version it tested.", () => unmark());
+    else btn("Mark known-good", "Say that this version is known to work. A slot that keeps crashing can go back to it by itself.", () => mark(v), "", !v.available);
     btn("Compare…", "Compare this version with another", () => openCompare(v.id));
     btn("Push…", "Push this version to other OpenVP machines", () => { location.href = `targets.html?slot=${slot}&version=${v.id}#push`; });
     btn("Delete", "Forget this version and delete its files", () => del(v), "danger", v.current);
@@ -107,8 +114,16 @@ async function editNote(v) {
   const t = await askText("Note for this version", "What changed, or why it matters (up to 500 characters)", v.note || ""); if (t === null) return;
   try { await api(S(`/versions/${v.id}`), "PUT", { note: t }); flash(); load(); } catch (e) { fail(e.message); }
 }
+async function mark(v) {
+  const t = await askText("Mark as known-good", `Slot ${slot} can go back to “${v.name}” by itself when its program keeps crashing. Why is it known to work? (optional)`, "", "Mark known-good"); if (t === null) return;
+  try { await api(S("/known-good"), "POST", { versionId: v.id, note: t }); flash("Marked"); load(); } catch (e) { fail(e.message); }
+}
+async function unmark() {
+  if (!await confirmBox("Remove the known-good mark?", `Slot ${slot} then has no known-good version to go back to, until a room check passes or you mark one.`, "Remove mark")) return;
+  try { await api(S("/known-good"), "DELETE"); flash("Removed"); load(); } catch (e) { fail(e.message); }
+}
 async function del(v) {
-  if (!await confirmBox("Delete this version?", `${v.name} (${v.id.slice(0, 7)}) and its files are deleted from the history. This can't be undone.`, "Delete", true)) return;
+  if (!await confirmBox("Delete this version?", `${v.name} (${v.id.slice(0, 7)}) and its files are deleted from the history. This can't be undone.${v.knownGood ? "\n\nIt is the known-good version: without it the slot has nothing to go back to when its program keeps crashing." : ""}`, "Delete", true)) return;
   try { await api(S(`/versions/${v.id}`), "DELETE"); load(); } catch (e) { fail(e.message); }
 }
 $("#keep-save").onclick = async () => { try { await api("/api/versions/settings", "PUT", { keep: Number($("#keep").value) }); flash(); load(); } catch (e) { fail(e.message); } };

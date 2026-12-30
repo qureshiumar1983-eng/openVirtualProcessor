@@ -32,6 +32,8 @@ public sealed class OpsServices
     public required Action<int> StopWatching { get; init; }
     /// <summary>What the runSuite and replay schedule actions need: whether the check is there, who may run it, and its warnings.</summary>
     public required RoomCheckApi RoomChecks { get; init; }
+    /// <summary>Which version of a slot's program is known to work, and going back to it.</summary>
+    public required KnownGoodService KnownGood { get; init; }
     /// <summary>Called with a push target's id after it was deleted (remote EISC links that used it go with it).</summary>
     public Action<string>? TargetRemoved { get; set; }
 }

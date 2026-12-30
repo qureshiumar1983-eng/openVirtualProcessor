@@ -34,6 +34,7 @@ public static class OpsEndpoints
         MapExportImport(app, s);
         MapBackups(app, s);
         MapVersions(app, slotApi, s);
+        MapKnownGood(slotApi, s);
         MapEditor(slotApi, s);
         MapSchedules(app, s);
         MapTargets(app, s);
@@ -259,6 +260,39 @@ public static class OpsEndpoints
         });
     }
 
+    // =================================================================== last known good
+
+    private static void MapKnownGood(RouteGroupBuilder slotApi, OpsServices s)
+    {
+        static IResult Try(Func<IResult> act)
+        {
+            try { return act(); }
+            catch (KeyNotFoundException e) { return Error(404, e.Message); }
+            catch (ArgumentException e) { return Error(400, e.Message); }
+            catch (InvalidOperationException e) { return Error(409, e.Message); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return Error(500, e.Message); }
+        }
+
+        slotApi.MapGet("/known-good", (int n) => Try(() => Results.Ok(s.KnownGood.Status(n))));
+
+        // {"versionId", "note"}, both optional; no id marks the version that is loaded. KnownGoodService.Noted writes the activity entries.
+        slotApi.MapPost("/known-good", (int n, HttpContext ctx, JsonElement? body) => Try(() =>
+        {
+            string? Text(string k) => body is not { } b || b.ValueKind == JsonValueKind.Null ? null
+                : b.ValueKind != JsonValueKind.Object ? throw new ArgumentException("Send {\"versionId\": \"...\", \"note\": \"...\"}; both can be left out.")
+                : !b.TryGetProperty(k, out var v) || v.ValueKind == JsonValueKind.Null ? null
+                : v.ValueKind == JsonValueKind.String ? v.GetString() : throw new ArgumentException($"\"{k}\" must be text.");
+            s.KnownGood.Mark(n, Text("versionId"), s.Who(ctx), Text("note"));
+            return Results.Ok(s.KnownGood.Status(n));
+        }));
+
+        slotApi.MapDelete("/known-good", (int n, HttpContext ctx) => Try(() =>
+            s.KnownGood.Clear(n, s.Who(ctx)) ? Results.Ok(s.KnownGood.Status(n)) : Error(404, "No version of this slot is marked known-good.")));
+
+        slotApi.MapPost("/known-good/acknowledge", (int n, HttpContext ctx) => Try(() =>
+            s.KnownGood.Acknowledge(n, s.Who(ctx)) ? Results.Ok(s.KnownGood.Status(n)) : Error(404, "There's nothing to acknowledge in this slot.")));
+    }
+
     // =================================================================== versions, diff
 
     private static void MapVersions(WebApplication app, RouteGroupBuilder slotApi, OpsServices s)
@@ -281,16 +315,17 @@ public static class OpsEndpoints
             }
         }
 
-        object VersionDto(int n, ProgramVersion v, string? current) => new
+        object VersionDto(int n, ProgramVersion v, string? current, string? good) => new
         {
             id = v.Id, name = v.Name, file = v.File, hash = v.Hash, size = v.Size, files = v.Files, kind = v.Kind, firstLoaded = v.FirstLoaded, loadedAt = v.LoadedAt, loads = v.Loads,
-            how = v.How, who = v.Who, lastHow = v.LastHow, lastWho = v.LastWho, note = v.Note, available = s.Versions.FolderOf(n, v.Id) != null, current = v.Id == current
+            how = v.How, who = v.Who, lastHow = v.LastHow, lastWho = v.LastWho, note = v.Note, available = s.Versions.FolderOf(n, v.Id) != null, current = v.Id == current, knownGood = v.Id == good
         };
 
         slotApi.MapGet("/versions", (int n) =>
         {
             var cur = CurrentId(n);
-            return Results.Ok(new { keep = s.Versions.Keep, current = cur, program = s.Processor.Slot(n).Runtime?.ProgramName, versions = s.Versions.List(n).Select(v => VersionDto(n, v, cur)) });
+            var good = s.Versions.KnownGood(n).Mark?.VersionId;
+            return Results.Ok(new { keep = s.Versions.Keep, current = cur, program = s.Processor.Slot(n).Runtime?.ProgramName, versions = s.Versions.List(n).Select(v => VersionDto(n, v, cur, good)) });
         });
 
         app.MapGet("/api/versions/settings", () => new { keep = s.Versions.Keep });
@@ -311,7 +346,7 @@ public static class OpsEndpoints
             try
             {
                 var v = s.Versions.SetNote(n, id, Str(body, "note"));
-                return v == null ? Error(404, "There's no such version.") : Results.Ok(VersionDto(n, v, CurrentId(n)));
+                return v == null ? Error(404, "There's no such version.") : Results.Ok(VersionDto(n, v, CurrentId(n), s.Versions.KnownGood(n).Mark?.VersionId));
             }
             catch (ArgumentException e) { return Error(400, e.Message); }
         });
