@@ -168,8 +168,8 @@ internal sealed class ErrorFeed
         }
     }
 
-    // Text a person or a test typed isn't the device talking.
-    private static bool FromDevice(string origin) => origin is "device" or "remote" or "serial device server" or "simulator";
+    // Text a person or a test typed isn't the device talking. A simulator stands in for one, and what it says is marked.
+    private static bool FromDevice(string origin) => TrafficOrigin.IsReal(origin) || origin == TrafficOrigin.Simulator;
 
     public void Port(PortChannel ch, string text, string origin)
     {
@@ -177,7 +177,7 @@ internal sealed class ErrorFeed
         if (!_exact.TryGetValue("com|" + ch.Key, out var d))
             foreach (var (kind, tail, device) in _loose)
                 if (kind == "com" && ch.Key.EndsWith(tail, StringComparison.OrdinalIgnoreCase) && _io.Ports.Find(tail[1..]) == ch) { d = device; break; }
-        if (d != null) _take(d, ch.Key, text, origin == "simulator");
+        if (d != null) _take(d, ch.Key, text, origin == TrafficOrigin.Simulator);
     }
 
     public void Socket(SocketRecord s, string text, string origin)
@@ -186,6 +186,6 @@ internal sealed class ErrorFeed
         if (!_exact.TryGetValue($"{s.Protocol}|{s.Remote}", out var d))
             foreach (var (kind, host, device) in _loose)
                 if (kind == s.Protocol && s.Remote.LastIndexOf(':') == host.Length - 1 && s.Remote.StartsWith(host, StringComparison.OrdinalIgnoreCase)) { d = device; break; }
-        if (d != null) _take(d, "socket:" + s.Id, text, origin == "simulator");
+        if (d != null) _take(d, "socket:" + s.Id, text, origin == TrafficOrigin.Simulator);
     }
 }

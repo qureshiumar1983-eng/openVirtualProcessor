@@ -8,8 +8,9 @@ namespace OpenVP.Core.ErrorCodes;
 /// <param name="Dropped">Pieces of text left out because they came faster than they could be decoded.</param>
 /// <param name="Skipped">Replies left out because they were longer than <see cref="ErrorLines.MaxLine"/>.</param>
 /// <param name="NotKept">Faults left out because too many were active already.</param>
+/// <param name="Simulated">The last reply came from a device simulator, so this says nothing about the real device.</param>
 public sealed record FaultDeviceView(int Slot, ErrorTableLink Link, string? TableName, string? Problem, IReadOnlyList<DeviceFault> Active,
-    DateTimeOffset? LastReply, long Replies, long Dropped, long Skipped, long NotKept);
+    DateTimeOffset? LastReply, long Replies, long Dropped, long Skipped, long NotKept, bool Simulated = false);
 
 /// <summary>
 /// Follows what the assigned COM ports and sockets of every slot receive, decodes it with their tables, and keeps each device's active faults
@@ -37,7 +38,7 @@ public sealed class DeviceFaultEngine : IDisposable
         // Guarded by _queueGate.
         public int Queued; public long QueuedChars, Dropped; public bool Gap;
         // Guarded by _gate.
-        public long Replies, Skipped; public int Waiting; public DateTimeOffset? LastReply;
+        public long Replies, Skipped; public int Waiting; public DateTimeOffset? LastReply; public bool Simulated;
     }
 
     private sealed record Piece(Device Device, string Stream, string? Text, bool Simulator, bool AfterGap); // no text: forget half a reply
@@ -213,7 +214,7 @@ public sealed class DeviceFaultEngine : IDisposable
             lock (_gate)
             {
                 if (d.Gone) return;
-                d.Replies++; d.LastReply = now;
+                d.Replies++; d.LastReply = now; d.Simulated = p.Simulator;
                 var (cleared, once) = d.Board.Apply(decoded, now, p.Simulator);
                 foreach (var e in cleared) Over(d, e, $"{e.ClearedBy}.");
                 foreach (var e in once)
@@ -324,7 +325,7 @@ public sealed class DeviceFaultEngine : IDisposable
             var problem = slow.Count > 0 ? $"Left out, because the regular expression takes too long: {string.Join(", ", slow.Take(5))}."
                 : d.Replies == 0 && d.Waiting > 0 ? "Text arrives, but no whole reply: check the terminators." : null;
             return new(slot.Number, link, d.Table.Table.Name, problem, d.Board.Active.OrderByDescending(e => e.Severity).ThenBy(e => e.First).Select(e => e.View()).ToList(),
-                d.LastReply, d.Replies, dropped, d.Skipped, d.Board.NotKept);
+                d.LastReply, d.Replies, dropped, d.Skipped, d.Board.NotKept, d.Simulated);
         }
     }
 

@@ -1,7 +1,10 @@
+using System.Net;
+using System.Net.Sockets;
 using System.Text;
 using OpenVP.Core;
 using OpenVP.Core.Alerts;
 using OpenVP.Core.ErrorCodes;
+using OpenVP.Lpz;
 
 namespace OpenVP.Tests;
 
@@ -417,6 +420,108 @@ public static class ErrorCodeTests
         var f = r.E.History(1, l.Id).Single();
         Assert.True(f is { Code: "ERR", FromSimulator: true, Lasting: false } && f.Title == "Command not understood", "the simulator's ERR");
         Assert.True(r.Alerts.History().Single().Message.Contains("not the real device"), "the alert says it's a simulator");
+    }
+
+    [Test]
+    public static void Only_real_devices_and_simulators_count_and_simulators_are_marked()
+    {
+        using var r = new Rig();
+        r.Tables.Save(Table(Filter));
+        var port = r.Port(); var l = r.Link("COM-01");
+        foreach (var o in new[] { TrafficOrigin.Program, TrafficOrigin.Terminal, TrafficOrigin.TestSuite, TrafficOrigin.Mcp, "something new" }) port.RecordRx("ERR 04\r", o);
+        r.Done();
+        Assert.True(r.E.Find(1, l.Id) is { Replies: 0, Simulated: false }, "not a device");
+        port.RecordRx("ERR 04\r", TrafficOrigin.Simulator); r.Done();
+        Assert.True(r.E.Find(1, l.Id) is { Replies: 1, Simulated: true } && r.Active(l).Single().FromSimulator, "a simulator, and marked as one");
+        foreach (var o in new[] { TrafficOrigin.Device, TrafficOrigin.Remote, TrafficOrigin.SerialServer })
+        {
+            port.RecordRx("ERR 04\r", o); r.Done();
+            Assert.True(r.E.Find(1, l.Id) is { Simulated: false } && !r.Active(l).Single().FromSimulator, "the real device: " + o);
+        }
+    }
+
+    [Test]
+    public static void A_tcp_simulator_behind_a_redirect_is_marked_and_a_real_device_there_is_not()
+    {
+        using var r = new Rig();
+        r.Tables.Save(Table(Filter));
+        var def = SimProfiles.Create("projector")!; def.Kind = "tcp"; def.Port = 0;
+        var sim = r.Io.Simulators.Add(def);
+        Assert.True(sim.Listening, "listens: " + sim.Error);
+        var l = r.Link("10.0.0.5:23", kind: "tcp");
+        void Rx(string? redirectedTo) { var s = r.Io.Sockets.Open("TCPClient", "client", "tcp", "", "10.0.0.5:23"); s.RedirectedTo = redirectedTo; var b = Encoding.Latin1.GetBytes("ERR 04\r"); s.Received(b, 0, b.Length); r.Done(); }
+        Rx($"127.0.0.1:{sim.ListenPort}");
+        Assert.True(r.Active(l).Single().FromSimulator && r.Alerts.History().Single().Message.Contains("not the real device"), "the simulator's");
+        Rx(null);
+        Assert.True(r.Active(l).Single() is { FromSimulator: false, Count: 2 }, "the real one's");
+    }
+
+    // A SIMPL Windows program's TCP/IP Client (-310) and UDP/IP (-242) symbols.
+    private static void WithLpz(int type, int port, string kind, Action<Rig, ErrorTableLink> run)
+    {
+        using var r = new Rig();
+        r.Tables.Save(Table(Filter));
+        r.P.AddLoader(new LpzLoader());
+        var l = r.Link($"127.0.0.1:{port}", kind: kind);
+        r.P.LoadProgram(1, DeviceWatchTests.NetProgram(type, port));
+        r.P.Slot(1).Runtime!.TrySetSignal("#10", true);
+        run(r, l);
+    }
+
+    [Test]
+    public static void A_compiled_programs_tcp_client_symbol_is_decoded()
+    {
+        var listener = new TcpListener(IPAddress.Loopback, 0); listener.Start();
+        try
+        {
+            WithLpz(-310, ((IPEndPoint)listener.LocalEndpoint).Port, "tcp", (r, l) =>
+            {
+                using var dev = listener.AcceptTcpClientAsync().WaitAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult();
+                dev.NoDelay = true;
+                dev.GetStream().Write("ERR"u8); Thread.Sleep(50); dev.GetStream().Write(" 04\r"u8);
+                Assert.Eventually(() => r.Codes(l) == "ERR 04", "the symbol's reply is decoded");
+                Assert.True(!r.Active(l).Single().FromSimulator, "from the real connection");
+                dev.GetStream().Write("ERR 00\r"u8);
+                Assert.Eventually(() => r.Codes(l) == "", "and its all-clear");
+            });
+        }
+        finally { listener.Stop(); }
+    }
+
+    [Test]
+    public static void A_compiled_programs_udp_symbol_is_decoded()
+    {
+        using var dev = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        WithLpz(-242, ((IPEndPoint)dev.Client.LocalEndPoint!).Port, "udp", (r, l) =>
+        {
+            Assert.Eventually(() => r.Io.Sockets.All.Any(s => s.Protocol == "udp"), "enabled");
+            r.P.Slot(1).Runtime!.TrySetSignal("#11", "status?\r");
+            var got = dev.ReceiveAsync().WaitAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult();
+            dev.Send("ERR 04\r"u8.ToArray(), 7, got.RemoteEndPoint);
+            Assert.Eventually(() => r.Codes(l) == "ERR 04", "the symbol's reply is decoded");
+            Assert.True(!r.Active(l).Single().FromSimulator, "from the real connection");
+        });
+    }
+
+    [Test]
+    public static void A_compiled_programs_tcp_client_symbol_on_a_simulator_is_marked()
+    {
+        var port = IntegrationServiceTests.FreePort();
+        WithLpz(-310, port, "tcp", (r, l) =>
+        {
+            r.Io.Simulators.Add(new SimDef { Name = "Fake", Kind = "tcp", Port = port, OnConnect = ["ERR 04\\r"] });
+            Assert.Eventually(() => r.Codes(l) == "ERR 04", "decoded once it connects (it retries every 5 seconds)", 12000);
+            Assert.True(r.Active(l).Single().FromSimulator, "and marked");
+        });
+    }
+
+    [Test]
+    public static void Trying_a_table_full_of_slow_expressions_ends()
+    {
+        var t = Table([.. Enumerable.Range(0, 300).Select(i => new ErrorRule { Code = "S" + i, Match = $"^(a+)+{i}$", Regex = true, Title = "Slow", Action = "x" })]);
+        var at = Environment.TickCount64;
+        var r = ErrorDecoder.Try(t, new string('a', 60) + "!\\r");
+        Assert.True(r.TimedOut && r.Replies.Count == 0 && Environment.TickCount64 - at < 3 * ErrorDecoder.MaxTryMs, "given up, and it says so");
     }
 
     [Test]

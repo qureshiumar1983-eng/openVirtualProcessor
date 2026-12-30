@@ -396,7 +396,7 @@ public static class DeviceWatchTests
     }
 
     // One network symbol at IP ID 20: a digital input (#10, connect or enable) and a serial input (#11, send); connected, status and received out.
-    private static string NetProgram(int type, int port)
+    internal static string NetProgram(int type, int port)
     {
         const int connect = 10, tx = 11, up = 12, status = 13, rx = 14;
         var bin = new List<byte>();

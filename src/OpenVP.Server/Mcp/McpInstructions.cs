@@ -35,6 +35,11 @@ public static class McpInstructions
         list_watched_devices says whether each watched device answers the program (NoData means nobody asked it lately, not that it works); watch_device adds
         one, so an alert goes out when it stops answering.
 
+        Device error codes: list_device_faults gives the faults devices reported in plain words, with what to do and who can do it; device_fault_history has
+        the earlier ones. It only knows what a device already told the program and a table explains, so no fault listed isn't proof of health.
+        decode_port_errors chooses the table for a port (list_error_tables). For a new device, write a table from its manual, never from memory:
+        try_error_table on pasted replies first, then save_error_table.
+
         Failure handling: inject_fault on a simulator (offline, delay, drop, garbage, disconnect, refuse_connections) or an EISC ('eisc:XX', down),
         press, check the program's feedback and exceptions, then clear_faults (or give durationMs) and check it recovers. list_faults shows what's active.
 

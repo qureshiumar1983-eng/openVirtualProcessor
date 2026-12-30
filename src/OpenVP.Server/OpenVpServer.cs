@@ -419,6 +419,12 @@ public static class OpenVpServer
             AlertEndpoints.Map(app, processor, alerts, (c, a, t, sl) => Note(c, a, t, sl));
         }
 
+        // Device error replies in plain words (OpenVP.Core.ErrorCodes): decoder tables, active faults and their alerts.
+        var errorTables = new OpenVP.Core.ErrorCodes.ErrorTableStore(processor.DataDirectory);
+        var deviceFaults = new OpenVP.Core.ErrorCodes.DeviceFaultEngine(processor, errorTables, alerts?.Engine);
+        ErrorCodeEndpoints.Map(app, slotApi, processor, errorTables, deviceFaults, (c, a, t, sl) => Note(c, a, t, sl));
+        (mcp.ErrorTables, mcp.DeviceFaults) = (errorTables, deviceFaults);
+
         // One upload per slot at a time; a second one waits instead of racing on the same folder.
         var uploadLocks = processor.Slots.Select(_ => new SemaphoreSlim(1, 1)).ToArray();
 
@@ -1009,6 +1015,7 @@ public static class OpenVpServer
                         case "integrations": integrations.Store.ReloadGlobal(); break;
                         case "alerts": alerts?.Config.Reload(); break;
                         case "schedules": scheduler.Reload(); break;
+                        case "error tables": errorTables.Reload(); break;
                         case "targets": pushTargets.Reload(); break;
                         case "backups": backups.Reload(); break;
                         case "versions": versions.ReloadSettings(); break;
@@ -1942,7 +1949,7 @@ public static class OpenVpServer
         }, (c, a, t, sl) => Note(c, a, t, sl));
 
         app.Lifetime.ApplicationStarted.Register(() => { try { integrations.Start(); } catch (Exception e) { Console.WriteLine("Integrations not started: " + e.Message); } });
-        app.Lifetime.ApplicationStopping.Register(() => { hubLink.Dispose(); scheduler.Dispose(); backups.Dispose(); git.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); crash.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); processor.Dispose(); });
+        app.Lifetime.ApplicationStopping.Register(() => { hubLink.Dispose(); scheduler.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); crash.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); processor.Dispose(); });
         // If the process ends some other way (not a clean stop), still take cloudflared down with it.
         AppDomain.CurrentDomain.ProcessExit += (_, _) => tunnel?.Stop();
         return app;
