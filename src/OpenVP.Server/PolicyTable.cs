@@ -306,6 +306,13 @@ public static class PolicyTable
         Debug GET /api/slots/{n:int}/flight/{id}/download
         Debug DELETE /api/slots/{n:int}/flight/{id}
 
+        # One press followed through the program, live or from a capture: the same rules, because the steps hold device traffic.
+        View GET /api/slots/{n:int}/presses
+        Debug POST /api/slots/{n:int}/presses/record
+        Debug DELETE /api/slots/{n:int}/presses/record
+        Debug GET /api/slots/{n:int}/presses/{id}
+        Debug GET /api/slots/{n:int}/flight/{id}/presses
+
         # Reported problems. Anyone who can see a room may say that something is wrong in it: that touches no signal, and is limited per slot (ProblemReportService).
         View GET /api/problems
         View GET /api/slots/{n:int}/problems

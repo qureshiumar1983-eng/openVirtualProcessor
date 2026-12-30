@@ -24,6 +24,17 @@
   #tl .v { font-family:ui-monospace, Menlo, Consolas, monospace; font-size:12px; white-space:pre-wrap; }
   #tl .why { color:var(--muted); font-size:12px; }
   #tl details pre { margin:4px 0; font-size:12px; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .presses { display:flex; flex-wrap:wrap; gap:4px 6px; align-items:center; margin:6px 0; }
+  #press-svg { overflow:auto; max-height:70dvh; border:1px solid var(--line); border-radius:6px; background:var(--well); }
+  #press-svg svg { display:block; font:12px system-ui, sans-serif; }
+  #press-svg .lane { stroke:var(--line); } #press-svg .name { fill:var(--text); font-weight:600; } #press-svg .time { fill:var(--muted); font-size:11px; }
+  #press-svg .what { fill:var(--text); paint-order:stroke; stroke:var(--well); stroke-width:4px; stroke-linejoin:round; }
+  #press-svg .arrow { stroke-width:1.6; } #press-svg .sure { stroke:var(--accent); } #press-svg .maybe { stroke:var(--muted); stroke-dasharray:5 4; }
+  #press-svg .head { stroke:none; } #press-svg .head.sure, #press-svg .dot.sure { fill:var(--accent); } #press-svg .head.maybe { fill:var(--muted); } #press-svg .dot.maybe { fill:var(--well); stroke-dasharray:3 2; }
+  #press-steps { list-style:none; margin:8px 0 0; padding:0; }
+  #press-steps li { display:grid; grid-template-columns:5em 4em 1fr; gap:2px 8px; padding:4px 0; border-bottom:1px solid var(--line); font-size:13px; align-items:baseline; }
+  #press-steps .t, #press-steps .v { font-family:ui-monospace, Menlo, Consolas, monospace; font-size:12px; } #press-steps .w { min-width:0; overflow-wrap:anywhere; } #press-steps .why { color:var(--muted); font-size:12px; }
+  #press-steps pre { margin:4px 0; font-size:12px; white-space:pre-wrap; overflow-wrap:anywhere; }
   @media (max-width: 700px) {
     #tl li { grid-template-columns:auto auto 1fr; } #tl .t { text-align:left; } #tl .w { grid-column:1 / -1; }
     .facts { grid-template-columns:1fr; } .facts dt { margin-top:4px; }
@@ -56,6 +67,24 @@
     <div id="problem" class="note" style="margin-top:8px" hidden></div>
     <div class="note" style="margin-top:8px">Captures can contain passwords: a login sent to a display or a sound processor is kept as it was sent. Read a capture before you give it to anyone.</div>
   </div>
+  <div class="card" id="follow">
+    <h2>Follow one press</h2>
+    <p class="muted">Touch a button on the panel and see everything it does, in order: the program's logic, what goes to the devices, their answers, and what changes on the panel. It only listens, and works with the recorder off.</p>
+    <div class="bar"><button id="pr-go" class="primary" data-perm="Debug">Record the next press</button>
+      <label class="muted" style="display:flex;gap:6px;align-items:center">Follow it for <select id="pr-follow"><option value="2">2 s</option><option value="5" selected>5 s</option><option value="15">15 s</option><option value="30">30 s</option></select></label>
+      <span id="pr-state" role="status" aria-live="polite"></span></div>
+    <div class="presses" id="pr-list"></div>
+  </div>
+  <div class="card" id="press" hidden>
+    <h2><span id="press-title"></span><span class="sp" style="flex:1"></span><button class="small" id="press-close">Close</button></h2>
+    <p id="press-sum"></p>
+    <div id="press-notes"></div>
+    <p class="muted">A full line is known for certain. A dashed line marked "likely" is only tied to the press by when it happened.</p>
+    <div id="press-svg" tabindex="0" role="group" aria-label="Diagram, scrolls sideways"></div>
+    <div class="bar" style="margin-top:8px"><button class="small" id="press-mermaid" title="A sequence diagram as text, for a ticket or a document that draws Mermaid">Copy as Mermaid</button><button class="small" id="press-text">Copy as text</button>
+      <label class="muted" style="display:flex;gap:5px;align-items:center"><input type="checkbox" id="press-data"> with the text sent and received (can contain passwords)</label></div>
+    <ol id="press-steps" aria-label="Steps, in order"></ol>
+  </div>
   <div class="card">
     <h2>Captures</h2>
     <div class="scroll-x"><table id="tbl" class="cards"><thead><tr><th>When</th><th>Why</th><th>Program</th><th class="num">Events</th><th></th></tr></thead><tbody></tbody></table></div>
@@ -65,6 +94,7 @@
     <h2><span id="cap-title"></span><span class="sp" style="flex:1"></span><button class="small" id="cap-copy" title="Copies the summary and the timeline, with the kinds and time chosen here">Copy as text</button><button class="small" id="cap-close">Close</button></h2>
     <dl class="facts" id="facts"></dl>
     <div id="notes"></div>
+    <div class="presses" id="cap-presses"></div>
     <div class="bar">
       <div class="kinds" id="kinds" role="group" aria-label="Kinds of events to show"></div>
       <label class="muted" style="display:flex;gap:6px;align-items:center">Time <select id="win">
@@ -123,7 +153,8 @@ async function init() {
   $("#slot").innerHTML = slots.map(s => `<option value="${Number(s.number)}">${esc(slotLabel(s))}</option>`).join("");
   if (!slots.some(s => s.number === slot)) slot = slots[0]?.number ?? 1;
   $("#slot").value = slot;
-  $("#slot").onchange = () => { slot = Number($("#slot").value); closeCapture(); load(); };
+  $("#slot").onchange = () => { slot = Number($("#slot").value); closeCapture(); pressView.slotChanged(); load(); };
+  pressView.load();
   await load();
   if (q.get("id")) openCapture(q.get("id"));
 }
@@ -223,6 +254,7 @@ async function openCapture(id) {
   $("#facts").innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("");
   $("#notes").innerHTML = (c.notes || []).map(n => `<div class="note" style="margin-bottom:6px">${esc(n)}</div>`).join("");
   $("#kinds").innerHTML = Object.keys(KINDS).filter(k => c.counts?.[k]).map(k => `<button type="button" data-k="${k}" aria-pressed="true">${esc(KINDS[k])} ${num(c.counts[k])}</button>`).join("");
+  pressView.capture(c.id);
   $("#cap").hidden = false; drawTimeline(true);
   $("#cap").scrollIntoView({ block: "start" });
 }
@@ -271,7 +303,8 @@ $("#cap-copy").onclick = async () => {
   if (!on.length) { fail("Choose at least one kind of event."); return; }
   try { await navigator.clipboard.writeText(await api(S(`/${cap.id}/text?${p}`))); flash("Copied. It can contain passwords."); } catch (e) { fail(e.status ? e.message : "Couldn't copy. Use Download instead."); }
 };
-init().catch(e => fail(e.message));
 </script>
+<script src="openvp-press.js"></script>
+<script>init().catch(e => fail(e.message));</script>
 </body>
 </html>
