@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json;
 
 namespace OpenVP.Core;
@@ -15,7 +16,7 @@ public sealed class SlotIo : IDisposable
     {
         Slot = slot;
         Ports = new PortHub(this);
-        Sockets = new SocketTable();
+        Sockets = new SocketTable { IsSimulator = IsSimulator };
         Simulators = new SlotSimulators(this, Path.Combine(Folder, "simulators.json"), clock);
         Redirects = new NetworkRedirects(Path.Combine(Folder, "redirects.json"));
         Redirects.SimResolver = Simulators.Endpoint;
@@ -32,6 +33,16 @@ public sealed class SlotIo : IDisposable
     public IpIdRemap Remap { get; }
     /// <summary>The web-scripting (CWS) servers the program registered, served at <c>/cws/{slot}/...</c> by the console.</summary>
     public CwsHost Cws { get; } = new();
+
+    /// <summary>Whether <paramref name="endpoint"/> (<c>host:port</c>) is where a device simulator of any slot listens. They listen on this computer only.</summary>
+    public bool IsSimulator(string protocol, string endpoint)
+    {
+        var (host, port) = NetworkRedirects.ParseEndpoint(endpoint);
+        if (port is null or 0) return false;
+        var local = host.Equals("localhost", StringComparison.OrdinalIgnoreCase)
+            || (IPAddress.TryParse(host, out var ip) && IPAddress.IsLoopback(ip.IsIPv4MappedToIPv6 ? ip.MapToIPv4() : ip));
+        return local && Slot.Processor.Slots.Any(s => s.Io.Simulators.All.Any(h => h.ListenPort == port && h.Def.Kind.Equals(protocol, StringComparison.OrdinalIgnoreCase)));
+    }
 
     /// <summary>Start the simulators that are enabled (at startup).</summary>
     public void Start() => Simulators.StartAll();

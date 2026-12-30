@@ -313,7 +313,7 @@ namespace Crestron.SimplSharp.CrestronSockets
                 IncomingDataBuffer = bytes;
                 IPAddressLastMessageReceivedFrom = from.Address.ToString();
                 IPPortLastMessageReceivedFrom = from.Port;
-                _rec?.Received(bytes, 0, bytes.Length);
+                _rec?.Received(bytes, 0, bytes.Length, OpenVPBridge.Ep(from));
                 return bytes.Length;
             }
             catch (Exception) { return 0; }
@@ -370,7 +370,7 @@ namespace Crestron.SimplSharp.CrestronSockets
                     n = r.Buffer.Length;
                     IPAddressLastMessageReceivedFrom = r.RemoteEndPoint.Address.ToString();
                     IPPortLastMessageReceivedFrom = r.RemoteEndPoint.Port;
-                    _rec?.Received(r.Buffer, 0, n);
+                    _rec?.Received(r.Buffer, 0, n, OpenVPBridge.Ep(r.RemoteEndPoint));
                 }
                 OpenVPBridge.Post(() => callback?.Invoke(this, n));
             });

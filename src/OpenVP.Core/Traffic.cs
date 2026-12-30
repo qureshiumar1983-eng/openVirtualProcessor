@@ -222,12 +222,14 @@ public sealed class SocketRecord
         Traffic.Add(TrafficDir.Tx, Encoding.Latin1.GetString(data, offset, count), "program");
     }
 
-    /// <summary>The program received bytes.</summary>
-    public void Received(byte[] data, int offset, int count)
+    /// <summary>The program received bytes. <paramref name="from"/> is the sender (<c>host:port</c>) when it can differ from the address the
+    /// socket was opened to, as on a UDP server. Text from one of OpenVP's own simulators is recorded as such.</summary>
+    public void Received(byte[] data, int offset, int count, string? from = null)
     {
         if (count <= 0) return;
         Interlocked.Add(ref _in, count);
-        Traffic.Add(TrafficDir.Rx, Encoding.Latin1.GetString(data, offset, count), "remote");
+        Traffic.Add(TrafficDir.Rx, Encoding.Latin1.GetString(data, offset, count),
+            _table.IsSimulator?.Invoke(Protocol, from ?? RedirectedTo ?? Remote) == true ? TrafficOrigin.Simulator : TrafficOrigin.Remote);
     }
 
     public void Close(string state = "closed")
@@ -250,6 +252,9 @@ public sealed class SocketTable
     private readonly List<SocketRecord> _all = new();
     private long _nextId;
     private long _watchedUntil;
+
+    /// <summary>Whether a protocol and address (<c>tcp</c>, <c>127.0.0.1:9001</c>) is one of OpenVP's device simulators.</summary>
+    internal Func<string, string, bool>? IsSimulator { get; init; }
 
     /// <summary>Somebody asked to see sockets in the last 30 seconds.</summary>
     public bool Watched => Environment.TickCount64 < Interlocked.Read(ref _watchedUntil);

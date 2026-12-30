@@ -27,6 +27,9 @@ public sealed record TrafficSource(string Kind, string Key, string Label, Traffi
 public sealed record TrafficMatch(bool Matched, string? Text, long Mark, DateTimeOffset? Time, IReadOnlyList<string> Groups)
 {
     public static readonly TrafficMatch None = new(false, null, 0, null, Array.Empty<string>());
+
+    /// <summary>The entries the match lies in, oldest first: one, or more when the text came in pieces. Empty when nothing matched.</summary>
+    public IReadOnlyList<TrafficEntry> Entries { get; init; } = Array.Empty<TrafficEntry>();
 }
 
 /// <summary>
@@ -97,7 +100,9 @@ public static class PortTraffic
         }
         var at = starts.FindLastIndex(s => s <= index);
         var hit = parts[Math.Max(0, at)];
-        return new TrafficMatch(true, text.Substring(index, length), hit.Mark, hit.Time, groups);
+        var first = Math.Max(0, at);
+        var end = Math.Max(first, starts.FindLastIndex(s => s < index + length));
+        return new TrafficMatch(true, text.Substring(index, length), hit.Mark, hit.Time, groups) { Entries = parts.GetRange(first, end - first + 1) };
     }
 
     /// <summary>A regular expression for <see cref="Search"/>, or an <see cref="ArgumentException"/> that says what is wrong with it.</summary>
