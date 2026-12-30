@@ -896,6 +896,7 @@ public static class OpenVpServer
         var roomChecks = new RoomCheckService(processor, slotLocks, recordings, alerts?.Engine,
             restart: async n => { await uploadLocks[n - 1].WaitAsync(); try { RestartSlot(n); } finally { uploadLocks[n - 1].Release(); } }, inUse: n => roomReset?.Busy(n));
         roomChecks.Finished += run => RoomCheckApi.Log(activity, run);
+        roomChecks.PartFinished += run => RoomCheckApi.Log(activity, run, part: true);
         roomChecks.TakePicture = SuitePictures.ByItself(processor, cfg["ScreenshotBrowser"], () => HubCalls.PickSelf(app.Urls, tunnelPort) is { } self && (!auth.Enabled || (authz.LocalExempt && self.IsLoopback)) ? self : null);
 
         // Last known good (docs/last-known-good.md). It proves which version is loaded by watching the loads, so it is made before saved programs are restored.
@@ -1061,13 +1062,13 @@ public static class OpenVpServer
             run.Status == "ok" ? $"Schedule “{run.Name}” ran: {run.Message}" : run.Status == "failed" ? $"Schedule “{run.Name}” failed: {run.Message}" : $"Schedule “{run.Name}” skipped: {run.Message}",
             run.Slot, Actors.Auto, null, run.Trigger == "schedule" ? null : run.Trigger);
         if (alerts != null) scheduler.Ran += alerts.Monitor.OnScheduleRun;
-        var checksApi = new RoomCheckApi(processor, roomChecks, recordings, scheduler);
+        var checksApi = new RoomCheckApi(processor, roomChecks, recordings, scheduler, rooms);
         mcp.RoomChecks = checksApi;
         RoomCheckEndpoints.Map(app, slotApi, processor, checksApi, recordings, scheduler.Zone, Who, (c, a, t, sl) => Note(c, a, t, sl));
         // The room status in plain words and its morning message (docs/room-status.md).
         var roomStatus = new RoomStatusService(processor, roomChecks, rooms, alerts?.Config, alerts?.Engine, activity, checksApi.MissedAt, zone: scheduler.Zone);
         mcp.RoomStatus = roomStatus;
-        RoomStatusEndpoints.Map(app, processor, roomStatus, Who, (c, a, t, sl) => Note(c, a, t, sl));
+        RoomStatusEndpoints.Map(app, processor, roomStatus, Who, (c, a, t, sl) => Note(c, a, t, sl), checksApi, () => mcp.NextSteps);
         // Start a room fresh (docs/room-reset.md).
         roomReset = new RoomResetService(processor, rooms, roomChecks, slotLocks, recordings,
             n => Task.Run(async () => { await uploadLocks[n - 1].WaitAsync(); try { RestartSlot(n); } finally { uploadLocks[n - 1].Release(); } }), roomStatus.NameOf);
@@ -1135,6 +1136,7 @@ public static class OpenVpServer
         PlaybookEndpoints.Map(app, slotApi, playbooks, (c, a, t, sl) => Note(c, a, t, sl));
         gitQuiet.Add("troubleshoot.fix");
         mcp.Troubleshooter = new OpenVP.Core.Troubleshooting.Troubleshooter(processor, rooms, playbooks.Engine, deviceFaults);
+        mcp.NextSteps = new NextSteps(processor, roomChecks, rooms, playbooks.Engine, mcp.Troubleshooter);   // docs/next-step.md
         mcp.Activity = activity;
         TroubleshootEndpoints.Map(slotApi, mcp.Troubleshooter, activity);
 

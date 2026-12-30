@@ -6,6 +6,8 @@ namespace OpenVP.Core.Testing;
 public sealed record TestSelection(string? Name = null, IReadOnlyList<string>? Tags = null, IReadOnlyList<string>? ExcludeTags = null)
 {
     public const int MaxTags = 20;
+    /// <summary>Exactly these tests, by their whole names; null for any.</summary>
+    public IReadOnlyList<string>? Names { get; init; }
     private static readonly Regex Pattern = new(@"^[\p{L}\p{N}_][\p{L}\p{N}_.-]{0,39}\z", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
 
     public static bool IsTag(string? s) => s != null && Pattern.IsMatch(s);
@@ -21,7 +23,7 @@ public sealed record TestSelection(string? Name = null, IReadOnlyList<string>? T
     public bool ByTag => Tags is { Count: > 0 } || ExcludeTags is { Count: > 0 };
 
     public bool Takes(TestCase t) => (string.IsNullOrWhiteSpace(Name) || t.Name.Contains(Name.Trim(), StringComparison.OrdinalIgnoreCase))
-        && (Tags is not { Count: > 0 } || Tags.Any(t.HasTag)) && ExcludeTags?.Any(t.HasTag) != true;
+        && (Tags is not { Count: > 0 } || Tags.Any(t.HasTag)) && ExcludeTags?.Any(t.HasTag) != true && Names?.Contains(t.Name) != false;
 
     /// <summary>
     /// Why this can't be used on the suite, or null: it leaves no test, or (<paramref name="strict"/>, and always for a live suite) it leaves out a tag no test

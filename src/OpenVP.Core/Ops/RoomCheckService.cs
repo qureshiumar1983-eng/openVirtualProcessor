@@ -7,7 +7,8 @@ namespace OpenVP.Core.Ops;
 
 /// <summary>What to run: a saved room check or a recording, in which slot, and for whom.</summary>
 /// <param name="By">Who asks, to see whether a slot lock stops them. Null for a schedule: any lock does.</param>
-public sealed record RoomCheckRequest(int Slot, string? CheckId = null, string? RecordingId = null, string Trigger = RoomCheckRequest.Manual, string Who = Actors.Unknown, Principal? By = null)
+/// <param name="OnlyTests">Only these tests of the check, by the names its results have. Such a part says nothing about the whole room, so it isn't kept as a result: see <see cref="RoomCheckService.PartFinished"/>.</param>
+public sealed record RoomCheckRequest(int Slot, string? CheckId = null, string? RecordingId = null, string Trigger = RoomCheckRequest.Manual, string Who = Actors.Unknown, Principal? By = null, IReadOnlyList<string>? OnlyTests = null)
 {
     public const string Schedule = "schedule", Manual = "manual", Mcp = "mcp";
 }
@@ -75,6 +76,8 @@ public sealed class RoomCheckService : IDisposable
 
     /// <summary>Raised after a run is recorded, also one that couldn't be done.</summary>
     public event Action<RoomCheckRun>? Finished;
+    /// <summary>Raised after a run of only some of a check's tests. It isn't in the history, and neither raises nor clears an alert.</summary>
+    public event Action<RoomCheckRun>? PartFinished;
 
     /// <param name="restart">Restarts a slot for restart steps; null uses <see cref="Processor.Restart"/>. It may take the server's own slot lock, so don't hold that while a check runs.</param>
     /// <param name="inUse">Says in a sentence why a slot shouldn't be tested now (people are in the room), or null when it may be.</param>
@@ -133,7 +136,7 @@ public sealed class RoomCheckService : IDisposable
                 active.Task = task = Task.Run(() => RunActiveAsync(req, slot, check, run, active));
             }
         }
-        if (task == null) return Record(run, Outcome.CouldNot($"“{other!.Info.Name}” is already running in slot {req.Slot}."));
+        if (task == null) return Record(run, Outcome.CouldNot($"“{other!.Info.Name}” is already running in slot {req.Slot}."), req.OnlyTests != null);
         using var _ = cancel.Register(() => Stop(active, null));
         return await task;
     }
@@ -147,10 +150,10 @@ public sealed class RoomCheckService : IDisposable
             try
             {
                 o = WhyNot(req, slot, check) is { } why ? Outcome.CouldNot(why)
-                    : check != null ? await RunCheckAsync(check, slot, active) : await RunReplayAsync(slot, req.RecordingId!, run.Name, active);
+                    : check != null ? await RunCheckAsync(check, slot, active, req.OnlyTests) : await RunReplayAsync(slot, req.RecordingId!, run.Name, active);
             }
             catch (Exception e) { o = Outcome.CouldNot($"The check couldn't be done: {e.Message}"); }
-            return Record(run, o);
+            return Record(run, o, req.OnlyTests != null);
         }
         finally { lock (_gate) _active.Remove(req.Slot); }
     }
@@ -177,11 +180,16 @@ public sealed class RoomCheckService : IDisposable
     private static Task<SuiteResult> RunSuiteAsync(TestSuite suite, RoomCheck check, ProgramSlot slot, TestRunOptions options, CancellationToken cancel) =>
         TestSuiteRunner.RunAsync(suite, slot, options, cancel);
 
-    private async Task<Outcome> RunCheckAsync(RoomCheck check, ProgramSlot slot, Active active)
+    private async Task<Outcome> RunCheckAsync(RoomCheck check, ProgramSlot slot, Active active, IReadOnlyList<string>? only = null)
     {
         TestSuite suite;
         try { suite = RoomCheckStore.SuiteOf(check); }
         catch (ArgumentException e) { return Outcome.CouldNot(e.Message); }
+        if (only != null)
+        {
+            suite = suite.Only(new TestSelection { Names = suite.Tests.Select(t => t.Name).Where(n => only.Contains(Cut(n, 120))).ToList() });
+            if (suite.Tests.Count == 0) return Outcome.CouldNot("The tests aren't in the check any more.");
+        }
 
         // Loads and restarts the suite does itself are expected; any other means someone changed the program under the test.
         var reloads = suite.StepsToRun(null).Any(s => s.Json.TryGetProperty("restoreState", out _));
@@ -301,7 +309,7 @@ public sealed class RoomCheckService : IDisposable
         }
     }
 
-    private RoomCheckRun Record(RoomCheckRun run, Outcome o)
+    private RoomCheckRun Record(RoomCheckRun run, Outcome o, bool part = false)
     {
         run = run with
         {
@@ -309,6 +317,12 @@ public sealed class RoomCheckService : IDisposable
             Passed = o.Tests.Count(t => t.Status == TestStatus.Pass), Failed = o.Tests.Count(t => t.Status is TestStatus.Fail or TestStatus.Error), Skipped = o.Tests.Count(t => t.Status == TestStatus.Skipped)
         };
         var slot = _processor.Slot(run.Slot);
+        if (part)
+        {
+            slot.Log("Notice", $"{Title(run)}, only what failed before: {run.Reason}");
+            try { PartFinished?.Invoke(run); } catch { }
+            return run;
+        }
         if (o.Seen is { Tests.Count: > 0 } seen) SaveReport(run, seen, slot);
         if (History.Append(run) is { } error) slot.Log("Warning", $"Couldn't save the result of “{run.Name}”: {error}");
         slot.Log(run.Status == RoomHealth.Red ? "Warning" : "Notice", $"{Title(run)}{(run.Status switch { RoomHealth.Green => " passed", RoomHealth.Red => " failed", _ => " wasn't done" })}: {run.Reason}");

@@ -20,9 +20,13 @@
   .name { font-size:20px; font-weight:650; overflow-wrap:anywhere; }
   .text { font-size:18px; line-height:1.35; overflow-wrap:anywhere; margin-top:2px; }
   .at { font-size:14px; color:var(--muted); margin-top:3px; }
+  .nx { margin-top:8px; padding-top:8px; border-top:1px solid var(--line); overflow-wrap:anywhere; } .nx-why { margin:2px 0; padding-left:20px; color:var(--text2); }
+  .nx-state { margin-bottom:4px; font-weight:600; } .nx-state.green { color:var(--ok-fg); } .nx-state.amber { color:var(--warn-fg); } .nx-state.red { color:var(--err-fg); }
+  .nx-acts { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:8px; } .nx-acts:empty { display:none; }
+  .nx { font-size:16px; line-height:1.4; } .nx-acts button { font-size:16px; padding:9px 16px; }
   @media (max-width:560px) { #rooms li { grid-template-columns:1fr; } }
   @media print {
-    header, #fail { display:none !important; }
+    header, #fail, .nx-acts { display:none !important; }
     body, main { background:#fff !important; color:#000 !important; height:auto !important; overflow:visible !important; }
     #rooms { display:block; } #rooms li { break-inside:avoid; background:#fff; color:#000; border-color:#999; margin-bottom:8px; }
     .word { background:none !important; color:#000 !important; border:1px solid #000; } .at, #asof { color:#333; }
@@ -44,23 +48,35 @@
   <div id="asof" class="muted"></div>
   <ul id="rooms"></ul>
 </main>
+<dialog id="cf-dlg" aria-labelledby="cf-title"><form method="dialog" id="cf-form">
+  <h2 id="cf-title"></h2><div id="cf-text" style="white-space:pre-wrap"></div>
+  <div class="row"><button type="button" data-close>Cancel</button><button value="ok" id="cf-ok" class="primary">OK</button></div>
+</form></dialog>
 <script src="openvp-auth.js"></script>
 <script src="openvp-ops.js"></script>
+<script src="openvp-next.js"></script>
 <script>
 openvpAuth.init();
 const WORD = { green: "OK", amber: "Not checked", red: "Problem" };
+let drawn = "", timer = 0;
+// A page nobody looks at asks nothing; it asks at once when it is looked at again.
+const again = ms => { clearTimeout(timer); timer = setTimeout(() => { if (!document.hidden) load(); }, ms); };
 async function load() {
   let d;
+  again(60000);
   try { d = await api("/api/status/rooms"); }
   catch (e) { $("#fail").textContent = `The status couldn't be updated: ${e.message}`; $("#fail").hidden = false; return; }   // stays until it works again: what is below is old
   $("#fail").hidden = true;
+  if (d.rooms.some(r => r.checking)) again(2500);
   if ($("#head").textContent !== d.headline) $("#head").textContent = d.headline;
   $("#asof").textContent = `As of ${when(d.time)}`;
-  $("#rooms").innerHTML = d.rooms.map(r => `<li class="${WORD[r.status] ? r.status : ""}"><span class="word">${esc(WORD[r.status] || r.status)}</span><div><div class="name">${esc(r.name)}</div>${r.text.map(t => `<div class="text">${esc(t)}</div>`).join("")}<div class="at">${r.checking ? "Being checked now. " : ""}${r.lastChecked ? "Last checked " + esc(when(r.lastChecked)) : "Never checked"}</div></div></li>`).join("");
+  // Only draw when something changed, so the keyboard focus stays where it is.
+  const key = JSON.stringify([d.rooms, Math.floor(Date.now() / 60000)]); if (key === drawn) return; drawn = key;
+  $("#rooms").innerHTML = d.rooms.map(r => `<li class="${WORD[r.status] ? r.status : ""}"><span class="word">${esc(WORD[r.status] || r.status)}</span><div><div class="name">${esc(r.name)}</div>${r.text.map(t => `<div class="text">${esc(t)}</div>`).join("")}<div class="at">${r.checking ? "Being checked now. " : ""}${r.lastChecked ? "Last checked " + esc(when(r.lastChecked)) : "Never checked"}</div>${nextHtml(r)}</div></li>`).join("");
+  d.rooms.forEach((r, i) => nextButtons($("#rooms").children[i], r, load));
 }
 $("#print").onclick = () => print();
 load();
-setInterval(() => { if (!document.hidden) load(); }, 60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
 </script>
 </body>

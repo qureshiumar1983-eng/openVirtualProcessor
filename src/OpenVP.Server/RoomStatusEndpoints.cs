@@ -14,14 +14,27 @@ internal static class RoomStatusEndpoints
 {
     private static IResult Error(int status, string message) => Results.Json(new { error = message }, statusCode: status);
 
-    /// <summary>The status without the rooms the caller may not see. Shared with the MCP tool.</summary>
-    public static object Status(RoomStatusService service, Principal? caller, int? only = null)
+    /// <summary>The status without the rooms the caller may not see. Shared with the MCP tool. What to do next is only there for a caller who may run checks.</summary>
+    public static object Status(RoomStatusService service, Principal? caller, int? only = null, RoomCheckApi? checks = null, NextSteps? next = null)
     {
+        var may = checks != null && next != null && caller?.Has(Perm.Signal) != false;
+        object? Next(RoomStatusRow x)
+        {
+            if (!may || next!.For(x) is not { } s) return null;
+            var no = checks!.WhyNotCheck(x.Slot, caller);
+            return new
+            {
+                text = s.Text, because = s.Because, also = s.Also, canCheck = no == null, whyNot = checks.Store.List(x.Slot).Any(c => c.Enabled) ? no : null, // else the text says it already
+                unattended = no == null && checks.Store.List(x.Slot).Any(c => c.Enabled && checks.Unattended(x.Slot, c) != null), first = s.First.Select(RoomStatusService.Sentence),
+                guide = s.Guide is { } g ? new { id = g.Id, title = g.Title, facts = new { symptoms = g.Facts.Symptoms, deviceId = g.Facts.DeviceId, alertKind = g.Facts.AlertKind, failedTest = g.Facts.FailedTest } } : null
+            };
+        }
+        object? Recheck(int slot) => may && checks!.Recheck.State(slot) is { } r ? new { stage = r.Stage, text = r.Text, status = r.Status, time = r.Time } : null;
         var r = service.Build(n => (only == null || n == only) && (caller?.CanSlot(n) ?? true));
         return new
         {
             time = r.Time, headline = r.Headline, green = r.Green, amber = r.Amber, red = r.Red,
-            rooms = r.Rooms.Select(x => new { slot = x.Slot, name = x.Name, status = x.Status, text = x.Text.Select(RoomStatusService.Sentence), lastChecked = x.LastChecked, checking = x.Checking })
+            rooms = r.Rooms.Select(x => new { slot = x.Slot, name = x.Name, status = x.Status, text = x.Text.Select(RoomStatusService.Sentence), lastChecked = x.LastChecked, checking = x.Checking || checks?.Busy(x.Slot) == true, next = Next(x), recheck = Recheck(x.Slot) })
         };
     }
 
@@ -35,12 +48,12 @@ internal static class RoomStatusEndpoints
         };
     }
 
-    public static void Map(WebApplication app, Processor processor, RoomStatusService service, Func<HttpContext, string> who, Action<HttpContext, string, string, int?> note)
+    public static void Map(WebApplication app, Processor processor, RoomStatusService service, Func<HttpContext, string> who, Action<HttpContext, string, string, int?> note, RoomCheckApi? checks = null, Func<NextSteps?>? next = null)
     {
         // The message is about every room, so an account that may only use some slots can't read or change it.
         IResult? Refuse() => processor.Slots.All(s => Principal.Current?.CanSlot(s.Number) ?? true) ? null : Error(403, "The room status message is about every room, and your account may only use some slots.");
 
-        app.MapGet("/api/status/rooms", () => Status(service, Principal.Current));
+        app.MapGet("/api/status/rooms", () => Status(service, Principal.Current, null, checks, next?.Invoke()));
 
         app.MapGet("/api/status/settings", () => Refuse() ?? Results.Ok(Settings(service, processor)));
 

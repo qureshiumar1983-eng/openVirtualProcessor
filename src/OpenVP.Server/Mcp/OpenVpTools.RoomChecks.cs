@@ -25,12 +25,12 @@ public sealed partial class OpenVpTools
     }
 
     [McpServerTool(Name = "get_room_health", Title = "How the rooms are", ReadOnly = true, Idempotent = true)]
-    [Description("How the rooms are according to their saved room checks: green (every check passed recently), amber (couldn't be tested, or out of date: nobody knows) or red (something failed), each with the reason in one sentence, when it was last tested, which check is running now, and how long no panel has been touched (idleMinutes). Start here for \"are my rooms OK?\". Use get_health_run for the tests of one result. With plain: true, what the Room status page and the morning message say: room names and what is wrong in everyday words, for someone who doesn't know the program.")]
+    [Description("How the rooms are according to their saved room checks: green (every check passed recently), amber (couldn't be tested, or out of date: nobody knows) or red (something failed), each with the reason in one sentence, when it was last tested, which check is running now, and how long no panel has been touched (idleMinutes). Start here for \"are my rooms OK?\". Use get_health_run for the tests of one result. With plain: true, what the Room status page and the morning message say: room names and what is wrong in everyday words, for someone who doesn't know the program; if you may run checks also next: what to do, the playbook to start (start_playbook with its facts), and how a failedFirst check went (recheck).")]
     public object GetRoomHealth([Description("Only this slot, 1-based. Default: every slot that has a program or a check.")] int? slot = null,
         [Description("In everyday words, without the checks behind it. Default false.")] bool plain = false)
     {
         var p = bridge.Require(Perm.View, slot);
-        if (plain) return RoomStatusEndpoints.Status(bridge.RoomStatus ?? throw new McpException("The room status isn't available."), p, slot);
+        if (plain) return RoomStatusEndpoints.Status(bridge.RoomStatus ?? throw new McpException("The room status isn't available."), p, slot, bridge.RoomChecks, bridge.NextSteps);
         var s = Checks.Service;
         return new { slots = (slot is { } n ? [s.Health(n)] : s.HealthAll().Where(h => p.CanSlot(h.Slot))).Select(Checks.Health).ToList() };
     }
@@ -114,16 +114,19 @@ public sealed partial class OpenVpTools
 
     [McpServerTool(Name = "run_room_check", Title = "Run a room check")]
     [Description("Runs a saved room check now, or replays a recording as one, and returns green, red or amber with the reason and every test. Presses are real. Amber means it couldn't be tested (locked, in use, no program), which isn't a failure: don't look for a way around it. The result counts towards the room's health and a red one raises an alert. "
-        + "If it takes longer than waitSeconds it goes on by itself and the result says running: ask get_room_health until it is done, or stop it with cancel_room_check.")]
+        + "If it takes longer than waitSeconds it goes on by itself and the result says running: ask get_room_health until it is done, or stop it with cancel_room_check. After a repair use failedFirst: only the tests that failed last time run first, then the whole check, which is the result that counts.")]
     public async Task<object> RunRoomCheck(
         [Description("Slot number, 1-based.")] int slot,
-        [Description("The check's id, from list_room_checks. Give this or recordingId.")] string? checkId = null,
+        [Description("The check's id, from list_room_checks. Give this or recordingId; with failedFirst, leave it out for every check that is on.")] string? checkId = null,
         [Description("A recording's id, from list_recordings, to replay at its original speed.")] string? recordingId = null,
         [Description("How long to wait for the result (0 to 240, default 50).")] int waitSeconds = 50,
+        [Description("Begin with only what failed last time, then run the whole check. Default false.")] bool failedFirst = false,
         CancellationToken cancel = default)
     {
         checkId = string.IsNullOrWhiteSpace(checkId) ? null : checkId.Trim();
         recordingId = string.IsNullOrWhiteSpace(recordingId) ? null : recordingId.Trim();
+        if (failedFirst && recordingId == null) return await RunFailedFirst(slot, checkId, waitSeconds, cancel);
+        if (failedFirst) throw new McpException("failedFirst is for room checks, not for recordings.");
         if ((checkId == null) == (recordingId == null)) throw new McpException("Give checkId or recordingId.");
         var p = bridge.Require(Perm.Signal, slot);
         if (recordingId != null) bridge.Require(Perm.Recording, slot);
@@ -137,6 +140,20 @@ public sealed partial class OpenVpTools
         try { return RoomCheckApi.Run(await run.WaitAsync(TimeSpan.FromSeconds(Math.Clamp(waitSeconds, 0, 240)), cancel)); }
         catch (TimeoutException) { return new { running = true, slot, checkId, recordingId, note = "Still running. get_room_health shows when it is done; cancel_room_check stops it." }; }
         catch (OperationCanceledException) { stop.Cancel(); throw; }
+    }
+
+    private async Task<object> RunFailedFirst(int slot, string? checkId, int waitSeconds, CancellationToken cancel)
+    {
+        var p = bridge.Require(Perm.Signal, slot);
+        var checks = Checks.Store.List(slot).Where(c => checkId == null ? c.Enabled : c.Id == checkId).ToList();
+        if (checks.Count == 0) throw new McpException(checkId == null ? $"Slot {slot} has no room check that is switched on." : $"Slot {slot} has no room check \"{checkId}\". list_room_checks shows them.");
+        foreach (var c in checks) RequireAll(slot, c);
+        var who = (p.ActivityUser ?? bridge.Who(http.HttpContext)) + " (MCP)";
+        try { await Checks.StartAll(slot, checks, who, p, failedFirst: true, RoomCheckRequest.Mcp).WaitAsync(TimeSpan.FromSeconds(Math.Clamp(waitSeconds, 0, 240)), cancel); }
+        catch (InvalidOperationException e) { throw new McpException(e.Message); }
+        catch (TimeoutException) { return new { running = true, slot, recheck = Checks.Recheck.State(slot), note = "Still running. get_room_health with plain: true shows how it goes; cancel_room_check stops it." }; }
+        catch (OperationCanceledException) { Checks.Cancel(slot, who); throw; }
+        return new { running = false, slot, recheck = Checks.Recheck.State(slot), health = Checks.Health(Checks.Service.Health(slot)) };
     }
 
     [McpServerTool(Name = "cancel_room_check", Title = "Stop a room check")]
