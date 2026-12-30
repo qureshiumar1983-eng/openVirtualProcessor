@@ -89,6 +89,7 @@ public sealed class PortChannel
         if (text.Length == 0) return;
         Interlocked.Add(ref _tx, text.Length);
         Traffic.Add(TrafficDir.Tx, text, "program");
+        _io.Ports.Notify(this, TrafficDir.Tx, text, "program");
         _io.Simulators.OnComTx(this, text);
     }
 
@@ -101,6 +102,7 @@ public sealed class PortChannel
         if (!Open || deliver == null) return false;
         Interlocked.Add(ref _rx, text.Length);
         Traffic.Add(TrafficDir.Rx, text, origin);
+        _io.Ports.Notify(this, TrafficDir.Rx, text, origin);
         deliver(text);
         return true;
     }
@@ -111,6 +113,7 @@ public sealed class PortChannel
         if (text.Length == 0) return;
         Interlocked.Add(ref _rx, text.Length);
         Traffic.Add(TrafficDir.Rx, text, origin);
+        _io.Ports.Notify(this, TrafficDir.Rx, text, origin);
     }
 }
 
@@ -122,6 +125,14 @@ public sealed class PortHub
     private readonly Dictionary<string, PortChannel> _ports = new(StringComparer.OrdinalIgnoreCase);
 
     internal PortHub(SlotIo io) { _io = io; }
+
+    /// <summary>
+    /// Text went through one of the slot's COM ports: port key, direction, the whole text, origin. Costs nothing until someone subscribes,
+    /// and survives program reloads. Handlers run on the thread that carried the text and must be cheap.
+    /// </summary>
+    public event Action<string, TrafficDir, string, string>? TrafficSeen;
+
+    internal void Notify(PortChannel ch, TrafficDir dir, string text, string origin) => TrafficSeen?.Invoke(ch.Key, dir, text, origin);
 
     public IReadOnlyList<PortChannel> All { get { lock (_gate) return _ports.Values.OrderBy(p => p.Key, StringComparer.OrdinalIgnoreCase).ToList(); } }
 
@@ -219,7 +230,9 @@ public sealed class SocketRecord
     {
         if (count <= 0) return;
         Interlocked.Add(ref _out, count);
-        Traffic.Add(TrafficDir.Tx, Encoding.Latin1.GetString(data, offset, count), "program");
+        var text = Encoding.Latin1.GetString(data, offset, count);
+        Traffic.Add(TrafficDir.Tx, text, "program");
+        _table.Notify(this, TrafficDir.Tx, text, "program");
     }
 
     /// <summary>The program received bytes.</summary>
@@ -227,7 +240,9 @@ public sealed class SocketRecord
     {
         if (count <= 0) return;
         Interlocked.Add(ref _in, count);
-        Traffic.Add(TrafficDir.Rx, Encoding.Latin1.GetString(data, offset, count), "remote");
+        var text = Encoding.Latin1.GetString(data, offset, count);
+        Traffic.Add(TrafficDir.Rx, text, "remote");
+        _table.Notify(this, TrafficDir.Rx, text, "remote");
     }
 
     public void Close(string state = "closed")
@@ -250,6 +265,17 @@ public sealed class SocketTable
     private readonly List<SocketRecord> _all = new();
     private long _nextId;
     private long _watchedUntil;
+
+    /// <summary>
+    /// Data went through one of the slot's sockets: its name (<c>socket:3 TCPClient 10.0.0.5:23</c>), direction, the whole text (Latin-1),
+    /// origin. Costs nothing until someone subscribes. Handlers run on the thread that carried the data and must be cheap.
+    /// </summary>
+    public event Action<string, TrafficDir, string, string>? TrafficSeen;
+
+    internal void Notify(SocketRecord s, TrafficDir dir, string text, string origin)
+    {
+        if (TrafficSeen is { } seen) seen($"socket:{s.Id} {s.Kind} {s.Remote}".TrimEnd(), dir, text, origin);
+    }
 
     /// <summary>Somebody asked to see sockets in the last 30 seconds.</summary>
     public bool Watched => Environment.TickCount64 < Interlocked.Read(ref _watchedUntil);

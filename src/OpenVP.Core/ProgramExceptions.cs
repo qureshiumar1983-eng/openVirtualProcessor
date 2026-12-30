@@ -65,9 +65,13 @@ public sealed class ExceptionLog
     private readonly List<ProgramException> _items = new();
     public const int Max = 100;
 
+    /// <summary>An exception was added. Handlers run on the thread that threw it (often the slot's own) and must be cheap.</summary>
+    public event Action<ProgramException>? Added;
+
     public void Add(ProgramException e)
     {
         lock (_gate) { _items.Add(e); if (_items.Count > Max) _items.RemoveAt(0); }
+        Added?.Invoke(e);
     }
 
     /// <summary>Newest first.</summary>
