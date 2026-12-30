@@ -205,6 +205,21 @@
       </div>
       <div id="r-out" class="testout"></div>
     </div>
+    <div class="card" id="ms-card" data-perm="Admin" data-perm-hide>
+      <h2>Morning room status</h2>
+      <div class="muted">One message a day that says in everyday words which rooms are OK, which have a problem and which weren't checked. It is what the <a href="status.html" target="openvp-status">Room status</a> page shows. It doesn't check anything itself: put <a href="schedules.html">room checks on a schedule</a> before it.</div>
+      <form id="ms-form" class="form" style="margin-top:10px" autocomplete="off">
+        <label class="inline"><input type="checkbox" id="ms-on"> Send it every day</label>
+        <label>At (this computer's time)<input id="ms-time" type="time" value="07:30"></label>
+        <label class="inline"><input type="checkbox" id="ms-well"> Also when every room is OK</label>
+        <div style="grid-column:1/-1"><div class="muted" style="font-size:12px;margin-bottom:3px">Send it through</div><div id="ms-chans" class="checks row"></div></div>
+        <details style="grid-column:1/-1"><summary>Room names</summary><div class="muted" style="font-size:12px;margin:4px 0">Leave one empty to use the room model's or the slot's name.</div><div id="ms-names" class="form"></div></details>
+        <div class="bar" style="grid-column:1/-1"><button class="primary" id="ms-save">Save</button><button type="button" id="ms-view" title="What the message would say now">Preview</button><button type="button" id="ms-send" title="Send it now through the channels ticked above (they need not be saved first)">Send a test</button></div>
+      </form>
+      <div id="ms-err" class="err" role="alert"></div>
+      <div class="muted" id="ms-last"></div>
+      <div id="ms-out" class="testout" style="white-space:pre-wrap" role="status"></div>
+    </div>
   </section>
 </main>
 
@@ -650,8 +665,45 @@ $("#r-send").onclick = async () => {
   $("#r-send").disabled = false; refresh();
 };
 
+// ---------------------------------------------------------------- morning room status
+let ms = null;
+async function loadMorning() {
+  try { ms = await api("/api/status/settings"); } catch (e) { ms = null; $("#ms-form").hidden = true; $("#ms-err").textContent = e.message; }
+  paintMorning();
+}
+function paintMorning() {
+  if (!ms || !cfg || document.activeElement?.closest("#ms-form")) return;
+  $("#ms-on").checked = ms.enabled; $("#ms-time").value = ms.time; $("#ms-well").checked = ms.whenAllWell;
+  const sel = new Set(ms.channels);
+  $("#ms-chans").innerHTML = cfg.channels.filter(c => c.type !== "desktop").map(c => `<label class="inline"><input type="checkbox" value="${esc(c.id)}" ${sel.has(c.id) ? "checked" : ""}> ${esc(c.name)}</label>`).join("") || `<span class="muted">Add an email, Teams, Slack, ntfy or webhook channel first.</span>`;
+  $("#ms-names").innerHTML = ms.rooms.map(r => `<label>Slot ${r.slot}${r.program ? " · " + esc(r.program) : ""}<input data-slot="${r.slot}" maxlength="60" value="${esc(r.name)}" placeholder="${esc(r.ownName)}"></label>`).join("");
+  $("#ms-last").textContent = ms.enabled ? "What was sent is in the history on the Alerts tab." : "";
+}
+const msChans = () => [...$("#ms-chans").querySelectorAll("input:checked")].map(i => i.value);
+$("#ms-form").onsubmit = async e => {
+  e.preventDefault();
+  if ($("#ms-on").checked && !msChans().length) { $("#ms-err").textContent = "Tick at least one channel to send it through."; return; }
+  try {
+    ms = await api("/api/status/settings", "PUT", { enabled: $("#ms-on").checked, time: $("#ms-time").value || "07:30", whenAllWell: $("#ms-well").checked, channels: msChans(), names: Object.fromEntries([...document.querySelectorAll("#ms-names input")].map(i => [i.dataset.slot, i.value])) });
+    $("#ms-err").textContent = ""; document.activeElement?.blur(); paintMorning(); flash();
+  } catch (er) { $("#ms-err").textContent = er.message; }
+};
+$("#ms-view").onclick = async () => {
+  const out = $("#ms-out"); out.className = "testout";
+  try { const p = await api("/api/status/preview"); out.textContent = `${p.title}\n\n${p.text}`; } catch (er) { out.className = "testout err"; out.textContent = er.message; }
+};
+$("#ms-send").onclick = async () => {
+  const out = $("#ms-out"); out.className = "testout muted"; out.textContent = "Sending…"; $("#ms-send").disabled = true;
+  try {
+    const v = await api("/api/status/send", "POST", { channels: msChans() });
+    out.className = "testout " + (v.deliveries.some(d => d.status === "failed") ? "err" : "");
+    out.textContent = v.deliveries.map(d => `${d.channelName}: ${d.status}${d.note && d.status === "failed" ? " (" + d.note + ")" : ""}`).join("\n");
+  } catch (er) { out.className = "testout err"; out.textContent = er.message; }
+  $("#ms-send").disabled = false; refresh();
+};
+
 // ---------------------------------------------------------------- start
-function paintAll() { paintChannels(); paintRules(); paintThresholds(); paintReport(); paintAlerts(); }
+function paintAll() { paintChannels(); paintRules(); paintThresholds(); paintReport(); paintMorning(); paintAlerts(); }
 (async () => {
   paintNotify();
   try {
@@ -659,6 +711,7 @@ function paintAll() { paintChannels(); paintRules(); paintThresholds(); paintRep
     try { slotList = await api("/api/slots"); } catch { }
     $("#h-kind").innerHTML = `<option value="">All kinds</option>` + cfg.kinds.map(k => `<option value="${esc(k.id)}">${esc(k.label)}</option>`).join("") + `<option value="test">Test messages</option><option value="report">Reports</option>`;
     await refresh(); paintAll(); showTab(tab);
+    if (openvpAuth.can("Admin")) loadMorning();
   } catch (e) { if (!/access key/.test(e.message)) fail(e.message.includes("Not Found") || e.message.includes("404") ? "Alerts are switched off on this server (OpenVP:Alerts=false)." : e.message); }
   setInterval(() => { if (!document.hidden) refresh().then(paintChannels); }, 3000);
 })();

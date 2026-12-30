@@ -89,7 +89,7 @@ public static class DataLayout
     public static readonly string[] SecretFiles = ["shares.json", "integrations/hooks.json"];
 
     /// <summary>History and metrics files, exported when asked.</summary>
-    public static readonly string[] HistoryPaths = ["history", "activity.jsonl", "alerts/state.json", "alerts/report-state.json", "schedules-history.jsonl", "traces"];
+    public static readonly string[] HistoryPaths = ["history", "activity.jsonl", "alerts/state.json", "alerts/report-state.json", "alerts/status-state.json", "schedules-history.jsonl", "traces"];
 
     /// <summary>
     /// Takes the secrets out of a slot's <c>integrations.json</c> (webhook signing secrets and header values such as <c>Authorization</c>) so the file is safe to export or commit.

@@ -44,6 +44,10 @@ public sealed class RoomCheckApi(Processor processor, RoomCheckService service, 
     public IReadOnlyList<ScheduleView> SchedulesOf(int slot, string kind, string id) =>
         scheduler.List().Where(v => v.Def.Action is var a && a.Slot == slot && (kind == RoomCheckRun.Replay ? a.Type == ScheduleAction.Replay && a.RecordingId == id : a.Type == ScheduleAction.RunSuite && a.CheckId == id)).ToList();
 
+    /// <summary>When a schedule that is on last passed over this check or recording because OpenVP wasn't running, or null.</summary>
+    public DateTimeOffset? MissedAt(int slot, string kind, string id) =>
+        SchedulesOf(slot, kind, id).Where(v => v.Def.Enabled).Select(v => scheduler.History(Scheduler.MaxHistory, v.Def.Id).FirstOrDefault(r => r is { Status: "skipped", Trigger: "missed" })?.Time).Max();
+
     /// <summary>The warning for a check that presses things without a "live" block, or null. Nobody may be there to see what it does.</summary>
     public string? Unattended(int slot, RoomCheck c)
     {

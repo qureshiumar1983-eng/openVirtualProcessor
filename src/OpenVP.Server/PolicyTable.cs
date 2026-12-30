@@ -152,6 +152,12 @@ public static class PolicyTable
         View GET /api/health/rooms
         View GET /api/health/rooms/days
         View GET /api/checks/settings
+        # The room status in plain words, and its morning message (about every room, so RoomStatusEndpoints refuses an account limited to some slots).
+        View GET /api/status/rooms
+        Admin GET /api/status/settings
+        Admin PUT /api/status/settings
+        Admin GET /api/status/preview
+        Admin POST /api/status/send
         Admin PUT /api/checks/settings
         View GET /api/slots/{n:int}/checks
         View GET /api/slots/{n:int}/checks/{id}

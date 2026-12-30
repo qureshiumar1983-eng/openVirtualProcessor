@@ -153,6 +153,34 @@ public sealed record ReportSchedule
     public string[] Channels { get; init; } = [];
 }
 
+/// <summary>The morning room status (<see cref="Ops.RoomStatusService"/>): when it goes out, where, and what the rooms are called in it.</summary>
+public sealed record MorningStatusSettings
+{
+    public const int MaxName = 60;
+    public bool Enabled { get; init; }
+    public string Time { get; init; } = "07:30";
+    public string[] Channels { get; init; } = [];
+    /// <summary>Send it also when every room is OK, so that no message means something is wrong with the message.</summary>
+    public bool WhenAllWell { get; init; } = true;
+    /// <summary>Slot number to room name, where it should differ from the room model's or the slot's.</summary>
+    public Dictionary<int, string> Names { get; init; } = [];
+
+    internal MorningStatusSettings Validated(IReadOnlyList<AlertChannel> channels)
+    {
+        if (!QuietHours.TryTime(Time, out _)) throw new ArgumentException("The time of the room status must look like 07:30.");
+        var names = new Dictionary<int, string>();
+        foreach (var (slot, given) in Names ?? [])
+        {
+            var name = (given ?? "").Trim();
+            if (name.Length == 0) continue;
+            if (slot < 1) throw new ArgumentException($"There's no slot {slot}.");
+            if (name.Length > MaxName || name.Any(char.IsControl)) throw new ArgumentException($"A room name can be at most {MaxName} characters on one line.");
+            names[slot] = name;
+        }
+        return this with { Time = Time.Trim(), Names = names, Channels = (Channels ?? []).Distinct().Where(id => channels.Any(c => c.Id == id)).ToArray() };
+    }
+}
+
 public sealed record AlertConfig
 {
     public AlertSettings Settings { get; init; } = new();
@@ -160,6 +188,7 @@ public sealed record AlertConfig
     public List<AlertRule> Rules { get; init; } = [new AlertRule { Id = "default", Name = "Warnings and worse to the desktop", Channels = ["desktop"] }];
     public List<ThresholdDef> Thresholds { get; init; } = [];
     public ReportSchedule Report { get; init; } = new();
+    public MorningStatusSettings Morning { get; init; } = new();
 
     public static AlertConfig Default() => new();
 
@@ -261,7 +290,7 @@ public static class AlertConfigValidator
         if (!QuietHours.TryTime(rep.Time, out _)) throw new ArgumentException("The report time must look like 08:00.");
         if (rep.Day is < 0 or > 6) throw new ArgumentException("The report day must be 0 (Sunday) to 6 (Saturday).");
         var repChans = (rep.Channels ?? []).Distinct().Where(id => channels.Any(x => x.Id == id)).ToArray();
-        return new AlertConfig { Settings = s, Channels = channels, Rules = rules, Thresholds = th, Report = rep with { Frequency = freq, Channels = repChans } };
+        return new AlertConfig { Settings = s, Channels = channels, Rules = rules, Thresholds = th, Report = rep with { Frequency = freq, Channels = repChans }, Morning = (c.Morning ?? new()).Validated(channels) };
     }
 
     public static IEnumerable<string> Addresses(string? list) =>

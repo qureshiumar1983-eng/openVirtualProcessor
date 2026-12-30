@@ -1010,6 +1010,10 @@ public static class OpenVpServer
         var checksApi = new RoomCheckApi(processor, roomChecks, recordings, scheduler);
         mcp.RoomChecks = checksApi;
         RoomCheckEndpoints.Map(app, slotApi, processor, checksApi, recordings, scheduler.Zone, Who, (c, a, t, sl) => Note(c, a, t, sl));
+        // The room status in plain words and its morning message (docs/room-status.md).
+        var roomStatus = new RoomStatusService(processor, roomChecks, rooms, alerts?.Config, alerts?.Engine, activity, checksApi.MissedAt, zone: scheduler.Zone);
+        mcp.RoomStatus = roomStatus;
+        RoomStatusEndpoints.Map(app, processor, roomStatus, Who, (c, a, t, sl) => Note(c, a, t, sl));
 
         var git = new GitConfigSync(processor.DataDirectory, processor.Slots.Count, () => secretStore.Snapshot().Values.Append(auth.Key ?? ""));
         var gitQuiet = new HashSet<string> { "git", "flight", "backup", "backup.delete", "check", "report", "start", "stop", "restart", "crash", "export", "push", "internet.on", "internet.off", "undo" };
@@ -1978,7 +1982,7 @@ public static class OpenVpServer
         }, (c, a, t, sl) => Note(c, a, t, sl));
 
         app.Lifetime.ApplicationStarted.Register(() => { try { integrations.Start(); } catch (Exception e) { Console.WriteLine("Integrations not started: " + e.Message); } });
-        app.Lifetime.ApplicationStopping.Register(() => { hubLink.Dispose(); playbooks.Dispose(); scheduler.Dispose(); roomChecks.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); crash.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); rooms.Dispose(); processor.Dispose(); logs?.Dispose(); });
+        app.Lifetime.ApplicationStopping.Register(() => { hubLink.Dispose(); playbooks.Dispose(); roomStatus.Dispose(); scheduler.Dispose(); roomChecks.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); crash.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); rooms.Dispose(); processor.Dispose(); logs?.Dispose(); });
         // If the process ends some other way (not a clean stop), still take cloudflared down with it.
         AppDomain.CurrentDomain.ProcessExit += (_, _) => tunnel?.Stop();
         return app;

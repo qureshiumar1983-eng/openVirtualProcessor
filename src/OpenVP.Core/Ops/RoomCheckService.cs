@@ -34,6 +34,8 @@ public sealed class RoomCheckFailedException(string message) : Exception(message
 public sealed class RoomCheckService : IDisposable
 {
     private const int MaxMessage = 400;
+    /// <summary>How the reason of a run begins whose clean-up failed.</summary>
+    internal const string NotBackToNormal = "The room may not be back to normal";
 
     private sealed class Active(RoomCheckProgress info)
     {
@@ -198,11 +200,11 @@ public sealed class RoomCheckService : IDisposable
         }
         finally { slot.StateChanged -= Watch; }
         if (changed == null) ReleaseHeldButton(suite, slot, r);
-        return Judge(r, finished, active, changed);
+        return Judge(r, finished, active, changed, slot);
     }
 
     /// <summary>Turns the runner's result into green, red or amber.</summary>
-    private static Outcome Judge(SuiteResult r, HashSet<string> finished, Active active, string? changed)
+    private static Outcome Judge(SuiteResult r, HashSet<string> finished, Active active, string? changed, ProgramSlot slot)
     {
         if (r.Error != null) return Outcome.CouldNot(r.Error);
         var cancelled = active.Cts.IsCancellationRequested;
@@ -211,12 +213,13 @@ public sealed class RoomCheckService : IDisposable
             : t.Failure is { Index: 0 } ? new RoomCheckTest(Cut(t.Name, 120), TestStatus.Skipped, 0, "Not started: the check ran out of time.")
             : t.Status == TestStatus.Aborted ? new RoomCheckTest(Cut(t.Name, 120), TestStatus.Skipped, t.DurationMs, "Not finished: the room was in use.")
             : t.Flaky ? new RoomCheckTest(Cut(t.Name, 120), t.Status, t.DurationMs, "Passed only on a second try.")
-            : new RoomCheckTest(Cut(t.Name, 120), t.Status, t.DurationMs, t.Failure is { } f ? Cut(Where(f) + f.Message, MaxMessage) : null)).ToList();
+            : LookedAt(slot, t) is var (what, expected) && t.Failure is { } f ? new RoomCheckTest(Cut(t.Name, 120), t.Status, t.DurationMs, Cut(Where(f) + f.Message, MaxMessage), what, expected)
+            : new RoomCheckTest(Cut(t.Name, 120), t.Status, t.DurationMs)).ToList();
         var bad = tests.Where(t => t.Status is TestStatus.Fail or TestStatus.Error).ToList();
         if (changed != null) return Outcome.CouldNot(changed, tests);
         // Whatever else happened, a clean-up that failed matters most: someone may walk into a room that was left on.
         if (r.TeardownFailures is { Count: > 0 } left)
-            return new Outcome(RoomHealth.Red, $"The room may not be back to normal: the clean-up after the check failed ({Where(left[0].Failure)}{left[0].Failure.Message}).{(bad.Count > 0 ? $" {bad.Count} of {Tests(tests.Count)} failed too." : "")}", tests);
+            return new Outcome(RoomHealth.Red, $"{NotBackToNormal}: the clean-up after the check failed ({Where(left[0].Failure)}{left[0].Failure.Message}).{(bad.Count > 0 ? $" {bad.Count} of {Tests(tests.Count)} failed too." : "")}", tests);
         if (bad.Count > 0) return new Outcome(RoomHealth.Red, $"{(tests.Count == 1 ? "The test" : $"{bad.Count} of {tests.Count} tests")} failed; {(bad.Count > 1 ? "the first, " : "")}“{bad[0].Name}”: {bad[0].Message}", tests);
         if (r.Aborted != null) return Outcome.CouldNot(r.Aborted, tests);
         if (cancelled && finished.Count < r.Tests.Count) return Outcome.CouldNot(Stopped(active), tests);
@@ -225,6 +228,20 @@ public sealed class RoomCheckService : IDisposable
         if (passed == 0) return Outcome.CouldNot("Every test in the check is skipped.", tests);
         var flaky = r.FlakyCount > 0 ? $" {r.FlakyCount} needed a second try." : "";
         return new Outcome(RoomHealth.Green, (passed == tests.Count ? $"{(passed == 1 ? "The test" : $"All {passed} tests")} passed." : $"{Tests(passed)} passed; {tests.Count - passed} skipped.") + flaky, tests);
+    }
+
+    /// <summary>The signal and value, or the port, a failed test waited for.</summary>
+    private static (string? What, string? Expected) LookedAt(ProgramSlot slot, TestResult t)
+    {
+        if (t.Status != TestStatus.Fail || t.Failure is not { Kind: "expect" or "expectPortRx" } f) return default;
+        try
+        {
+            using var step = System.Text.Json.JsonDocument.Parse(f.Step);
+            var name = new TestStepArgs(f.Kind, step.RootElement).MainText("a name");
+            if (f.Kind == "expectPortRx") return (Cut(PortTraffic.Find(slot.Io, name) is { } port ? port.Socket?.Remote ?? port.Key : name, 300), null);
+            return (Cut(PanelControls.Resolve(slot, name).Feedback, 300), f.Expected switch { null => null, bool b => b ? "true" : "false", var v => Cut(Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture) ?? "", 120) });
+        }
+        catch (Exception e) when (e is System.Text.Json.JsonException or ControlNotFoundException or TestSuiteFormatException) { return default; } // a very long step is cut short
     }
 
     private static string Where(FailedStep f) => $"{(f.Phase == "setup" ? "setup step" : "step")} {f.Index}{(f.Kind.Length > 0 ? $" ({f.Kind})" : "")}: ";

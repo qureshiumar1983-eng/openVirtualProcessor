@@ -68,6 +68,7 @@
     <a href="#versions">Versions</a>
     <a href="#schedules">Schedules</a>
     <a href="#health">Room health</a>
+    <a href="#room-status">Room status</a>
     <a href="#push">Push</a>
     <a href="#hub">Hub</a>
     <a href="#alerts">Alerts</a>
@@ -776,6 +777,17 @@
     <dt><span class="b">Schedule…</span></dt><dd>Opens a new <a href="#schedules">schedule</a> for this check. In the schedule's history amber is <b>skipped</b>.</dd>
     <dt><span class="b">Results…</span></dt><dd>The last results and, for each, every test with why it failed.</dd>
     <dt><span class="b">Settings…</span></dt><dd>For Admins: how many hours a result counts (36), and how many days results are kept (90).</dd>
+  </dl>
+</section>
+
+<section id="room-status">
+  <h2>Room status</h2>
+  <p class="muted">Open it with <b>Monitor → Room status</b>. The same answer as <a href="#health">Room health</a> for people who don't know the programs: every room with <b>OK</b>, <b>Problem</b> or <b>Not checked</b> and what is wrong in everyday words. It only shows; nothing on it can change a room.</p>
+  <dl>
+    <dt>Where the words come from</dt><dd>From the <b>Room model</b>: when a check fails on something a person confirmed there, the page says what it means, such as "The display didn't turn on". Otherwise it uses the name of the test, so give tests names that anyone understands.</dd>
+    <dt><b>Not checked</b></dt><dd>Nobody knows whether the room works: no check is set up, it couldn't be done, OpenVP was off at the planned time, or the last result is too old.</dd>
+    <dt>The morning message</dt><dd>For Admins, on <b>Monitor → Alerts → Reports</b>: the time, the channels, whether to send it when every room is OK, and what each room is called. <span class="b">Preview</span> shows what it would say now; <span class="b">Send a test</span> sends that. It reports what the checks found and doesn't start any, so put the <a href="#schedules">schedules</a> of the checks well before it.</dd>
+    <dt><span class="b">Print</span></dt><dd>Prints the list without the buttons.</dd>
   </dl>
 </section>
 
