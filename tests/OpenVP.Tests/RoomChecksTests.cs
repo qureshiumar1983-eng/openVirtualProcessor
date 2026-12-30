@@ -393,4 +393,36 @@ public static class RoomChecksTests
         Assert.True(result.Slots.Count == 1, "slot 1 was imported");
         Assert.Equal(Good, new RoomCheckStore(dir).Get(1, c.Id)?.Suite, "and its room check with it");
     }
+
+    // ------------------------------------------------------------------ live mode
+
+    [Test]
+    public static void A_room_in_use_is_amber_and_raises_no_alert()
+    {
+        using var rig = new Rig();
+        // OpenVP only just started, so it can't know the room has been idle for an hour.
+        var c = rig.Add("Live", """{"live":{"requireIdleMinutes":60},"tests":[{"name":"t","steps":[{"press":"toggle_press"}]}]}""");
+        var r = rig.Run(c);
+        Assert.Equal(RoomHealth.Amber, r.Status, r.Reason);
+        Assert.True(r.Reason.Contains("idle") && r.Failed == 0, r.Reason);
+        Assert.True(!rig.Alerts.IsActive($"{AlertKinds.CheckFailed}:1:suite:{c.Id}"), "in use isn't a fault");
+    }
+
+    [Test]
+    public static void A_failed_clean_up_is_red_and_says_so_even_when_every_test_passed()
+    {
+        using var rig = new Rig();
+        var c = rig.Add("Clean", """{"tests":[{"name":"t","steps":[{"wait":1}]}],"teardown":[{"expect":"toggle_press","value":true,"timeoutMs":20}]}""");
+        var r = rig.Run(c);
+        Assert.Equal(RoomHealth.Red, r.Status, r.Reason);
+        Assert.True(r.Reason.Contains("may not be back to normal"), r.Reason);
+        Assert.True(rig.Alerts.IsActive($"{AlertKinds.CheckFailed}:1:suite:{c.Id}"), "and it alerts");
+    }
+
+    [Test]
+    public static void Permissions_and_limits_count_teardown_steps()
+    {
+        var suite = RoomCheckStore.ParseSuite("""{"tests":[{"name":"t","steps":[{"wait":1}],"teardown":[{"restart":true}]}]}""");
+        Assert.True(RoomCheckStore.RequiredPermissions(suite).Contains(Perm.Operate), "a restart in a teardown needs Operate");
+    }
 }

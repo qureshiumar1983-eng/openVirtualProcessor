@@ -171,7 +171,7 @@ public sealed class RoomCheckStore
     /// A schedule runs with nobody's rights, so this is checked when the check is saved.
     /// </summary>
     public static IReadOnlyList<Perm> RequiredPermissions(TestSuite suite, TestStepRegistry? registry = null) =>
-        suite.Setup.Concat(suite.Tests.SelectMany(t => t.Steps)).Select(s => s.KindIn(registry ?? TestStepRegistry.Default).Permission).OfType<Perm>().Prepend(Perm.Signal).Distinct().ToList();
+        suite.StepsToRun(null).Select(s => s.KindIn(registry ?? TestStepRegistry.Default).Permission).OfType<Perm>().Prepend(Perm.Signal).Distinct().ToList();
 
     /// <summary>Reads and checks a suite's text the way a save does, without a program. Throws <see cref="ArgumentException"/>.</summary>
     public static TestSuite ParseSuite(string? json)
@@ -183,7 +183,7 @@ public sealed class RoomCheckStore
         catch (TestSuiteFormatException e) { throw new ArgumentException(e.Message); }
         if (suite.Panels.Count > 0) throw new ArgumentException("A room check can't load panel projects. Load them into the slot first, then remove \"panels\" from the suite.");
         if (suite.Tests.Count > MaxTests) throw new ArgumentException($"A room check can have at most {MaxTests} tests.");
-        if (suite.Setup.Count + suite.Tests.Sum(t => t.Steps.Count) > MaxSteps) throw new ArgumentException($"A room check can have at most {MaxSteps} steps.");
+        if (suite.StepsToRun(null).Count() > MaxSteps) throw new ArgumentException($"A room check can have at most {MaxSteps} steps.");
         // Files are off: a saved check runs with nobody at the OpenVP computer, so its steps may only name recordings kept in the slot.
         var v = TestSuiteValidator.Validate(suite, null, new TestRunOptions { AllowFiles = false });
         if (!v.Valid) throw new ArgumentException("The suite has problems: " + string.Join(" ", v.Problems.Take(10).Select(Problem)) + (v.Problems.Count > 10 ? $" And {v.Problems.Count - 10} more." : ""));

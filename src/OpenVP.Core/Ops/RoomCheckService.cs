@@ -171,7 +171,7 @@ public sealed class RoomCheckService : IDisposable
         catch (ArgumentException e) { return Outcome.CouldNot(e.Message); }
 
         // Loads and restarts the suite does itself are expected; any other means someone changed the program under the test.
-        var reloads = suite.Setup.Concat(suite.Tests.SelectMany(t => t.Steps)).Any(s => s.Json.TryGetProperty("restoreState", out _));
+        var reloads = suite.StepsToRun(null).Any(s => s.Json.TryGetProperty("restoreState", out _));
         var generation = slot.Generation;
         var faulted = false;
         void Watch(ProgramSlot s) { if (s.State == SlotState.Error) Volatile.Write(ref faulted, true); }
@@ -183,7 +183,8 @@ public sealed class RoomCheckService : IDisposable
         {
             r = await RunSuiteAsync(suite, check, slot, new TestRunOptions
             {
-                Recordings = _recordings, AllowFiles = false, Timeout = TimeSpan.FromSeconds(check.TimeoutSeconds),
+                Recordings = _recordings, AllowFiles = false, TeardownPermissionsChecked = true, // the host checks RoomCheckStore.RequiredPermissions, teardowns included
+                Timeout = TimeSpan.FromSeconds(check.TimeoutSeconds),
                 Restart = async n =>
                 {
                     if (_restart != null) await _restart(n); else _processor.Restart(n);
@@ -208,15 +209,22 @@ public sealed class RoomCheckService : IDisposable
         // A test the cancellation cut short says nothing about the room, nor does one that never started (the runner calls that step 0).
         var tests = r.Tests.Select(t => cancelled && !finished.Contains(t.Name) ? new RoomCheckTest(Cut(t.Name, 120), TestStatus.Skipped, t.DurationMs, "Not finished: the check was stopped.")
             : t.Failure is { Index: 0 } ? new RoomCheckTest(Cut(t.Name, 120), TestStatus.Skipped, 0, "Not started: the check ran out of time.")
+            : t.Status == TestStatus.Aborted ? new RoomCheckTest(Cut(t.Name, 120), TestStatus.Skipped, t.DurationMs, "Not finished: the room was in use.")
+            : t.Flaky ? new RoomCheckTest(Cut(t.Name, 120), t.Status, t.DurationMs, "Passed only on a second try.")
             : new RoomCheckTest(Cut(t.Name, 120), t.Status, t.DurationMs, t.Failure is { } f ? Cut(Where(f) + f.Message, MaxMessage) : null)).ToList();
         var bad = tests.Where(t => t.Status is TestStatus.Fail or TestStatus.Error).ToList();
         if (changed != null) return Outcome.CouldNot(changed, tests);
+        // Whatever else happened, a clean-up that failed matters most: someone may walk into a room that was left on.
+        if (r.TeardownFailures is { Count: > 0 } left)
+            return new Outcome(RoomHealth.Red, $"The room may not be back to normal: the clean-up after the check failed ({Where(left[0].Failure)}{left[0].Failure.Message}).{(bad.Count > 0 ? $" {bad.Count} of {Tests(tests.Count)} failed too." : "")}", tests);
         if (bad.Count > 0) return new Outcome(RoomHealth.Red, $"{bad.Count} of {Tests(tests.Count)} failed; {(bad.Count > 1 ? "the first, " : "")}“{bad[0].Name}”: {bad[0].Message}", tests);
+        if (r.Aborted != null) return Outcome.CouldNot(r.Aborted, tests);
         if (cancelled && finished.Count < r.Tests.Count) return Outcome.CouldNot(Stopped(active), tests);
         if (!cancelled && r.Tests.Any(t => t.Failure is { Index: 0 })) return new Outcome(RoomHealth.Red, "The check ran out of time before every test had run.", tests);
         var passed = tests.Count(t => t.Status == TestStatus.Pass);
         if (passed == 0) return Outcome.CouldNot("Every test in the check is skipped.", tests);
-        return new Outcome(RoomHealth.Green, passed == tests.Count ? $"{(passed == 1 ? "The test" : $"All {passed} tests")} passed." : $"{Tests(passed)} passed; {tests.Count - passed} skipped.", tests);
+        var flaky = r.FlakyCount > 0 ? $" {r.FlakyCount} needed a second try." : "";
+        return new Outcome(RoomHealth.Green, (passed == tests.Count ? $"{(passed == 1 ? "The test" : $"All {passed} tests")} passed." : $"{Tests(passed)} passed; {tests.Count - passed} skipped.") + flaky, tests);
     }
 
     private static string Where(FailedStep f) => $"{(f.Phase == "setup" ? "setup step" : "step")} {f.Index}{(f.Kind.Length > 0 ? $" ({f.Kind})" : "")}: ";
