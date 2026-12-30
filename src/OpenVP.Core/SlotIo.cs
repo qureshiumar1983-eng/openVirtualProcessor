@@ -4,8 +4,8 @@ namespace OpenVP.Core;
 
 /// <summary>
 /// Everything about a slot's connections to the outside that OpenVP can watch or replace: the COM ports and sockets the program
-/// opens, device simulators, network redirects and the IP ID remap. Settings live in <c>devices/</c> inside the slot's folder
-/// (<c>simulators.json</c>, <c>redirects.json</c>, <c>ipremap.json</c>) and are part of the slot's snapshots.
+/// opens, device simulators, network redirects, the IP ID remap and watched devices. Settings live in <c>devices/</c> inside the slot's folder
+/// (<c>simulators.json</c>, <c>redirects.json</c>, <c>ipremap.json</c>, <c>watches.json</c>) and are part of the slot's snapshots.
 /// </summary>
 public sealed class SlotIo : IDisposable
 {
@@ -20,6 +20,7 @@ public sealed class SlotIo : IDisposable
         Redirects = new NetworkRedirects(Path.Combine(Folder, "redirects.json"));
         Redirects.SimResolver = Simulators.Endpoint;
         Remap = new IpIdRemap(Path.Combine(Folder, "ipremap.json"));
+        Sockets.Devices = DeviceWatches = new DeviceWatches(this, Path.Combine(Folder, "watches.json"));
     }
 
     public ProgramSlot Slot { get; }
@@ -30,6 +31,8 @@ public sealed class SlotIo : IDisposable
     public SlotSimulators Simulators { get; }
     public NetworkRedirects Redirects { get; }
     public IpIdRemap Remap { get; }
+    /// <summary>The devices watched for not answering.</summary>
+    public DeviceWatches DeviceWatches { get; }
     /// <summary>The web-scripting (CWS) servers the program registered, served at <c>/cws/{slot}/...</c> by the console.</summary>
     public CwsHost Cws { get; } = new();
 
@@ -41,6 +44,7 @@ public sealed class SlotIo : IDisposable
     {
         Ports.Clear();
         Sockets.CloseAll();
+        DeviceWatches.ProgramUnloaded();
         Cws.Clear();
     }
 
@@ -51,6 +55,7 @@ public sealed class SlotIo : IDisposable
         Simulators.StartAll();
         Redirects.Load();
         Remap.Load();
+        DeviceWatches.Load();
     }
 
     public void Dispose() => Simulators.Dispose();

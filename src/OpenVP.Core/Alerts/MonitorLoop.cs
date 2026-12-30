@@ -16,6 +16,7 @@ public sealed class MonitorLoop : IDisposable
     private readonly Func<long?> _freeDiskMb;
     private readonly Func<DateTimeOffset> _clock;
     private readonly ThresholdEvaluator _thresholds = new();
+    private readonly DeviceWatchAlerts _deviceWatch;
     private readonly HashSet<string> _devOffline = new();
     private readonly HashSet<int> _backlog = new();
     private readonly HashSet<int> _stuck = new();
@@ -29,6 +30,7 @@ public sealed class MonitorLoop : IDisposable
     public MonitorLoop(Processor processor, AlertEngine engine, Func<AlertConfig> config, MetricsHistory? history, Func<long?>? freeDiskMb = null, Func<DateTimeOffset>? clock = null, bool autoStart = true)
     {
         _processor = processor; _engine = engine; _config = config; _history = history;
+        _deviceWatch = new DeviceWatchAlerts(engine);
         _freeDiskMb = freeDiskMb ?? (() => FreeMb(processor.DataDirectory));
         _clock = clock ?? (() => DateTimeOffset.Now);
         foreach (var slot in processor.Slots) Hook(slot);
@@ -150,6 +152,7 @@ public sealed class MonitorLoop : IDisposable
 
             StuckAndBacklog(m);
             Devices(cfg, now);
+            _deviceWatch.Tick(_processor.Slots);
             Thresholds(cfg, m, offline, now);
             Disk(cfg, now);
             _history?.Add(new MetricSample(now.ToUniversalTime(), m.CpuPercent, m.WorkingSetMb, m.ProcessThreads, m.PoolPending, offline.Total,

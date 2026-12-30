@@ -48,7 +48,7 @@ public sealed class SlotSnapshots
             ("program", UploadsDir(slot)),
             ("nvram", Path.Combine(SlotDir(slot), "nvram")),
             ("user", Path.Combine(SlotDir(slot), "user")),
-            ("devices", Path.Combine(SlotDir(slot), "devices")), // simulators, network redirects, IP ID remap
+            ("devices", Path.Combine(SlotDir(slot), "devices")), // simulators, network redirects, IP ID remap, watched devices
         };
         var any = sources.Any(s => Directory.Exists(s.Path) && Directory.EnumerateFileSystemEntries(s.Path).Any());
         if (programName == null && !any) return null;
