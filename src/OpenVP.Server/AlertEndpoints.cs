@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using OpenVP.Core;
 using OpenVP.Core.Alerts;
+using OpenVP.Core.Security;
 
 namespace OpenVP.Server;
 
@@ -20,6 +21,15 @@ public static class AlertEndpoints
     private static string? Str(JsonElement b, string key) =>
         b.ValueKind == JsonValueKind.Object && b.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
     private static bool Has(JsonElement b, string key) => b.ValueKind == JsonValueKind.Object && b.TryGetProperty(key, out _);
+
+    /// <summary>The slot an event of the alert stream is about, or null.</summary>
+    private static int? SlotOf(string frame)
+    {
+        var at = frame.IndexOf("data: ", StringComparison.Ordinal);
+        if (at < 0) return null;
+        using var d = JsonDocument.Parse(frame.AsMemory(at + 6));
+        return d.RootElement.ValueKind == JsonValueKind.Object && d.RootElement.TryGetProperty("slot", out var v) && v.ValueKind == JsonValueKind.Number ? v.GetInt32() : null;
+    }
 
     public static TimeSpan? Range(string? r) => r switch
     {
@@ -62,31 +72,42 @@ public static class AlertEndpoints
     public static void Map(WebApplication app, Processor processor, AlertsHost host, Action<HttpContext, string, string, int?> note)
     {
         // ------------------------------------------------------------------ alerts and history
-        app.MapGet("/api/alerts", (int? limit) => Ok(new
+        // An account limited to some slots sees and handles only their alerts, and those that belong to no slot. The counts are for the whole processor.
+        static bool Mine(int? slot) => slot is not { } n || (Principal.Current?.CanSlot(n) ?? true);
+        bool Reach(string id) => host.Engine.Get(id) is { } a && Mine(a.Slot);
+
+        app.MapGet("/api/alerts", (int? limit) =>
         {
-            status = host.Engine.Status(), active = host.Engine.Active(), history = host.Engine.History(limit ?? 200),
-            muted = host.Engine.Mutes().Select(m => new { key = m.Key, until = m.Value }), listeners = host.Stream.Listeners
-        }));
+            var active = host.Engine.Active().Where(a => Mine(a.Slot)).ToList();
+            var history = host.Engine.History(limit ?? 200).Where(a => Mine(a.Slot)).ToList();
+            var all = processor.Slots.All(x => Mine(x.Number));
+            var keys = active.Concat(history).Select(a => a.Key).ToHashSet();
+            return Ok(new
+            {
+                status = host.Engine.Status(), active, history,
+                muted = host.Engine.Mutes().Where(m => all || keys.Contains(m.Key)).Select(m => new { key = m.Key, until = m.Value }), listeners = host.Stream.Listeners
+            });
+        });
         app.MapGet("/api/alerts/status", () => Ok(host.StatusDto()));
 
         app.MapPost("/api/alerts/{id}/ack", (HttpContext ctx, string id) =>
         {
             var who = ApiAuth.IsDirectLocal(ctx) ? Actors.ThisComputer : ctx.Connection.RemoteIpAddress?.ToString() ?? Actors.Unknown;
-            if (!host.Engine.Acknowledge(id, who)) return Results.NotFound(new { error = "There's no such alert." });
+            if (!Reach(id) || !host.Engine.Acknowledge(id, who)) return Results.NotFound(new { error = "There's no such alert." });
             note(ctx, "alert.ack", $"Acknowledged the alert “{host.Engine.Get(id)?.Title}”", host.Engine.Get(id)?.Slot);
             return Ok(host.Engine.Get(id));
         });
         app.MapPost("/api/alerts/{id}/mute", (HttpContext ctx, string id, JsonElement body) =>
         {
             TimeSpan? span = body.ValueKind == JsonValueKind.Object && body.TryGetProperty("minutes", out var m) && m.ValueKind == JsonValueKind.Number ? TimeSpan.FromMinutes(Math.Clamp(m.GetDouble(), 1, 60 * 24 * 365)) : null;
-            if (!host.Engine.Mute(id, span)) return Results.NotFound(new { error = "There's no such alert." });
+            if (!Reach(id) || !host.Engine.Mute(id, span)) return Results.NotFound(new { error = "There's no such alert." });
             var a = host.Engine.Get(id);
             note(ctx, "alert.mute", $"Muted the alert “{a?.Title}” {(span == null ? "until it is unmuted" : "for " + (span.Value.TotalMinutes >= 120 ? $"{span.Value.TotalHours:0.#} h" : $"{span.Value.TotalMinutes:0} min"))}", a?.Slot);
             return Ok(a);
         });
         app.MapPost("/api/alerts/{id}/unmute", (HttpContext ctx, string id) =>
         {
-            if (!host.Engine.Unmute(id)) return Results.NotFound(new { error = "That alert isn't muted." });
+            if (!Reach(id) || !host.Engine.Unmute(id)) return Results.NotFound(new { error = "That alert isn't muted." });
             note(ctx, "alert.mute", $"Unmuted the alert “{host.Engine.Get(id)?.Title}”", host.Engine.Get(id)?.Slot);
             return Ok(host.Engine.Get(id));
         });
@@ -216,7 +237,7 @@ public static class AlertEndpoints
                     try
                     {
                         if (!await reader.WaitToReadAsync(wait.Token)) break;
-                        while (reader.TryRead(out var frame)) await Write(frame);
+                        while (reader.TryRead(out var frame)) if (Mine(SlotOf(frame))) await Write(frame);
                     }
                     catch (OperationCanceledException) when (!ctx.RequestAborted.IsCancellationRequested) { await Write(": keepalive\n\n"); }
                 }

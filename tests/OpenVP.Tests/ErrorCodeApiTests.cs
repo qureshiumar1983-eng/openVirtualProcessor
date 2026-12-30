@@ -206,4 +206,23 @@ public static class ErrorCodeApiTests
         using var g = new GitConfigSync(a.Dir, 3, () => []);
         Assert.True(g.Plan(g.Settings, []).ContainsKey("processor/" + ErrorTableStore.FileName), "in git");
     }
+
+    [Test]
+    public static void Alerts_of_other_slots_are_hidden_from_a_limited_account()
+    {
+        using var s = new OpsTestServer();
+        Assert.Equal(200, s.Post("/api/error-tables", Table()).Status, "table");
+        Assert.True(s.Post("/api/slots/1/error-devices", Link()).Status is 200 or 201, "decode slot 1's port");
+        Port(s).ToProgramRx("ERR 04\r", TrafficOrigin.Device);
+        Assert.Eventually(() => s.Get("/api/alerts").Json.GetProperty("active").GetArrayLength() == 1, "the fault is an alert");
+        var id = s.Get("/api/alerts").Json.GetProperty("active")[0].GetProperty("id").GetString();
+
+        using var own = new SecClient(s, Token(s, "programmer", 1));
+        using var other = new SecClient(s, Token(s, "programmer", 2));
+        Assert.Equal(1, own.Get("/api/alerts").Json.GetProperty("active").GetArrayLength(), "its own slot's");
+        var j = other.Get("/api/alerts").Json;
+        Assert.True(j.GetProperty("active").GetArrayLength() == 0 && j.GetProperty("history").GetArrayLength() == 0, "another slot's, nowhere");
+        Assert.Equal(404, other.Post($"/api/alerts/{id}/mute", new { }).Status, "nor can it mute it");
+        Assert.True(own.Post($"/api/alerts/{id}/ack", new { }).Status != 404, "its own it can handle");
+    }
 }
