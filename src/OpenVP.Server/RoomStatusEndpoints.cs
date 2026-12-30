@@ -24,7 +24,8 @@ internal static class RoomStatusEndpoints
             var no = checks!.WhyNotCheck(x.Slot, caller);
             return new
             {
-                text = s.Text, because = s.Because, also = s.Also, canCheck = no == null, whyNot = no, unattended = no == null && checks.Store.List(x.Slot).Any(c => c.Enabled && checks.Unattended(x.Slot, c) != null), first = s.First.Select(RoomStatusService.Sentence),
+                text = s.Text, because = s.Because, also = s.Also, canCheck = no == null, whyNot = checks.Store.List(x.Slot).Any(c => c.Enabled) ? no : null, // else the text says it already
+                unattended = no == null && checks.Store.List(x.Slot).Any(c => c.Enabled && checks.Unattended(x.Slot, c) != null), first = s.First.Select(RoomStatusService.Sentence),
                 guide = s.Guide is { } g ? new { id = g.Id, title = g.Title, facts = new { symptoms = g.Facts.Symptoms, deviceId = g.Facts.DeviceId, alertKind = g.Facts.AlertKind, failedTest = g.Facts.FailedTest } } : null
             };
         }

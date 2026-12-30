@@ -81,7 +81,7 @@ public sealed class NextSteps(Processor processor, RoomCheckService checks, Room
             : on.Count == 0 ? "Someone who looks after OpenVP has to set up a check for this room. Until then nobody knows if it works."
             : row.Status == RoomHealth.Amber && test == null ? "Check the room now, or as soon as nobody is using it."
             : row.Status == RoomHealth.Amber ? "Check the room again first: what was found before may be over. If it's still wrong, " + (playbook != null ? "go through the steps." : Ask)
-            : playbook != null ? "Go through the steps, then check the room again."
+            : playbook != null ? $"Go through the steps for “{playbook.Title}”, then check the room again."
             : "Look at this in the room, then check it again. If it's still wrong, " + Ask;
         return new(text, [], also.Take(MaxAlso).ToList(), playbook, first);
     }
