@@ -340,7 +340,7 @@ public sealed class GitConfigSync : IDisposable
             var prefix = $"slots/{n:00}/";
             AddText(prefix + "slot.json", Path.Combine(slotDir, "slot.json"));
             AddText(prefix + "debug.json", Path.Combine(slotDir, "debug.json"));
-            foreach (var d in new[] { "devices", "nvram", "user", "checks", "scripts" })
+            foreach (var d in new[] { "devices", "nvram", "user", "checks", "scripts", "triggers" })
             {
                 var dir = Path.Combine(slotDir, d);
                 if (!Directory.Exists(dir)) continue;

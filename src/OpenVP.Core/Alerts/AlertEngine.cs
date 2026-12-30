@@ -63,6 +63,9 @@ public sealed class AlertEngine : IDisposable
     /// <summary>Raised (outside the lock) after any change an open page or the tray cares about: a raise, a resolve, an acknowledge, a mute, a delivery result.</summary>
     public event Action? Changed;
 
+    /// <summary>Raised (outside the lock) for an alert that is new, got worse, or is a one-off event; not for one that just goes on. On whatever thread found it, often a slot's: be quick.</summary>
+    public event Action<AlertCandidate>? Raised;
+
     public AlertEngine(Func<AlertConfig> config, IAlertDispatcher dispatcher, string? stateFile = null, Func<DateTimeOffset>? clock = null, TimeZoneInfo? zone = null,
         Func<int, (string? Room, string? Program)>? slotInfo = null, string? host = null)
     {
@@ -83,6 +86,7 @@ public sealed class AlertEngine : IDisposable
         var now = _clock();
         var sends = new List<Send>();
         string id;
+        bool news;
         lock (_gate)
         {
             Entry? e = null; var isNew = true; var upgraded = false;
@@ -108,8 +112,10 @@ public sealed class AlertEngine : IDisposable
             }
             Route(e, cfg, now, isNew ? "raised" : upgraded ? "raised" : "reminder", bypassRate: upgraded, only: null, sends);
             id = e.Id;
+            news = isNew || upgraded || c.Transient;
         }
         Finish(sends);
+        if (news) try { Raised?.Invoke(c); } catch { }
         return id;
     }
 

@@ -52,6 +52,8 @@ public sealed class McpBridge(Processor processor, Authz authz)
     public Func<int, string?, string?, IResult>? ListFiles { get; set; }
     /// <summary>A slot's support bundle as a zip: (slot, with the program's files).</summary>
     public Func<ProgramSlot, bool, byte[]>? SupportBundle { get; set; }
+    /// <summary>What slots do by themselves when something happens (OpenVpTools.Triggers.cs).</summary>
+    public OpenVP.Core.Triggers.TriggerService? Triggers { get; set; }
 
     /// <summary>Load a program from a file on this computer: (slot, path, start, who) → null when it loaded, else why not.</summary>
     public Func<int, string, bool, string, Task<string?>>? LoadFromPath { get; set; }

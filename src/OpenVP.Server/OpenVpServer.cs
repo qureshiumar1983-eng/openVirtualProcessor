@@ -1069,10 +1069,11 @@ public static class OpenVpServer
         gitQuiet.UnionWith(["playbook", "playbook.act"]); // working through a playbook changes no settings (saving one does)
         git.Committed += r => { if (r.Committed) activity.Add("git", "Committed the config to git: " + r.Message, null, Actors.Auto); else if (r.Hash == null && !r.Message.StartsWith("Nothing")) activity.Add("git", "Couldn't commit the config to git: " + r.Message, null, Actors.Auto); };
 
+        Action<int>? reloadTriggers = null; // set below, once the triggers exist
         var importer = new ProcessorImporter(processor, snapshots, secretStore, versions)
         {
             BeforeSlot = StopWatching,
-            AfterSlotFiles = n => { processor.Slot(n).Io.Reload(); integrations.Store.ReloadSlot(n); crash.ClearHistory(n); flight.Reload(n); problems.Reload(n); },
+            AfterSlotFiles = n => { processor.Slot(n).Io.Reload(); integrations.Store.ReloadSlot(n); crash.ClearHistory(n); flight.Reload(n); problems.Reload(n); reloadTriggers?.Invoke(n); },
             Loader = (n, path, start) => { try { processor.LoadProgram(n, path, start); return null; } catch (Exception e) { return Readiness.Explain(e); } },
             RecentRestored = list => recent.MergePaths(list),
             SettingsReplaced = what =>
@@ -1128,6 +1129,28 @@ public static class OpenVpServer
         var scriptsApi = new ScriptsApi(processor, scripts, new OpenVP.Core.Scripting.ScriptStore(processor.DataDirectory), recordings, slotLocks);
         mcp.Scripts = scriptsApi;
         ScriptEndpoints.Map(slotApi, scriptsApi, Who, (c, a, t, sl) => Note(c, a, t, sl));
+
+        // Triggers (docs/triggers.md): when this happens, do that. Off until someone saves one and switches it on.
+        var triggers = new OpenVP.Core.Triggers.TriggerService(processor, scripts, scriptsApi.Store, slotLocks, alerts?.Engine, flight, async (n, name) =>
+        {
+            await uploadLocks[n - 1].WaitAsync();
+            try
+            {
+                return processor.WithSlotLocked(n, slot =>
+                {
+                    // Of the ten that are kept, triggers get three: they mustn't push out what someone wants to roll back to.
+                    foreach (var old in snapshots.List(n).Where(s => s.Reason.StartsWith("trigger ", StringComparison.Ordinal)).Skip(2)) snapshots.Delete(n, old.Id);
+                    if (!TrySnapshot(slot, $"trigger “{name}”", $"for the trigger “{name}”.", out var taken)) return new OpenVP.Core.Triggers.TriggerResult(false, "The snapshot couldn't be saved. See the slot's log.");
+                    return taken == null ? new(null, "There was nothing in the slot to save.") : new(true, "Saved a snapshot.");
+                });
+            }
+            finally { uploadLocks[n - 1].Release(); }
+        });
+        triggers.Noted += (n, action, text) => activity.Add(action, text, n, Actors.Auto);
+        gitQuiet.Add("trigger.run"); // a run changes no settings
+        reloadTriggers = triggers.Imported;
+        mcp.Triggers = triggers;
+        TriggerEndpoints.Map(slotApi, triggers, Who, (c, a, t, sl) => Note(c, a, t, sl));
 
         // Community and Labs: experimental switches, remote EISC links, plugins, the compatibility dashboard with its issue report, and the example library.
         var labs = new LabsStore(processor.DataDirectory, key => cfg.GetValue<bool?>(key));
@@ -2051,7 +2074,7 @@ public static class OpenVpServer
         }, (c, a, t, sl) => Note(c, a, t, sl));
 
         app.Lifetime.ApplicationStarted.Register(() => { try { integrations.Start(); } catch (Exception e) { Console.WriteLine("Integrations not started: " + e.Message); } });
-        app.Lifetime.ApplicationStopping.Register(() => { hubLink.Dispose(); scripts.Dispose(); deploys.Dispose(); problems.Dispose(); playbooks.Dispose(); roomStatus.Dispose(); scheduler.Dispose(); crash.Dispose(); knownGood.Dispose(); roomChecks.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); rooms.Dispose(); processor.Dispose(); logs?.Dispose(); });
+        app.Lifetime.ApplicationStopping.Register(() => { hubLink.Dispose(); triggers.Dispose(); scripts.Dispose(); deploys.Dispose(); problems.Dispose(); playbooks.Dispose(); roomStatus.Dispose(); scheduler.Dispose(); crash.Dispose(); knownGood.Dispose(); roomChecks.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); rooms.Dispose(); processor.Dispose(); logs?.Dispose(); });
         // If the process ends some other way (not a clean stop), still take cloudflared down with it.
         AppDomain.CurrentDomain.ProcessExit += (_, _) => tunnel?.Stop();
         return app;
