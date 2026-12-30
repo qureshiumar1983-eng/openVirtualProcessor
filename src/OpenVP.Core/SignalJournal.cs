@@ -8,7 +8,7 @@ public sealed record JournalEntry(long Seq, TraceEvent Event);
 /// stream only while it is wanted: <see cref="Touch"/> starts it, and it stops by itself once nobody has asked for <see cref="IdleTimeout"/>,
 /// so a slot nobody is testing pays nothing. Keeps the last <see cref="Capacity"/> changes.
 /// </summary>
-public sealed class SignalJournal : IDisposable
+public sealed partial class SignalJournal : IDisposable
 {
     public const int Capacity = 20_000;
     public static readonly TimeSpan IdleTimeout = TimeSpan.FromMinutes(15);
@@ -50,6 +50,7 @@ public sealed class SignalJournal : IDisposable
             StartedAtSeq = _next;
         }
         _slot.Traced += OnTrace;
+        KeepStartValues();
         return true;
     }
 
@@ -64,6 +65,7 @@ public sealed class SignalJournal : IDisposable
         bool idle;
         lock (_gate)
         {
+            KeepHistory();
             _ring[_head] = new JournalEntry(_next++, e);
             _head = (_head + 1) % Capacity;
             if (_count < Capacity) _count++;

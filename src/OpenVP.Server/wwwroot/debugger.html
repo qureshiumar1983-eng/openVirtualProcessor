@@ -171,6 +171,7 @@
   .stepbar.paused { background:var(--pause); }
   .stepbar .what { flex:1; min-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .stepbar .what b { color:var(--text); }
+  .stepbar .held { flex-basis:100%; display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center; } .stepbar .held[hidden] { display:none; }
   .stepbar .hint { color:var(--muted); font-size:12px; }
   #sigs .c.b, #sigs .th.b { text-align:center; padding:0; }
   #sigs input.brk { accent-color:var(--brk); }
@@ -430,6 +431,7 @@
 </div>
 
 <div class="stepbar off" id="stepbar">
+  <div class="held" id="stepheld" hidden><span id="stepheld-t"></span><button id="steptake" title="Keep the program where it is and carry on yourself. The assistant can no longer step it, and it stays stopped until you press Run.">Take over</button></div>
   <span class="what" id="stepwhat"></span>
   <button id="stepback2" title="Look at the step before this one (F7). The program stays where it is.">◀| Back</button>
   <button id="stepnext2" title="Let the paused change through and stop at the next one (F10)">Next ▶|</button>
@@ -1655,12 +1657,13 @@ function onStep(st) {
   if (st.version != null && st.version < stepVersion) return;
   stepVersion = st.version ?? stepVersion;
   const wasPausedOn = step.paused && step.paused.step;
-  step = { enabled: st.enabled, onlyBreakSignals: st.onlyBreakSignals, breakSignals: new Set(st.breakSignals || []), paused: st.paused, conditions: st.conditions || [] };
+  step = { enabled: st.enabled, onlyBreakSignals: st.onlyBreakSignals, breakSignals: new Set(st.breakSignals || []), paused: st.paused, conditions: st.conditions || [], hold: st.hold || null, holdAt: performance.now() };
   $("#condbtn").textContent = step.conditions.length ? `Conditions (${step.conditions.length})` : "Conditions";
   paintConds();
 
   // First state after connecting: if the server has no break list (e.g. it restarted) restore ours.
-  if (!stepSynced) {
+  // While an assistant holds the slot its breakpoints aren't ours: don't send or remember any. Ours come back when it lets go.
+  if (!stepSynced && !step.hold) {
     stepSynced = true;
     const local = store.get(stepKey(), []);
     if (!step.breakSignals.size && local.length) {
@@ -1668,7 +1671,7 @@ function onStep(st) {
       stepPost("", { breakSignals: local });
     }
   }
-  store.set(stepKey(), [...step.breakSignals]);
+  if (!step.hold) store.set(stepKey(), [...step.breakSignals]);
   for (const s of [...marked]) if (!step.breakSignals.has(s.name)) { setBrk(s, false); repaintSig(s); }
   for (const n of step.breakSignals) { const s = signals.get(n); if (s && !s.brk) { setBrk(s, true); repaintSig(s); } }
   const p = step.paused;
@@ -1686,7 +1689,19 @@ function onStep(st) {
   renderStep(wasPausedOn !== (step.paused && step.paused.step));
 }
 
+// An AI assistant (MCP) holds the slot: who, and how long until the program runs again by itself.
+function renderHold() {
+  const h = step.hold, box = $("#stepheld");
+  box.hidden = !h;
+  if (!h) return;
+  const left = Math.max(0, Math.ceil(h.secondsLeft - (performance.now() - step.holdAt) / 1000));
+  const t = `🤖 An AI assistant is debugging this slot: ${h.by}. The program runs again by itself in ${left} s unless the assistant carries on.`;
+  if ($("#stepheld-t").textContent !== t) $("#stepheld-t").textContent = t;
+}
+setInterval(() => { if (step.hold) renderHold(); }, 1000);
+
 function renderStep(newPause) {
+  renderHold();
   const p = step.paused;
   document.body.classList.toggle("stepping", step.enabled);
   $("#stepmode").classList.toggle("step-on", step.enabled);
@@ -1780,6 +1795,7 @@ function stepNext() {
   setView(i >= liveIndex() ? null : i);
 }
 
+$("#steptake").onclick = () => stepPost("", {});   // any change by a person takes the slot over
 $("#stepmode").onclick = toggleStepMode;
 $("#stepnext").onclick = $("#stepnext2").onclick = stepNext;
 $("#stepback").onclick = $("#stepback2").onclick = stepBack;

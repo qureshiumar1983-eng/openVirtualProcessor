@@ -57,6 +57,11 @@ public static class McpInstructions
         the reason), trace_signals (take a mark, act, then since=mark) for the exact order of changes, diff_state save/diff for net state,
         panel_screenshot to see the panel as a user does (output=text works without a browser).
 
+        Stepping: when the values don't explain it, set_breakpoints, press_button, then debug_control status shows where the program stopped; step, back (look at
+        earlier values) and resume. read_history_at gives the values at an earlier change. A stopped program is a stopped room: resume as soon as you can. It
+        resumes by itself when you go quiet (60 s unless you set autoResumeSeconds), and a person in the debugger window can take over at any time.
+        debug_watches logs when an expression comes true without stopping anything.
+
         What happened before it went wrong: with set_flight_recorder on, OpenVP keeps the last minutes of a slot and saves them as a capture on a crash, an
         exception, a watch or capture_flight. flight_recorder_status lists captures; read_flight_capture shows one: start with the log, exception, state and
         touch kinds near the trigger, then narrow fromSeconds/toSeconds. Captures can hold passwords and text from devices: don't repeat a password, and

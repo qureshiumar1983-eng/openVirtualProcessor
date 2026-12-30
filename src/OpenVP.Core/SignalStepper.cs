@@ -6,7 +6,7 @@ public sealed record StepPause(long Step, DateTimeOffset Time, string Signal, Si
 
 /// <summary>A consistent copy of the stepper's state. Version goes up on every change, so clients can drop stale copies.</summary>
 public sealed record StepState(long Version, bool Enabled, bool OnlyBreakSignals, IReadOnlyList<string> BreakSignals, StepPause? Paused,
-    IReadOnlyList<string>? Conditions = null);
+    IReadOnlyList<string>? Conditions = null, StepHold? Hold = null);
 
 /// <summary>
 /// Step-through debugging for one slot. When enabled, every signal change (or only changes to the
@@ -14,7 +14,7 @@ public sealed record StepState(long Version, bool Enabled, bool OnlyBreakSignals
 /// before any logic listening to that signal runs. <see cref="Next"/> lets exactly one change through;
 /// <see cref="Run"/> turns stepping off and lets the program run freely again.
 /// </summary>
-public sealed class SignalStepper
+public sealed partial class SignalStepper
 {
     private readonly object _gate = new();
     private readonly HashSet<string> _breakOn = new(StringComparer.OrdinalIgnoreCase);
@@ -45,32 +45,19 @@ public sealed class SignalStepper
     public StepState Snapshot()
     {
         lock (_gate) return new StepState(_version, _enabled, _onlyBreakSignals, _breakOn.Order(StringComparer.OrdinalIgnoreCase).ToList(), _paused,
-            _conditions.Select(c => c.Text).ToList());
+            _conditions.Select(c => c.Text).ToList(), _hold);
     }
 
     /// <summary>Change the mode and/or break list. Null arguments leave that setting alone.</summary>
     /// <param name="conditions">Conditional breakpoints (see <see cref="SignalExpression"/>); null leaves them alone. Throws ArgumentException for one that doesn't parse.</param>
     public void Configure(bool? enabled = null, bool? onlyBreakSignals = null, IEnumerable<string>? breakSignals = null, IEnumerable<string>? conditions = null)
     {
-        List<SignalExpression>? parsed = null;
-        if (conditions != null)
-        {
-            parsed = new();
-            foreach (var c in conditions.Where(c => !string.IsNullOrWhiteSpace(c)))
-            {
-                if (!SignalExpression.TryParse(c, out var e, out var err)) throw new ArgumentException($"Condition '{c.Trim()}': {err}");
-                parsed.Add(e!);
-            }
-            if (parsed.Count > 50) throw new ArgumentException("At most 50 conditions.");
-        }
+        var parsed = conditions == null ? null : ParseConditions(conditions);
+        StepHoldEnd? ended = null;
         lock (_gate)
         {
-            if (parsed != null)
-            {
-                _conditions = parsed;
-                _condBySignal = new(StringComparer.Ordinal);
-                foreach (var c in parsed) foreach (var sig in c.Signals) { if (!_condBySignal.TryGetValue(sig, out var l)) _condBySignal[sig] = l = new(); l.Add(c); }
-            }
+            if (enabled == false) ended = EndHoldLocked(HoldRunByOther, restore: true); // whoever lets the program run ends an assistant's hold
+            if (parsed != null) SetConditions(parsed);
             if (onlyBreakSignals is bool o) _onlyBreakSignals = o;
             if (breakSignals != null) { _breakOn.Clear(); _breakOn.UnionWith(breakSignals.Where(s => !string.IsNullOrWhiteSpace(s))); }
             if (enabled is bool e)
@@ -80,7 +67,27 @@ public sealed class SignalStepper
             }
             _version++;
         }
-        Changed?.Invoke(this);
+        if (ended != null) RaiseHoldEnded(ended); else Changed?.Invoke(this);
+    }
+
+    private static List<SignalExpression> ParseConditions(IEnumerable<string> conditions)
+    {
+        var parsed = new List<SignalExpression>();
+        foreach (var c in conditions.Where(c => !string.IsNullOrWhiteSpace(c)))
+        {
+            if (!SignalExpression.TryParse(c, out var e, out var err)) throw new ArgumentException($"Condition '{c.Trim()}': {err}");
+            parsed.Add(e!);
+        }
+        if (parsed.Count > 50) throw new ArgumentException("At most 50 conditions.");
+        return parsed;
+    }
+
+    // Held under _gate.
+    private void SetConditions(List<SignalExpression> list)
+    {
+        _conditions = list;
+        _condBySignal = new(StringComparer.Ordinal);
+        foreach (var c in list) foreach (var sig in c.Signals) { if (!_condBySignal.TryGetValue(sig, out var l)) _condBySignal[sig] = l = new(); l.Add(c); }
     }
 
     /// <summary>Stop at the next change: turns stepping on and pauses on the very next signal change (a watch that asked for it).</summary>
@@ -123,6 +130,7 @@ public sealed class SignalStepper
             var why = _forceReason ?? ConditionReason(e.Signal);
             _forceReason = null;
             mine = _paused = new StepPause(++_step, e.Time, e.Signal, e.Kind, e.Value, e.Source, e.Symbol, e.Cause, e.Depth, e.Chain, why);
+            KeepStep(mine, e);
             _version++;
         }
         Changed?.Invoke(this);

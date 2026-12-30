@@ -376,6 +376,7 @@ public static class OpenVpServer
                 onlyBreakSignals = st.OnlyBreakSignals,
                 breakSignals = st.BreakSignals,
                 conditions = st.Conditions ?? Array.Empty<string>(),
+                hold = st.Hold is { } h ? new { by = h.By, seconds = h.Seconds, since = h.Since, secondsLeft = Math.Max(0, Math.Round((h.Until - DateTimeOffset.Now).TotalSeconds, 1)) } : null,
                 paused = p is null ? null : new { step = p.Step, time = p.Time, signal = p.Signal, kind = p.Kind.ToString(), value = p.Value, source = p.Source, symbol = p.Symbol, cause = p.Cause, depth = p.Depth, chain = p.Chain, reason = p.Reason }
             };
         }
@@ -442,6 +443,13 @@ public static class OpenVpServer
         flight.Saved += i => activity.Add("flight", $"The flight recorder saved a capture in slot {i.Slot}: {i.Reason}", i.Slot, Actors.Auto);
         FlightEndpoints.Map(slotApi, flight, (c, a, t, sl) => Note(c, a, t, sl), Who);
         mcp.Flight = flight;
+        // An assistant's hold on a slot (debug_control) that ended by itself or by someone else; its own resume is noted by the tool.
+        foreach (var held in processor.Slots)
+            held.Stepper.HoldEnded += e =>
+            {
+                if (e.Why == SignalStepper.HoldTimedOut) activity.Add("debug", $"Slot {held.Number}: {e.Text}", held.Number, Actors.Auto);
+                else if (e.Why != SignalStepper.HoldReleased) mcp.Note?.Invoke("debug", $"Slot {held.Number}: {e.Text}", held.Number);
+            };
 
         static string FormatSize(long b) => b switch
         {
@@ -572,6 +580,7 @@ public static class OpenVpServer
         // When a lock ends, load what changed while it was on.
         slotLocks.Changed += (n, locked) =>
         {
+            if (locked && processor.IsValidSlot(n)) processor.Slot(n).Stepper.ReleaseHold(why: SignalStepper.HoldLocked);
             if (locked) return;
             (SourceWatch Watch, string[] Chosen) pending;
             lock (pendingReloads) { if (!pendingReloads.Remove(n, out pending)) return; }
@@ -1041,6 +1050,7 @@ public static class OpenVpServer
         var gitQuiet = new HashSet<string> { "git", "flight", "backup", "backup.delete", "check", "report", "start", "stop", "restart", "crash", "export", "push", "internet.on", "internet.off", "undo" };
         activity.Added += e => { if (!gitQuiet.Contains(e.Action) && !e.Action.StartsWith("share") && !e.Action.StartsWith("target")) git.RequestCommit(e.Text); };
         gitQuiet.UnionWith(["knowngood.mark", "knowngood.clear", "knowngood.fallback", "knowngood.ack"]); // kept with the versions, which aren't in git
+        gitQuiet.Add("debug"); // stepping changes no settings
         gitQuiet.UnionWith(["playbook", "playbook.act"]); // working through a playbook changes no settings (saving one does)
         git.Committed += r => { if (r.Committed) activity.Add("git", "Committed the config to git: " + r.Message, null, Actors.Auto); else if (r.Hash == null && !r.Message.StartsWith("Nothing")) activity.Add("git", "Couldn't commit the config to git: " + r.Message, null, Actors.Auto); };
 
@@ -1309,11 +1319,12 @@ public static class OpenVpServer
                 ? b.EnumerateArray().Select(x => x.GetString() ?? "").ToList() : null;
             IEnumerable<string>? conds = body.TryGetProperty("conditions", out var cd) && cd.ValueKind == JsonValueKind.Array
                 ? cd.EnumerateArray().Select(x => x.GetString() ?? "").ToList() : null;
+            if (Bool("enabled") != false) slot.Stepper.TakeOver(); // a person changing the stepping takes it over from an assistant
             try { slot.Stepper.Configure(Bool("enabled"), Bool("onlyBreakSignals"), names, conds); }
             catch (ArgumentException e) { return Results.BadRequest(new { error = e.Message }); }
             return Results.Ok(StepDto(slot));
         });
-        slotApi.MapPost("/step/next", (int n) => { processor.Slot(n).Stepper.Next(); return StepDto(processor.Slot(n)); });
+        slotApi.MapPost("/step/next", (int n) => { processor.Slot(n).Stepper.TakeOver(); processor.Slot(n).Stepper.Next(); return StepDto(processor.Slot(n)); });
         slotApi.MapPost("/step/run", (int n) => { processor.Slot(n).Stepper.Run(); return StepDto(processor.Slot(n)); });
 
         slotApi.MapPost("/console", (int n, JsonElement body) =>
