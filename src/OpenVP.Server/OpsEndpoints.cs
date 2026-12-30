@@ -328,7 +328,7 @@ public static class OpsEndpoints
         {
             var cur = CurrentId(n);
             var good = s.Versions.KnownGood(n).Mark?.VersionId;
-            return Results.Ok(new { keep = s.Versions.Keep,             return new { keep = s.Versions.Keep, current = cur, program = s.Processor.Slot(n).Runtime?.ProgramName, versions = s.Versions.List(n).Select(v => VersionDto(n, v, cur, good)) });cur)) };
+            return new { keep = s.Versions.Keep, current = cur, program = s.Processor.Slot(n).Runtime?.ProgramName, versions = s.Versions.List(n).Select(v => VersionDto(n, v, cur, good)) };
         }
         s.VersionsView = VersionsView;
         slotApi.MapGet("/versions", (int n) => Results.Ok(VersionsView(n)));
