@@ -2,13 +2,13 @@
 
 Alerts when a display, DSP or other device stops answering your program. You give a slot's COM port or a network address a plain name ("Boardroom display"), and OpenVP listens to what the program and the device already say to each other. **It never sends anything itself**, so it can't disturb a room.
 
-The engine is in place and the alerts run, but the console page and the MCP tools aren't wired yet: there is no screen for it so far.
+Open **Tools → Devices → Watched devices**. The lower list shows the ports and addresses the program uses that aren't watched; **Watch** adds one with a click.
 
 ## States
 
 | State | Meaning |
 |---|---|
-| **Healthy** | The device answered the program in time, and recently. |
+| **Healthy** (the page says *Answering*) | The device answered the program in time, and recently. |
 | **No data** | Nobody has talked to it, or not for a while, so nobody knows. This is not a fault, and it isn't healthy either. |
 | **Not answering** | It missed several sends in a row, or its connection has been down too long. This raises the alert. |
 | **Stopped** | The program isn't running. |
@@ -28,7 +28,7 @@ The engine is in place and the alerts run, but the console page and the MCP tool
 
 Up to 50 watches per slot, saved in `devices/watches.json` in the slot's folder. Snapshots, exports and Git sync include them.
 
-OpenVP can also list the COM ports and addresses the program uses that aren't watched yet, those that have answered first. Be careful with a device that never replies to anything: a watch would always call it "not answering".
+The page also lists the COM ports and addresses the program uses that aren't watched yet, those that have answered first. Be careful with a device that never replies to anything: a watch would always call it "not answering".
 
 ## Alerts
 
@@ -37,6 +37,20 @@ The kind is `device.silent`, "A watched device stopped answering". Rules, quiet 
 ## Reply times
 
 OpenVP keeps the last 200 reply times per watch, with their median and worst. They are in memory only and start again with OpenVP.
+
+## REST and MCP
+
+Reading needs View, changing needs the Simulator permission (as for redirects), on a slot the account may use.
+
+| Method | Path under `/api/slots/{n}` | |
+|---|---|---|
+| GET | `/watched-devices` | `watches` (settings in `watch`, then `state`, `stateText`, `detail`, `lastSent`, `lastReply`, `replyTimes`, `connection`, `answeredBy`, counts) and `loadError` |
+| GET | `/watched-devices/suggestions` | Ports and addresses the program uses that aren't watched |
+| GET | `/watched-devices/{id}/reply-times?afterSeq=0` | Kept reply times newer than a number: `seq`, `time`, `ms` |
+| POST | `/watched-devices` | Add: `{"kind":"tcp","target":"192.168.1.50:23","name":"Boardroom display"}`, plus `replyWithinMs`, `misses`, `closedForSeconds`, `closedByProgramCounts`, `noDataAfterMinutes`, `severity`, `enabled` |
+| PUT · DELETE | `/watched-devices/{id}` | Change (what you leave out stays) · remove |
+
+An AI assistant has `list_watched_devices`, `watch_device` (adds a watch, or changes one with `id`) and `unwatch_device`. The last two refuse a locked slot, and a slot not marked for AI testing where that is required.
 
 ## How it counts
 
