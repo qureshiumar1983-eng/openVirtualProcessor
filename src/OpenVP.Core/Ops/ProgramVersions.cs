@@ -10,7 +10,7 @@ namespace OpenVP.Core.Ops;
 /// <summary>One program as it was loaded into a slot: the program file plus the files that came with it (.sig, sidecars).</summary>
 /// <param name="Id">The first 12 hex digits of <paramref name="Hash"/>. Loading the same files again is the same version.</param>
 /// <param name="Hash">SHA-256 over every file's name and content.</param>
-/// <param name="How">How it first got into the slot: <c>upload</c>, <c>path</c>, <c>auto-reload</c>, <c>roll back</c>, <c>import</c>, <c>version</c>, <c>push</c>, <c>demo</c> or <c>recent</c>.</param>
+/// <param name="How">How it first got into the slot: <c>upload</c>, <c>path</c>, <c>auto-reload</c>, <c>roll back</c>, <c>import</c>, <c>version</c>, <c>push</c>, <c>demo</c>, <c>recent</c> or <c>known-good</c>.</param>
 public sealed record ProgramVersion(
     string Id, string Name, string File, string Hash, long Size, string[] Files, string? Kind,
     DateTimeOffset FirstLoaded, DateTimeOffset LoadedAt, int Loads, string How, string Who, string LastHow, string LastWho, string? Note);
@@ -19,7 +19,7 @@ public sealed record ProgramVersion(
 /// Every program that goes into a slot is kept as a version, in <c>data/versions/slotNN/</c> (an <c>index.json</c> and one folder of files per version),
 /// so an older program can be loaded again, downloaded, annotated and compared. The same files loaded again are the same version (matched by hash), which
 /// only gets its load time and count updated. Each slot keeps its newest <see cref="Keep"/> versions (default 30); older ones, and their files, are deleted,
-/// except the one loaded last.
+/// except the one loaded last, the slot's known-good version and what a fall back to it replaced (see <see cref="KnownGoodService"/>).
 /// </summary>
 public sealed class ProgramVersions
 {
@@ -72,12 +72,66 @@ public sealed class ProgramVersions
     private void Write(int slot, List<ProgramVersion> list) => IntegrationFiles.Save(IndexPath(slot), new IndexDto { Versions = list });
 
     /// <summary>A hash of the files that doesn't depend on their order.</summary>
-    public static string HashOf(IEnumerable<(string Name, byte[] Data)> files)
+    public static string HashOf(IEnumerable<(string Name, byte[] Data)> files) => Combine(files.Select(f => (f.Name, SHA256.HashData(f.Data))));
+
+    /// <summary>The same hash for the files in a folder (not its subfolders), read one piece at a time. Null if it is empty, over <see cref="MaxBundleBytes"/> or can't be read.</summary>
+    public static string? HashOfFolder(string folder)
+    {
+        try
+        {
+            var files = new DirectoryInfo(folder).GetFiles();
+            if (files.Length == 0 || files.Sum(f => f.Length) > MaxBundleBytes) return null;
+            return Combine(files.Select(f => { using var s = f.OpenRead(); return (f.Name, SHA256.HashData(s)); }).ToList());
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    private static string Combine(IEnumerable<(string Name, byte[] Sha)> files)
     {
         var sb = new StringBuilder();
         foreach (var f in files.OrderBy(f => f.Name, StringComparer.Ordinal))
-            sb.Append(Path.GetFileName(f.Name)).Append('\0').Append(Convert.ToHexString(SHA256.HashData(f.Data)).ToLowerInvariant()).Append('\n');
+            sb.Append(Path.GetFileName(f.Name)).Append('\0').Append(Convert.ToHexString(f.Sha).ToLowerInvariant()).Append('\n');
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sb.ToString()))).ToLowerInvariant();
+    }
+
+    // ------------------------------------------------------------------ known-good
+
+    private string KnownGoodPath(int slot) => Path.Combine(SlotDir(slot), "knowngood.json");
+
+    /// <summary>The slot's known-good mark and its last fall back. A missing or damaged file is no mark.</summary>
+    public KnownGoodState KnownGood(int slot)
+    {
+        lock (_gate)
+        {
+            try { return ReadKnownGood(slot); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new(); }
+        }
+    }
+
+    /// <summary>Changes the slot's known-good file. Throws <see cref="KeyNotFoundException"/> for a mark on a version the slot doesn't have, and IOException or UnauthorizedAccessException if it can't be read or saved.</summary>
+    public KnownGoodState UpdateKnownGood(int slot, Func<KnownGoodState, KnownGoodState> change)
+    {
+        lock (_gate)
+        {
+            var was = ReadKnownGood(slot);
+            var next = change(was);
+            if (next == was) return was;
+            if (next.Mark != null && next.Mark != was.Mark && Read(slot).All(v => v.Id != next.Mark.VersionId)) throw new KeyNotFoundException("There's no such version.");
+            IntegrationFiles.Save(KnownGoodPath(slot), next);
+            return next;
+        }
+    }
+
+    // Unlike IntegrationFiles.Load, a file that is there but can't be read now throws, so nothing takes that for "no mark".
+    private KnownGoodState ReadKnownGood(int slot)
+    {
+        if (!File.Exists(KnownGoodPath(slot))) return new();
+        try
+        {
+            var s = JsonSerializer.Deserialize<KnownGoodState>(File.ReadAllText(KnownGoodPath(slot)), IntegrationFiles.Json) ?? new();
+            return new KnownGoodState { Mark = IsValidId(s.Mark?.VersionId) ? s.Mark : null, Fallback = s.Fallback is { } f && IsValidId(f.FromVersion) && IsValidId(f.ToVersion) ? f : null };
+        }
+        catch (JsonException) { return new(); }
     }
 
     /// <summary>Records that these files (the program first) were loaded into the slot. Returns the version (new, or the existing one with the same hash).</summary>
@@ -142,6 +196,8 @@ public sealed class ProgramVersions
         var newest = list.OrderByDescending(v => v.LoadedAt).ThenByDescending(v => v.FirstLoaded).ToList();
         var protectedIds = new HashSet<string> { newest[0].Id };
         if (keepId != null) protectedIds.Add(keepId);
+        try { protectedIds.UnionWith(ReadKnownGood(slot).Protected); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return; } // can't tell what to protect: clean up another time
         var drop = newest.Skip(_keep).Where(v => !protectedIds.Contains(v.Id)).ToList();
         foreach (var v in drop)
         {
@@ -239,6 +295,7 @@ public sealed class ProgramVersions
             if (v == null) return false;
             list.Remove(v);
             Write(slot, list);
+            try { UpdateKnownGood(slot, s => s.Mark?.VersionId == v.Id ? s with { Mark = null } : s); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
             try { if (Directory.Exists(VersionDir(slot, v.Id))) Directory.Delete(VersionDir(slot, v.Id), true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
             return true;
         }
