@@ -16,6 +16,8 @@ public sealed class McpBridge(Processor processor, Authz authz)
     public SlotRecordings? Recordings { get; set; }
     /// <summary>The flight recorder (OpenVpTools.Flight.cs).</summary>
     public FlightRecorder? Flight { get; set; }
+    /// <summary>Reported problems (OpenVpTools.Problems.cs).</summary>
+    public ProblemApi? Problems { get; set; }
     /// <summary>The log on disk (query_log, summarize_log); null when it is switched off.</summary>
     public OpenVP.Core.Logs.LogStore? Logs { get; set; }
     /// <summary>What the slots' signals mean in their rooms (OpenVpTools.Room.cs). The tools never confirm: that takes a person in the console.</summary>

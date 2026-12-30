@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="openvp-theme.css">
+<link rel="stylesheet" href="openvp-skins.css">
+<link rel="stylesheet" href="openvp-ops.css">
+<script src="openvp-theme.js"></script>
+<title>OpenVP: report a problem</title>
+<style>
+  /* Reporting is for someone standing in the room with a phone: large and plain. */
+  #pane-report, #pane-list { max-width:640px; width:100%; margin:0 auto; }
+  #pane-list { max-width:900px; }
+  .q, .stack label.q { font-size:18px; font-weight:600; color:var(--text); margin:8px 0 0; }
+  #room { font-size:16px; min-height:44px; width:100%; }
+  #choices { display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:8px; border:0; margin:0; padding:0; min-width:0; }
+  #choices label { display:flex; flex-direction:row; color:var(--text); gap:10px; align-items:center; font-size:16px; min-height:48px; padding:8px 12px; border:1px solid var(--line); border-radius:10px; background:var(--input); cursor:pointer; }
+  #choices label:has(:checked) { border-color:var(--accent); background:var(--active); }
+  #choices label:has(:focus-visible) { outline:2px solid var(--accent); outline-offset:2px; }
+  #text { font:inherit; font-size:16px; min-height:80px; }
+  #send, #again { min-height:56px; font-size:18px; border-radius:14px; width:100%; }
+  #done .big { font-size:20px; line-height:1.4; margin:0 0 12px; } #done .big:focus { outline:none; }
+  .rep { display:flex; flex-direction:column; gap:6px; }
+  .words { white-space:pre-wrap; overflow-wrap:anywhere; }
+  .rep ul { margin:0; padding-left:18px; }
+  .rep textarea { font:inherit; min-height:52px; }
+  .rep.closed { opacity:.85; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Report a problem</h1>
+  <span id="saved" role="status" aria-live="polite"></span>
+  <span class="sp"></span>
+  <span id="who-chip"></span>
+  <button class="theme-btn" data-theme-toggle></button>
+  <a href="/">Console</a>
+  <a href="help.html#problems" target="openvp-help">Help</a>
+</header>
+<main>
+  <div id="fail" class="note" role="alert" hidden></div>
+  <div class="tabs"><button id="t-report">Report a problem</button><button id="t-list">Reports</button></div>
+
+  <div class="pane" id="pane-report">
+    <form id="form" class="stack">
+      <label class="q" for="room">Which room?</label>
+      <select id="room"></select>
+      <div class="q" id="what-q">What is wrong? <span class="muted" style="font-weight:400">You can leave this out.</span></div>
+      <fieldset id="choices" aria-labelledby="what-q"></fieldset>
+      <textarea id="text" maxlength="1000" aria-label="In your own words" placeholder="In your own words"></textarea>
+      <button class="primary" id="send">Send the report</button>
+      <div class="muted" id="recorder"></div>
+    </form>
+    <div id="done" class="card" hidden><p class="big" id="done-text" tabindex="-1"></p>
+      <p><a id="fix" href="playbooks.html">See if you can fix it now, step by step</a></p>
+      <button id="again">Report something else</button></div>
+  </div>
+
+  <div class="pane" id="pane-list">
+    <div class="bar"><select id="f-room" aria-label="Room"></select><select id="f-status" aria-label="Status"><option value="open">Open</option><option value="closed">Closed</option><option value="all">All</option></select><span class="muted" id="count"></span></div>
+    <div id="list" class="stack"></div>
+    <details id="button-box" hidden><summary>A button on the panel</summary>
+      <form id="button-form" class="card stack" style="margin-top:8px">
+        <p id="button-now"></p>
+        <p class="muted">Pressing this button on the panel reports a problem, without a question. Choose a digital join the program doesn't use, because the press still reaches the program.</p>
+        <div class="form"><label>IP ID<input id="b-ip" maxlength="4" placeholder="03" required></label><label>Digital join<input id="b-join" type="number" min="1" max="65535" placeholder="500" required></label></div>
+        <div class="bar"><button class="primary">Save</button><button type="button" id="b-off">Remove the button</button></div>
+      </form></details>
+  </div>
+</main>
+<script src="openvp-auth.js"></script>
+<script src="openvp-ops.js"></script>
+<script>
+"use strict";
+openvpAuth.init();
+const params = new URLSearchParams(location.search);
+let data = null, busy = false;
+const room = n => data.rooms.find(r => r.slot === n);
+
+function showTab(t) {
+  for (const x of ["report", "list"]) { $("#t-" + x).classList.toggle("active", x === t); $("#t-" + x).setAttribute("aria-pressed", x === t); $("#pane-" + x).classList.toggle("on", x === t); }
+  history.replaceState(null, "", location.pathname + location.search + (t === "list" ? "#reports" : ""));
+  if (t === "list" && data) loadList();
+}
+$("#t-report").onclick = () => showTab("report");
+$("#t-list").onclick = () => showTab("list");
+
+// ---------------------------------------------------------------- reporting
+function drawRoom() {
+  const r = room(Number($("#room").value));
+  $("#send").disabled = !r;
+  $("#recorder").textContent = !r ? "There is no room to report about: no slot has a program." : r.canCapture ? "The last minutes of what the room did are saved with the report." : "The flight recorder is off for this room, so only what the room is doing now is saved with the report.";
+}
+$("#room").onchange = () => { params.set("slot", $("#room").value); history.replaceState(null, "", location.pathname + "?" + params + location.hash); drawRoom(); };
+$("#form").onsubmit = async e => {
+  e.preventDefault(); if (busy) return; busy = true; $("#send").disabled = true;
+  try {
+    const slot = Number($("#room").value);
+    const r = await api(`/api/slots/${slot}/problems`, "POST", { what: $("#choices :checked")?.value || null, text: $("#text").value });
+    $("#fail").hidden = true; $("#form").hidden = true; $("#done").hidden = false; $("#done-text").textContent = r.message; $("#fix").href = `playbooks.html?slot=${slot}`;
+    $("#text").value = ""; $("#form").reset(); $("#room").value = slot; $("#done-text").focus();
+  } catch (x) { fail(x.message); }
+  busy = false; $("#send").disabled = false;
+};
+$("#again").onclick = () => { $("#done").hidden = true; $("#form").hidden = false; $("#room").focus(); };
+
+// ---------------------------------------------------------------- the reports
+const captureText = r => !r.capture ? esc(r.captureProblem || "") : r.capture.status === "saved" ? (openvpAuth.can("Debug") ? `<a href="flight.html?slot=${r.slot}" target="openvp-flight">The minutes before it</a> are in the flight recorder: capture ${esc(r.capture.id)}.` : "The minutes before it were saved for a programmer.")
+  : r.capture.status === "collecting" ? "The minutes before it are being saved." : "The capture of the minutes before it is no longer there.";
+function card(r) {
+  const may = openvpAuth.can("AlertAck"), open = r.status === "open", said = r.text && r.text !== r.summary;
+  return `<div class="card rep ${open ? "" : "closed"}" data-id="${esc(r.id)}" data-slot="${r.slot}">
+    <h2>${esc(r.room)} ${open ? pill("warn", "open") : pill("ok", "closed")}</h2>
+    <div class="words"><b>${esc(r.summary)}</b>${said ? `\n${esc(r.text)}` : ""}</div>
+    <div class="muted">${esc(when(r.time))}, ${esc(r.by)}</div>
+    ${r.faults.length ? `<div>Already known to be wrong:<ul>${r.faults.map(f => `<li>${f.device ? `<b>${esc(f.device)}</b>: ` : ""}${esc(f.text)} ${esc(f.action || "")}</li>`).join("")}</ul></div>` : ""}
+    <details><summary>What the room was doing</summary><div class="words">${esc(r.state)}</div></details>
+    <div class="muted">${captureText(r)}</div>
+    ${r.notes.map(n => `<div class="words">${esc(n.text)}\n<span class="muted">${esc(when(n.time))}, ${esc(n.by)}</span></div>`).join("")}
+    ${open ? "" : `<div class="muted">Closed ${esc(when(r.closedAt))} by ${esc(r.closedBy)}</div>`}
+    ${may ? `<textarea maxlength="1000" aria-label="Note" placeholder="A note"></textarea><div class="bar"><button data-do="note">Add the note</button><button data-do="${open ? "close" : "reopen"}" class="${open ? "primary" : ""}">${open ? "Close it" : "Open it again"}</button></div>` : ""}</div>`;
+}
+async function loadList() {
+  const n = Number($("#f-room").value), status = $("#f-status").value;
+  try {
+    const d = await api(`${n ? `/api/slots/${n}/problems` : "/api/problems"}?status=${encodeURIComponent(status)}`);
+    if (n !== Number($("#f-room").value) || status !== $("#f-status").value) return;
+    $("#count").textContent = `${d.open} open, ${d.total} in all`;
+    $("#list").innerHTML = d.reports.map(card).join("") || `<p class="muted">${status === "open" ? "No open reports." : "No reports."}</p>`;
+    for (const b of $$("#list [data-do]")) b.onclick = () => change(b);
+    $("#button-box").hidden = !n || !openvpAuth.can("LoadProgram");
+    if (n) { $("#button-now").textContent = d.button ? `Now: join ${d.button.join} on the panel at IP ID ${d.button.ipId}.` : "No button is set."; $("#b-ip").value = d.button?.ipId ?? ""; $("#b-join").value = d.button?.join ?? ""; $("#b-off").hidden = !d.button; }
+  } catch (e) { fail(e.message); }
+}
+async function change(b) {
+  const c = b.closest(".rep"), buttons = c.querySelectorAll("button");
+  for (const x of buttons) x.disabled = true;
+  try { await api(`/api/slots/${c.dataset.slot}/problems/${encodeURIComponent(c.dataset.id)}/${b.dataset.do}`, "POST", { note: c.querySelector("textarea").value }); flash(); await loadList(); }
+  catch (e) { fail(e.message); for (const x of buttons) x.disabled = false; }
+}
+$("#f-room").onchange = $("#f-status").onchange = loadList;
+const buttonUrl = () => `/api/slots/${Number($("#f-room").value)}/problem-button`;
+$("#button-form").onsubmit = async e => { e.preventDefault(); try { await api(buttonUrl(), "PUT", { ipId: $("#b-ip").value, join: Number($("#b-join").value) }); flash(); loadList(); } catch (x) { fail(x.message); } };
+$("#b-off").onclick = async () => { try { await api(buttonUrl(), "DELETE"); flash("Removed"); loadList(); } catch (x) { fail(x.message); } };
+
+// ---------------------------------------------------------------- start
+document.addEventListener("openvp-me", () => { if (data && $("#pane-list").classList.contains("on")) loadList(); });
+(async () => {
+  showTab(location.hash === "#reports" ? "list" : "report");
+  try {
+    data = await api("/api/problems?max=1");
+    const options = data.rooms.map(r => `<option value="${r.slot}">${esc(r.name)}${r.name === "Slot " + r.slot ? "" : ` (slot ${r.slot})`}</option>`).join("");
+    $("#room").innerHTML = options; $("#f-room").innerHTML = `<option value="">All rooms</option>` + options;
+    const want = Number(params.get("slot")); if (room(want)) { $("#room").value = want; $("#f-room").value = want; }
+    $("#choices").innerHTML = data.choices.map(c => `<label><input type="radio" name="what" value="${esc(c.id)}">${esc(c.label)}</label>`).join("") + `<label><input type="radio" name="what" value="" checked>Something else</label>`;
+    drawRoom(); if (location.hash === "#reports") loadList();
+  } catch (e) { fail(e.message); }
+})();
+</script>
+</body>
+</html>

@@ -92,6 +92,9 @@ public static class McpInstructions
         Someone says a room has no picture, no sound and so on: troubleshoot_room names the likely cause and may offer one fix; ask the person before
         apply_room_fix. When it can't tell, go on with a playbook.
 
+        Problems people reported: list_problem_reports gives what they said, what the room was doing, known faults and the flight recorder capture to read next.
+        update_problem_report adds a note, closes or reopens one: close it only when the user says it is dealt with.
+
         Fixing a known fault with someone in the room: find_playbooks for the symptom, alert or failed test, start_playbook, then playbook_step one step at a
         time. You are the go-between: ask the person each question and pass on what they answer; continue on a step in phase agree presses a real control.
 
