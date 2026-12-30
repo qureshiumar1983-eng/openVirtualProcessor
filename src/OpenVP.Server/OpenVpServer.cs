@@ -443,6 +443,12 @@ public static class OpenVpServer
         flight.Saved += i => activity.Add("flight", $"The flight recorder saved a capture in slot {i.Slot}: {i.Reason}", i.Slot, Actors.Auto);
         FlightEndpoints.Map(slotApi, flight, (c, a, t, sl) => Note(c, a, t, sl), Who);
         mcp.Flight = flight;
+        // Reported problems (docs/problem-reports.md): from the page or a panel's button, with the last minutes from the flight recorder.
+        var problems = new OpenVP.Core.Problems.ProblemReportService(processor, rooms, flight, deviceFaults, alerts?.Engine);
+        problems.Reported += r => { if (r.Source == OpenVP.Core.Problems.ProblemReport.FromPanel) activity.Add("problem.report", $"A problem was reported in slot {r.Slot} with the button on the panel", r.Slot, Actors.Auto); };
+        var problemApi = new ProblemApi(processor, problems, flight, rooms);
+        ProblemEndpoints.Map(app, slotApi, problemApi, (c, a, t, sl) => Note(c, a, t, sl), Who);
+        mcp.Problems = problemApi;
         // An assistant's hold on a slot (debug_control) that ended by itself or by someone else; its own resume is noted by the tool.
         foreach (var held in processor.Slots)
             held.Stepper.HoldEnded += e =>
@@ -722,6 +728,7 @@ public static class OpenVpServer
                     if (info == null) return Results.NotFound(new { error = "There's no such snapshot." });
                     slot.Io.Reload(); // simulators, redirects and the IP ID remap come back with the snapshot
                     integrations.Store.ReloadSlot(n); // so do the slot's integration choices
+                    problems.Reload(n); // and the panel button that reports a problem
                     slot.Log("Notice", $"Rolled back to the snapshot of {info.Program ?? "the slot"} from {info.Time.ToLocalTime():yyyy-MM-dd HH:mm:ss} ({info.Reason}).");
                     Note(ctx, "rollback", $"Rolled slot {n} back to the snapshot of {info.Program ?? "the slot"} from {info.Time.ToLocalTime():yyyy-MM-dd HH:mm:ss} ({info.Reason})", n);
                     if (snapshots.RestoredProgramPath(n, info) is { } path && File.Exists(path))
@@ -1051,13 +1058,14 @@ public static class OpenVpServer
         activity.Added += e => { if (!gitQuiet.Contains(e.Action) && !e.Action.StartsWith("share") && !e.Action.StartsWith("target")) git.RequestCommit(e.Text); };
         gitQuiet.UnionWith(["knowngood.mark", "knowngood.clear", "knowngood.fallback", "knowngood.ack"]); // kept with the versions, which aren't in git
         gitQuiet.Add("debug"); // stepping changes no settings
+        gitQuiet.UnionWith(["problem.report", "problem.note", "problem.close", "problem.reopen"]); // reports aren't in git (the panel button's setting is)
         gitQuiet.UnionWith(["playbook", "playbook.act"]); // working through a playbook changes no settings (saving one does)
         git.Committed += r => { if (r.Committed) activity.Add("git", "Committed the config to git: " + r.Message, null, Actors.Auto); else if (r.Hash == null && !r.Message.StartsWith("Nothing")) activity.Add("git", "Couldn't commit the config to git: " + r.Message, null, Actors.Auto); };
 
         var importer = new ProcessorImporter(processor, snapshots, secretStore, versions)
         {
             BeforeSlot = StopWatching,
-            AfterSlotFiles = n => { processor.Slot(n).Io.Reload(); integrations.Store.ReloadSlot(n); crash.ClearHistory(n); flight.Reload(n); },
+            AfterSlotFiles = n => { processor.Slot(n).Io.Reload(); integrations.Store.ReloadSlot(n); crash.ClearHistory(n); flight.Reload(n); problems.Reload(n); },
             Loader = (n, path, start) => { try { processor.LoadProgram(n, path, start); return null; } catch (Exception e) { return Readiness.Explain(e); } },
             RecentRestored = list => recent.MergePaths(list),
             SettingsReplaced = what =>
@@ -2016,7 +2024,7 @@ public static class OpenVpServer
         }, (c, a, t, sl) => Note(c, a, t, sl));
 
         app.Lifetime.ApplicationStarted.Register(() => { try { integrations.Start(); } catch (Exception e) { Console.WriteLine("Integrations not started: " + e.Message); } });
-        app.Lifetime.ApplicationStopping.Register(() => { hubLink.Dispose(); playbooks.Dispose(); scheduler.Dispose(); crash.Dispose(); knownGood.Dispose(); roomChecks.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); rooms.Dispose(); processor.Dispose(); logs?.Dispose(); });
+        app.Lifetime.ApplicationStopping.Register(() => { hubLink.Dispose(); problems.Dispose(); playbooks.Dispose(); scheduler.Dispose(); crash.Dispose(); knownGood.Dispose(); roomChecks.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); rooms.Dispose(); processor.Dispose(); logs?.Dispose(); });
         // If the process ends some other way (not a clean stop), still take cloudflared down with it.
         AppDomain.CurrentDomain.ProcessExit += (_, _) => tunnel?.Stop();
         return app;

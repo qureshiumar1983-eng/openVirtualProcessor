@@ -283,6 +283,17 @@ public static class PolicyTable
         Debug GET /api/slots/{n:int}/flight/{id}/download
         Debug DELETE /api/slots/{n:int}/flight/{id}
 
+        # Reported problems. Anyone who can see a room may say that something is wrong in it: that touches no signal, and is limited per slot (ProblemReportService).
+        View GET /api/problems
+        View GET /api/slots/{n:int}/problems
+        View POST /api/slots/{n:int}/problems
+        View GET /api/slots/{n:int}/problems/{id}
+        AlertAck POST /api/slots/{n:int}/problems/{id}/note
+        AlertAck POST /api/slots/{n:int}/problems/{id}/close
+        AlertAck POST /api/slots/{n:int}/problems/{id}/reopen
+        LoadProgram PUT /api/slots/{n:int}/problem-button
+        LoadProgram DELETE /api/slots/{n:int}/problem-button
+
         # NVRAM and User files; restoring from the trash.
         Files DELETE /api/slots/{n:int}/files +lock
         Files POST /api/slots/{n:int}/files +lock

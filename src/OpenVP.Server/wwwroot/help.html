@@ -73,6 +73,7 @@
     <a href="#alerts">Alerts</a>
     <a href="#flight">Flight recorder</a>
     <a href="#playbooks">Playbooks</a>
+    <a href="#problems">Report a problem</a>
     <a href="#security">Security</a>
     <a href="#metrics">Metrics</a>
     <a href="#panel">Test panel</a>
@@ -1052,6 +1053,16 @@
     <dt>The <b>Playbooks</b> tab</dt><dd>All playbooks, the built-in ones too. Only an account that may load programs in every slot can change them. Saving a built-in one keeps your version; <b>Bring back the original</b> undoes that. The format is in <code>docs/playbooks.md</code>.</dd>
     <dt><span class="b">Check</span></dt><dd>Lists every problem in what you typed without saving it. Save does the same check and refuses a playbook with problems.</dd>
     <dt>From an alert</dt><dd><b>How to fix it</b> on an active alert opens the playbooks that fit it.</dd>
+  </dl>
+</section>
+
+<section id="problems">
+  <h2>Report a problem</h2>
+  <p class="muted">Monitor → <b>Report a problem</b>. For anyone in the room: choose what is wrong, or don't, and press one button.</p>
+  <dl>
+    <dt><span class="b">Send the report</span></dt><dd>Saves what the room was doing, the faults OpenVP already knew, and the last minutes from the <a href="#flight">flight recorder</a> if it is on for the slot. It also raises a <b>problem.reported</b> alert. Nothing in the room changes. A room takes one report a minute, 6 an hour and 20 a day.</dd>
+    <dt>The <b>Reports</b> tab</dt><dd>Everything that was reported, open ones first. A Technician can add notes, close a report and open it again. Reading the capture needs the Debug permission.</dd>
+    <dt>A button on the panel</dt><dd>At the bottom of the Reports tab, a Programmer can choose an IP ID and a digital join. Pressing it on that panel reports a problem, without a question. Take a join the program doesn't use, because the press still reaches the program.</dd>
   </dl>
 </section>
 

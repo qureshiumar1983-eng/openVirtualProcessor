@@ -85,6 +85,9 @@ public static class McpInstructions
         Known-good programs: get_known_good says which version of a slot's program last passed a room check or was approved by a person, whether the slot would
         go back to it when it keeps crashing, and the last time it did. mark_known_good marks one: only a version that is known to work.
 
+        Problems people reported: list_problem_reports gives what they said, what the room was doing, known faults and the flight recorder capture to read next.
+        update_problem_report adds a note, closes or reopens one: close it only when the user says it is dealt with.
+
         Fixing a known fault with someone in the room: find_playbooks for the symptom, alert or failed test, start_playbook, then playbook_step one step at a
         time. You are the go-between: ask the person each question and pass on what they answer; continue on a step in phase agree presses a real control.
 

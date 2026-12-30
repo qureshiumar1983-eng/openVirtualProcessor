@@ -12,6 +12,7 @@ public static class AlertKinds
         CrashGiveUp = "crash.giveup", DeviceOffline = "device.offline", DeviceSilent = "device.silent", Oscillation = "oscillation", Watch = "watch",
         RestoreFailed = "restore.failed", TunnelStopped = "tunnel.stopped", DiskLow = "disk.low", Threshold = "threshold", BackupFailed = "backup.failed", ScheduleFailed = "schedule.failed", CheckFailed = "check.failed", CrashFallback = "crash.fallback", Test = "test";
     public const string DeviceFault = "device.fault";
+    public const string ProblemReported = "problem.reported";
 
     public static readonly (string Id, string Label)[] All =
     [
@@ -33,6 +34,7 @@ public static class AlertKinds
         (ScheduleFailed, "A scheduled action failed"),
         (CheckFailed, "A room check failed"),
         (CrashFallback, "A crashing slot went back to its known-good version"),
+        (ProblemReported, "Somebody reported a problem in a room"),
     ];
 
     public static bool IsKnown(string id) => id == Test || All.Any(k => k.Id == id);
