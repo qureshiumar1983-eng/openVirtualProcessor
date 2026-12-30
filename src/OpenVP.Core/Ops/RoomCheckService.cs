@@ -58,6 +58,7 @@ public sealed class RoomCheckService : IDisposable
     private readonly Func<DateTimeOffset> _clock;
     private readonly object _gate = new();
     private readonly Dictionary<int, Active> _active = new();
+    private readonly Dictionary<(int, string), (string Key, IReadOnlyList<FlakyTest> Tests)> _flaky = new();
     private bool _disposed;
 
     public RoomCheckStore Store { get; }
@@ -81,7 +82,7 @@ public sealed class RoomCheckService : IDisposable
     }
 
     /// <summary>Reads settings and results from disk again (after an import).</summary>
-    public void Reload() { Store.Reload(); History.Reload(); RaiseCurrent(); }
+    public void Reload() { Store.Reload(); History.Reload(); lock (_flaky) _flaky.Clear(); RaiseCurrent(); }
 
     // ------------------------------------------------------------------ running
 
@@ -167,7 +168,7 @@ public sealed class RoomCheckService : IDisposable
     private async Task<Outcome> RunCheckAsync(RoomCheck check, ProgramSlot slot, Active active)
     {
         TestSuite suite;
-        try { suite = RoomCheckStore.ParseSuite(check.Suite); }
+        try { suite = RoomCheckStore.SuiteOf(check); }
         catch (ArgumentException e) { return Outcome.CouldNot(e.Message); }
 
         // Loads and restarts the suite does itself are expected; any other means someone changed the program under the test.
@@ -210,8 +211,8 @@ public sealed class RoomCheckService : IDisposable
         var tests = r.Tests.Select(t => cancelled && !finished.Contains(t.Name) ? new RoomCheckTest(Cut(t.Name, 120), TestStatus.Skipped, t.DurationMs, "Not finished: the check was stopped.")
             : t.Failure is { Index: 0 } ? new RoomCheckTest(Cut(t.Name, 120), TestStatus.Skipped, 0, "Not started: the check ran out of time.")
             : t.Status == TestStatus.Aborted ? new RoomCheckTest(Cut(t.Name, 120), TestStatus.Skipped, t.DurationMs, "Not finished: the room was in use.")
-            : t.Flaky ? new RoomCheckTest(Cut(t.Name, 120), t.Status, t.DurationMs, "Passed only on a second try.")
-            : new RoomCheckTest(Cut(t.Name, 120), t.Status, t.DurationMs, t.Failure is { } f ? Cut(Where(f) + f.Message, MaxMessage) : null)).ToList();
+            : t.Flaky ? new RoomCheckTest(Cut(t.Name, 120), t.Status, t.DurationMs, "Passed only on a second try.") { Flaky = true }
+            : new RoomCheckTest(Cut(t.Name, 120), t.Status, t.DurationMs, t.Failure is { } f ? Cut(Where(f) + f.Message + (f.Place != null ? $" (In the suite: {f.Place}.)" : ""), MaxMessage) : null)).ToList();
         var bad = tests.Where(t => t.Status is TestStatus.Fail or TestStatus.Error).ToList();
         if (changed != null) return Outcome.CouldNot(changed, tests);
         // Whatever else happened, a clean-up that failed matters most: someone may walk into a room that was left on.
@@ -384,6 +385,21 @@ public sealed class RoomCheckService : IDisposable
         if (!latest.Tested) return (RoomHealth.Amber, $"{latest.Reason} {since}");
         if (latest.Started < suiteChanged) return (RoomHealth.Amber, $"The check was changed after it last ran. {since}");
         return (latest.Status, latest.Reason);
+    }
+
+    /// <summary>The check's tests that pass one time and fail another, over the runs kept since its suite last changed. Read from disk only after a new run.</summary>
+    public IReadOnlyList<FlakyTest> Flaky(int slot, RoomCheck check)
+    {
+        if (History.Latest(slot, RoomCheckRun.Suite, check.Id)?.Latest is not { } latest) return [];
+        var key = latest.Id + check.SuiteChanged.UtcTicks;
+        lock (_flaky) if (_flaky.TryGetValue((slot, check.Id), out var was) && was.Key == key) return was.Tests;
+        var found = FlakyTests.Find(History.Query(slot, FlakyTests.MaxRuns, check.Id).Where(r => r.Kind == RoomCheckRun.Suite && r.Started >= check.SuiteChanged));
+        lock (_flaky)
+        {
+            if (_flaky.Count > 500) _flaky.Clear();
+            _flaky[(slot, check.Id)] = (key, found);
+        }
+        return found;
     }
 
     // ------------------------------------------------------------------ alerts

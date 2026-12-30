@@ -55,6 +55,8 @@
     <label>Depth<select id="ed-depth"><option value="quiet">Quiet: safe while nobody watches</option><option value="full">Full: exercises the room</option></select></label>
     <label>Stop and fail after (seconds)<input id="ed-time" type="number" min="1" max="1800" value="300"></label>
     <label>A result counts for (hours; empty: the general setting)<input id="ed-stale" type="number" min="1" max="8760"></label>
+    <label>Only tests tagged (empty: all)<input id="ed-tags" maxlength="400" placeholder="night, smoke" autocapitalize="off" spellcheck="false"></label>
+    <label>Leave out tests tagged<input id="ed-notags" maxlength="400" placeholder="loud" autocapitalize="off" spellcheck="false"></label>
   </div>
   <div class="muted" style="font-size:12px">The depth is a label, not a safeguard: OpenVP doesn't compare it with the steps. What keeps a room safe is the <code>"live"</code> block in the test: <code>requireIdleMinutes</code> waits for an empty room, <code>limits</code> caps volume, <code>neverPress</code> names what must not be touched. The <code>"teardown"</code> steps turn the room off again.</div>
   <label>Test suite (JSON)<textarea id="ed-suite" spellcheck="false" wrap="off"></textarea></label>
@@ -163,7 +165,7 @@ function table(el, r) {
   for (const c of r.checks) {
     const tr = document.createElement("tr"), suite = c.kind === "suite";
     const runs = c.schedules.map(s => `${esc(s.when)}${s.enabled ? "" : " (off)"}`).join("<br>") || `<span class="muted">only by hand</span>`;
-    tr.innerHTML = `<td class="wrap" data-l="Check"><b>${esc(c.name)}</b> ${suite ? (c.depth === "full" ? pill("", "full") : "") : pill("", "replay")}${c.enabled ? "" : " " + pill("", "off")}${c.warning ? `<div class="note" role="note">⚠ ${esc(c.warning)}</div>` : ""}</td>
+    tr.innerHTML = `<td class="wrap" data-l="Check"><b>${esc(c.name)}</b> ${suite ? (c.depth === "full" ? pill("", "full") : "") : pill("", "replay")}${c.enabled ? "" : " " + pill("", "off")}${c.flaky ? ` <span title="These tests pass one time and fail another. See Results.">${pill("warn", c.flaky === 1 ? "1 flaky test" : `${c.flaky} flaky tests`)}</span>` : ""}${c.warning ? `<div class="note" role="note">⚠ ${esc(c.warning)}</div>` : ""}</td>
       <td class="wrap" data-l="Now">${c.enabled ? state(c.status) : ""} ${r.checks.length > 1 || !c.enabled ? `<span class="muted">${esc(c.reason)}</span>` : ""}</td>
       <td data-l="Last run">${c.latest ? `<span title="${esc(when(c.latest.finished))}">${esc(ago(c.latest.finished))}</span>` : `<span class="muted">never</span>`}</td>
       <td class="wrap" data-l="Runs">${runs}</td><td class="act"></td>`;
@@ -201,7 +203,9 @@ async function results(slot, c) {
   if (!$("#res-dlg").open) $("#res-dlg").showModal();
   try {
     const l = await api(`/api/slots/${slot}/checks/history?limit=50&check=${encodeURIComponent(c.checkId)}`);
+    const flaky = c.kind === "suite" && c.flaky ? (await api(`/api/slots/${slot}/checks/${encodeURIComponent(c.checkId)}`)).flaky : [];
     $("#res-body").innerHTML = l.length ? "" : `<p class="muted">It has never run.</p>`;
+    if (flaky.length) $("#res-body").innerHTML = `<div class="note"><b>Flaky: ${flaky.length === 1 ? "this test passes" : "these tests pass"} one time and ${flaky.length === 1 ? "fails" : "fail"} another</b>, though the check and the program stayed the same.${flaky.map(f => `<div><b>${esc(f.name)}</b>: failed ${f.failed} of ${f.runs} times${f.retried ? `, needed a second try ${f.retried} times` : ""}. Last ${esc(when(f.lastTrouble))}: ${esc(f.message || "")}</div>`).join("")}</div>`;
     for (const r of l) {
       const d = document.createElement("div"); d.className = "test";
       d.innerHTML = `${state(r.status)} <b>${esc(when(r.finished))}</b> <span class="muted">${esc(r.who)}</span><div>${esc(r.reason)}</div>`;
@@ -227,6 +231,7 @@ async function edit(slot, id) {
     $("#ed-title").textContent = c ? "Edit room check" : "New room check"; $("#ed-err").textContent = "";
     $("#ed-slot").innerHTML = slots.map(x => `<option value="${x.number}">${esc(slotLabel(x))}</option>`).join(""); $("#ed-slot").value = slot || slots[0]?.number; $("#ed-slot").disabled = !!c;
     $("#ed-name").value = c?.name || ""; $("#ed-depth").value = c?.depth || "quiet"; $("#ed-time").value = c?.timeoutSeconds ?? 300; $("#ed-stale").value = c?.staleAfterHours ?? "";
+    $("#ed-tags").value = (c?.tags || []).join(", "); $("#ed-notags").value = (c?.excludeTags || []).join(", ");
     $("#ed-on").checked = c ? c.enabled : true; $("#ed-suite").value = c ? c.suite : TEMPLATE;
     const w = [c?.problem, c?.warning].filter(Boolean).join(" "); $("#ed-warn").textContent = w; $("#ed-warn").hidden = !w;
     $("#ed-dlg").showModal(); $("#ed-name").focus();
@@ -234,7 +239,7 @@ async function edit(slot, id) {
 }
 $("#ed-save").onclick = async () => {
   const slot = editing?.slot ?? Number($("#ed-slot").value), stale = $("#ed-stale").value.trim();
-  const body = { name: $("#ed-name").value, depth: $("#ed-depth").value, enabled: $("#ed-on").checked, timeoutSeconds: Number($("#ed-time").value), staleAfterHours: stale === "" ? null : Number(stale), suite: $("#ed-suite").value };
+  const body = { name: $("#ed-name").value, depth: $("#ed-depth").value, enabled: $("#ed-on").checked, timeoutSeconds: Number($("#ed-time").value), staleAfterHours: stale === "" ? null : Number(stale), tags: $("#ed-tags").value, excludeTags: $("#ed-notags").value, suite: $("#ed-suite").value };
   $("#ed-err").textContent = "";
   try {
     const r = await api(`/api/slots/${slot}/checks${editing ? "/" + editing.id : ""}`, editing ? "PUT" : "POST", body);

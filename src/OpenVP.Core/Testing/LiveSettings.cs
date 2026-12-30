@@ -38,7 +38,7 @@ public sealed class LiveSettings
     private static readonly HashSet<string> SafeKinds = new(StringComparer.Ordinal)
     {
         "press", "set", "pressPanel", "setPanel", "wait", "replay", "expect", "expectLog", "expectNoExceptions", "expectPortTx", "expectPortRx",
-        "expectPanel", "expectPanelPage", "snapshotState", "restoreState", "clearFaults"
+        "expectPanel", "expectPanelPage", "capture", "snapshotState", "restoreState", "clearFaults"
     };
 
     private static readonly Dictionary<string, string> Why = new(StringComparer.Ordinal)

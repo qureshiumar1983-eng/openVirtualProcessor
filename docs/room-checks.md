@@ -24,12 +24,19 @@ A check that can't be done is amber, never green or red:
 
 A slot is as bad as its worst check. It is green only when every check that is switched on passed, and passed recently: a result older than 36 hours turns amber, "Not checked since …". Change that time for all checks, or for one check (a weekly check needs more than a week). A check whose suite was edited is amber until it runs again. Green still says only what the suite tests, about the program that was loaded when it ran.
 
+## Flaky tests
+
+A test that passes one time and fails another, though nothing changed, says little about the room and hides real faults. OpenVP looks for them in the last 50 kept runs of a check, since its suite or tags last changed. A test is **flaky** when at least two of these happened: it went from passing to failing or back, or it needed a retry. Failing from one night on isn't flaky: something broke. A change between two runs with different programs (by name or file name) doesn't count; a new version under the same name isn't noticed.
+
+Room health marks the check, and **Results…** lists the tests with how often they failed and what they said last. It is a hint only: red stays red.
+
 ## Saving a check
 
 | | |
 |---|---|
 | Name | Up to 80 characters, one of each per slot |
-| Suite | The suite's JSON, up to 256 KB, 100 tests and 2000 steps |
+| Suite | The suite's JSON, up to 256 KB, 100 tests and 2000 steps, counted with blocks and rows filled in |
+| Tags | Run only the suite's tests with one of these [tags](test-suites.md#shorter-suites-variables-blocks-rows-and-tags), or leave out those with one. What is left out is no part of the check: not of its result, nor of the permissions it needs |
 | Depth | `quiet` or `full` |
 | Enabled | Off: schedules skip it and it doesn't count towards the slot |
 | Time limit | 1 to 1800 seconds (300) |
@@ -68,7 +75,7 @@ They are also copied by [Git-backed config](../README.md#git-backed-config), wit
 |---|---|
 | `get_room_health` | Every room (or one) with its status, reason, checks, what runs now and how long the panel has been idle |
 | `get_health_run` | One result with every test, or the latest results |
-| `list_room_checks` | The slot's checks; with `checkId` also the suite |
+| `list_room_checks` | The slot's checks and their `flaky` tests; with `checkId` also the suite |
 | `save_room_check`, `delete_room_check` | Add, change or delete a check |
 | `run_room_check` | Run a check, or replay a recording as one. After `waitSeconds` it goes on by itself |
 | `cancel_room_check` | Stop it |
@@ -83,8 +90,8 @@ The `write_room_check` prompt has the assistant look at the room without pressin
 |---|---|
 | `GET /api/health/rooms` | Every slot's health |
 | `GET /api/health/rooms/days?days=90` | The days on which something ran, per slot |
-| `GET`, `POST /api/slots/{n}/checks` | The slot's checks; add one (`name`, `suite`, `depth`, `enabled`, `timeoutSeconds`, `staleAfterHours`) |
-| `GET`, `PUT`, `DELETE /api/slots/{n}/checks/{id}` | One check, with its suite. A PUT changes only the fields it has |
+| `GET`, `POST /api/slots/{n}/checks` | The slot's checks; add one (`name`, `suite`, `depth`, `enabled`, `timeoutSeconds`, `staleAfterHours`, `tags`, `excludeTags`) |
+| `GET`, `PUT`, `DELETE /api/slots/{n}/checks/{id}` | One check, with its suite and `flaky` tests. A PUT changes only the fields it has |
 | `POST /api/slots/{n}/checks/{id}/run` | Run one; `?kind=replay` with a recording's id. `200` with the result if it was over at once, else `202` |
 | `POST /api/slots/{n}/checks/run` | Run all that are turned on, one after the other (`202`) |
 | `POST /api/slots/{n}/checks/cancel` | Stop |

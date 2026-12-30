@@ -16,7 +16,11 @@ public static class RoomHealth
 }
 
 /// <summary>One test of a run. <see cref="Message"/> says why it didn't pass.</summary>
-public sealed record RoomCheckTest(string Name, string Status, long DurationMs, string? Message = null);
+public sealed record RoomCheckTest(string Name, string Status, long DurationMs, string? Message = null)
+{
+    /// <summary>It passed, but only on a retry.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool Flaky { get; init; }
+}
 
 /// <summary>One run of a room check or a replay, or one try that couldn't be done.</summary>
 public sealed record RoomCheckRun

@@ -1,5 +1,7 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
+using System.Text.Json;
 
 namespace OpenVP.Core.Testing;
 
@@ -29,6 +31,8 @@ internal sealed class SuiteRun : IDisposable
     private volatile SuiteInput? _body; // the phase a touch cuts off; never a teardown
     private volatile string? _aborted;
     private bool _entered, _started;
+    private ConcurrentDictionary<string, JsonElement> _captured = new(StringComparer.Ordinal); // by this attempt at a test
+    private readonly ConcurrentDictionary<string, JsonElement> _first = new(StringComparer.Ordinal); // by the setup, the first time: how things were
 
     public SuiteRun(TestSuite suite, ProgramSlot slot, TestRunOptions options, SuiteResult result, CancellationTokenSource cts, CancellationToken outer)
     {
@@ -71,10 +75,15 @@ internal sealed class SuiteRun : IDisposable
             else if (_aborted is { } why) r = Stopped(test, TestStatus.Aborted, why);
             else if (Cancel.IsCancellationRequested) r = Stopped(test, TestStatus.Error, Cancelled());
             else r = await RunTest(test);
+            if (test.Tags.Count > 0) r.Tags = test.Tags;
             _result.Tests.Add(r);
             _options.TestFinished?.Invoke(r);
         }
-        if (_started && _suite.Teardown.Count > 0) await Teardown(null, _suite.Teardown, DateTimeOffset.Now);
+        if (_started && _suite.Teardown.Count > 0)
+        {
+            _captured = _first;
+            await Teardown(null, _suite.Teardown, DateTimeOffset.Now);
+        }
         _result.Aborted = _aborted;
         if (_live != null && _started) _slot.Log(_aborted == null ? "Notice" : "Warning", $"Live test suite \"{_suite.Name}\" {(_aborted == null ? "finished" : "was stopped: " + _aborted)}");
     }
@@ -202,13 +211,14 @@ internal sealed class SuiteRun : IDisposable
     {
         foreach (var (phase, index, step) in steps.Concat(test.Teardown.Select((s, i) => (Phase: "teardown", Index: i + 1, Step: s))))
             if (KindOf(step) is { } kind && Refused(step, kind) is { } no)
-                return new FailedStep(phase, index, kind.Name, step.Text, $"Refused; the test wasn't started. {no}", null, null);
+                return new FailedStep(phase, index, kind.Name, step.Text, $"Refused; the test wasn't started. {no}", null, null) { Place = step.Place };
         return null;
     }
 
     private async Task<TestResult> Attempt(TestCase test, List<(string Phase, int Index, TestStep Step)> steps, DateTimeOffset started)
     {
         var r = new TestResult { Name = test.Name, Steps = steps.Count };
+        _captured = new(StringComparer.Ordinal);
         var input = Phase(body: true);
         input.Enter();
         var sw = Stopwatch.StartNew();
@@ -234,14 +244,15 @@ internal sealed class SuiteRun : IDisposable
     {
         var kindName = "";
         (string, FailedStep?) Failed(string status, string message, object? expected = null, object? actual = null) =>
-            (status, new FailedStep(phase, index, kindName, step.Text, message, expected, actual));
+            (status, new FailedStep(phase, index, kindName, step.Text, message, expected, actual) { Place = step.Place });
         try
         {
             if (_managed) cancel.ThrowIfCancellationRequested();
             var kind = step.KindIn(_options.Registry);
             kindName = kind.Name;
+            step = step.Resolve(_captured); // and only then look at what it would send
             if (Refused(step, kind) is { } refused) return Failed(TestStatus.Error, "Refused; the step sent nothing. " + refused);
-            var ctx = new TestStepContext(_slot, new TestStepArgs(kind.Name, step.Json), started, _options, cancel);
+            var ctx = new TestStepContext(_slot, new TestStepArgs(kind.Name, step.Json), started, _options, cancel) { Variables = _captured };
             var replay = _managed && kind.Name == "replay";
             input.Replaying = replay;
             var ok = false;
@@ -250,6 +261,7 @@ internal sealed class SuiteRun : IDisposable
                 if (_managed) await Watched(kind, ctx, input, cancel);
                 else await kind.Run(ctx);
                 ok = true;
+                if (phase == "setup" && kind.Name == CaptureStep.KindName) foreach (var (name, value) in _captured) _first.TryAdd(name, value);
             }
             finally
             {

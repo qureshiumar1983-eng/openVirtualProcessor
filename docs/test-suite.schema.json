@@ -11,6 +11,8 @@
     "description": { "type": "string" },
     "program": { "type": "string", "description": "The program to load (.cpz, .dll, .lpz, .smw), relative to this file. The CLI's --program overrides it." },
     "slot": { "type": "integer", "minimum": 1, "description": "The slot to test. Default 1." },
+    "tags": { "$ref": "#/$defs/tags", "description": "Tags every test has." },
+    "vars": { "$ref": "#/$defs/vars" },
     "panels": {
       "type": "array",
       "description": "Panel projects loaded into the slot before any test runs, replacing what was loaded for those IP IDs, so pressPanel, setPanel, expectPanel and expectPanelPage have a project to work on.",
@@ -53,6 +55,9 @@
         "properties": {
           "name": { "type": "string", "description": "Unique within the suite." },
           "description": { "type": "string" },
+          "tags": { "$ref": "#/$defs/tags" },
+          "vars": { "$ref": "#/$defs/vars", "description": "Variables of this test; they win over the suite's." },
+          "rows": { "type": "array", "minItems": 1, "maxItems": 1000, "items": { "$ref": "#/$defs/vars" }, "description": "A data table: the test runs once per row, as a test of its own, with the columns as variables. Every row has the same columns. Use ${column} in the test's name." },
           "skip": { "description": "true (or a reason) to skip the test.", "type": ["boolean", "string"] },
           "steps": { "type": "array", "items": { "$ref": "#/$defs/step" } },
           "teardown": { "type": "array", "items": { "$ref": "#/$defs/step" }, "description": "Steps run after this test, however it ended. All of them run, even when one fails." }
@@ -63,6 +68,47 @@
   "$defs": {
     "control": { "type": "string", "description": "A control id, label or signal name, as list_controls shows." },
     "value": { "type": ["boolean", "number", "string"], "description": "true/false (or 1/0) for digital, 0-65535 or \"50%\" for analog, text for serial." },
+    "vars": {
+      "type": "object",
+      "description": "Names and values, used as ${name} in the steps. A text that is only ${name} keeps the value's type. Write $${ for the characters themselves.",
+      "propertyNames": { "pattern": "^[A-Za-z_][A-Za-z0-9_-]{0,39}$" },
+      "minProperties": 1, "maxProperties": 200,
+      "additionalProperties": { "type": ["string", "number", "boolean"] }
+    },
+    "tags": {
+      "type": "array", "maxItems": 20,
+      "items": { "type": "string", "pattern": "^[^\\s,;/]{1,40}$" },
+      "description": "Words to choose tests by: --tag and --exclude-tag, tags and excludeTags."
+    },
+    "repeat": {
+      "description": "Do the steps this many times. \"as\" names the number of the round, from 1.",
+      "type": "object", "required": ["repeat", "steps"], "additionalProperties": false,
+      "properties": {
+        "repeat": { "type": ["integer", "string"], "pattern": "^\\$\\{[^}]+\\}$", "minimum": 1, "maximum": 1000 },
+        "as": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_-]{0,39}$" },
+        "steps": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/step" } },
+        "name": { "type": "string" }, "comment": { "type": "string" }
+      }
+    },
+    "forEach": {
+      "description": "Do the steps for every item. The item is ${as}, or ${as.property} for an item that is an object.",
+      "type": "object", "required": ["forEach", "as", "steps"], "additionalProperties": false,
+      "properties": {
+        "forEach": { "type": "array", "minItems": 1, "maxItems": 1000, "items": { "anyOf": [ { "type": ["string", "number", "boolean"] }, { "$ref": "#/$defs/vars" } ] } },
+        "as": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_-]{0,39}$" },
+        "steps": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/step" } },
+        "name": { "type": "string" }, "comment": { "type": "string" }
+      }
+    },
+    "capture": {
+      "description": "Remember what a signal is now, for the rest of the test and its teardown, as ${as}. It can be used as a value that is sent or compared, not as a control's name.",
+      "type": "object", "required": ["capture", "as"], "additionalProperties": false,
+      "properties": {
+        "capture": { "$ref": "#/$defs/control" },
+        "as": { "type": "string", "description": "Letters, digits, _ and -." },
+        "name": { "type": "string" }, "comment": { "type": "string" }
+      }
+    },
     "step": {
       "description": "One step: an object with exactly one step-kind property. Kinds registered by OpenVP features beyond the built-in ones are allowed too, so this schema only checks the built-in kinds' shape.",
       "type": "object",
@@ -72,6 +118,7 @@
         { "$ref": "#/$defs/expectLog" }, { "$ref": "#/$defs/expectNoExceptions" }, { "$ref": "#/$defs/restart" }, { "$ref": "#/$defs/replay" },
         { "$ref": "#/$defs/expectPortTx" }, { "$ref": "#/$defs/expectPortRx" }, { "$ref": "#/$defs/sendPortRx" }, { "$ref": "#/$defs/injectFault" }, { "$ref": "#/$defs/clearFaults" }, { "$ref": "#/$defs/setClock" }, { "$ref": "#/$defs/advanceClock" }, { "$ref": "#/$defs/snapshotState" }, { "$ref": "#/$defs/restoreState" },
         { "$ref": "#/$defs/pressPanel" }, { "$ref": "#/$defs/setPanel" }, { "$ref": "#/$defs/expectPanel" }, { "$ref": "#/$defs/expectPanelPage" },
+        { "$ref": "#/$defs/capture" }, { "$ref": "#/$defs/repeat" }, { "$ref": "#/$defs/forEach" },
         { "$ref": "#/$defs/otherKind" }
       ]
     },
@@ -80,8 +127,8 @@
       "type": "object", "required": ["press"], "additionalProperties": false,
       "properties": {
         "press": { "$ref": "#/$defs/control" },
-        "holdMs": { "type": "integer", "minimum": 0, "maximum": 60000, "default": 100 },
-        "settleMs": { "type": "integer", "minimum": 0, "maximum": 60000, "default": 50 },
+        "holdMs": { "type": ["integer", "string"], "pattern": "^\\$\\{[^}]+\\}$", "minimum": 0, "maximum": 60000, "default": 100 },
+        "settleMs": { "type": ["integer", "string"], "pattern": "^\\$\\{[^}]+\\}$", "minimum": 0, "maximum": 60000, "default": 50 },
         "name": { "type": "string" }, "comment": { "type": "string" }
       }
     },
@@ -91,14 +138,14 @@
       "properties": {
         "set": { "$ref": "#/$defs/control" },
         "value": { "$ref": "#/$defs/value" },
-        "settleMs": { "type": "integer", "minimum": 0, "maximum": 60000, "default": 50 },
+        "settleMs": { "type": ["integer", "string"], "pattern": "^\\$\\{[^}]+\\}$", "minimum": 0, "maximum": 60000, "default": 50 },
         "name": { "type": "string" }, "comment": { "type": "string" }
       }
     },
     "wait": {
       "description": "Wait a fixed number of ms.",
       "type": "object", "required": ["wait"], "additionalProperties": false,
-      "properties": { "wait": { "type": "integer", "minimum": 0, "maximum": 600000 }, "name": { "type": "string" }, "comment": { "type": "string" } }
+      "properties": { "wait": { "type": ["integer", "string"], "pattern": "^\\$\\{[^}]+\\}$", "minimum": 0, "maximum": 600000 }, "name": { "type": "string" }, "comment": { "type": "string" } }
     },
     "expect": {
       "description": "Wait until a signal has a value; fail with the actual value when the time runs out.",
@@ -106,7 +153,7 @@
       "properties": {
         "expect": { "$ref": "#/$defs/control" },
         "value": { "$ref": "#/$defs/value" },
-        "timeoutMs": { "type": "integer", "minimum": 0, "maximum": 60000, "default": 2000 },
+        "timeoutMs": { "type": ["integer", "string"], "pattern": "^\\$\\{[^}]+\\}$", "minimum": 0, "maximum": 60000, "default": 2000 },
         "name": { "type": "string" }, "comment": { "type": "string" }
       }
     },
@@ -116,7 +163,7 @@
       "properties": {
         "expectLog": { "type": "string" },
         "level": { "enum": ["Info", "Notice", "Warning", "Error"], "description": "That level or worse." },
-        "timeoutMs": { "type": "integer", "minimum": 0, "maximum": 60000, "default": 1000 },
+        "timeoutMs": { "type": ["integer", "string"], "pattern": "^\\$\\{[^}]+\\}$", "minimum": 0, "maximum": 60000, "default": 1000 },
         "name": { "type": "string" }, "comment": { "type": "string" }
       }
     },
@@ -135,9 +182,9 @@
       "type": "object", "required": ["replay"], "additionalProperties": false,
       "properties": {
         "replay": { "type": "string" },
-        "fast": { "type": "boolean", "default": true },
-        "includeEisc": { "type": "boolean", "default": true },
-        "timeoutSeconds": { "type": "integer", "minimum": 1, "maximum": 600, "default": 120 },
+        "fast": { "type": ["boolean", "string"], "pattern": "^\\$\\{[^}]+\\}$", "default": true },
+        "includeEisc": { "type": ["boolean", "string"], "pattern": "^\\$\\{[^}]+\\}$", "default": true },
+        "timeoutSeconds": { "type": ["integer", "string"], "pattern": "^\\$\\{[^}]+\\}$", "minimum": 1, "maximum": 600, "default": 120 },
         "name": { "type": "string" }, "comment": { "type": "string" }
       }
     },
@@ -147,8 +194,8 @@
       "properties": {
         "expectPortTx": { "type": "string", "description": "COM-01, IP-ID-11/Slot-08/COM-01 or socket:N (see list_ports)." },
         "text": { "type": "string", "description": "Literal text (escapes \\r \\n \\xNN), or a regular expression when regex is true." },
-        "regex": { "type": "boolean", "default": false }, "ignoreCase": { "type": "boolean", "default": false },
-        "timeoutMs": { "type": "integer", "minimum": 0, "maximum": 60000, "default": 2000 },
+        "regex": { "type": ["boolean", "string"], "pattern": "^\\$\\{[^}]+\\}$", "default": false }, "ignoreCase": { "type": ["boolean", "string"], "pattern": "^\\$\\{[^}]+\\}$", "default": false },
+        "timeoutMs": { "type": ["integer", "string"], "pattern": "^\\$\\{[^}]+\\}$", "minimum": 0, "maximum": 60000, "default": 2000 },
         "name": { "type": "string" }, "comment": { "type": "string" }
       }
     },
@@ -158,10 +205,10 @@
       "properties": {
         "expectPortRx": { "type": "string", "description": "COM-01, IP-ID-11/Slot-08/COM-01 or socket:N (see list_ports)." },
         "text": { "type": "string", "minLength": 1, "description": "Literal text (escapes \\r \\n \\xNN), or a regular expression when regex is true." },
-        "regex": { "type": "boolean", "default": false }, "ignoreCase": { "type": "boolean", "default": false },
-        "timeoutMs": { "type": "integer", "minimum": 0, "maximum": 60000, "description": "Default 2000, or maxReplyMs if that is longer." },
-        "maxReplyMs": { "type": "integer", "minimum": 1, "maximum": 60000, "description": "Fail if the reply took longer than this after the command the last expectPortTx matched (or the last one sent)." },
-        "real": { "type": "boolean", "default": false, "description": "Count only a reply from a real device connection, not a simulator, the COM terminal or sendPortRx." },
+        "regex": { "type": ["boolean", "string"], "pattern": "^\\$\\{[^}]+\\}$", "default": false }, "ignoreCase": { "type": ["boolean", "string"], "pattern": "^\\$\\{[^}]+\\}$", "default": false },
+        "timeoutMs": { "type": ["integer", "string"], "pattern": "^\\$\\{[^}]+\\}$", "minimum": 0, "maximum": 60000, "description": "Default 2000, or maxReplyMs if that is longer." },
+        "maxReplyMs": { "type": ["integer", "string"], "pattern": "^\\$\\{[^}]+\\}$", "minimum": 1, "maximum": 60000, "description": "Fail if the reply took longer than this after the command the last expectPortTx matched (or the last one sent)." },
+        "real": { "type": ["boolean", "string"], "pattern": "^\\$\\{[^}]+\\}$", "default": false, "description": "Count only a reply from a real device connection, not a simulator, the COM terminal or sendPortRx." },
         "name": { "type": "string" }, "comment": { "type": "string" }
       }
     },
@@ -170,7 +217,7 @@
       "type": "object", "required": ["sendPortRx", "text"], "additionalProperties": false,
       "properties": {
         "sendPortRx": { "type": "string" }, "text": { "type": "string" },
-        "settleMs": { "type": "integer", "minimum": 0, "maximum": 60000, "default": 100 },
+        "settleMs": { "type": ["integer", "string"], "pattern": "^\\$\\{[^}]+\\}$", "minimum": 0, "maximum": 60000, "default": 100 },
         "name": { "type": "string" }, "comment": { "type": "string" }
       }
     },
@@ -180,10 +227,10 @@
       "properties": {
         "injectFault": { "type": "string" },
         "kind": { "enum": ["offline", "delay", "drop", "garbage", "disconnect", "refuse_connections", "down"] },
-        "delayMs": { "type": "integer", "minimum": 0, "maximum": 60000 }, "jitterMs": { "type": "integer", "minimum": 0, "maximum": 60000 },
-        "percent": { "type": "integer", "minimum": 0, "maximum": 100 }, "seed": { "type": "integer" },
+        "delayMs": { "type": ["integer", "string"], "pattern": "^\\$\\{[^}]+\\}$", "minimum": 0, "maximum": 60000 }, "jitterMs": { "type": ["integer", "string"], "pattern": "^\\$\\{[^}]+\\}$", "minimum": 0, "maximum": 60000 },
+        "percent": { "type": ["integer", "string"], "pattern": "^\\$\\{[^}]+\\}$", "minimum": 0, "maximum": 100 }, "seed": { "type": ["integer", "string"], "pattern": "^\\$\\{[^}]+\\}$" },
         "mode": { "enum": ["replace", "corrupt", "truncate"] }, "text": { "type": "string" },
-        "durationMs": { "type": "integer", "minimum": 1 },
+        "durationMs": { "type": ["integer", "string"], "pattern": "^\\$\\{[^}]+\\}$", "minimum": 1 },
         "name": { "type": "string" }, "comment": { "type": "string" }
       }
     },
@@ -205,7 +252,7 @@
     "advanceClock": {
       "description": "Jump the slot's clock ahead by this many ms, firing due timers in order.",
       "type": "object", "required": ["advanceClock"], "additionalProperties": false,
-      "properties": { "advanceClock": { "type": "integer", "minimum": 1, "maximum": 604800000 }, "settleMs": { "type": "integer", "minimum": 0, "maximum": 10000 }, "name": { "type": "string" }, "comment": { "type": "string" } }
+      "properties": { "advanceClock": { "type": ["integer", "string"], "pattern": "^\\$\\{[^}]+\\}$", "minimum": 1, "maximum": 604800000 }, "settleMs": { "type": ["integer", "string"], "pattern": "^\\$\\{[^}]+\\}$", "minimum": 0, "maximum": 10000 }, "name": { "type": "string" }, "comment": { "type": "string" } }
     },
     "snapshotState": {
       "description": "Save the slot's running state under a name (in memory).",
@@ -215,7 +262,7 @@
     "restoreState": {
       "description": "Put the slot back to a saved state; mode reload restarts the program with the saved files first.",
       "type": "object", "required": ["restoreState"], "additionalProperties": false,
-      "properties": { "restoreState": { "type": "string" }, "mode": { "enum": ["live", "reload"] }, "settleMs": { "type": "integer", "minimum": 0, "maximum": 10000 }, "name": { "type": "string" }, "comment": { "type": "string" } }
+      "properties": { "restoreState": { "type": "string" }, "mode": { "enum": ["live", "reload"] }, "settleMs": { "type": ["integer", "string"], "pattern": "^\\$\\{[^}]+\\}$", "minimum": 0, "maximum": 10000 }, "name": { "type": "string" }, "comment": { "type": "string" } }
     },
     "panelControl": { "type": "string", "description": "A control of the loaded panel project: its label (as the designer drew it) or id (p1.3), as list_panel_controls shows." },
     "panelPage": { "type": ["string", "integer"], "description": "A page of the loaded panel project: its name or number (1-based)." },
@@ -226,9 +273,9 @@
       "properties": {
         "pressPanel": { "$ref": "#/$defs/panelControl" },
         "page": { "$ref": "#/$defs/panelPage" }, "ipId": { "$ref": "#/$defs/ipId" },
-        "item": { "type": "integer", "minimum": 1, "description": "A list's item, 1-based." },
-        "holdMs": { "type": "integer", "minimum": 0, "maximum": 60000, "default": 100 },
-        "settleMs": { "type": "integer", "minimum": 0, "maximum": 60000, "default": 50 },
+        "item": { "type": ["integer", "string"], "pattern": "^\\$\\{[^}]+\\}$", "minimum": 1, "description": "A list's item, 1-based." },
+        "holdMs": { "type": ["integer", "string"], "pattern": "^\\$\\{[^}]+\\}$", "minimum": 0, "maximum": 60000, "default": 100 },
+        "settleMs": { "type": ["integer", "string"], "pattern": "^\\$\\{[^}]+\\}$", "minimum": 0, "maximum": 60000, "default": 50 },
         "name": { "type": "string" }, "comment": { "type": "string" }
       }
     },
@@ -239,7 +286,7 @@
         "setPanel": { "$ref": "#/$defs/panelControl" },
         "value": { "type": ["number", "string"] },
         "page": { "$ref": "#/$defs/panelPage" }, "ipId": { "$ref": "#/$defs/ipId" },
-        "settleMs": { "type": "integer", "minimum": 0, "maximum": 60000, "default": 50 },
+        "settleMs": { "type": ["integer", "string"], "pattern": "^\\$\\{[^}]+\\}$", "minimum": 0, "maximum": 60000, "default": 50 },
         "name": { "type": "string" }, "comment": { "type": "string" }
       }
     },
@@ -250,12 +297,12 @@
       "properties": {
         "expectPanel": { "$ref": "#/$defs/panelControl" },
         "page": { "$ref": "#/$defs/panelPage" }, "ipId": { "$ref": "#/$defs/ipId" },
-        "on": { "type": "boolean", "description": "Its feedback join." },
+        "on": { "type": ["boolean", "string"], "pattern": "^\\$\\{[^}]+\\}$", "description": "Its feedback join." },
         "level": { "type": ["integer", "string"], "description": "Its analog join in: 0-65535 or \"50%\"." },
         "text": { "type": "string", "description": "Its serial join in, exactly." },
         "textContains": { "type": "string" },
-        "visible": { "type": "boolean", "description": "Its visibility join (a control without one is always visible)." },
-        "timeoutMs": { "type": "integer", "minimum": 0, "maximum": 60000, "default": 2000 },
+        "visible": { "type": ["boolean", "string"], "pattern": "^\\$\\{[^}]+\\}$", "description": "Its visibility join (a control without one is always visible)." },
+        "timeoutMs": { "type": ["integer", "string"], "pattern": "^\\$\\{[^}]+\\}$", "minimum": 0, "maximum": 60000, "default": 2000 },
         "name": { "type": "string" }, "comment": { "type": "string" }
       }
     },
@@ -265,7 +312,7 @@
       "properties": {
         "expectPanelPage": { "$ref": "#/$defs/panelPage" },
         "ipId": { "$ref": "#/$defs/ipId" },
-        "timeoutMs": { "type": "integer", "minimum": 0, "maximum": 60000, "default": 2000 },
+        "timeoutMs": { "type": ["integer", "string"], "pattern": "^\\$\\{[^}]+\\}$", "minimum": 0, "maximum": 60000, "default": 2000 },
         "name": { "type": "string" }, "comment": { "type": "string" }
       }
     },
@@ -276,7 +323,8 @@
         { "required": ["press"] }, { "required": ["set"] }, { "required": ["wait"] }, { "required": ["expect"] },
         { "required": ["expectLog"] }, { "required": ["expectNoExceptions"] }, { "required": ["restart"] }, { "required": ["replay"] },
         { "required": ["expectPortTx"] }, { "required": ["expectPortRx"] }, { "required": ["sendPortRx"] }, { "required": ["injectFault"] }, { "required": ["clearFaults"] }, { "required": ["setClock"] }, { "required": ["advanceClock"] }, { "required": ["snapshotState"] }, { "required": ["restoreState"] },
-        { "required": ["pressPanel"] }, { "required": ["setPanel"] }, { "required": ["expectPanel"] }, { "required": ["expectPanelPage"] }
+        { "required": ["pressPanel"] }, { "required": ["setPanel"] }, { "required": ["expectPanel"] }, { "required": ["expectPanelPage"] },
+        { "required": ["capture"] }, { "required": ["repeat"] }, { "required": ["forEach"] }
       ] }
     }
   }

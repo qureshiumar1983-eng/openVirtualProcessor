@@ -30,12 +30,14 @@ public sealed class TestSuite
     public int TeardownTimeoutSeconds { get; init; } = 30;
     /// <summary>Set for a suite that runs against a real room (its "live" block); null for one that doesn't.</summary>
     public LiveSettings? Live { get; init; }
+    /// <summary>The suite uses variables, blocks, captures or rows: <see cref="Tests"/> and the steps are what became of them (<see cref="SuiteExpander"/>).</summary>
+    public bool Expanded { get; init; }
     /// <summary>The folder of the suite file, for relative paths in it; null for a suite given as text.</summary>
     public string? BaseDirectory { get; init; }
 
     private static readonly JsonDocumentOptions DocOptions = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
-    private static readonly HashSet<string> SuiteKeys = new(StringComparer.Ordinal) { "$schema", "name", "description", "program", "slot", "panels", "setup", "tests", "teardown", "teardownTimeoutSeconds", "live" };
-    private static readonly HashSet<string> TestKeys = new(StringComparer.Ordinal) { "name", "description", "steps", "skip", "teardown" };
+    private static readonly HashSet<string> SuiteKeys = new(StringComparer.Ordinal) { "$schema", "name", "description", "program", "slot", "tags", "vars", "panels", "setup", "tests", "teardown", "teardownTimeoutSeconds", "live" };
+    private static readonly HashSet<string> TestKeys = new(StringComparer.Ordinal) { "name", "description", "tags", "vars", "rows", "steps", "skip", "teardown" };
 
     /// <summary>Reads a suite file. Relative paths in it (program, replay files) are taken from its folder.</summary>
     public static TestSuite Load(string path)
@@ -66,14 +68,19 @@ public sealed class TestSuite
                 slot = n;
             }
             var panels = root.TryGetProperty("panels", out var pa) ? ParsePanels(pa) : Array.Empty<TestSuitePanel>();
-            var setup = root.TryGetProperty("setup", out var su) ? Steps(su, "setup") : Array.Empty<TestStep>();
-            var teardown = root.TryGetProperty("teardown", out var td) ? Steps(td, "teardown") : Array.Empty<TestStep>();
+            var x = new SuiteExpander(SuiteExpander.Needed(root));
+            var scope = new SuiteExpander.Scope();
+            if (root.TryGetProperty("vars", out var vars)) x.AddVars(vars, "the suite's \"vars\"", scope);
+            var suiteTags = Tags(root, "the suite");
+            var setup = root.TryGetProperty("setup", out var su) ? x.Steps(su, "setup", scope) : Array.Empty<TestStep>();
+            var teardown = root.TryGetProperty("teardown", out var td) ? x.Steps(td, "teardown", scope.Inner()) : Array.Empty<TestStep>();
             var budget = 30;
             if (root.TryGetProperty("teardownTimeoutSeconds", out var tt) && (tt.ValueKind != JsonValueKind.Number || !tt.TryGetInt32(out budget) || budget is < 1 or > 600))
                 throw new TestSuiteFormatException("\"teardownTimeoutSeconds\" is a whole number of seconds from 1 to 600.");
             var live = root.TryGetProperty("live", out var lv) ? LiveSettings.Parse(lv) : null;
             if (!root.TryGetProperty("tests", out var ts) || ts.ValueKind != JsonValueKind.Array) throw new TestSuiteFormatException("The suite needs \"tests\": an array of { \"name\", \"steps\" }.");
             var tests = new List<TestCase>();
+            var names = new HashSet<string>(StringComparer.Ordinal);
             var i = 0;
             foreach (var t in ts.EnumerateArray())
             {
@@ -82,16 +89,33 @@ public sealed class TestSuite
                 foreach (var p in t.EnumerateObject())
                     if (!TestKeys.Contains(p.Name)) throw new TestSuiteFormatException($"Unknown property \"{p.Name}\" in test {i}. Allowed: {string.Join(", ", TestKeys)}.");
                 var tn = Str(t, "name", $"test {i}") ?? $"Test {i}";
-                if (tests.Any(x => x.Name == tn)) throw new TestSuiteFormatException($"Two tests are called \"{tn}\". Give each test its own name.");
+                var rows = t.TryGetProperty("rows", out var rw);
+                void Unique(string n) { if (!names.Add(n)) throw new TestSuiteFormatException($"Two tests are called \"{n}\". Give each test its own name{(rows ? " (use ${column} in the name of a test with rows)" : "")}."); }
+                if (!rows) Unique(tn);
                 if (!t.TryGetProperty("steps", out var st)) throw new TestSuiteFormatException($"Test \"{tn}\" has no \"steps\".");
                 var skip = t.TryGetProperty("skip", out var sk) && (sk.ValueKind == JsonValueKind.True || sk.ValueKind == JsonValueKind.String);
-                tests.Add(new TestCase { Name = tn, Description = Str(t, "description", tn), Steps = Steps(st, $"test \"{tn}\""), Skip = skip,
-                    Teardown = t.TryGetProperty("teardown", out var tdn) ? Steps(tdn, $"the teardown of test \"{tn}\"") : Array.Empty<TestStep>() });
+                var where = $"test \"{tn}\"";
+                var tags = suiteTags.Concat(Tags(t, where)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                var ts1 = scope.Inner();
+                if (t.TryGetProperty("vars", out var tv)) x.AddVars(tv, $"the \"vars\" of {where}", ts1);
+                TestCase Case(string called, SuiteExpander.Scope sc) => new()
+                {
+                    Name = called, Description = Str(t, "description", tn), Steps = x.Steps(st, where, sc), Skip = skip, Tags = tags,
+                    Teardown = t.TryGetProperty("teardown", out var tdn) ? x.Steps(tdn, $"the teardown of {where}", sc) : Array.Empty<TestStep>()
+                };
+                if (!rows) tests.Add(Case(tn, ts1));
+                else foreach (var (sc, label) in x.Rows(rw, where, ts1))
+                {
+                    var called = x.RowName(tn, label, where, sc);
+                    Unique(called);
+                    tests.Add(Case(called, sc));
+                    if (tests.Count > SuiteExpander.MaxTests) throw SuiteExpander.TooMany($"{SuiteExpander.MaxTests:N0} tests");
+                }
             }
             return new TestSuite
             {
                 Name = name, Description = Str(root, "description", "suite"), Program = Str(root, "program", "suite"), Slot = slot, Panels = panels,
-                Setup = setup, Tests = tests, BaseDirectory = baseDirectory, Teardown = teardown, TeardownTimeoutSeconds = budget, Live = live
+                Setup = setup, Tests = tests, BaseDirectory = baseDirectory, Teardown = teardown, TeardownTimeoutSeconds = budget, Live = live, Expanded = x.Enabled
             };
         }
     }
@@ -130,20 +154,20 @@ public sealed class TestSuite
         return list;
     }
 
-    private static IReadOnlyList<TestStep> Steps(JsonElement e, string where)
+    private static IReadOnlyList<string> Tags(JsonElement e, string where)
     {
-        if (e.ValueKind != JsonValueKind.Array) throw new TestSuiteFormatException($"The steps of {where} must be an array.");
-        var list = new List<TestStep>();
-        var i = 0;
-        foreach (var s in e.EnumerateArray())
-        {
-            i++;
-            if (s.ValueKind != JsonValueKind.Object || !s.EnumerateObject().Any())
-                throw new TestSuiteFormatException($"Step {i} of {where} must be an object such as {{ \"press\": \"Power On\" }}.");
-            list.Add(new TestStep(s.Clone()));
-        }
-        return list;
+        if (!e.TryGetProperty("tags", out var v)) return Array.Empty<string>();
+        if (v.ValueKind != JsonValueKind.Array || v.GetArrayLength() > TestSelection.MaxTags) throw new TestSuiteFormatException($"The \"tags\" of {where} must be an array of at most {TestSelection.MaxTags} words: [\"smoke\", \"night\"].");
+        return v.EnumerateArray().Select(t => t.ValueKind == JsonValueKind.String && TestSelection.IsTag(t.GetString()) ? t.GetString()!
+            : throw new TestSuiteFormatException($"A tag of {where} can't be {t.GetRawText()}: use letters, digits, _, - and ., at most 40.")).ToList();
     }
+
+    /// <summary>The suite with only the tests this takes (all when null): what is checked, asked permission for and run is then the same thing.</summary>
+    public TestSuite Only(TestSelection? selection) => selection == null || Tests.All(selection.Takes) ? this : new TestSuite
+    {
+        Name = Name, Description = Description, Program = Program, Slot = Slot, Panels = Panels, Setup = Setup, Tests = Tests.Where(selection.Takes).ToList(),
+        Teardown = Teardown, TeardownTimeoutSeconds = TeardownTimeoutSeconds, Live = Live, BaseDirectory = BaseDirectory, Expanded = Expanded
+    };
 
     /// <summary>The tests whose name contains <paramref name="filter"/> (case-insensitive), or all of them.</summary>
     public IEnumerable<TestCase> Matching(string? filter) =>
@@ -165,6 +189,9 @@ public sealed class TestCase
     /// <summary>Steps run after the test, whether it passed, failed or was stopped. All of them run, even when one fails.</summary>
     public IReadOnlyList<TestStep> Teardown { get; init; } = Array.Empty<TestStep>();
     public bool Skip { get; init; }
+    /// <summary>The test's tags and the suite's.</summary>
+    public IReadOnlyList<string> Tags { get; init; } = Array.Empty<string>();
+    public bool HasTag(string tag) => Tags.Contains(tag, StringComparer.OrdinalIgnoreCase);
 }
 
 /// <summary>One step as written: a JSON object. Its kind is found against a <see cref="TestStepRegistry"/>.</summary>
@@ -176,7 +203,21 @@ public sealed class TestStep(JsonElement json)
     public JsonElement Json { get; } = json;
 
     /// <summary>The step as written, on one line (for reports).</summary>
-    public string Text => Json.GetRawText().Length > 300 ? Json.GetRawText()[..300] + "…" : JsonSerializer.Serialize(Json);
+    public string Text => Shown is var s && s.GetRawText().Length > 300 ? s.GetRawText()[..300] + "…" : JsonSerializer.Serialize(s);
+
+    /// <summary>The number of the step in the file; a step from a block has the block's. 0 for a step that isn't from a file.</summary>
+    public int FileStep { get; init; }
+    /// <summary>Where the step is in the file when its number in the run doesn't say: "step 3, source = HDMI 2, step 1".</summary>
+    public string? Place { get; init; }
+
+    /// <summary>Properties that need a captured value. <see cref="Json"/> has a harmless one in its place, to check the step with; it runs only after <see cref="Resolve"/>.</summary>
+    internal IReadOnlyDictionary<string, IReadOnlyList<Captures.Part>>? Captured { get; init; }
+
+    private JsonElement Shown => Captured == null ? Json : Captures.Fill(Json, Captured.ToDictionary(c => c.Key, c => (IReadOnlyList<Captures.Part>)[new(JsonSerializer.SerializeToElement(Captures.Show(c.Value)), null)]), _ => default);
+
+    /// <summary>The step as it runs, with the values captured so far.</summary>
+    internal TestStep Resolve(IReadOnlyDictionary<string, JsonElement> values) => Captured == null ? this
+        : new TestStep(Captures.Fill(Json, Captured, n => values.TryGetValue(n, out var v) ? v : throw new TestSuiteFormatException($"Nothing was captured as \"{n}\": the test stopped before that step."))) { FileStep = FileStep, Place = Place };
 
     /// <summary>The kind of the step: the one property that is a registered kind. Throws <see cref="TestSuiteFormatException"/> when there is none or more than one.</summary>
     public TestStepKind KindIn(TestStepRegistry registry)

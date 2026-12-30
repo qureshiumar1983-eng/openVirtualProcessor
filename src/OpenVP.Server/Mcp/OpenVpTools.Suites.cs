@@ -24,6 +24,8 @@ public sealed partial class OpenVpTools
         [Description("The suite as JSON text, e.g. {\"name\":\"Room\",\"setup\":[{\"restart\":true}],\"tests\":[{\"name\":\"Power on\",\"steps\":[{\"press\":\"Power On\"},{\"expect\":\"power_fb\",\"value\":true}]}]}. Give this or path.")] string? suite = null,
         [Description("Full path of a .openvp-test.json file on the OpenVP computer (only when the MCP client runs on that computer). Relative paths in it are taken from its folder.")] string? path = null,
         [Description("Only tests whose name contains this text (case-insensitive).")] string? test = null,
+        [Description("Only tests with one of these tags, comma-separated.")] string? tags = null,
+        [Description("Leave out tests with one of these tags, comma-separated.")] string? excludeTags = null,
         [Description("Load the suite's \"program\" file into the slot first (needs the LoadProgram permission, and the client on the OpenVP computer). Default false: test what's loaded.")] bool loadProgram = false,
         [Description("Give up after this many seconds (default 300, at most 1800).")] int timeoutSeconds = 300)
     {
@@ -32,8 +34,15 @@ public sealed partial class OpenVpTools
         bridge.Require(Perm.Signal, n, locks: true);
         var check = TestSuiteValidator.Validate(s0, null);
         if (!check.Valid) throw new McpException("The suite has problems; nothing was run:\n" + string.Join("\n", check.Problems.Select(Problem)));
+        try
+        {
+            var selection = new TestSelection(test, TestSelection.ParseTags(tags), TestSelection.ParseTags(excludeTags));
+            if (selection.Problem(s0) is { } none) throw new McpException(none);
+            s0 = s0.Only(selection); // from here on, the suite is what will run
+        }
+        catch (ArgumentException e) { throw new McpException(e.Message); }
         // A step kind may need more than pressing (restart needs Operate, replay needs Recording): check those before anything runs.
-        var kinds = s0.StepsToRun(test).Select(st => st.KindIn(TestStepRegistry.Default)).Distinct();
+        var kinds = s0.StepsToRun(null).Select(st => st.KindIn(TestStepRegistry.Default)).Distinct();
         foreach (var perm in kinds.Select(k => k.Permission).OfType<Perm>().Distinct()) bridge.Require(perm, n, locks: true);
         var local = http.HttpContext is { } ctx && ApiAuth.IsDirectLocal(ctx);
         if (s0.Panels.Count > 0)
@@ -57,7 +66,7 @@ public sealed partial class OpenVpTools
         if (s.Runtime == null) throw new McpException($"Slot {n} has no program. Load one with load_program (or pass loadProgram with a suite that names its program).");
         var result = await TestSuiteRunner.RunAsync(s0, s, new TestRunOptions
         {
-            Filter = test, Recordings = bridge.Recordings, BaseDirectory = s0.BaseDirectory, AllowFiles = local,
+            Recordings = bridge.Recordings, BaseDirectory = s0.BaseDirectory, AllowFiles = local,
             TeardownPermissionsChecked = true, Restart = bridge.Restart, Timeout = TimeSpan.FromSeconds(Math.Clamp(timeoutSeconds, 1, 1800))
         });
         bridge.Note?.Invoke("test", $"Ran the test suite \"{s0.Name}\" in slot {n} (MCP): {result.Outcome}, {result.PassedCount} passed, {result.Failed} failed, {result.Errors} errors"
@@ -68,7 +77,7 @@ public sealed partial class OpenVpTools
     [McpServerTool(Name = "validate_test_suite", Title = "Check a test suite", ReadOnly = true, Idempotent = true)]
     [Description("Checks a test suite without running it: JSON shape, unknown step kinds, unknown or mistyped options (e.g. timeout instead of timeoutMs), bad values, and, against the slot's loaded program, controls and signals that don't exist and recordings that aren't there. "
         + "Format: { \"name\", \"program\"?, \"slot\"?, \"setup\": [steps], \"tests\": [{ \"name\", \"steps\": [steps], \"teardown\"?: [steps] }], \"teardown\"?: [steps], \"teardownTimeoutSeconds\"?: 30, "
-        + "\"live\"?: { \"requireIdleMinutes\": 30, \"abortOnTouch\": true, \"limits\": {\"Volume\": \"40%\"}, \"neverPress\": [\"*Evacuate*\"], \"retries\": 1, \"allow\": [step kinds] } }. With a live block, every step a live run would refuse is listed too. A step is one object named by its kind: "
+        + "\"live\"?: { \"requireIdleMinutes\": 30, \"abortOnTouch\": true, \"limits\": {\"Volume\": \"40%\"}, \"neverPress\": [\"*Evacuate*\"], \"retries\": 1, \"allow\": [step kinds] } }. Suites can have \"vars\": {\"vol\": 100} used as ${vol}, {\"capture\":\"<signal>\",\"as\":\"before\"} to put ${before} back in a teardown, blocks {\"repeat\":3,\"steps\":[...]} and {\"forEach\":[\"HDMI 1\",\"HDMI 2\"],\"as\":\"source\",\"steps\":[...]}, and per test \"rows\": [{\"source\":\"HDMI 1\"}] (one test each) and \"tags\": [\"smoke\"]. With a live block, every step a live run would refuse is listed too. A step is one object named by its kind: "
         + "{\"press\":\"<control>\",\"holdMs\":100}, {\"set\":\"<control>\",\"value\":32768}, {\"wait\":500}, {\"expect\":\"<signal or control>\",\"value\":true,\"timeoutMs\":2000}, "
         + "{\"expectLog\":\"<text or /regex/>\",\"level\":\"Warning\"}, {\"expectNoExceptions\":true}, {\"expectPortTx\":\"<port>\",\"text\":\"PWR ON\\\\r\"}, {\"expectPortRx\":\"<port>\",\"text\":\"OK\",\"real\":true}, {\"restart\":true}, {\"replay\":\"<recording id, name or file>\"}. Controls are ids, labels or signal names from list_controls.")]
     public object ValidateTestSuite(

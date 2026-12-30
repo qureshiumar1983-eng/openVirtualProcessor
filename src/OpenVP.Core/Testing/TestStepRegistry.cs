@@ -36,20 +36,21 @@ public sealed class TestStepRegistry
     /// <summary>The registry the runner, the MCP tools and the CLI use unless given another. Starts with the built-in kinds.</summary>
     public static TestStepRegistry Default { get; } = WithBuiltIns();
 
-    /// <summary>A registry with the built-in step kinds: press, set, wait, expect, expectLog, expectNoExceptions, restart, replay, the device, fault, clock and state kinds in <see cref="DeviceSteps"/>, and the real-panel kinds in <see cref="PanelSteps"/>.</summary>
+    /// <summary>A registry with the built-in step kinds: press, set, wait, expect, expectLog, expectNoExceptions, restart, replay, capture, the device, fault, clock and state kinds in <see cref="DeviceSteps"/>, and the real-panel kinds in <see cref="PanelSteps"/>.</summary>
     public static TestStepRegistry WithBuiltIns()
     {
         var r = new TestStepRegistry();
         foreach (var k in BuiltInSteps.All) r.Register(k);
         foreach (var k in DeviceSteps.All) r.Register(k);
         foreach (var k in PanelSteps.All) r.Register(k);
+        r.Register(CaptureStep.Kind);
         return r;
     }
 
     /// <summary>Adds or replaces a step kind. Names are case-sensitive, camelCase by convention (expectPortTx).</summary>
     public void Register(TestStepKind kind)
     {
-        if (string.IsNullOrWhiteSpace(kind.Name) || TestStep.CommonOptions.Contains(kind.Name)) throw new ArgumentException($"\"{kind.Name}\" can't be a step kind.");
+        if (string.IsNullOrWhiteSpace(kind.Name) || TestStep.CommonOptions.Contains(kind.Name) || kind.Name is "repeat" or "forEach") throw new ArgumentException($"\"{kind.Name}\" can't be a step kind.");
         _kinds[kind.Name] = kind;
     }
 
@@ -152,6 +153,8 @@ public sealed class TestStepContext(ProgramSlot slot, TestStepArgs args, DateTim
     public CancellationToken Cancel { get; } = cancel;
     /// <summary>Lines a step adds to its test's result (shown under the test in reports).</summary>
     public List<string> Notes { get; } = new();
+    /// <summary>What the test captured so far, by name; the steps after this one can use it as ${name}.</summary>
+    public IDictionary<string, JsonElement> Variables { get; init; } = new ConcurrentDictionary<string, JsonElement>(StringComparer.Ordinal);
 
     /// <summary>The control or signal, or the step fails with the near matches.</summary>
     public ResolvedControl Resolve(string name)
