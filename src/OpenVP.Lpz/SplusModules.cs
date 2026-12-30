@@ -140,6 +140,9 @@ public sealed class SplusModuleHost : ISplusHost
 
     public string DllName => _sym.Params.Count > 1 ? _sym.Params[1].Text ?? "" : "";
 
+    /// <summary>The module's functions a logpoint can catch.</summary>
+    public IEnumerable<SplusFunction> Functions => _module.Functions.Select(f => new SplusFunction(_sym.Path, DllName, f));
+
     private (SigKind kind, uint id)? InputOf(int pin)
     {
         if (pin <= _digitalIns) return (SigKind.Digital, (uint)(pin - 1));

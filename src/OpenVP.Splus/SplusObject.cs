@@ -476,6 +476,30 @@ namespace Crestron.Logos.SplusObjects
             metrics.QueueWork(kind, InstanceName, handler, run);
         }
 
+        /// <summary>Tell a logpoint, if there is one, that this handler is about to run.</summary>
+        internal void Ran(Delegate handler)
+        {
+            if (_host?.Slot?.FunctionRan is not { } told) return;
+            try { told(InstanceName, handler.Method.Name); } catch (Exception) { }
+        }
+
+        IReadOnlyCollection<string> ISplusModule.Functions
+        {
+            get
+            {
+                var names = new SortedSet<string>(StringComparer.OrdinalIgnoreCase) { nameof(FunctionMain) };
+                void Add(IEnumerable<InputChangeHandlerWrapper> handlers) { foreach (var h in handlers.ToArray()) names.Add(h.Handler.Method.Name); }
+                foreach (var d in m_DigitalInputList.Values) { Add(d.OnDigitalPush); Add(d.OnDigitalRelease); Add(d.OnDigitalChange); }
+                foreach (var a in m_AnalogInputList.Values) Add(a.OnAnalogChange);
+                foreach (var s in m_StringInputList.Values) Add(s.OnSerialChange);
+                Add(OnEventStatement);
+                SocketInfo[] sockets;
+                lock (_sockets) sockets = _sockets.ToArray();
+                foreach (var s in sockets) { Add(s.OnSocketConnect); Add(s.OnSocketDisconnect); Add(s.OnSocketReceive); Add(s.OnSocketStatus); }
+                return names;
+            }
+        }
+
         internal bool Stopped => _stopped;
         internal OpenVP.Core.ProgramSlot? Slot => _host?.Slot;
 
@@ -670,6 +694,7 @@ namespace Crestron.Logos.SplusObjects
                         if (_stopped) return;
                         WaitForEventTurn(ticket);
                         _eventTicket = ticket;
+                        Ran(h.Handler);
                         try { h.Handler(args); }
                         catch (Exception e) { ObjectCatchHandler(e); }
                     }
@@ -685,6 +710,7 @@ namespace Crestron.Logos.SplusObjects
             {
                 _isMainThread = true;
                 using var tracked = _host?.Slot.Metrics.TrackThread("S+ Function Main");
+                Ran((Func<object, object>)FunctionMain);
                 try { FunctionMain(null); }
                 catch (Exception e) { ObjectCatchHandler(e); }
                 finally { PassTurn(); ReleaseEvents(); _initialized.Set(); MarkReady(); }
@@ -806,6 +832,7 @@ namespace Crestron.Logos.SplusObjects
                 void Run()
                 {
                     if (Owner?.Stopped == true) return;
+                    Owner?.Ran(h.Handler);
                     try { h.Handler(info); } catch (Exception e) { Owner?.ObjectCatchHandler(e); }
                 }
                 if (Owner == null) ThreadPool.QueueUserWorkItem(_ => Run());

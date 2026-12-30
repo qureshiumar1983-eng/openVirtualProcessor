@@ -293,6 +293,11 @@ public sealed class ProgramSlot : IDisposable
     /// <summary>Watches, oscillation alerts and the never-changed tracker for this slot (see <see cref="SlotMonitor"/>).</summary>
     public SlotMonitor Monitor { get; }
 
+    /// <summary>Told (module instance, function) when a SIMPL+ event handler or Function Main is about to run, on that function's own thread. Null, the
+    /// usual case, costs one check. Set by <see cref="Logpoints"/>.</summary>
+    public Action<string, string>? FunctionRan { get => _functionRan; internal set => _functionRan = value; }
+    private volatile Action<string, string>? _functionRan;
+
     /// <summary>Exceptions the program threw (event handlers, timers, threads, background work).</summary>
     public ExceptionLog Exceptions { get; } = new();
 

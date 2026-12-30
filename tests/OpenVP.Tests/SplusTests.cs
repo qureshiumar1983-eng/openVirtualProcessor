@@ -16,7 +16,7 @@ public static class SplusTests
             .OrderByDescending(File.GetLastWriteTimeUtc).First();
 
     /// <param name="startTiedTo1">Tie the module's START input to the constant 1 (a 1 typed on the pin in SIMPL Windows).</param>
-    private static string BuildProgram(bool startTiedTo1 = false)
+    internal static string BuildProgram(bool startTiedTo1 = false)
     {
         var bin = new List<byte>();
         bin.AddRange(Record(31, "LeadingREM", [], [], Int(15, 1), Str(3, "Program File: splus.smw")));

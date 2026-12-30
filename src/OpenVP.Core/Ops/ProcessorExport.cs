@@ -226,6 +226,7 @@ public sealed class ProcessorExporter
             var rel = Rel(slotDir, f);
             var top = rel.Split('/')[0];
             if (rel.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)) continue;
+            if (rel == "logpoints.json") continue; // temporary: they belong to someone debugging this machine
             if (top == "nvram") ms.NvramFiles++;
             else if (top == "user") ms.UserFiles++;
             else if (rel == "devices/simulators.json") ms.Simulators = CountItems(f);

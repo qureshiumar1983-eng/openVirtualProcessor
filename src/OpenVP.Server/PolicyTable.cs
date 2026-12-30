@@ -297,6 +297,14 @@ public static class PolicyTable
         Debug POST /api/slots/{n:int}/watches/check
         Debug DELETE /api/slots/{n:int}/watches/hits
 
+        # Logpoints: log lines attached to a running program. They change nothing in it.
+        View GET /api/slots/{n:int}/logpoints
+        View GET /api/slots/{n:int}/logpoints/targets
+        Debug POST /api/slots/{n:int}/logpoints
+        Debug PUT /api/slots/{n:int}/logpoints/{id}
+        Debug DELETE /api/slots/{n:int}/logpoints
+        Debug DELETE /api/slots/{n:int}/logpoints/{id}
+
         # Flight recorder. A viewer sees whether it is on and the list; a capture itself can hold passwords from serial traffic, so reading one needs Debug.
         View GET /api/slots/{n:int}/flight
         Debug PUT /api/slots/{n:int}/flight/settings
