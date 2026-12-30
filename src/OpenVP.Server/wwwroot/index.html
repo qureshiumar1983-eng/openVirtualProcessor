@@ -438,6 +438,9 @@
   #slots td.act { text-align:right; white-space:nowrap; } #slots td.act button { padding:2px 8px; font-size:12px; }
   #workspace { margin:0 16px 24px; padding:0; overflow:hidden; }
   #workspace .ws-head { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; padding:10px 12px; border-bottom:1px solid var(--line); background:var(--head, transparent); }
+  #scr-text { width:100%; box-sizing:border-box; padding:10px 12px; font-size:13px; line-height:1.45; background:var(--well); color:var(--text); height:min(46vh, 420px); resize:vertical; white-space:pre; overflow:auto; tab-size:2; }
+  #scr-status, #scr-clean { font-size:13px; } #scr-pick, #scr-ver { max-width:min(100%, 280px); } #scr-problems ul { margin:4px 0 8px; padding-left:20px; } #scr-problems li, #scr-status, #scr-clean { overflow-wrap:anywhere; }
+  .scr-bad, .scr-error { color:var(--err-fg, var(--bad, #c33)); } #scr-log { max-height:300px; overflow:auto; margin-top:6px; font-size:12px; } #scr-log > div { white-space:pre-wrap; overflow-wrap:anywhere; } .scr-log { font-weight:600; }
   #workspace .ws-tabs { display:flex; flex-wrap:wrap; gap:2px; padding:3px; background:var(--chip); border:1px solid var(--line); border-radius:var(--r-btn, 8px); }
   #workspace .ws-tabs button { border:0; background:transparent; min-height:34px; padding:0 14px; font-weight:500; display:inline-flex; align-items:center; gap:6px; }
   #workspace .ws-tabs button[aria-selected="true"] { background:var(--card); color:var(--text); font-weight:600; box-shadow:0 1px 3px rgba(0,0,0,0.18); }
@@ -608,7 +611,7 @@
   </div>
 </main>
 <section id="workspace" aria-label="Slot tools">
-  <div class="ws-head"><div class="ws-tabs" role="tablist" aria-label="Slot tools"><button type="button" role="tab" id="wt-log" data-ws="log-sec" aria-controls="log-sec" aria-selected="false" tabindex="-1">Log<span class="wbadge" id="ws-log-badge" hidden></span></button><button type="button" role="tab" id="wt-console" data-ws="console-sec" aria-controls="console-sec" aria-selected="false" tabindex="-1">Console</button><button type="button" role="tab" id="wt-files" data-ws="files-sec" aria-controls="files-sec" aria-selected="false" tabindex="-1">Files</button><button type="button" role="tab" id="wt-hist" data-ws="hist-sec" aria-controls="hist-sec" aria-selected="false" tabindex="-1">History</button><button type="button" role="tab" id="wt-rec" data-ws="rec-sec" aria-controls="rec-sec" aria-selected="false" tabindex="-1">Recordings</button><button type="button" role="tab" id="wt-shares" data-ws="shares-sec" aria-controls="shares-sec" aria-selected="false" tabindex="-1">Shared panels</button><button type="button" role="tab" id="wt-act" data-ws="act-sec" aria-controls="act-sec" aria-selected="false" tabindex="-1">Activity</button></div><span class="muted ws-slot">Slot <span class="sel-num2">1</span></span><button type="button" id="ws-collapse" class="ws-fold" aria-controls="workspace" title="Fold the slot tools away">▾</button></div>
+  <div class="ws-head"><div class="ws-tabs" role="tablist" aria-label="Slot tools"><button type="button" role="tab" id="wt-log" data-ws="log-sec" aria-controls="log-sec" aria-selected="false" tabindex="-1">Log<span class="wbadge" id="ws-log-badge" hidden></span></button><button type="button" role="tab" id="wt-console" data-ws="console-sec" aria-controls="console-sec" aria-selected="false" tabindex="-1">Console</button><button type="button" role="tab" id="wt-files" data-ws="files-sec" aria-controls="files-sec" aria-selected="false" tabindex="-1">Files</button><button type="button" role="tab" id="wt-hist" data-ws="hist-sec" aria-controls="hist-sec" aria-selected="false" tabindex="-1">History</button><button type="button" role="tab" id="wt-rec" data-ws="rec-sec" aria-controls="rec-sec" aria-selected="false" tabindex="-1">Recordings</button><button type="button" role="tab" id="wt-scripts" data-ws="scripts-sec" aria-controls="scripts-sec" aria-selected="false" tabindex="-1">Scripts</button><button type="button" role="tab" id="wt-shares" data-ws="shares-sec" aria-controls="shares-sec" aria-selected="false" tabindex="-1">Shared panels</button><button type="button" role="tab" id="wt-act" data-ws="act-sec" aria-controls="act-sec" aria-selected="false" tabindex="-1">Activity</button></div><span class="muted ws-slot">Slot <span class="sel-num2">1</span></span><button type="button" id="ws-collapse" class="ws-fold" aria-controls="workspace" title="Fold the slot tools away">▾</button></div>
       <section class="wpanel" role="tabpanel" aria-labelledby="wt-log" id="log-sec" data-help="log">
         <div class="sec-head">
           <h2 class="sec-t">Log</h2>
@@ -679,6 +682,25 @@
       <table id="rec-table"><thead><tr><th>Name</th><th>Recorded</th><th class="num">Length</th><th class="num">Inputs / feedback</th><th>Last replay</th></tr></thead><tbody></tbody></table>
       <div id="rec-empty" class="muted" style="padding:10px 6px" hidden>No recordings yet. Press Record, use the room, then Stop.</div>
       <div id="rec-result"></div>
+    </section>
+    <section class="wpanel" role="tabpanel" aria-labelledby="wt-scripts" id="scripts-sec" data-help="scripts">
+      <h2 class="sec-t">Scripts · slot <span class="sel-num2">1</span></h2>
+      <div class="bar">
+        <select id="scr-pick" aria-label="Script" title="The scripts saved in this slot"></select>
+        <select id="scr-ver" aria-label="Version" title="Earlier versions: choose one to put it in the editor" hidden></select>
+        <span id="scr-dirty" class="muted"></span>
+        <span style="flex:1"></span>
+        <button id="scr-check" title="Look for mistakes without saving or running it">Check</button>
+        <button id="scr-save" title="Save as the newest version (Ctrl+S)">Save</button>
+        <button id="scr-run" class="primary" title="Run what is in the editor, in this slot. Presses are real.">Run</button>
+        <button id="scr-stop" title="Stop the running script. Its teardown still runs.">Stop</button>
+        <button id="scr-del" title="Delete the script with all its versions">Delete</button>
+      </div>
+      <div id="scr-problems" role="status" aria-live="polite"></div>
+      <textarea id="scr-text" class="mono" spellcheck="false" wrap="off" autocomplete="off" aria-label="The script as JSON"></textarea>
+      <div id="scr-status" role="status" aria-live="polite"></div>
+      <div id="scr-clean" class="scr-bad" role="alert"></div>
+      <div id="scr-log" class="mono" tabindex="0" role="log" aria-label="What the script did" hidden></div>
     </section>
     <section class="wpanel" role="tabpanel" aria-labelledby="wt-shares" id="shares-sec" data-help="shared-panels">
       <h2 class="sec-t" title="Links you have given out. Revoke one and it stops working at once.">Shared panels</h2>
@@ -1353,6 +1375,7 @@ function select(n) {
   sel = n; $("#sel-num").textContent = n; document.querySelectorAll(".sel-num2").forEach(e => e.textContent = n);
   refreshSlots(); refreshIpTable(); connectLog(); loadLog(); fPath = ""; refreshFiles(); refreshHistory();
   if (typeof resetRecordings === "function") resetRecordings();
+  window.resetScripts?.();
 }
 
 $("#open-debugger").onclick = () => window.open(`debugger.html?slot=${sel}`, `openvp-debugger-${sel}`);
@@ -3034,5 +3057,6 @@ openvpAlerts.badge($("#alerts-badge")); openvpAlerts.badge($("#alerts-badge-menu
 refreshActivity(); setInterval(() => { if (!document.hidden) refreshActivity(); }, 3000);
 setInterval(() => { if (!document.hidden) refreshIpTable(); }, 2000);
 </script>
+<script src="openvp-scripts.js"></script>
 </body>
 </html>

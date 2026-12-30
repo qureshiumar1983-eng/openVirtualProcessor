@@ -192,6 +192,18 @@ public static class PolicyTable
         View POST /api/slots/{n:int}/playbooks/sessions/{sid}/decline
         View POST /api/slots/{n:int}/playbooks/sessions/{sid}/stop
 
+        # Scripts. Saving, deleting and running one also need what its steps need (ScriptEndpoints); a run asks the slot lock again before each step. Stopping always works.
+        View GET /api/slots/{n:int}/scripts
+        View GET /api/slots/{n:int}/scripts/{id}
+        View GET /api/slots/{n:int}/scripts/runs/{run}
+        View POST /api/slots/{n:int}/scripts/check
+        Signal POST /api/slots/{n:int}/scripts
+        Signal PUT /api/slots/{n:int}/scripts/{id}
+        Signal DELETE /api/slots/{n:int}/scripts/{id}
+        Signal POST /api/slots/{n:int}/scripts/run +lock
+        Signal POST /api/slots/{n:int}/scripts/{id}/run +lock
+        Signal POST /api/slots/{n:int}/scripts/stop
+
         # Set or pulse signals (a panel, the debugger force, the REST API).
         Signal POST /api/slots/{n:int}/signals +lock
         Signal PUT /api/slots/{n:int}/signals/{name} +lock
