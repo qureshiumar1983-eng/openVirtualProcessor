@@ -19,6 +19,11 @@ public sealed class TestRunOptions
     public bool AllowFiles { get; init; } = true;
     /// <summary>The whole run is cancelled after this long (null for no limit).</summary>
     public TimeSpan? Timeout { get; init; }
+    /// <summary>
+    /// The caller checked permissions for the teardown steps too (<see cref="TestSuite.StepsToRun"/>), or there is nobody to check. Without it a
+    /// suite whose teardown needs a permission that its setup and tests don't is not run.
+    /// </summary>
+    public bool TeardownPermissionsChecked { get; init; }
     /// <summary>Called as each test finishes (the CLI prints progress with it).</summary>
     public Action<TestResult>? TestFinished { get; init; }
 
@@ -35,15 +40,20 @@ public sealed class TestRunOptions
 public static class TestStatus
 {
     public const string Pass = "PASS", Fail = "FAIL", Error = "ERROR", Skipped = "SKIPPED";
+    /// <summary>A live run was stopped, or never started, because the room was in use: the test says nothing about the program.</summary>
+    public const string Aborted = "ABORTED";
 }
 
 /// <summary>The step that stopped a test: where it was, what it said, and what was expected against what happened.</summary>
 public sealed record FailedStep(string Phase, int Index, string Kind, string Step, string Message, object? Expected, object? Actual);
 
+/// <summary>A teardown step that failed: the room may not be back to normal. <see cref="Test"/> is null for the suite's own teardown.</summary>
+public sealed record TeardownFailure(string? Test, FailedStep Failure);
+
 public sealed class TestResult
 {
     public string Name { get; init; } = "";
-    /// <summary>PASS, FAIL (the program didn't do what a step expected), ERROR (the step couldn't run: a bad step, a missing recording) or SKIPPED.</summary>
+    /// <summary>PASS, FAIL (the program didn't do what a step expected), ERROR (the step couldn't run: a bad step, a missing recording), SKIPPED, or ABORTED (a live run stopped because the room was in use).</summary>
     public string Status { get; set; } = TestStatus.Pass;
     public long DurationMs { get; set; }
     public int StepsRun { get; set; }
@@ -54,6 +64,10 @@ public sealed class TestResult
     /// <summary>Exceptions the program threw during the test.</summary>
     public List<string> Exceptions { get; set; } = new();
     public List<string> Notes { get; set; } = new();
+    /// <summary>Passed, but only on a retry (live suites): <see cref="FailedAttempts"/> says what went wrong before.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool Flaky { get; set; }
+    /// <summary>The failures of the attempts before the last one, or null when the test ran once.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<FailedStep>? FailedAttempts { get; set; }
 }
 
 public sealed class SuiteResult
@@ -72,6 +86,22 @@ public sealed class SuiteResult
     /// <summary>Why the suite couldn't run at all (no program, cancelled), or null.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Error { get; set; }
     public List<TestResult> Tests { get; init; } = new();
+    /// <summary>The suite has a "live" block.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool Live { get; set; }
+    /// <summary>Why a live run was stopped or didn't start (the room was in use), or null. Not a failure: the rest couldn't be tested.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Aborted { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int AbortedCount { get; set; }
+    /// <summary>Tests that passed only on a retry (counted in <see cref="PassedCount"/> too).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int FlakyCount { get; set; }
+    /// <summary>Teardown steps that failed, or null. The run doesn't pass with any: the room may not be back to normal.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<TeardownFailure>? TeardownFailures { get; set; }
+
+    /// <summary>
+    /// The run in one word: PASSED; ERROR (couldn't run); FAILED (a test failed or errored, or a teardown did); ABORTED (nothing failed, but the
+    /// room was in use, so not everything was tested). <see cref="Passed"/> is false for an aborted run; use this to tell it from a failed one.
+    /// </summary>
+    [JsonIgnore] public string Outcome =>
+        Error != null ? "ERROR" : Failed > 0 || Errors > 0 || TeardownFailures is { Count: > 0 } ? "FAILED" : Aborted != null ? "ABORTED" : "PASSED";
 }
 
 /// <summary>
@@ -83,35 +113,43 @@ public static class TestSuiteRunner
     public static async Task<SuiteResult> RunAsync(TestSuite suite, ProgramSlot slot, TestRunOptions? options = null, CancellationToken cancel = default)
     {
         options ??= new TestRunOptions();
-        var result = new SuiteResult { Suite = suite.Name, Slot = slot.Number, Program = slot.Runtime?.ProgramName, StartedAt = DateTimeOffset.Now };
+        var result = new SuiteResult { Suite = suite.Name, Slot = slot.Number, Program = slot.Runtime?.ProgramName, StartedAt = DateTimeOffset.Now, Live = suite.Live != null };
         var sw = Stopwatch.StartNew();
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         if (options.Timeout is { } t) cts.CancelAfter(t);
         var tests = suite.Matching(options.Filter).ToList();
         if (slot.Runtime == null) result.Error = $"Slot {slot.Number} has no program. Load one first.";
         else if (tests.Count == 0) result.Error = string.IsNullOrWhiteSpace(options.Filter) ? "The suite has no tests." : $"No test name contains \"{options.Filter}\".";
-        else if (LoadPanels(suite, slot, options) is { } panelError) result.Error = panelError;
+        else if (Unchecked(suite, options) is { } unchecked_) result.Error = unchecked_;
         else
         {
-            foreach (var test in tests)
-            {
-                TestResult r;
-                if (test.Skip) r = new TestResult { Name = test.Name, Status = TestStatus.Skipped, Steps = test.Steps.Count };
-                else if (cts.IsCancellationRequested) r = new TestResult { Name = test.Name, Status = TestStatus.Error, Steps = test.Steps.Count, Failure = new FailedStep("test", 0, "", "", Cancelled(options, cancel), null, null) };
-                else r = await RunTest(suite, test, slot, options, cts.Token, cancel);
-                result.Tests.Add(r);
-                options.TestFinished?.Invoke(r);
-            }
+            using var run = new SuiteRun(suite, slot, options, result, cts, cancel);
+            await run.Go(tests);
         }
         result.Total = result.Tests.Count;
         result.PassedCount = result.Tests.Count(x => x.Status == TestStatus.Pass);
         result.Failed = result.Tests.Count(x => x.Status == TestStatus.Fail);
         result.Errors = result.Tests.Count(x => x.Status == TestStatus.Error);
         result.Skipped = result.Tests.Count(x => x.Status == TestStatus.Skipped);
-        result.Passed = result.Error == null && result.Failed == 0 && result.Errors == 0;
+        result.AbortedCount = result.Tests.Count(x => x.Status == TestStatus.Aborted);
+        result.FlakyCount = result.Tests.Count(x => x.Flaky);
+        result.Passed = result.Error == null && result.Failed == 0 && result.Errors == 0 && result.Aborted == null && result.TeardownFailures == null;
         result.Program = slot.Runtime?.ProgramName ?? result.Program;
         result.DurationMs = sw.ElapsedMilliseconds;
         return result;
+    }
+
+    internal const string PanelsRefused = "A live suite may not replace the room's panel projects (\"panels\"). Remove \"panels\" to use the ones that are loaded, or add \"panels\" to \"allow\" in the \"live\" block.";
+
+    /// <summary>Teardown steps need permissions too, and a host written before there were any doesn't look at them: don't let them slip through.</summary>
+    private static string? Unchecked(TestSuite suite, TestRunOptions options)
+    {
+        if (options.TeardownPermissionsChecked) return null;
+        TestStepKind? Kind(TestStep s) { try { return s.KindIn(options.Registry); } catch (TestSuiteFormatException) { return null; } }
+        var seen = suite.Setup.Concat(suite.Matching(options.Filter).SelectMany(t => t.Steps)).Select(s => Kind(s)?.Permission).ToHashSet();
+        var kind = suite.Teardown.Concat(suite.Matching(options.Filter).SelectMany(t => t.Teardown)).Select(Kind)
+            .FirstOrDefault(k => k?.Permission is { } p && p != Security.Perm.Signal && !seen.Contains(p));
+        return kind == null ? null : $"The teardown's \"{kind.Name}\" step needs the {kind.Permission} permission, which wasn't checked here, so nothing was run.";
     }
 
     /// <summary>
@@ -143,52 +181,5 @@ public static class TestSuiteRunner
             }
         }
         return null;
-    }
-
-    private static string Cancelled(TestRunOptions o, CancellationToken outer) =>
-        outer.IsCancellationRequested ? "The run was cancelled." : $"The suite ran out of time ({o.Timeout?.TotalSeconds:0} s).";
-
-    private static async Task<TestResult> RunTest(TestSuite suite, TestCase test, ProgramSlot slot, TestRunOptions options, CancellationToken cancel, CancellationToken outer)
-    {
-        var steps = suite.Setup.Select((s, i) => (Phase: "setup", Index: i + 1, Step: s)).Concat(test.Steps.Select((s, i) => (Phase: "test", Index: i + 1, Step: s))).ToList();
-        var r = new TestResult { Name = test.Name, Steps = steps.Count };
-        var started = DateTimeOffset.Now;
-        var sw = Stopwatch.StartNew();
-        foreach (var (phase, index, step) in steps)
-        {
-            string kindName = "";
-            try
-            {
-                var kind = step.KindIn(options.Registry);
-                kindName = kind.Name;
-                var ctx = new TestStepContext(slot, new TestStepArgs(kind.Name, step.Json), started, options, cancel);
-                try { await kind.Run(ctx); }
-                finally { r.Notes.AddRange(ctx.Notes); }
-                r.StepsRun++;
-            }
-            catch (TestStepFailedException e)
-            {
-                r.Status = TestStatus.Fail;
-                r.Failure = new FailedStep(phase, index, kindName, step.Text, e.Message, e.Expected, e.Actual);
-                break;
-            }
-            catch (OperationCanceledException) when (cancel.IsCancellationRequested)
-            {
-                r.Status = TestStatus.Error;
-                r.Failure = new FailedStep(phase, index, kindName, step.Text, Cancelled(options, outer), null, null);
-                break;
-            }
-            catch (Exception e)
-            {
-                r.Status = TestStatus.Error;
-                r.Failure = new FailedStep(phase, index, kindName, step.Text, e is TestSuiteFormatException ? e.Message : $"{e.GetType().Name}: {e.Message}", null, null);
-                break;
-            }
-        }
-        r.DurationMs = sw.ElapsedMilliseconds;
-        var log = slot.Processor.RecentLog(slot.Number, 500).Where(l => l.Time >= started).ToList();
-        r.Log = (r.Status == TestStatus.Pass ? log.Where(l => l.Level is "Warning" or "Error") : log).TakeLast(20).Select(l => $"{l.Time:HH:mm:ss.fff} {l.Level}: {l.Message}").ToList();
-        r.Exceptions = slot.Exceptions.Recent().Where(e => e.Time >= started).Take(10).Select(e => $"{e.Type}: {e.Message} ({e.Source})").ToList();
-        return r;
     }
 }

@@ -11,8 +11,9 @@ public enum JoinDirection
     FromDevice
 }
 
-/// <summary>Who sent an input to a device: a panel (browser, CIP, or a program's own device) or the other end of an EISC link.</summary>
-public enum InputSource { Panel, Eisc }
+/// <summary>Who sent an input to a device: a panel (browser or CIP), the other end of an EISC link, or the device itself without a person
+/// touching it (a simulated device's status, the release when a panel disconnects).</summary>
+public enum InputSource { Panel, Eisc, Device }
 
 /// <summary>
 /// A device that talks to a program through joins: a touch panel, XPanel, CH5 project or EISC.
@@ -81,6 +82,9 @@ public sealed class JoinDevice
     /// </summary>
     public event Action<JoinDevice, JoinKey, object, InputSource>? InputObserved;
 
+    /// <summary>Set by the slot: told of every changed input a person made (see <see cref="PanelTouches"/>).</summary>
+    internal Action<JoinDevice, JoinKey>? Touched { get; init; }
+
     public event Action<JoinDevice, bool>? OnlineChanged;
 
     /// <summary>A client attached (raised after it is counted, so <see cref="Online"/> is already true). Any thread.</summary>
@@ -122,11 +126,14 @@ public sealed class JoinDevice
     public void ReceiveInput(JoinKey key, object value, InputSource source)
     {
         value = SigValue.Coerce(key.Kind, value);
+        var suite = source == InputSource.Device ? null : SuiteInput.Current;
+        suite?.BeforeInput(this, key, value, source); // a live test suite's limits; throws before anything is stored
         var old = GetInput(key);
         _fromDevice[key] = value;
         if (!SigValue.AreEqual(old, value) || key.Kind == SigKind.Serial)
         {
             Interlocked.Increment(ref _inputsReceived);
+            if (source == InputSource.Panel && suite == null && !ForceScope.Active) Touched?.Invoke(this, key);
             InputObserved?.Invoke(this, key, value, source);
             InputReceived?.Invoke(this, key, value);
         }
@@ -180,7 +187,7 @@ public sealed class JoinDevice
             // Release any held digitals so a dropped panel doesn't leave a press stuck high.
             foreach (var (k, v) in _fromDevice)
                 if (k.Kind == SigKind.Digital && v is true)
-                    ReceiveInput(k, false);
+                    ReceiveInput(k, false, InputSource.Device);
             OnlineChanged?.Invoke(this, false);
         }
     }

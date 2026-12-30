@@ -25,6 +25,25 @@
       }
     },
     "setup": { "type": "array", "items": { "$ref": "#/$defs/step" }, "description": "Steps run before every test, usually [{ \"restart\": true }]." },
+    "teardown": { "type": "array", "items": { "$ref": "#/$defs/step" }, "description": "Steps run once after all tests, whatever happened: a failure, a timeout, a cancel or an aborted live run. All of them run, even when one fails." },
+    "teardownTimeoutSeconds": { "type": "integer", "minimum": 1, "maximum": 600, "default": 30, "description": "How long each teardown (the suite's, and each test's) may take. Separate from the run's own time limit." },
+    "live": {
+      "type": "object",
+      "description": "The suite runs against a real room: check that nobody is using it, stop when somebody does, keep to limits and refuse unsafe steps. Use {} for the defaults.",
+      "additionalProperties": false,
+      "properties": {
+        "requireIdleMinutes": { "type": "number", "minimum": 0, "maximum": 10080, "default": 0, "description": "Only start when no panel in the slot was touched for this many minutes." },
+        "abortOnTouch": { "type": "boolean", "default": true, "description": "Stop at once, run the teardown and report ABORTED when a person touches a panel." },
+        "limits": {
+          "type": "object",
+          "description": "The highest value the run may send to an analog control, by name (id, label, signal, panel control or join; * and ? or /regex/ for several).",
+          "additionalProperties": { "oneOf": [ { "type": "integer", "minimum": 0, "maximum": 65535 }, { "type": "string", "description": "0-65535 or a percentage like \"40%\"." } ] }
+        },
+        "neverPress": { "type": "array", "items": { "type": "string", "minLength": 1 }, "description": "Controls the run never sends anything to, by name, with * and ?, or as /regex/." },
+        "retries": { "type": "integer", "minimum": 0, "maximum": 5, "default": 1, "description": "How often a failed test is tried again after its teardown. A pass on a retry is reported as flaky." },
+        "allow": { "type": "array", "items": { "type": "string" }, "description": "Step kinds to allow although they aren't safe on a real room (restart, injectFault, setClock, advanceClock, sendPortRx, restoreState for mode reload, or a kind added by a plugin), and \"panels\" to let the suite replace panel projects." }
+      }
+    },
     "tests": {
       "type": "array",
       "items": {
@@ -35,7 +54,8 @@
           "name": { "type": "string", "description": "Unique within the suite." },
           "description": { "type": "string" },
           "skip": { "description": "true (or a reason) to skip the test.", "type": ["boolean", "string"] },
-          "steps": { "type": "array", "items": { "$ref": "#/$defs/step" } }
+          "steps": { "type": "array", "items": { "$ref": "#/$defs/step" } },
+          "teardown": { "type": "array", "items": { "$ref": "#/$defs/step" }, "description": "Steps run after this test, however it ended. All of them run, even when one fails." }
         }
       }
     }

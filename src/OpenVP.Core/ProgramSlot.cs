@@ -45,6 +45,9 @@ public sealed class ProgramSlot : IDisposable
     /// <summary>Lets integrations (MQTT, webhooks, OSC, Art-Net, the REST stream) hear about chosen signals; costs nothing until one subscribes.</summary>
     public SignalHub Hub { get; }
 
+    /// <summary>When a panel in this slot was last touched by a person.</summary>
+    public PanelTouches Touches { get; } = new();
+
     /// <summary>The slot's COM ports and sockets, device simulators, network redirects and IP ID remap (see <see cref="SlotIo"/>).</summary>
     public SlotIo Io { get; }
 
@@ -261,6 +264,7 @@ public sealed class ProgramSlot : IDisposable
     {
         var rt = Runtime;
         if (rt == null) return false;
+        SuiteInput.BeforeForce(this, name, value);
         var rec = ActiveRecorder;
         var t = rec?.Now() ?? 0;
         bool ok;
@@ -274,6 +278,7 @@ public sealed class ProgramSlot : IDisposable
     {
         var rt = Runtime;
         if (rt == null) return false;
+        SuiteInput.BeforeForce(this, name, SigValue.True);
         var rec = ActiveRecorder;
         var t = rec?.Now() ?? 0;
         bool ok;
@@ -318,7 +323,7 @@ public sealed class ProgramSlot : IDisposable
     public JoinDevice RegisterDevice(uint ipId, string type, string description)
     {
         var created = false;
-        var dev = _ipTable.GetOrAdd(ipId, id => { created = true; return new JoinDevice(Number, id, type, description); });
+        var dev = _ipTable.GetOrAdd(ipId, id => { created = true; return new JoinDevice(Number, id, type, description) { Touched = Touches.OnInput }; });
         if (created)
         {
             var other = Processor.Slots.FirstOrDefault(s => s != this && s.FindDevice(ipId) != null);

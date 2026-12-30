@@ -95,9 +95,70 @@ A **control** is what `list_controls` shows: a control id (`IPID03.d10`), its la
 
 A failure says what the panel shows: `p1.2 button "Projector On" shows on=false (expected true) (waited 2000 ms).` When the project is loaded at validation time (`validate_test_suite` against the slot), unknown labels and pages, and checks a control can't show (`on` for a button without feedback), are reported before anything runs, with the labels that look alike; otherwise they are checked when the step runs. The full walkthrough of the sample panel is [samples/SmartObjectProgram/SmartObjectProgram.openvp-test.json](../samples/SmartObjectProgram/SmartObjectProgram.openvp-test.json).
 
+## Putting things back: teardown
+
+`"teardown"` steps put the room back the way it was. A test can have its own, run after that test; the suite can have one, run once after everything:
+
+```jsonc
+{
+  "tests": [
+    { "name": "Projector", "steps": [ { "press": "Projector On" }, { "expect": "projector_fb", "value": true } ],
+      "teardown": [ { "press": "Projector Off" } ] }
+  ],
+  "teardown": [ { "press": "Room Off" }, { "expect": "room_on_fb", "value": false } ],
+  "teardownTimeoutSeconds": 60
+}
+```
+
+Teardown runs however the test ended: passed, failed, errored, out of time, cancelled or aborted. It has its own time (`teardownTimeoutSeconds`, default 30, for each teardown), so a run that ran out of time still gets it. Every teardown step is tried, even after one failed. A step that ignores being stopped is left behind after 2 seconds, and nothing it sends later gets through. Only a test that never started, or a suite of which no test started, has no teardown.
+
+A teardown that fails is reported apart from the tests, because it means something else: **the room may not be back to normal**. The tests keep their own results, but the run doesn't pass, the text report ends with a warning, JUnit gets an extra test case with an error, and the slot's log gets an Error line.
+
+Teardown can't run if OpenVP itself is stopped or killed during a run.
+
+## Testing a real room: live suites
+
+A `"live"` block says the suite runs against a real room, usually at night. It changes what the runner is willing to do:
+
+```jsonc
+{
+  "name": "Boardroom, every night",
+  "live": {
+    "requireIdleMinutes": 30,
+    "limits": { "Volume": "40%" },
+    "neverPress": [ "*Evacuate*", "Building Lights Off" ]
+  },
+  "tests": [ ... ],
+  "teardown": [ { "press": "Room Off" } ]
+}
+```
+
+| Property | Default | |
+|---|---|---|
+| `requireIdleMinutes` | 0 | Only start when no panel in the slot was touched for this long. After OpenVP starts it counts from that moment, because it can't know what happened before |
+| `abortOnTouch` | true | When a person touches a panel during the run, stop at once, run the teardown and report **ABORTED** |
+| `limits` | none | The highest value the run may send to an analog control: `0`-`65535` or `"40%"` |
+| `neverPress` | none | Controls the run never sends anything to |
+| `retries` | 1 | A failed test is tried again this many times (0 to 5), after its teardown. If it then passes it is **flaky**: PASS, with the earlier failure in the report. Errors aren't retried, nor is a test whose teardown failed |
+| `allow` | none | Steps to allow although they aren't safe in a real room, by kind |
+
+**Limits and neverPress** take a name (a control id, label or signal from `list_controls`, a control of the loaded panel project, a CH5 contract name, or a join like `IPID03.d10`), a pattern with `*` and `?`, or a `/regular expression/`. They hold for the control, not for the spelling: a limit on the panel's `Volume` slider also holds for a `set` on the signal it is wired to, a replayed recording that moves it, a restored state, and the teardown. A test is checked whole before its first step, so one that would be refused halfway isn't started; it is an ERROR that says why. A second check sits where values enter the program. A plain name that matches nothing in the slot stops the run before it starts, because a misspelt `"Evacuate"` would protect nothing.
+
+What they can't do: they look at what the suite *sends*, not at what the program makes of it. Holding `Volume Up` can go past a limit on the volume slider, and a `Good Night` button can do what an `Evacuate` button does. Put such buttons in `neverPress`. OpenVP follows the wiring of SIMPL Windows and compiled programs from a panel join to its signal; it can't see inside a SIMPL# program, so there give the panel control or the join.
+
+**Refused steps.** `restart`, `injectFault`, `setClock`, `advanceClock`, `sendPortRx`, `restoreState` with `mode: "reload"`, a suite's `"panels"`, and any step kind OpenVP doesn't know are refused in a live suite unless `allow` names them (`"allow": ["restart"]`, `"allow": ["panels"]`). In `setup` or the suite's teardown they stop the whole run.
+
+**What counts as a touch.** Any changed value from a connected panel (browser or CIP), also one it sends by itself, such as a proximity sensor or a slider level after reconnecting; and a press made with the panel tools over MCP. Not the suite's own presses or replays, signals forced in the debugger, EISC traffic, or what a DM-NVX or simulated device reports. OpenVP can't see a touch that sends no join, such as a page flip inside the panel, or somebody using the room without the panel.
+
+One live run at a time has the slot to itself: another suite in the same slot has to wait.
+
+`validate_test_suite` against the loaded program shows what a live run would refuse, without sending anything.
+
+**Not wired yet:** the engine does all of this, but the console and the MCP tools don't show or set anything new. A suite whose teardown needs a permission its tests don't need (such as `restart`) won't run from MCP or the command line until they check the teardown's permissions.
+
 ## Results
 
-Each test is **PASS**, **FAIL** (the program didn't do what a step expected), **ERROR** (a step couldn't run: a bad value, a missing recording, a timeout of the whole run) or **SKIPPED**. A failed test names the step (setup or test, its number and text), the message, expected and actual values, the log lines written during the test and any exceptions.
+Each test is **PASS**, **FAIL** (the program didn't do what a step expected), **ERROR** (a step couldn't run: a bad value, a missing recording, a timeout of the whole run, a step a live suite refuses), **SKIPPED**, or **ABORTED** (a [live run](#testing-a-real-room-live-suites) that found the room in use, or was stopped by a touch: it couldn't test, which isn't a failure). A failed test names the step (setup or test, its number and text), the message, expected and actual values, the log lines written during the test and any exceptions.
 
 ```
 Suite: mixed  (slot 1, OpenVP SIMPL sample)
@@ -109,6 +170,8 @@ Suite: mixed  (slot 1, OpenVP SIMPL sample)
 
 FAILED: 1 passed, 1 failed, 0 errors in 3.0 s
 ```
+
+In JUnit XML an aborted test is `<skipped>` with the reason, and a flaky one passes with a `<flakyFailure>` for each failed attempt (tools that don't know it show a pass). A test that failed every attempt has the earlier ones as `<rerunFailure>`.
 
 ## Running from the command line
 
@@ -167,6 +230,7 @@ TestStepRegistry.Default.Register(new TestStepKind
     Name = "expectPortTx",                         // the JSON property that marks the step
     Description = "Wait until a COM port sends this text: { \"expectPortTx\": \"PWR ON\\r\", \"port\": 1 }",
     Options = new[] { "port", "timeoutMs" },       // other properties; anything else is reported by the validator
+    // A live suite refuses a kind it doesn't know until its "allow" names it.
     Permission = Perm.Simulator,                   // checked by run_test_suite, on top of Signal; null for none
     Validate = c => c.Args.Int("port", 1, 1, 99),  // optional; c.Problem("...") reports; c.Slot is null without a program
     Run = async c =>

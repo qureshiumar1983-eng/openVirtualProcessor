@@ -20,7 +20,8 @@ public static class BuiltInSteps
                 var ctl = c.Resolve(c.Args.MainText("a control name"));
                 if (ctl.SigKind != SigKind.Digital) c.Fail($"{ctl.Label} is {(ctl.Kind == "analog" ? "an" : "a")} {ctl.Kind} control, not a button. Use \"set\".");
                 Force(c, ctl.Drive, SigValue.True);
-                await Task.Delay(c.Args.Int("holdMs", 100, 0, 60_000), c.Cancel);
+                try { await Task.Delay(c.Args.Int("holdMs", 100, 0, 60_000), c.Cancel); }
+                catch (OperationCanceledException) { c.Slot.ForceSignal(ctl.Drive, SigValue.False); throw; } // stopped mid-press: don't leave it held
                 Force(c, ctl.Drive, SigValue.False);
                 await Task.Delay(c.Args.Int("settleMs", 50, 0, 60_000), c.Cancel);
             }
@@ -184,9 +185,9 @@ public static class BuiltInSteps
         },
     };
 
-    private static bool IsFile(string r) => r.EndsWith(".json", StringComparison.OrdinalIgnoreCase) || r.Contains('/') || r.Contains('\\');
+    internal static bool IsFile(string r) => r.EndsWith(".json", StringComparison.OrdinalIgnoreCase) || r.Contains('/') || r.Contains('\\');
 
-    private static RecordingInfo? FindRecording(SlotRecordings rec, int slot, string idOrName) =>
+    internal static RecordingInfo? FindRecording(SlotRecordings rec, int slot, string idOrName) =>
         rec.Store.Get(slot, idOrName) is { } byId && byId.Id == idOrName ? byId
         : rec.Store.List(slot).FirstOrDefault(i => i.Name == idOrName) ?? rec.Store.List(slot).FirstOrDefault(i => i.Name.Equals(idOrName, StringComparison.OrdinalIgnoreCase));
 

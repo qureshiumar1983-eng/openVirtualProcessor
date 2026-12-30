@@ -264,6 +264,7 @@ public sealed class RecordingReplayer
             else if (e.Force is { } f)
             {
                 var rt = _slot.Runtime;
+                SuiteInput.BeforeForce(_slot, f.Signal, f.Pulse ? SigValue.True : f.Value);
                 bool ok;
                 using (ForceScope.Enter())
                     ok = rt != null && (f.Pulse ? rt.TryPulseSignal(f.Signal) : rt.TrySetSignal(f.Signal, f.Value!));

@@ -89,7 +89,7 @@ public sealed class SlotDispatcher : IDisposable
         _onError = onError;
         _isPaused = isPaused;
         _thread = new Thread(Run) { IsBackground = true, Name = name };
-        _thread.Start();
+        _thread.UnsafeStart(); // the program's thread belongs to no request or test suite, whoever caused the load
     }
 
     public bool IsCurrentThread => Thread.CurrentThread == _thread;

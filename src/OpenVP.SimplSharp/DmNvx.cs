@@ -134,7 +134,7 @@ namespace Crestron.SimplSharpPro.DM.Streaming
             lock (_feedback)
             {
                 foreach (var p in _requested) _device.SetFeedback(p.Key, p.Value);
-                foreach (var p in _feedback) _device.ReceiveInput(p.Key, p.Value);
+                foreach (var p in _feedback) _device.ReceiveInput(p.Key, p.Value, InputSource.Device);
             }
             _device.InputReceived += OnInputFromDevice;
             _device.OnlineChanged += OnDeviceOnline;
@@ -296,7 +296,7 @@ namespace Crestron.SimplSharpPro.DM.Streaming
                 if (_feedback.TryGetValue(key, out var old) && SigValue.AreEqual(old, value)) return;
                 _feedback[key] = value;
             }
-            if (_device != null) _device.ReceiveInput(key, value); // shows in the IP table, then raises BaseEvent via OnInputFromDevice
+            if (_device != null) _device.ReceiveInput(key, value, InputSource.Device); // shows in the IP table, then raises BaseEvent via OnInputFromDevice
         }
 
         /// <summary>Gives a join its starting value, so the IP table lists it from the start (before Register).</summary>
