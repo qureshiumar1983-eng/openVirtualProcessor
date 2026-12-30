@@ -11,7 +11,7 @@ Each slot has at most one. The newest mark counts, and a version gets it in one 
 - **A [room check](room-checks.md) goes green** (or a replayed recording does) while exactly that version is loaded. OpenVP keeps when, which check, its result and who started it.
 - **A person marks it**, with an optional note.
 
-Any one green check is enough, even if another check of the slot is red. Red and amber results change nothing: they don't take the mark away.
+A green check doesn't mark the version while another check of the slot that is switched on is still red. Red and amber results don't take a mark away.
 
 A check only marks a version when OpenVP can prove which one was loaded. It doesn't mark when:
 
