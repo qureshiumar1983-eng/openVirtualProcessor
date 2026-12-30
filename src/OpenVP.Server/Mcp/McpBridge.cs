@@ -41,13 +41,10 @@ public sealed class McpBridge(Processor processor, Authz authz)
     public OpenVP.Core.Troubleshooting.Troubleshooter? Troubleshooter { get; set; }
     public ActivityLog? Activity { get; set; }
 
-    /// <summary>Program versions, push targets and staged deploys (OpenVpTools.Deploy.cs).</summary>
-    public OpsServices? Ops { get; set; }
-
     // The rest of the console (OpenVpTools.Console.cs).
     /// <summary>Alerts, uptime and metrics history; null when OpenVP:Alerts is off.</summary>
     public OpenVP.Core.Alerts.AlertsHost? Alerts { get; set; }
-    /// <summary>Program versions, schedules, backups and the text file editor.</summary>
+    /// <summary>Program versions, schedules, backups, the text file editor, push targets and staged deploys.</summary>
     public OpsServices? Ops { get; set; }
     /// <summary>A folder of a slot's NVRAM or User files (GET /api/slots/{n}/files): (slot, root, path).</summary>
     public Func<int, string?, string?, IResult>? ListFiles { get; set; }
