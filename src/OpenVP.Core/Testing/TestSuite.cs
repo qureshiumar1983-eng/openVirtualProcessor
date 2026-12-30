@@ -24,12 +24,18 @@ public sealed class TestSuite
     public IReadOnlyList<TestSuitePanel> Panels { get; init; } = Array.Empty<TestSuitePanel>();
     public IReadOnlyList<TestStep> Setup { get; init; } = Array.Empty<TestStep>();
     public IReadOnlyList<TestCase> Tests { get; init; } = Array.Empty<TestCase>();
+    /// <summary>Steps run once after all tests, whatever happened to them (see <see cref="TestCase.Teardown"/> for the ones after each test).</summary>
+    public IReadOnlyList<TestStep> Teardown { get; init; } = Array.Empty<TestStep>();
+    /// <summary>How long each teardown may take. Its own time: a run that was cancelled or ran out of time still gets it.</summary>
+    public int TeardownTimeoutSeconds { get; init; } = 30;
+    /// <summary>Set for a suite that runs against a real room (its "live" block); null for one that doesn't.</summary>
+    public LiveSettings? Live { get; init; }
     /// <summary>The folder of the suite file, for relative paths in it; null for a suite given as text.</summary>
     public string? BaseDirectory { get; init; }
 
     private static readonly JsonDocumentOptions DocOptions = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
-    private static readonly HashSet<string> SuiteKeys = new(StringComparer.Ordinal) { "$schema", "name", "description", "program", "slot", "panels", "setup", "tests" };
-    private static readonly HashSet<string> TestKeys = new(StringComparer.Ordinal) { "name", "description", "steps", "skip" };
+    private static readonly HashSet<string> SuiteKeys = new(StringComparer.Ordinal) { "$schema", "name", "description", "program", "slot", "panels", "setup", "tests", "teardown", "teardownTimeoutSeconds", "live" };
+    private static readonly HashSet<string> TestKeys = new(StringComparer.Ordinal) { "name", "description", "steps", "skip", "teardown" };
 
     /// <summary>Reads a suite file. Relative paths in it (program, replay files) are taken from its folder.</summary>
     public static TestSuite Load(string path)
@@ -61,6 +67,11 @@ public sealed class TestSuite
             }
             var panels = root.TryGetProperty("panels", out var pa) ? ParsePanels(pa) : Array.Empty<TestSuitePanel>();
             var setup = root.TryGetProperty("setup", out var su) ? Steps(su, "setup") : Array.Empty<TestStep>();
+            var teardown = root.TryGetProperty("teardown", out var td) ? Steps(td, "teardown") : Array.Empty<TestStep>();
+            var budget = 30;
+            if (root.TryGetProperty("teardownTimeoutSeconds", out var tt) && (tt.ValueKind != JsonValueKind.Number || !tt.TryGetInt32(out budget) || budget is < 1 or > 600))
+                throw new TestSuiteFormatException("\"teardownTimeoutSeconds\" is a whole number of seconds from 1 to 600.");
+            var live = root.TryGetProperty("live", out var lv) ? LiveSettings.Parse(lv) : null;
             if (!root.TryGetProperty("tests", out var ts) || ts.ValueKind != JsonValueKind.Array) throw new TestSuiteFormatException("The suite needs \"tests\": an array of { \"name\", \"steps\" }.");
             var tests = new List<TestCase>();
             var i = 0;
@@ -74,12 +85,13 @@ public sealed class TestSuite
                 if (tests.Any(x => x.Name == tn)) throw new TestSuiteFormatException($"Two tests are called \"{tn}\". Give each test its own name.");
                 if (!t.TryGetProperty("steps", out var st)) throw new TestSuiteFormatException($"Test \"{tn}\" has no \"steps\".");
                 var skip = t.TryGetProperty("skip", out var sk) && (sk.ValueKind == JsonValueKind.True || sk.ValueKind == JsonValueKind.String);
-                tests.Add(new TestCase { Name = tn, Description = Str(t, "description", tn), Steps = Steps(st, $"test \"{tn}\""), Skip = skip });
+                tests.Add(new TestCase { Name = tn, Description = Str(t, "description", tn), Steps = Steps(st, $"test \"{tn}\""), Skip = skip,
+                    Teardown = t.TryGetProperty("teardown", out var tdn) ? Steps(tdn, $"the teardown of test \"{tn}\"") : Array.Empty<TestStep>() });
             }
             return new TestSuite
             {
                 Name = name, Description = Str(root, "description", "suite"), Program = Str(root, "program", "suite"), Slot = slot, Panels = panels,
-                Setup = setup, Tests = tests, BaseDirectory = baseDirectory
+                Setup = setup, Tests = tests, BaseDirectory = baseDirectory, Teardown = teardown, TeardownTimeoutSeconds = budget, Live = live
             };
         }
     }
@@ -136,6 +148,10 @@ public sealed class TestSuite
     /// <summary>The tests whose name contains <paramref name="filter"/> (case-insensitive), or all of them.</summary>
     public IEnumerable<TestCase> Matching(string? filter) =>
         string.IsNullOrWhiteSpace(filter) ? Tests : Tests.Where(t => t.Name.Contains(filter.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Every step a run with this filter can execute, teardowns included: what a host checks permissions for before it runs the suite.</summary>
+    public IEnumerable<TestStep> StepsToRun(string? filter) =>
+        Setup.Concat(Matching(filter).SelectMany(t => t.Steps.Concat(t.Teardown))).Concat(Teardown);
 }
 
 /// <summary>A panel project a suite loads for an IP ID before its tests: <c>{ "ipId": "03", "path": "Room.vtz" }</c>, the path relative to the suite file.</summary>
@@ -146,6 +162,8 @@ public sealed class TestCase
     public string Name { get; init; } = "";
     public string? Description { get; init; }
     public IReadOnlyList<TestStep> Steps { get; init; } = Array.Empty<TestStep>();
+    /// <summary>Steps run after the test, whether it passed, failed or was stopped. All of them run, even when one fails.</summary>
+    public IReadOnlyList<TestStep> Teardown { get; init; } = Array.Empty<TestStep>();
     public bool Skip { get; init; }
 }
 

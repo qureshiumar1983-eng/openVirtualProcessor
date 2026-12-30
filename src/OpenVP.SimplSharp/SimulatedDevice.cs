@@ -68,7 +68,7 @@ namespace OpenVP.SimplSharp
                     lock (_reported)
                     {
                         foreach (var p in _requested) _device.SetFeedback(p.Key, p.Value);
-                        foreach (var p in _reported) _device.ReceiveInput(p.Key, p.Value);
+                        foreach (var p in _reported) _device.ReceiveInput(p.Key, p.Value, InputSource.Device);
                     }
                     _device.InputReceived += OnInputFromDevice;
                     _device.OnlineChanged += OnDeviceOnline;
@@ -156,7 +156,7 @@ namespace OpenVP.SimplSharp
                 if (_reported.TryGetValue(key, out var old) && SigValue.AreEqual(old, value) && key.Kind != SigKind.Serial) return;
                 _reported[key] = value;
             }
-            if (_device != null) _device.ReceiveInput(key, value); // shows in the IP table, then reaches Reported via OnInputFromDevice
+            if (_device != null) _device.ReceiveInput(key, value, InputSource.Device); // shows in the IP table, then reaches Reported via OnInputFromDevice
             else if (Registered) OpenVPBridge.Post(() => Reported(key, value));
         }
 
