@@ -158,6 +158,8 @@ public static class PolicyTable
         View GET /api/slots/{n:int}/checks/{id}
         View GET /api/slots/{n:int}/checks/history
         View GET /api/slots/{n:int}/checks/history/{run}
+        View GET /api/slots/{n:int}/reports
+        View GET /api/slots/{n:int}/reports/{id}
         Schedule POST /api/slots/{n:int}/checks
         Schedule PUT /api/slots/{n:int}/checks/{id}
         Schedule DELETE /api/slots/{n:int}/checks/{id}

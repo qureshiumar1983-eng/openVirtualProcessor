@@ -1,4 +1,5 @@
 using OpenVP.Core;
+using OpenVP.Core.Reports;
 using OpenVP.Core.Testing;
 using OpenVP.Lpz;
 using OpenVP.Simpl;
@@ -23,6 +24,7 @@ public static class TestCommand
           --tag <tag>        Only tests with this tag. Repeat it, or use commas, for any of several.
           --exclude-tag <t>  Leave out tests with this tag.
           --junit <file>     Also write the results as JUnit XML.
+          --report <file>    Also write a report for people: one HTML file with every step, to print and sign.
           --timeout <s>      Give up after this many seconds (default 600).
           --data <dir>       Keep the processor's data folder here (default: a temporary folder, deleted afterwards).
           --verbose          Print the program's log as it runs.
@@ -38,7 +40,7 @@ public static class TestCommand
 
     public static async Task<int> RunAsync(string[] args, TextWriter o)
     {
-        string? suitePath = null, program = null, junit = null, filter = null, data = null;
+        string? suitePath = null, program = null, junit = null, report = null, filter = null, data = null;
         string tags = "", exclude = "";
         int? slotArg = null;
         var timeout = 600;
@@ -54,6 +56,7 @@ public static class TestCommand
                     case "--program": program = Next(); break;
                     case "--slot": slotArg = int.TryParse(Next(), out var s) && s is >= 1 and <= 99 ? s : throw new ArgumentException("--slot is a number from 1 to 99."); break;
                     case "--junit": junit = Next(); break;
+                    case "--report": report = Next(); break;
                     case "--filter": filter = Next(); break;
                     case "--tag": tags += "," + Next(); TestSelection.ParseTags(tags); break;
                     case "--exclude-tag": exclude += "," + Next(); TestSelection.ParseTags(exclude); break;
@@ -112,6 +115,7 @@ public static class TestCommand
             var result = await TestSuiteRunner.RunAsync(suite, processor.Slot(slotNumber), new TestRunOptions
             {
                 Filter = filter, Tags = selection.Tags, ExcludeTags = selection.ExcludeTags, Recordings = recordings, BaseDirectory = suite.BaseDirectory, Timeout = TimeSpan.FromSeconds(timeout),
+                CollectEvidence = report != null,
                 TeardownPermissionsChecked = true, // whoever runs this command owns the processor it starts
                 TestFinished = r =>
                 {
@@ -134,6 +138,17 @@ public static class TestCommand
                     o.WriteLine($"JUnit results written to {full}");
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { o.WriteLine($"Couldn't write {junit}: {e.Message}"); return 2; }
+            }
+            if (report != null)
+            {
+                try
+                {
+                    var full = Path.GetFullPath(report);
+                    Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+                    File.WriteAllText(full, EvidenceReport.Of(result, processor.Slot(slotNumber), Environment.UserName, "command line").ToHtml(TimeZoneInfo.Local));
+                    o.WriteLine($"Report written to {full}");
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { o.WriteLine($"Couldn't write {report}: {e.Message}"); return 2; }
             }
             return result.Outcome switch { "PASSED" => 0, "ERROR" => 2, "ABORTED" => 3, _ => 1 };
         }

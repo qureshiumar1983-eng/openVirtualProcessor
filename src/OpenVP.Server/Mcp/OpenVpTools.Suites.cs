@@ -18,7 +18,8 @@ public sealed partial class OpenVpTools
         + "Each test runs the suite's setup steps, then its own steps, and stops at its first failed step. Step kinds: press, set, wait, expect, expectLog, expectNoExceptions, restart, replay, and for the real loaded panel project pressPanel, setPanel, expectPanel, expectPanelPage (see validate_test_suite for all of them). "
         + "Write a suite for behaviour you've checked by hand so it can be run again after every change, and saved next to the program for CI (openvp test). Presses are real, like press_button. "
         + "\"teardown\" steps run after a test (or after the whole suite) whatever happened, to put things back. In a room people use, give the suite a \"live\" block: it then only starts when no panel was touched for a while, stops when someone touches one, and keeps to its limits. "
-        + "outcome is PASSED, FAILED, ERROR, or ABORTED: couldn't test because the room was in use, which isn't a failure (try later, don't remove the live block). A flaky test passed only on a second try. teardownFailures means the room may not be back to normal: tell the user at once.")]
+        + "outcome is PASSED, FAILED, ERROR, or ABORTED: couldn't test because the room was in use, which isn't a failure (try later, don't remove the live block). A flaky test passed only on a second try. teardownFailures means the room may not be back to normal: tell the user at once. "
+        + "report is the address, on this OpenVP, of a printable report with every step and a place to sign: give it to the user. {\"screenshot\":\"<caption>\"} steps put pictures of the panel in it.")]
     public async Task<object> RunTestSuite(
         [Description("Slot number, 1-based. Default: the suite's \"slot\", else 1.")] int? slot = null,
         [Description("The suite as JSON text, e.g. {\"name\":\"Room\",\"setup\":[{\"restart\":true}],\"tests\":[{\"name\":\"Power on\",\"steps\":[{\"press\":\"Power On\"},{\"expect\":\"power_fb\",\"value\":true}]}]}. Give this or path.")] string? suite = null,
@@ -67,11 +68,37 @@ public sealed partial class OpenVpTools
         var result = await TestSuiteRunner.RunAsync(s0, s, new TestRunOptions
         {
             Recordings = bridge.Recordings, BaseDirectory = s0.BaseDirectory, AllowFiles = local,
+            CollectEvidence = true, TakePicture = Pictures(),
             TeardownPermissionsChecked = true, Restart = bridge.Restart, Timeout = TimeSpan.FromSeconds(Math.Clamp(timeoutSeconds, 1, 1800))
         });
         bridge.Note?.Invoke("test", $"Ran the test suite \"{s0.Name}\" in slot {n} (MCP): {result.Outcome}, {result.PassedCount} passed, {result.Failed} failed, {result.Errors} errors"
             + $"{(result.AbortedCount > 0 ? $", {result.AbortedCount} aborted" : "")}{(result.FlakyCount > 0 ? $", {result.FlakyCount} flaky" : "")}{(result.TeardownFailures is { Count: > 0 } left ? $", {left.Count} clean-up steps failed" : "")}", n);
-        return new { passed = result.Passed, outcome = result.Outcome, summary = TestReports.Text(result), result };
+        return new { passed = result.Passed, outcome = result.Outcome, summary = TestReports.Text(result), report = KeepReport(result, s), result };
+    }
+
+    /// <summary>Takes a suite's pictures with the caller's own access, as panel_screenshot does.</summary>
+    private Func<PictureRequest, CancellationToken, Task<PictureResult>> Pictures()
+    {
+        var (url, headers) = BrowserAccess();
+        var browser = (http.HttpContext?.RequestServices.GetService(typeof(IConfiguration)) as IConfiguration)?["OpenVP:ScreenshotBrowser"];
+        return (r, _) => SuitePictures.Take(P, browser, url, headers, r, uploadedPages: true);
+    }
+
+    /// <summary>Keeps the run as a report and returns where to download it, or null when it couldn't be kept (the log says why).</summary>
+    private string? KeepReport(SuiteResult result, ProgramSlot s)
+    {
+        if (bridge.RoomChecks is not { } checks || result.Tests.Count == 0) return null;
+        var who = (Principal.Current?.ActivityUser ?? bridge.Who(http.HttpContext)) + " (MCP)";
+        string? error;
+        try
+        {
+            var report = Core.Reports.EvidenceReport.Of(result, s, who, "mcp");
+            error = checks.Service.Reports.Save(report);
+            if (error == null) return ReportEndpoints.Link(s.Number, report.Id);
+        }
+        catch (Exception e) { error = e.Message; }
+        s.Log("Warning", $"Couldn't keep the report of the test suite \"{result.Suite}\": {error}");
+        return null;
     }
 
     [McpServerTool(Name = "validate_test_suite", Title = "Check a test suite", ReadOnly = true, Idempotent = true)]

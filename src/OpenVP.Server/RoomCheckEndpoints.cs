@@ -38,7 +38,7 @@ public sealed class RoomCheckApi(Processor processor, RoomCheckService service, 
 
     /// <summary>True when the suite does something to the room, not just look at it.</summary>
     public static bool Acts(TestSuite s) => s.StepsToRun(null).Select(x => x.KindIn(TestStepRegistry.Default).Name)
-        .Any(k => k is not ("wait" or "capture" or "snapshotState" or "clearFaults") && !k.StartsWith("expect", StringComparison.Ordinal));
+        .Any(k => k is not ("wait" or "capture" or "snapshotState" or "clearFaults" or ScreenshotStep.KindName) && !k.StartsWith("expect", StringComparison.Ordinal));
 
     /// <summary>The schedules that run this check or recording.</summary>
     public IReadOnlyList<ScheduleView> SchedulesOf(int slot, string kind, string id) =>
@@ -132,7 +132,7 @@ public sealed class RoomCheckApi(Processor processor, RoomCheckService service, 
     public static object Run(RoomCheckRun r) => new
     {
         id = r.Id, slot = r.Slot, kind = r.Kind, checkId = r.CheckId, name = r.Name, depth = r.Depth, status = r.Status, reason = r.Reason, started = r.Started, finished = r.Finished,
-        program = r.Program, programFile = r.ProgramFile, trigger = r.Trigger, who = r.Who, passed = r.Passed, failed = r.Failed, skipped = r.Skipped, tests = r.Tests
+        program = r.Program, programFile = r.ProgramFile, trigger = r.Trigger, who = r.Who, passed = r.Passed, failed = r.Failed, skipped = r.Skipped, tests = r.Tests, report = ReportEndpoints.Link(r.Slot, r.Id)
     };
 
     /// <summary>A saved check with what the page shows next to it; the suite's text only when asked.</summary>
@@ -341,6 +341,8 @@ internal static class RoomCheckEndpoints
 
         slotApi.MapPost("/checks/cancel", (int n, HttpContext ctx) =>
             api.Cancel(n, Person(ctx)) ? Results.Ok(new { cancelled = true }) : Error(409, $"No room check is running in slot {n}."));
+
+        ReportEndpoints.Map(slotApi, service, zone);
 
         slotApi.MapGet("/checks/history", (int n, int? limit, string? check, string? status, DateTimeOffset? before) =>
             service.History.Query(n, limit ?? 50, check, status, before).Select(RoomCheckApi.Brief));

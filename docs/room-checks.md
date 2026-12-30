@@ -64,7 +64,7 @@ A check that goes red raises a **check.failed** alert ("A room check failed", a 
 
 ## Where it is kept
 
-Checks are in the slot's folder, `data/program01/checks/`, and go along with a processor export and import. The two settings are in `data/roomchecks.json`. Results are in `data/history/roomchecks/`, one file per slot, for 90 days by default, and never more than 5000 results or about 4 MB per slot; they are exported with the rest of the history. Results don't include log lines or the steps' text, but the message of a failed step does show the value the signal had.
+Checks are in the slot's folder, `data/program01/checks/`, and go along with a processor export and import. The two settings are in `data/roomchecks.json`. Results are in `data/history/roomchecks/`, one file per slot, for 90 days by default, and never more than 5000 results or about 4 MB per slot; they are exported with the rest of the history. Results don't include log lines or the steps' text, but the message of a failed step does show the value the signal had. The newest runs also have their steps, for a [report](evidence-reports.md) to print and sign.
 
 
 They are also copied by [Git-backed config](../README.md#git-backed-config), without the results.

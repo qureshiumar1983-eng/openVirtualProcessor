@@ -28,6 +28,10 @@ public sealed class TestRunOptions
     /// suite whose teardown needs a permission that its setup and tests don't is not run.
     /// </summary>
     public bool TeardownPermissionsChecked { get; init; }
+    /// <summary>Keep every step with what it found, the last signal changes of failed tests and pictures (<see cref="TestResult.Evidence"/>), for a report.</summary>
+    public bool CollectEvidence { get; init; }
+    /// <summary>Takes the pictures of screenshot steps. Without it they only leave a note.</summary>
+    public Func<PictureRequest, CancellationToken, Task<PictureResult>>? TakePicture { get; init; }
     /// <summary>Called as each test finishes (the CLI prints progress with it).</summary>
     public Action<TestResult>? TestFinished { get; init; }
 
@@ -77,6 +81,7 @@ public sealed class TestResult
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool Flaky { get; set; }
     /// <summary>The failures of the attempts before the last one, or null when the test ran once.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<FailedStep>? FailedAttempts { get; set; }
+    [JsonIgnore] public TestEvidence? Evidence { get; set; }
 }
 
 public sealed class SuiteResult
@@ -104,6 +109,10 @@ public sealed class SuiteResult
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int FlakyCount { get; set; }
     /// <summary>Teardown steps that failed, or null. The run doesn't pass with any: the room may not be back to normal.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<TeardownFailure>? TeardownFailures { get; set; }
+    /// <summary>The suite's own teardown, for a report.</summary>
+    [JsonIgnore] public TestEvidence? TeardownEvidence { get; set; }
+    /// <summary>Values the run used that a report must not show (see <see cref="Reports.SecretWords"/>).</summary>
+    [JsonIgnore] public HashSet<string> Secrets { get; } = new(StringComparer.Ordinal);
 
     /// <summary>
     /// The run in one word: PASSED; ERROR (couldn't run); FAILED (a test failed or errored, or a teardown did); ABORTED (nothing failed, but the

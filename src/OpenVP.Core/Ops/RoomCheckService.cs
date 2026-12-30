@@ -1,4 +1,5 @@
 using OpenVP.Core.Alerts;
+using OpenVP.Core.Reports;
 using OpenVP.Core.Security;
 using OpenVP.Core.Testing;
 
@@ -46,6 +47,8 @@ public sealed class RoomCheckService : IDisposable
     /// <summary>What a run found, before it is dressed up as a <see cref="RoomCheckRun"/>.</summary>
     private sealed record Outcome(string Status, string Reason, IReadOnlyList<RoomCheckTest> Tests)
     {
+        /// <summary>What the runner saw, for the report. Null for a replay and for a check that didn't run.</summary>
+        public SuiteResult? Seen { get; init; }
         public static Outcome CouldNot(string reason, IReadOnlyList<RoomCheckTest>? tests = null) => new(RoomHealth.Amber, reason, tests ?? []);
     }
 
@@ -63,6 +66,10 @@ public sealed class RoomCheckService : IDisposable
 
     public RoomCheckStore Store { get; }
     public RoomCheckHistory History { get; }
+    /// <summary>The evidence of the last runs (docs/evidence-reports.md). Suites run by hand are kept here too.</summary>
+    public ReportStore Reports { get; }
+    /// <summary>Takes the pictures of a check's screenshot steps. Null: they only leave a note.</summary>
+    public Func<PictureRequest, CancellationToken, Task<PictureResult>>? TakePicture { get; set; }
 
     /// <summary>Raised after a run is recorded, also one that couldn't be done.</summary>
     public event Action<RoomCheckRun>? Finished;
@@ -76,6 +83,7 @@ public sealed class RoomCheckService : IDisposable
         _clock = clock ?? (() => DateTimeOffset.UtcNow);
         Store = new RoomCheckStore(processor.DataDirectory, _clock);
         History = new RoomCheckHistory(processor.DataDirectory, () => Store.Settings.KeepDays, _clock);
+        Reports = new ReportStore(processor.DataDirectory);
         Store.Changed += CheckChanged;
         if (_locks != null) _locks.Changed += LockChanged;
         RaiseCurrent();
@@ -133,6 +141,7 @@ public sealed class RoomCheckService : IDisposable
         try
         {
             Outcome o;
+            run = run with { ProgramSha256 = ProgramHash.Of(slot.ProgramPath) };
             try
             {
                 o = WhyNot(req, slot, check) is { } why ? Outcome.CouldNot(why)
@@ -185,6 +194,7 @@ public sealed class RoomCheckService : IDisposable
         {
             r = await RunSuiteAsync(suite, check, slot, new TestRunOptions
             {
+                CollectEvidence = true, TakePicture = TakePicture,
                 Recordings = _recordings, AllowFiles = false, TeardownPermissionsChecked = true, // the host checks RoomCheckStore.RequiredPermissions, teardowns included
                 Timeout = TimeSpan.FromSeconds(check.TimeoutSeconds),
                 Restart = async n =>
@@ -200,7 +210,7 @@ public sealed class RoomCheckService : IDisposable
         }
         finally { slot.StateChanged -= Watch; }
         if (changed == null) ReleaseHeldButton(suite, slot, r);
-        return Judge(r, finished, active, changed);
+        return Judge(r, finished, active, changed) with { Seen = r };
     }
 
     /// <summary>Turns the runner's result into green, red or amber.</summary>
@@ -282,6 +292,7 @@ public sealed class RoomCheckService : IDisposable
             Passed = o.Tests.Count(t => t.Status == TestStatus.Pass), Failed = o.Tests.Count(t => t.Status is TestStatus.Fail or TestStatus.Error), Skipped = o.Tests.Count(t => t.Status == TestStatus.Skipped)
         };
         var slot = _processor.Slot(run.Slot);
+        if (o.Seen is { Tests.Count: > 0 } seen) SaveReport(run, seen, slot);
         if (History.Append(run) is { } error) slot.Log("Warning", $"Couldn't save the result of “{run.Name}”: {error}");
         slot.Log(run.Status == RoomHealth.Red ? "Warning" : "Notice", $"{Title(run)}{(run.Status switch { RoomHealth.Green => " passed", RoomHealth.Red => " failed", _ => " wasn't done" })}: {run.Reason}");
         // The check may have been deleted or switched off while it ran; then there is nothing left to clear its alert.
@@ -290,6 +301,18 @@ public sealed class RoomCheckService : IDisposable
         try { Finished?.Invoke(run); } catch { }
         return run;
     }
+
+    private void SaveReport(RoomCheckRun run, SuiteResult seen, ProgramSlot slot)
+    {
+        string? error;
+        try { error = Reports.Save(EvidenceReport.Of(run, seen, slot)); }
+        catch (Exception e) { error = e.Message; } // a report must never cost the result
+        if (error != null) slot.Log("Warning", $"Couldn't keep the report of “{run.Name}”: {error}");
+    }
+
+    /// <summary>The report of a run: with its steps while they are kept, else what the results still say. Null when neither is there.</summary>
+    public EvidenceReport? Report(int slot, string id) =>
+        Reports.Get(slot, id) ?? (History.Get(slot, id) is { } run ? EvidenceReport.Of(run, null, _processor.Slot(slot)) : null);
 
     /// <summary>Stops the check or replay going on in a slot; its result is amber with this reason (a sentence). False if there is none.</summary>
     public bool Cancel(int slot, string? reason = null)
