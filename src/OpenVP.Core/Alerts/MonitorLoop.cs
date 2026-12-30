@@ -114,12 +114,13 @@ public sealed class MonitorLoop : IDisposable
         else _engine.Raise(new AlertCandidate(AlertKinds.BackupFailed, "backup.failed", AlertSeverity.Critical, "A backup failed", message));
     }
 
-    /// <summary>A scheduled action ran (see <see cref="Ops.Scheduler.Ran"/>). A failed run is a Warning for that schedule; its next good run clears it.</summary>
+    /// <summary>A scheduled action ran (see <see cref="Ops.Scheduler.Ran"/>). A failed run is a Warning for that schedule; its next good run clears it.
+    /// A failed room check raises its own alert (<see cref="AlertKinds.CheckFailed"/>), so it isn't raised twice.</summary>
     public void OnScheduleRun(Ops.ScheduleRun run)
     {
         var key = $"schedule.failed:{run.ScheduleId}";
         if (run.Status == "ok") _engine.Resolve(key, $"“{run.Name}” ran fine.");
-        else if (run.Status == "failed")
+        else if (run.Status == "failed" && run.Action is not (Ops.ScheduleAction.RunSuite or Ops.ScheduleAction.Replay))
             _engine.Raise(new AlertCandidate(AlertKinds.ScheduleFailed, key, AlertSeverity.Warning, $"Scheduled action “{run.Name}” failed", run.Message, run.Slot));
     }
 

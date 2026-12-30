@@ -6,21 +6,27 @@ using OpenVP.Core.Integrations;
 namespace OpenVP.Core.Ops;
 
 /// <summary>What a schedule does when it runs.</summary>
-/// <param name="Type"><c>loadVersion</c> (a saved program version into a slot), <c>loadPath</c> (a program file on this computer), <c>restart</c>, <c>start</c>, <c>stop</c>, <c>backup</c>, <c>setSignal</c> or <c>pulse</c>.</param>
+/// <param name="Type"><c>loadVersion</c> (a saved program version into a slot), <c>loadPath</c> (a program file on this computer), <c>restart</c>, <c>start</c>, <c>stop</c>, <c>backup</c>, <c>setSignal</c>, <c>pulse</c>, <c>runSuite</c> (a saved room check) or <c>replay</c> (a recording).</param>
 public sealed record ScheduleAction
 {
-    public const string LoadVersion = "loadVersion", LoadPath = "loadPath", Restart = "restart", Start = "start", Stop = "stop", Backup = "backup", SetSignal = "setSignal", Pulse = "pulse";
-    public static readonly string[] Types = [LoadVersion, LoadPath, Restart, Start, Stop, Backup, SetSignal, Pulse];
+    public const string LoadVersion = "loadVersion", LoadPath = "loadPath", Restart = "restart", Start = "start", Stop = "stop", Backup = "backup", SetSignal = "setSignal", Pulse = "pulse", RunSuite = "runSuite", Replay = "replay";
+    public static readonly string[] Types = [LoadVersion, LoadPath, Restart, Start, Stop, Backup, SetSignal, Pulse, RunSuite, Replay];
     public string Type { get; init; } = Restart;
     public int? Slot { get; init; }
     public string? VersionId { get; init; }
     public string? Path { get; init; }
     public string? Signal { get; init; }
     public string? Value { get; init; }
+    /// <summary>For runSuite: the saved room check (see <see cref="RoomCheckStore"/>).</summary>
+    public string? CheckId { get; init; }
+    /// <summary>For replay: the recording in the slot.</summary>
+    public string? RecordingId { get; init; }
     /// <summary>For load actions: start the program after loading it (default true).</summary>
     public bool StartAfter { get; init; } = true;
 
     [JsonIgnore] public bool NeedsSlot => Type != Backup;
+    /// <summary>True for the actions <see cref="RoomCheckService.ExecuteScheduleAsync"/> runs.</summary>
+    [JsonIgnore] public bool IsRoomCheck => Type is RunSuite or Replay;
 }
 
 /// <summary>
@@ -111,6 +117,8 @@ public sealed record ScheduleDef
             case ScheduleAction.LoadPath when string.IsNullOrWhiteSpace(a.Path): throw new ArgumentException("Enter the path of the program file on this computer.");
             case ScheduleAction.SetSignal or ScheduleAction.Pulse when string.IsNullOrWhiteSpace(a.Signal): throw new ArgumentException("Enter the signal name.");
             case ScheduleAction.SetSignal when a.Value == null: throw new ArgumentException("Enter the value to set.");
+            case ScheduleAction.RunSuite when !RoomCheckStore.IsValidId(a.CheckId): throw new ArgumentException("Choose a room check.");
+            case ScheduleAction.Replay when !RecordingIds.IsValidId(a.RecordingId): throw new ArgumentException("Choose a recording.");
         }
         if ((a.Signal?.Length ?? 0) > 200 || (a.Value?.Length ?? 0) > 1000 || (a.Path?.Length ?? 0) > 1000) throw new ArgumentException("A field is too long.");
         return this with { Name = name };
