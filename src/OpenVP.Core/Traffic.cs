@@ -29,11 +29,14 @@ public sealed class TrafficBuffer
     public int ReducedMaxText { get; init; } = 256;
     /// <summary>True while nobody is watching: keep only a few short entries.</summary>
     public Func<bool>? Reduced { get; init; }
+    /// <summary>Given everything received, uncut, with its origin.</summary>
+    internal Action<string, string>? Received { get; init; }
 
     public long LastSeq { get { lock (_gate) return _seq; } }
 
     public TrafficEntry Add(TrafficDir dir, string text, string origin)
     {
+        if (dir == TrafficDir.Rx) Received?.Invoke(text, origin);
         var reduced = Reduced?.Invoke() ?? false;
         var max = reduced ? ReducedMaxText : MaxText;
         if (text.Length > max) text = text[..max];
@@ -70,7 +73,7 @@ public sealed class PortChannel
         _io = io;
         Key = key;
         Label = label;
-        Traffic = new TrafficBuffer { Capacity = 2000 };
+        Traffic = new TrafficBuffer { Capacity = 2000, Received = (text, origin) => _io.ErrorTables.Feed?.Port(this, text, origin) };
     }
 
     /// <summary>The path as comports.json spells it, e.g. <c>IP-ID-11/Slot-08/COM-01</c>.</summary>
@@ -198,7 +201,7 @@ public sealed class SocketRecord
         Kind = kind;
         Role = role;
         Opened = DateTimeOffset.Now;
-        Traffic = new TrafficBuffer { Reduced = () => !table.Watched };
+        Traffic = new TrafficBuffer { Reduced = () => !table.Watched, Received = (text, origin) => table.ErrorTables?.Feed?.Socket(this, text, origin) };
     }
 
     public long Id { get; }
@@ -274,6 +277,8 @@ public sealed class SocketTable
     private readonly List<SocketRecord> _all = new();
     private long _nextId;
     private long _watchedUntil;
+    /// <summary>The slot's devices whose replies are decoded.</summary>
+    internal ErrorCodes.SlotErrorTables? ErrorTables { get; set; }
 
     /// <summary>The slot's watched devices, told about every socket's traffic.</summary>
     internal DeviceWatches? Devices { get; set; }

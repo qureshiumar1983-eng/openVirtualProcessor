@@ -22,6 +22,7 @@ public sealed class SlotIo : IDisposable
         Redirects.SimResolver = Simulators.Endpoint;
         Remap = new IpIdRemap(Path.Combine(Folder, "ipremap.json"));
         Sockets.Devices = DeviceWatches = new DeviceWatches(this, Path.Combine(Folder, "watches.json"));
+        Sockets.ErrorTables = ErrorTables = new ErrorCodes.SlotErrorTables(Path.Combine(Folder, "errortables.json"));
     }
 
     public ProgramSlot Slot { get; }
@@ -34,6 +35,8 @@ public sealed class SlotIo : IDisposable
     public IpIdRemap Remap { get; }
     /// <summary>The devices watched for not answering.</summary>
     public DeviceWatches DeviceWatches { get; }
+    /// <summary>The devices whose error replies are decoded, and with which table (<c>errortables.json</c>).</summary>
+    public ErrorCodes.SlotErrorTables ErrorTables { get; }
     /// <summary>The web-scripting (CWS) servers the program registered, served at <c>/cws/{slot}/...</c> by the console.</summary>
     public CwsHost Cws { get; } = new();
 
@@ -67,6 +70,7 @@ public sealed class SlotIo : IDisposable
         Redirects.Load();
         Remap.Load();
         DeviceWatches.Load();
+        ErrorTables.Load();
     }
 
     public void Dispose() => Simulators.Dispose();

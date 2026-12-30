@@ -168,6 +168,9 @@ public static class KnownGoodTests
         Assert.True(r.K.Status(1) is { Mark: null, Ready: false } st && st.LoadedVersion == a.Id, "known, not marked");
         Assert.Equal(RoomHealth.Red, r.Check(Fail).Status, "red");
         Assert.True(r.K.Status(1).Mark == null, "red marks nothing");
+        r.Check(Pass);
+        Assert.True(r.K.Status(1).Mark == null, "nor does one green while another check still fails");
+        foreach (var c in r.Checks.Store.List(1).ToList()) r.Checks.Store.Delete(1, c.Id);
         var green = r.Check(Pass);
         Assert.Equal(RoomHealth.Green, green.Status, "green: " + green.Reason);
         var m = r.K.Status(1).Mark!;
