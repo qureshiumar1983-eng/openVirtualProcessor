@@ -90,7 +90,7 @@ public static class AuthorTests
             T = Make();
         }
         public TriggerService Make() => new(P, Runner, Scripts, new SlotLocks(null), Alerts, null, (_, _) => { Interlocked.Increment(ref Snapshots); return Task.FromResult(Snapshot()); }, () => Now, beat: false, authors: A.Authors, uptime: () => Up);
-        public TriggerView Save(string json, Author? by = null, string? id = null) => T.Save(1, id, TriggerInput.Read(JsonDocument.Parse(json).RootElement), _ => true, by?.Name ?? "x", author: by)!;
+        public TriggerView Save(string json, Author? by = null, string? id = null) => T.Save(1, id, TriggerInput.Read(JsonDocument.Parse(json).RootElement), _ => true, by?.Name ?? "x", person: true, author: by)!;
         public string Script(string json) => Scripts.Save(1, null, OpenVP.Core.Scripting.Script.Parse(json), "x")!.Id;
         public void Boom() => P.Slot(1).ReportException("a handler", new InvalidOperationException("boom"));
         public void Pass(TimeSpan t) { Now += t; Up += t; }
