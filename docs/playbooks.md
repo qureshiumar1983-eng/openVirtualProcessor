@@ -98,9 +98,9 @@ A playbook is refused, with every problem listed, when a step leads nowhere, can
 
 ### Actions
 
-`do` is `press` (a button, held for `holdMs`, 200 by default), `set` (a control to a `value`), `show` (select the source that has the [test picture](test-picture.md); no `control`) or `restart` (the room's program). Controls are ids, labels or signal names, as elsewhere in OpenVP.
+`do` is `press` (a button, held for `holdMs`, 200 by default), `set` (a control to a `value`), `show` (select the source that has the [test picture](test-picture.md); no `control`) `restart` (the room's program), `reconnect` (closes the program's TCP connection to a watched device, so that it connects again) or `power-cycle` (a device, by its power: see [Restart a stuck device](power-cycle.md)). Controls are ids, labels or signal names, as elsewhere in OpenVP.
 
-Every action must say its `risk` (`low`, `medium`, `high`) and who it is `approvedFor`: one or more of `user`, `technician` and `automatic`. What is approved for a user is also approved for a technician. `automatic` (nobody present) is never implied. A restart and `show` are at least `medium`, and `high` can only be approved for a technician.
+Every action must say its `risk` (`low`, `medium`, `high`) and who it is `approvedFor`: one or more of `user`, `technician` and `automatic`. What is approved for a user is also approved for a technician. `automatic` (nobody present) is never implied, and it does nothing until a person allows the playbook for a slot: see [Self-healing](self-healing.md). A restart and `show` are at least `medium`, and `high` can only be approved for a technician.
 
 Before each action OpenVP checks again that:
 
@@ -166,7 +166,7 @@ Every action that ran or was refused, and how each session ended, is in the acti
 
 - Sessions are kept in memory: restarting OpenVP ends them. At most 5 are open per slot and 50 in all, and the last 100 finished ones are kept.
 - A session nobody goes on with ends as not fixed after 30 minutes. One session takes at most 100 steps, does the same action at most 3 times, and lasts at most 4 hours.
-- One action runs at a time in a slot. It counts as failed after 3 minutes; a restart that takes longer still finishes.
+- One action runs at a time in a slot. It counts as failed after 3 minutes; a restart that takes longer still finishes. A power cycle has the time that was set for the device.
 - Checks look twice a second, so a signal that is true for less than that can be missed.
 - A processor can have 500 playbooks besides the built-in ones, each at most 256 KB and 100 steps.
 - Playbooks don't start by themselves. Failed test suites have no link to the page; open it with `?slot=1&test=<name>`. People without an account get the steps for users on the [room help page](room-help.md).

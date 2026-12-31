@@ -62,6 +62,10 @@ public sealed class McpBridge(Processor processor, Authz authz)
     public SwapApi? Swaps { get; set; }
     /// <summary>Whether a silent device or the network is to blame (OpenVpTools.NetCheck.cs).</summary>
     public OpenVP.Core.Reach.NetCheckService? NetCheck { get; set; }
+    /// <summary>Devices whose power can be switched, to read (OpenVpTools.SelfHealing.cs).</summary>
+    public PowerApi? Power { get; set; }
+    /// <summary>What OpenVP fixes by itself, to read: only a person in the console switches it on. Null when alerts are off.</summary>
+    public OpenVP.Core.SelfHealing.SelfHealService? SelfHealing { get; set; }
     /// <summary>What to do about each room that isn't OK (get_room_health with plain, and the pages).</summary>
     public OpenVP.Core.Ops.NextSteps? NextSteps { get; set; }
     /// <summary>Which version broke a test (OpenVpTools.Bisect.cs).</summary>

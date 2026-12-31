@@ -12,6 +12,10 @@ public sealed record PlaybookActor(PlaybookCaller Caller, string Name, Principal
 {
     /// <summary>Only reads along and answers: an action is passed over as if this room couldn't do it, whoever it is approved for.</summary>
     public bool ReadOnly { get; init; }
+    /// <summary>For automatic: goes through the checks for real, but only says what it would do.</summary>
+    public bool DryRun { get; init; }
+    /// <summary>An assistant takes the step for someone. It never switches a device's power: a person confirms that in the console.</summary>
+    public bool Assistant { get; init; }
 
     public static PlaybookActor InTheRoom { get; } = new(PlaybookCaller.User, "the person in the room");
     public static PlaybookActor Automatic { get; } = new(PlaybookCaller.Automatic, Actors.Auto);
@@ -42,13 +46,13 @@ public sealed class PlaybookSessionException(PlaybookRefusal reason, string mess
 public enum PlaybookPhase { Read, Answer, Agree, Check, Act, Over }
 
 /// <summary>One line of a session's history.</summary>
-/// <param name="Outcome"><c>done</c>, <c>answered</c>, <c>passed</c>, <c>failed</c>, <c>unavailable</c> (this room has no such thing), <c>refused</c> (not approved, no permission, or the slot is locked), <c>declined</c>, <c>skipped</c> (for someone else) or <c>timed-out</c>.</param>
+/// <param name="Outcome"><c>done</c>, <c>answered</c>, <c>passed</c>, <c>failed</c>, <c>unavailable</c> (this room has no such thing), <c>refused</c> (not approved, no permission, or the slot is locked), <c>declined</c>, <c>skipped</c> (for someone else), <c>timed-out</c> or <c>dry-run</c> (it would have been done).</param>
 public sealed record PlaybookHistoryEntry(DateTimeOffset Time, string StepId, string Kind, string Text, string Outcome, string? Detail, string By);
 
 /// <summary>The step a session is at, as a screen needs it.</summary>
 /// <param name="Risk">For an action: low, medium or high.</param>
 /// <param name="SecondsLeft">For a check, or a question with a time limit.</param>
-/// <param name="Do">For an action: press, set, show or restart.</param>
+/// <param name="Do">For an action: press, set, show, restart, reconnect or power-cycle.</param>
 /// <param name="TestPicture">The step is about the test picture page: give its address, <c>/testpicture.html?slot=N</c>.</param>
 public sealed record PlaybookStepView(string Id, string Kind, string Text, string? Photo, IReadOnlyList<PlaybookAnswerView> Answers, string? Risk, int? SecondsLeft, string? Do = null, bool TestPicture = false);
 
@@ -59,7 +63,20 @@ public sealed record PlaybookAnswerView(string Id, string Text);
 /// <param name="Message">When it is over: what the last step says, or why it stopped.</param>
 /// <param name="Summary">When it is over: what was tried, ready to send to whoever takes over.</param>
 public sealed record PlaybookSessionView(string Id, string PlaybookId, string Title, int PlaybookVersion, PlaybookSituation Situation, PlaybookCaller Caller, string StartedBy,
-    DateTimeOffset Started, DateTimeOffset? Ended, PlaybookPhase Phase, int Seq, PlaybookStepView? Step, PlaybookResult? Result, string? Message, string? Summary, IReadOnlyList<PlaybookHistoryEntry> History);
+    DateTimeOffset Started, DateTimeOffset? Ended, PlaybookPhase Phase, int Seq, PlaybookStepView? Step, PlaybookResult? Result, string? Message, string? Summary, IReadOnlyList<PlaybookHistoryEntry> History)
+{
+    /// <summary>Nothing was done; it only said what it would do.</summary>
+    public bool DryRun { get; init; }
+}
+
+/// <summary>Watches over actions nobody is present for (self-healing). Asked with the session locked: it must not call the engine.</summary>
+public interface IAutomaticGuard
+{
+    /// <summary>What stops this action now, in a sentence, or null.</summary>
+    string? WhyNot(PlaybookSituation where, ActStep act);
+    /// <summary>The action is about to be done: counts it. Says why not when it can't be done after all.</summary>
+    string? Begin(PlaybookSituation where, ActStep act);
+}
 
 public sealed record PlaybookEngineOptions
 {

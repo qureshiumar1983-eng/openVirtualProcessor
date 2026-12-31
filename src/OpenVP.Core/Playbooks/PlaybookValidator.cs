@@ -109,6 +109,13 @@ public static class PlaybookValidator
                     if (act.Value is { Length: > 1000 }) Bad(s.Id, "The value is too long.");
                     if (act.HoldMs is < 1 or > PlaybookAction.MaxHoldMs) Bad(s.Id, $"\"holdMs\" must be from 1 to {PlaybookAction.MaxHoldMs}.");
                     if (s.ApprovedFor == PlaybookApproval.None) Bad(s.Id, "Say who it is approved for: user, technician, automatic.");
+                    if (act.Do == PlaybookAction.Reconnect && act.Value != null) Bad(s.Id, "\"reconnect\" takes no \"value\".");
+                    if (act.Do == PlaybookAction.PowerCycle)
+                    {
+                        if (act.Value != null) Bad(s.Id, "\"power-cycle\" takes no \"value\".");
+                        if (s.Risk == PlaybookRisk.Low) Bad(s.Id, "Taking a device's power away interrupts the room, so its risk is medium or high.");
+                        if (s.ApprovedFor.HasFlag(PlaybookApproval.User)) Bad(s.Id, "Taking a device's power away can't be approved for a user, only for a technician or automatic use.");
+                    }
                     if (restart && s.Risk == PlaybookRisk.Low) Bad(s.Id, "Restarting the program interrupts the room, so its risk is medium or high.");
                     if (s.Risk == PlaybookRisk.High && s.ApprovedFor != PlaybookApproval.Technician && s.ApprovedFor != PlaybookApproval.None) Bad(s.Id, "A high-risk action can only be approved for a technician.");
                     break;

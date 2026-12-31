@@ -107,6 +107,7 @@
     <button id="t-rig" role="tab" title="Set up a whole test setup from one file, and put the slot back afterwards">Test rig</button>
     <button id="t-without" role="tab" title="Keep the room usable while a device is broken">Run without it</button>
     <button id="t-swap" role="tab" title="A device was replaced or has another address: point the program at it">Swap a device</button>
+    <button id="t-power" role="tab" title="Take the power of a stuck device away for a moment">Restart a device</button>
   </div>
 
   <!-- ============================================================ simulators -->
@@ -209,6 +210,9 @@
     <div id="sw-devs"></div>
     <div id="sw-empty" class="muted card" hidden>OpenVP doesn't know of any device in this slot yet. Start the program and let it connect to its devices.</div>
   </section>
+
+  <!-- ============================================================ restart a device (openvp-power.js) -->
+  <section id="pane-power" class="pane"></section>
 
   <!-- ============================================================ test rig -->
   <section id="pane-rig" class="pane">
@@ -1321,11 +1325,13 @@ $("#sw-form").onsubmit = async e => {
   catch (err) { $("#sw-dlg-err").textContent = err.message; }
 };
 
+TABS.power = "t-power"; $("#t-power").onclick = () => showTab("power");
+
 // ---- polling ----
 let timer = null;
 function poll() {
   clearInterval(timer);
-  const run = () => { if (document.hidden) return; ({ sim: refreshSims, com: pollCom, sock: pollSocks, red: refreshReds, watch: refreshWatches, disc: pollDisc, ec: refreshEc, rig: refreshRig, without: refreshWithout, swap: refreshSwaps })[tab](); };
+  const run = () => { if (document.hidden) return; ({ sim: refreshSims, com: pollCom, sock: pollSocks, red: refreshReds, watch: refreshWatches, disc: pollDisc, ec: refreshEc, rig: refreshRig, without: refreshWithout, swap: refreshSwaps, power: () => window.refreshPower?.() })[tab](); };
   run();
   timer = setInterval(run, tab === "com" ? 600 : tab === "disc" ? 1000 : 1500);
 }
@@ -1340,5 +1346,6 @@ document.addEventListener("visibilitychange", poll);
 </script>
 <script src="openvp-learn.js"></script>
 <script src="openvp-netcheck.js"></script>
+<script src="openvp-power.js"></script>
 </body>
 </html>

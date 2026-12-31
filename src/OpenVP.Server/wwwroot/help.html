@@ -485,6 +485,16 @@
     <dt><span class="b">Try it</span></dt><dd>Paste what a device sent and see what a table makes of it. Nothing live is touched.</dd>
   </dl>
 
+  <h3 id="power-cycle">Restart a device</h3>
+  <p class="muted">Takes the power of a stuck device away for a moment, through an outlet or a network port that can be switched. An integrator sets it up per device; whoever operates the room does it.</p>
+  <dl>
+    <dt><span class="b">Outlet addresses…</span></dt><dd>An Admin lists the addresses switching commands may go to. Only private addresses work, and never this computer. An empty list means that nothing is sent over the network.</dd>
+    <dt><span class="b">Set up a device…</span></dt><dd>What to send to switch it off and on, from the outlet's manual: an HTTP request, a text over TCP, or a relay or signal of the program. Write <code>{password}</code> where the password belongs; the password itself is kept with OpenVP's other secrets. Change the address and it has to be entered again. OpenVP knows no makers and hasn't been tried with real outlets: test each one while you stand next to it.</dd>
+    <dt><span class="b">Restart it…</span></dt><dd>Shows what to think of, such as a projector whose lamp has to cool down first, and asks. Then the power goes off, comes back after the time you set, and OpenVP looks whether the watched device answers again. There are at least 5 minutes between two restarts of a device, and a limit per 24 hours.</dd>
+    <dt>It may still be without power</dt><dd>Switching it on failed. OpenVP goes on trying for half an hour, also after it was restarted itself, and raises an alert. <b>Switch it on</b> tries now.</dd>
+    <dt>Do not cycle</dt><dd>Marks a device that must never lose its power this way. Nobody can restart it then, and neither can a playbook.</dd>
+  </dl>
+
   <h3 id="test-rig">Test rig</h3>
   <p class="muted">One file with a whole test setup: program, panels, simulators, redirects, clock, saved files, faults and watches.</p>
   <dl>
@@ -1176,6 +1186,8 @@
     <dt>At the end</dt><dd>The problem is fixed, or it says who has to look at it. <b>Copy the summary</b> takes along what was asked, checked and done. The page address keeps your place: reloading it goes on where you were, until OpenVP restarts or nobody goes on for 30 minutes.</dd>
     <dt>The <b>Playbooks</b> tab</dt><dd>All playbooks, the built-in ones too. Only an account that may load programs in every slot can change them. Saving a built-in one keeps your version; <b>Bring back the original</b> undoes that. The format is in <code>docs/playbooks.md</code>.</dd>
     <dt>The <b>Photos</b> tab</dt><dd>Pictures that steps show, for every room or for one room; a room's own photo goes before a shared one with the same name. On a phone, <b>Take a photo</b> opens the camera. It is made smaller, and where and when it was taken is removed. The list says which steps use a photo and which photos nobody has taken yet. In the editor of a playbook you can take the photos of its steps too. People with a room's QR code see the photo of the step they are at, so keep names, passwords and faces out of it.</dd>
+    <dt id="self-healing">The <b>By itself</b> tab (self-healing)</dt><dd>Lets OpenVP work through a playbook by itself when an alert is raised in a room. It is off until a person switches it on for a slot and ticks the playbooks that may be used; only playbooks with steps approved for automatic use are offered. Begin with <b>Only say what it would do</b>. It never acts in a locked slot, nor while the room may be in use, except for steps you allow for that; restarting the program or a device never happens then. Per hour, per day and per alert it does only a few things.</dd>
+    <dt>It has stopped</dt><dd>After a playbook that didn't help, or at a limit, it does nothing more in that slot and raises an alert. Look at the room, then choose <b>Start again</b>. When an allowed playbook is changed, or how a device's power is switched, someone has to allow it again. Everything it does is listed here and in the activity feed.</dd>
     <dt><span class="b">Check</span></dt><dd>Lists every problem in what you typed without saving it. Save does the same check and refuses a playbook with problems.</dd>
     <dt>From an alert</dt><dd><b>How to fix it</b> on an active alert opens the playbooks that fit it.</dd>
   </dl>

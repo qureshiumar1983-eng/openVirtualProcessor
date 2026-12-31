@@ -53,6 +53,9 @@ public sealed class PlaybookEngine : IDisposable
     private int _ticking;
     private bool _disposed;
 
+    /// <summary>Has the last word on every action with nobody present. Null: only what the playbook, the slot lock and <see cref="PlaybookEngineOptions"/> say.</summary>
+    public IAutomaticGuard? Guard { get; set; }
+
     /// <summary>Raised (outside the locks) when a session ends.</summary>
     public event Action<PlaybookSessionView>? Finished;
     /// <summary>Raised (outside the locks) after an action ran or was refused, for the activity feed and the audit log.</summary>
@@ -235,6 +238,16 @@ public sealed class PlaybookEngine : IDisposable
                     if (s.By.ReadOnly) Note(s, now, "unavailable", NothingFromHere, s.By);
                     else if (_room.Control(s.Where, act.Action.Control ?? "") == null) Note(s, now, "unavailable", "This room has no such control.", s.By);
                     else if (WhyNot(s, act, s.By) is { } why) Refuse(s, why, now, s.By, after);
+                    else if (s.By.DryRun)
+                    {
+                        if (Guard?.Begin(s.Where, act) is { } no) { Refuse(s, no, now, s.By, after); id = act.OnUnavailable ?? act.OnFail; break; }
+                        // Goes on as if it had been done. The checks that follow are real, so this shows how far it would have gone.
+                        s.ActRuns[act.Id] = s.ActRuns.GetValueOrDefault(act.Id) + 1;
+                        Note(s, now, "dry-run", "It would have been done.", s.By);
+                        RaiseActed(s, after);
+                        id = act.OnPass;
+                        break;
+                    }
                     else
                     {
                         s.Phase = PlaybookPhase.Agree;
@@ -273,7 +286,7 @@ public sealed class PlaybookEngine : IDisposable
                 break;
             default:
                 s.TrueSince = null;
-                if (r.Missing.Count == 0 && !late && !(r.Running && now - s.StepSince >= SignalGrace)) return null;
+                if (r.Missing.Count == 0 && !late && !(r.Running && !r.MayCome && now - s.StepSince >= SignalGrace)) return null;
                 Note(s, now, "unavailable", r.Missing.Count > 0 ? "This room can't tell: " + string.Join(", ", r.Missing) : !r.Running ? "The program isn't running."
                     : "The program has no signal " + string.Join(", ", check.Condition.Signals.Where(x => !r.Values.ContainsKey(x))) + ".", s.By);
                 return check.OnUnavailable ?? check.OnFail;
@@ -288,17 +301,19 @@ public sealed class PlaybookEngine : IDisposable
     {
         if (!by.IsApproved(act.ApprovedFor)) return $"It isn't approved for {(by.Caller == PlaybookCaller.Automatic ? "automatic use" : "a " + by.Caller.ToString().ToLowerInvariant())}.";
         if (s.ActRuns.GetValueOrDefault(act.Id) >= _o.MaxRunsPerAct) return $"It was already done {_o.MaxRunsPerAct} times.";
+        if (by.Caller == PlaybookCaller.Automatic && Guard?.WhyNot(s.Where, act) is { } guarded) return guarded;
         return WhyNotAct(s.Where.Slot, act.Action.Do, by);
     }
 
     /// <summary>What stops someone from doing something in a slot now, whichever playbook or fix it belongs to: the permission, the slot, or its lock. Null when nothing does.</summary>
-    /// <param name="action">A <see cref="PlaybookAction"/> kind: press, set, show or restart.</param>
+    /// <param name="action">A <see cref="PlaybookAction"/> kind: press, set, show, restart, reconnect or power-cycle.</param>
     public string? WhyNotAct(int slot, string action, PlaybookActor by)
     {
         if (by.ReadOnly) return NothingFromHere;
+        if (by.Assistant && action == PlaybookAction.PowerCycle) return "An assistant can't switch a device's power. A person does that in the console.";
         if (by.Who is { } who)
         {
-            var need = action == PlaybookAction.Restart ? Perm.Operate : Perm.Signal;
+            var need = action is PlaybookAction.Restart or PlaybookAction.PowerCycle or PlaybookAction.Reconnect ? Perm.Operate : Perm.Signal;
             if (!who.Has(need) || !who.CanSlot(slot)) return $"{by.Name} doesn't have the permission for it ({need} on slot {slot}).";
         }
         return _locks?.Blocking(slot, by.Caller == PlaybookCaller.Automatic ? null : by.Who) is { } l ? SlotLocks.Message(l) : null;
@@ -351,6 +366,13 @@ public sealed class PlaybookEngine : IDisposable
             return true;
         }
         lock (_gate) if (_disposed || !_acting.Add(s.Where.Slot)) return false;
+        if (by.Caller == PlaybookCaller.Automatic && Guard?.Begin(s.Where, act) is { } no)
+        {
+            lock (_gate) _acting.Remove(s.Where.Slot);
+            Refuse(s, no, now, by, after);
+            Enter(s, act.OnUnavailable ?? act.OnFail, now, after);
+            return true;
+        }
         s.Phase = PlaybookPhase.Act;
         s.ActRuns[act.Id] = s.ActRuns.GetValueOrDefault(act.Id) + 1;
         var cancel = s.Cancel = new CancellationTokenSource();
@@ -362,15 +384,16 @@ public sealed class PlaybookEngine : IDisposable
     private async Task RunActAsync(Session s, ActStep act, PlaybookActRequest request, CancellationTokenSource cancel)
     {
         PlaybookActOutcome outcome;
+        var limit = _executor.TimeFor(request) is { } longer && longer > _o.ActTimeout ? longer : _o.ActTimeout;
         var work = Work();
         // The slot stays taken until the action is really over, even when we stop waiting for it.
         _ = work.ContinueWith(_ => { lock (_gate) _acting.Remove(request.Slot); }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
         try
         {
-            if (!work.IsCompleted) cancel.CancelAfter(_o.ActTimeout);
+            if (!work.IsCompleted) cancel.CancelAfter(limit);
             outcome = await work.WaitAsync(cancel.Token).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) { outcome = new(PlaybookActStatus.Failed, s.Over ? "It was stopped." : $"It didn't finish within {_o.ActTimeout.TotalSeconds:0} s."); }
+        catch (OperationCanceledException) { outcome = new(PlaybookActStatus.Failed, s.Over ? "It was stopped." : $"It didn't finish within {limit.TotalSeconds:0} s."); }
         catch (Exception e) { outcome = new(PlaybookActStatus.Failed, e.Message); }
         Do(s, after =>
         {
@@ -489,7 +512,7 @@ public sealed class PlaybookEngine : IDisposable
             step = new(x.Id, x.Kind, x.Text, x switch { SayStep y => y.Photo, AskStep y => y.Photo, _ => null },
                 x is AskStep q ? q.Answers.Select(a => new PlaybookAnswerView(a.Id, a.Text)).ToList() : [], x is ActStep act ? Playbook.Name(act.Risk) : null, left, (x as ActStep)?.Action.Do, x is SayStep { TestPicture: true } or AskStep { TestPicture: true });
         }
-        return new(s.Id, s.Playbook.Id, s.Playbook.Title, s.Playbook.Version, s.Where, s.By.Caller, s.By.Name, s.Started, s.Ended, s.Phase, s.Seq, step, s.Result, s.Message, s.Summary, s.History.ToList());
+        return new(s.Id, s.Playbook.Id, s.Playbook.Title, s.Playbook.Version, s.Where, s.By.Caller, s.By.Name, s.Started, s.Ended, s.Phase, s.Seq, step, s.Result, s.Message, s.Summary, s.History.ToList()) { DryRun = s.By.DryRun };
     }
 
     /// <summary>What happened, for whoever takes over: plain text of bounded length.</summary>

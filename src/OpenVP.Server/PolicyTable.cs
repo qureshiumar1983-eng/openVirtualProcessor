@@ -485,6 +485,22 @@ public static class PolicyTable
         Simulator POST /api/slots/{n:int}/swaps +lock
         Simulator POST /api/slots/{n:int}/swaps/{id}/undo +lock
 
+        # Restart a stuck device by its power. An Admin says which outlet addresses may be used, an integrator how each device is switched; a person who operates the room does it.
+        Admin GET /api/power-cycle/allowed +all
+        Admin PUT /api/power-cycle/allowed +all
+        View GET /api/slots/{n:int}/power-cycle
+        Simulator POST /api/slots/{n:int}/power-cycle
+        Simulator PUT /api/slots/{n:int}/power-cycle/{id}
+        Simulator DELETE /api/slots/{n:int}/power-cycle/{id}
+        Operate POST /api/slots/{n:int}/power-cycle/{id}/start +lock
+        Operate POST /api/slots/{n:int}/power-cycle/{id}/on +lock
+
+        # Self-healing: what a slot may fix by itself. A person switches it on (never a token or an MCP tool); whoever operates the room can stop it and start it again.
+        View GET /api/slots/{n:int}/self-healing
+        Schedule PUT /api/slots/{n:int}/self-healing
+        Operate POST /api/slots/{n:int}/self-healing/pause
+        Operate POST /api/slots/{n:int}/self-healing/resume
+
         # NVRAM and User files; restoring from the trash.
         Files DELETE /api/slots/{n:int}/files +lock
         Files POST /api/slots/{n:int}/files +lock

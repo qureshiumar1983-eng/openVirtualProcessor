@@ -126,6 +126,9 @@ public static class McpInstructions
         A device was replaced or has another address: plan_device_swap shows what OpenVP would change, which found devices could be the new one, and why the program
         may need a change as well. It changes nothing: the user does the swap in the console (Devices, Swap a device), where it can be undone.
 
+        What OpenVP does by itself: self_healing shows whether a slot may fix itself, what it did, why it stopped, and which devices can be restarted by their power.
+        You can't switch any of that on or start it: tell the user where a person does (Fix a problem, By itself; Devices, Restart a device).
+
         Problems people reported: list_problem_reports gives what they said, what the room was doing, known faults and the flight recorder capture to read next.
         update_problem_report adds a note, closes or reopens one: close it only when the user says it is dealt with.
 

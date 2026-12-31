@@ -19,12 +19,12 @@ public sealed class PlaybooksHost : IDisposable
 
     /// <param name="restart">The server's own restart of a slot.</param>
     /// <param name="rooms">The room models, for names such as <c>@display.on</c>; without them those steps are passed over and the person is asked.</param>
-    public PlaybooksHost(Processor processor, SlotLocks locks, ActivityLog activity, Func<int, Task> restart, RoomModels? rooms = null)
+    public PlaybooksHost(Processor processor, SlotLocks locks, ActivityLog activity, Func<int, Task> restart, RoomModels? rooms = null, Func<OpenVP.Core.Power.PowerCycleService?>? power = null)
     {
         Pictures = new TestPictures(rooms);
         _names = rooms == null ? null : new RoomPlaybookNames(rooms, Pictures);
         Store = new PlaybookStore(processor.DataDirectory);
-        Engine = new PlaybookEngine(Store, new SlotPlaybookRoom(processor, _names), new SlotPlaybookExecutor(processor, restart, Pictures), locks);
+        Engine = new PlaybookEngine(Store, new SlotPlaybookRoom(processor, _names), new SlotPlaybookExecutor(processor, restart, Pictures, power), locks);
         // The history's names end in "(MCP)" for steps taken through an assistant, so the feed can say so whenever the entry is written.
         void Add(string action, string text, string by, int slot, string? detail)
         {
@@ -34,7 +34,7 @@ public sealed class PlaybooksHost : IDisposable
             activity.Add(action, text + (mcp ? McpMark : ""), slot, p == null ? Actors.Auto : Actors.FromAddress(p.Ip, p.Kind == PrincipalKind.Local),
                 p is null or { Kind: PrincipalKind.Anonymous } && name != Actors.ThisComputer && name != Actors.Auto ? name : null, detail);
         }
-        Engine.Finished += v => Add("playbook", $"Playbook “{v.Title}” in slot {v.Situation.Slot}: {v.Result switch { PlaybookResult.Fixed => "fixed", PlaybookResult.NotFixed => "not fixed", _ => "needs someone to look at it" }}",
+        Engine.Finished += v => Add("playbook", $"Playbook “{v.Title}” in slot {v.Situation.Slot}: {(v.DryRun ? "the dry run is over, nothing was done" : v.Result switch { PlaybookResult.Fixed => "fixed", PlaybookResult.NotFixed => "not fixed", _ => "needs someone to look at it" })}",
             v.StartedBy, v.Situation.Slot, v.Summary);
         Engine.Acted += (v, e) => Add("playbook.act", $"Playbook “{v.Title}” in slot {v.Situation.Slot}, step “{e.Text}”: {e.Outcome}", e.By, v.Situation.Slot, e.Detail);
     }
@@ -51,13 +51,16 @@ public sealed class PlaybooksHost : IDisposable
     public static PlaybookActor Actor(Principal who, string? lower = null, bool mcp = false)
     {
         var actor = PlaybookActor.For(who);
-        if (mcp) actor = actor with { Name = actor.Name + McpMark };
+        if (mcp) actor = actor with { Name = actor.Name + McpMark, Assistant = true };
         if (string.IsNullOrWhiteSpace(lower)) return actor;
         PlaybookCaller? wanted = lower.Trim().ToLowerInvariant() switch { "user" => PlaybookCaller.User, "technician" => PlaybookCaller.Technician, "programmer" => PlaybookCaller.Programmer, _ => null };
         if (wanted is not { } w) throw new PlaybookSessionException(PlaybookRefusal.Invalid, "\"as\" is user, technician or programmer.");
         if (w > actor.Caller) throw new PlaybookSessionException(PlaybookRefusal.Forbidden, $"Your account works through playbooks as a {actor.Caller.ToString().ToLowerInvariant()}, not as a {lower.Trim().ToLowerInvariant()}.");
         return actor with { Caller = w };
     }
+
+    /// <summary>The situation with what the room model knows filled in.</summary>
+    public PlaybookSituation Fill(PlaybookSituation where) => _names?.Complete(where) ?? where;
 
     public IReadOnlyList<PlaybookMatch> Match(PlaybookSituation where) => Engine.Match(Complete(where));
 
