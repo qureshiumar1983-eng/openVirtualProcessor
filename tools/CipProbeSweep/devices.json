@@ -1,0 +1,22 @@
+[
+  { "name": "AM-3200", "class": "Am3200" },
+  { "name": "HD-PS622", "class": "HdPs622", "depth": 4, "sample": 2 },
+  { "name": "CEN-IO-COM-202", "class": "CenIoCom202" },
+  { "name": "DM NAX 8ZSA", "class": "DmNax8Zsa", "sample": 2 },
+  { "name": "Flex (Teams)", "class": "UcEngineFlexTeams" },
+  { "name": "Flex (Zoom)", "class": "UcEngineFlexZoom" },
+  { "name": "AM-3100", "class": "Am3100" },
+  { "name": "CEN-IO-RY-204", "class": "CenIoRy204" },
+  { "name": "CEN-IO-IR-204", "class": "CenIoIr204", "ir": true },
+  { "name": "CEN-ODT-C-POE", "class": "CenOdtCPoe" },
+  { "name": "Crestron Connected display", "class": "CrestronConnectedDisplayV2" },
+  { "name": "HD-MD4X2-4KZ-E", "class": "HdMd4x24kzE", "depth": 4 },
+  { "name": "HD-MD4X4-4KZ-E", "class": "HdMd4x44kzE", "depth": 4 },
+  { "name": "HD-WP-4K-401-C", "class": "HdWp4k401C", "depth": 4 },
+  { "name": "DM-TX-4KZ-302-C", "class": "DmTx4kz302C", "ir": true },
+  { "name": "DM-RMC-4KZ-SCALER-C", "class": "DmRmc4kzScalerC", "ir": true },
+  { "name": "DM NAX 4ZSP", "class": "DmNax4Zsp", "sample": 2 },
+  { "name": "DM NAX AUD-IO", "class": "DmNaxAudIoCommercial", "sample": 2 },
+  { "name": "HD-MD8X8-4KZ-E", "class": "HdMd8x84kzE", "depth": 4, "sample": 2 },
+  { "name": "DM-MD8X8-CPU3", "class": "DmMd8x8Cpu3", "depth": 4, "sample": 2, "cards": ["Dmc4kzHd:1", "Dmc4kzC:2", "Dmc4kzCoHdSingle:1", "Dmc4kzHdoSingle:2"] }
+]
