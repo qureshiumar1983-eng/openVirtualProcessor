@@ -453,7 +453,7 @@ public static class PolicyTable
         Operate POST /api/slots/{n:int}/workarounds/{id}/extend +lock
 
         # Restart a stuck device by its power. An Admin says which outlet addresses may be used, an integrator how each device is switched; a person who operates the room does it.
-        View GET /api/power-cycle/allowed
+        Admin GET /api/power-cycle/allowed +all
         Admin PUT /api/power-cycle/allowed +all
         View GET /api/slots/{n:int}/power-cycle
         Simulator POST /api/slots/{n:int}/power-cycle

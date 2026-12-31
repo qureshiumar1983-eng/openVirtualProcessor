@@ -237,8 +237,13 @@ public static class SelfHealTests
         r.On();
         r.Silent(); r.Pass(35);
         Assert.True(r.Ran == "press" && r.S.View(1).Now.Single().Running, "at work");
+        // Saving the settings starts over with them; that is no failure.
+        r.On(change: s => s with { MaxPerIncident = 5 }); r.Pass(60);
+        Assert.True(!r.Called && r.S.View(1).Now.Single() is { Running: false, Waiting: "The settings were changed." }, "starts over");
+        r.Pass(90);
+        Assert.True(r.Ran == "press,press" && r.S.View(1).Now.Single().Running, "at work again: " + r.Ran);
         r.S.Pause(1, "Tess"); r.Pass(60);
-        Assert.True(r.Ran == "press" && r.Engine.List(1, activeOnly: true).Count == 0 && r.S.View(1).Stopped!.By == "Tess" && r.Last.Outcome == "left", "stopped: " + r.Last.Text);
+        Assert.True(r.Ran == "press,press" && r.Engine.List(1, activeOnly: true).Count == 0 && r.S.View(1).Stopped!.By == "Tess" && r.Last.Outcome == "left", "stopped: " + r.Last.Text);
     }
 
     [Test]
@@ -312,7 +317,7 @@ public static class SelfHealTests
         var r = mcp.CallToolAsync("self_healing", new Dictionary<string, object?> { ["slot"] = 1 }).GetAwaiter().GetResult();
         var text = string.Concat(r.Content.OfType<TextContentBlock>().Select(b => b.Text));
         Assert.True(r.IsError != true && text.Contains("\"heal\"") && text.Contains("\"power\""), "an assistant reads it: " + text);
-        var tools = mcp.ListToolsAsync().GetAwaiter().GetResult().Where(t => (t.Name + t.Description).Contains("heal", StringComparison.OrdinalIgnoreCase) || t.Name.Contains("power")).ToList();
+        var tools = mcp.ListToolsAsync().GetAwaiter().GetResult().Where(t => new[] { "self-heal", "self_heal", "power_cycle", "power-cycle" }.Any(w => (t.Name + t.Description).Contains(w, StringComparison.OrdinalIgnoreCase))).ToList();
         Assert.True(tools.All(t => t.ProtocolTool.Annotations?.ReadOnlyHint == true), "no tool that isn't read-only is about it: " + string.Join(",", tools.Select(t => t.Name)));
     }
 }

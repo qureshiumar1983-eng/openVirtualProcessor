@@ -55,7 +55,7 @@ async function refreshPower() {
   if (n !== slot) return;
   pw = d; $("#pw-err").textContent = d.loadError || ""; $("#pw-err").hidden = !d.loadError; $("#pw-empty").hidden = d.devices.length > 0;
   setRows("#pw-list", d.devices.map(x => `<div class="card" data-id="${esc(x.id)}"><div class="bar"><b>${esc(x.device)}</b>${x.doNotCycle ? ` <span class="pill warn">do not cycle</span>` : ""}<span class="sp"></span>
-    <button class="primary" data-act="go" data-perm="Operate" ${x.running || x.doNotCycle || x.powerOwed ? "hidden" : ""} ${x.whyNot ? "disabled" : ""}>Restart it…</button>${x.setup?.on || x.powerOwed ? `<button data-act="on" data-perm="Operate" ${x.running && x.running.phase !== "on" ? "hidden" : ""}>Switch it on</button>` : ""}
+    <button class="primary" data-act="go" data-perm="Operate" ${x.running || x.doNotCycle || x.powerOwed ? "hidden" : ""} ${x.whyNot ? "disabled" : ""}>Restart it…</button>${(x.setup?.on && !x.doNotCycle) || x.powerOwed ? `<button data-act="on" data-perm="Operate" ${x.running && x.running.phase !== "on" ? "hidden" : ""}>Switch it on</button>` : ""}
     <button class="small" data-act="edit" data-perm="Simulator">Edit…</button><button class="small danger" data-act="del" data-perm="Simulator">Delete</button></div>
     ${x.running ? `<div class="note">${esc(PW_PHASE[x.running.phase] || "Working on it…")}</div>` : ""}${x.powerOwed ? `<div class="err">It may still be without power.</div>` : ""}
     ${x.whyNot && !x.running && !x.doNotCycle ? `<div class="muted">${esc(x.whyNot)}</div>` : ""}${x.last ? `<div>${esc(new Date(x.last.started).toLocaleString())}: ${esc(x.last.text || "")}</div>` : ""}

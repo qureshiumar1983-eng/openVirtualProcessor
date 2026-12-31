@@ -51,7 +51,6 @@ A step can do it: `"do": "power-cycle", "control": "Codec"`, or `"control": "@de
 | `POST`, `PUT …/{id}`, `DELETE …/{id}` | Simulator |
 | `POST …/{id}/start` with `{ "confirm": true, "evenIfInUse": false }` | Operate |
 | `POST …/{id}/on` | Operate |
-| `GET /api/power-cycle/allowed` | View |
-| `PUT /api/power-cycle/allowed` | Admin, all slots |
+| `GET`, `PUT /api/power-cycle/allowed` | Admin, all slots |
 
 Setting up and switching take a person who is signed in (or the access key): API tokens and calls through the hub are refused. An AI assistant can read this with the `self_healing` tool and can't change or start any of it, also not as a playbook step.

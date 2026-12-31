@@ -174,6 +174,7 @@ public sealed class SelfHealService : IAutomaticGuard, IDisposable
             _any = _slots.Any(x => x.Settings.Mode != SelfHealMode.Off);
             if (settings.Mode == SelfHealMode.Off) s.Waiting.Clear();
             running = s.Running?.SessionId;
+            if (s.Running is { VerifyUntil: null } i) i.Interrupted = "The settings were changed.";
         }
         // What is going on was allowed by the settings before.
         if (running != null) StopSession(running);

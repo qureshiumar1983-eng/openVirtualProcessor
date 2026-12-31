@@ -331,6 +331,7 @@ public sealed class PowerCycleService : IDisposable
         var d = Find(slot, id) ?? throw new PowerException(PowerRefusal.NotFound, "There is no such device whose power can be switched.");
         if (d.On == null) throw new PowerException(PowerRefusal.NotReady, "Its outlet has one command only, which switches it off first.");
         if (_locks?.Blocking(slot, by) is { } held) throw new PowerException(PowerRefusal.Locked, SlotLocks.Message(held));
+        lock (_gate) if (d.DoNotCycle && !_runs.Any(r => r.Slot == slot && r.DeviceId == d.Id && r.Owed)) throw new PowerException(PowerRefusal.NotAllowed, $"{d.Device} is marked “do not cycle”.");
         lock (_gate) if (_runs.Any(r => r.Slot == slot && r.DeviceId == d.Id && r is { Running: true, Phase: not "on" })) throw new PowerException(PowerRefusal.Busy, $"{d.Device} is being restarted right now.");
         var problem = await Send(slot, d, d.On, _stop.Token).ConfigureAwait(false);
         if (problem == null) Settled(new PowerRun("", slot, d.Id, d.Device, who, false, _clock(), "on"), d);

@@ -3,7 +3,7 @@
 let shTimer = null;
 function openvpSelfHeal(pane, rooms) {
   clearTimeout(shTimer);
-  pane.innerHTML = `<style>#pane-auto .card { display:flex; flex-direction:column; gap:8px; overflow-wrap:anywhere; } #pane-auto label { display:flex; gap:8px; align-items:baseline; min-height:28px; } #pane-auto input[type=number] { width:76px; } #pane-auto ul { margin:0; padding-left:20px; }</style>
+  pane.innerHTML = `<style>#pane-auto .card { display:flex; flex-direction:column; gap:8px; overflow-wrap:anywhere; } #pane-auto label { display:flex; flex-direction:row; gap:8px; align-items:center; min-height:32px; font-size:14px; color:inherit; } #pane-auto label input { flex:none; margin:0; } #pane-auto input[type=number] { width:76px; } #pane-auto ul { margin:0; padding-left:20px; }</style>
     <div class="stack"><p class="muted" style="margin:0">When an alert is raised, OpenVP can work through a playbook by itself. It is off until you switch it on for a room. After a failure, or at a limit, it stops and calls for a person. <a href="help.html#self-healing" target="openvp-help">Help</a></p>
     <label>Room <select id="sh-slot" style="min-width:0;max-width:100%">${rooms.innerHTML.replaceAll(" selected", "")}</select></label><div id="sh-now" class="stack" role="status" aria-live="polite"></div><div id="sh-set"></div><div id="sh-hist"></div></div>`;
   const q = s => pane.querySelector(s), url = (p = "") => `/api/slots/${Number(q("#sh-slot").value)}/self-healing${p}`;
