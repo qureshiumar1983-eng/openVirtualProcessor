@@ -311,7 +311,12 @@ public static class EventWaitTests
         using var stop = new CancellationTokenSource();
         var args = new Dictionary<string, object?> { ["slot"] = 1, ["timeoutMs"] = 60_000, ["conditions"] = new object[] { new { on = "exception" } } };
         var waits = Enumerable.Range(0, EventWaiter.MaxWaitsPerSlot).Select(_ => c.Client.CallToolAsync("wait_for_event", args, cancellationToken: stop.Token).AsTask()).ToList();
-        Assert.Eventually(() => Call(c, "wait_for_event", new() { ["slot"] = 1 }).Text.Contains("waiting on slot 1 already"), "full");
+        // The question below takes a place itself for a moment, so one of the waits may have been refused: start that one again.
+        Assert.Eventually(() =>
+        {
+            for (var i = 0; i < waits.Count; i++) if (waits[i].IsCompleted) waits[i] = c.Client.CallToolAsync("wait_for_event", args, cancellationToken: stop.Token).AsTask();
+            return Call(c, "wait_for_event", new() { ["slot"] = 1 }).Text.Contains("waiting on slot 1 already");
+        }, "full", 15_000);
         stop.Cancel();
         foreach (var w in waits) try { w.GetAwaiter().GetResult(); } catch (OperationCanceledException) { }
         Assert.Eventually(() => !Call(c, "wait_for_event", new() { ["slot"] = 1 }).IsError, "free again", 5000);
