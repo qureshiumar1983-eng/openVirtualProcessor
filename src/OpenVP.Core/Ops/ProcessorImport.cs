@@ -251,7 +251,7 @@ public sealed class ProcessorImporter
             }
             if (File.Exists(Path.Combine(stagedData, "debug.json"))) File.Copy(Path.Combine(stagedData, "debug.json"), Path.Combine(slotDir, "debug.json"), true);
             if (File.Exists(Path.Combine(stagedData, "flight.json"))) File.Copy(Path.Combine(stagedData, "flight.json"), Path.Combine(slotDir, "flight.json"), true);
-            foreach (var d in new[] { "html", "romdisk", "checks", "scripts", "triggers", "care", "photos", "guide" })
+            foreach (var d in new[] { "html", "romdisk", "checks", "scripts", "triggers", "care", "photos", "guide", "assets" })
                 if (Directory.Exists(Path.Combine(stagedData, d))) CopyTree(Path.Combine(stagedData, d), Path.Combine(slotDir, d));
             // Recordings.
             if (Directory.Exists(Path.Combine(stage, "recordings"))) Replace(DataLayout.Recordings(Data, n), Path.Combine(stage, "recordings"));

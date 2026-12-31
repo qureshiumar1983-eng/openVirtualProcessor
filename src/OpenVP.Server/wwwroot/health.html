@@ -54,7 +54,7 @@
 </header>
 <main>
   <div id="fail" class="note" role="alert" hidden></div>
-  <div class="tabs" role="tablist" aria-label="Room health"><button type="button" role="tab" id="tab-now" aria-controls="pane-now" aria-selected="true" class="active">Checks</button><button type="button" role="tab" id="tab-wear" aria-controls="pane-wear" aria-selected="false">History and wear</button><button type="button" role="tab" id="tab-com" aria-controls="pane-com" aria-selected="false" tabindex="-1">Commissioning</button><button type="button" role="tab" id="tab-care" aria-controls="pane-care" aria-selected="false" tabindex="-1">Care</button></div>
+  <div class="tabs" role="tablist" aria-label="Room health"><button type="button" role="tab" id="tab-now" aria-controls="pane-now" aria-selected="true" class="active">Checks</button><button type="button" role="tab" id="tab-wear" aria-controls="pane-wear" aria-selected="false">History and wear</button><button type="button" role="tab" id="tab-com" aria-controls="pane-com" aria-selected="false" tabindex="-1">Commissioning</button><button type="button" role="tab" id="tab-care" aria-controls="pane-care" aria-selected="false" tabindex="-1">Care</button><button type="button" role="tab" id="tab-assets" aria-controls="pane-assets" aria-selected="false" tabindex="-1">Devices on record</button></div>
   <div id="pane-now" class="stack" role="tabpanel" aria-labelledby="tab-now">
   <div class="bar">
     <span class="muted" style="flex:1 1 320px">Does every room still work? A <b>quiet</b> check only looks, so it can run every night. A <b>full</b> check presses a few things and looks at the answer. Put them on a <a href="schedules.html">schedule</a> to know every morning. <b>Green</b>: it passed recently. <b>Amber</b>: nobody knows, because it couldn't be tested or not lately. <b>Red</b>: something failed.</span>
@@ -78,6 +78,13 @@
   <div id="pane-care" class="stack" role="tabpanel" aria-labelledby="tab-care" hidden>
     <div class="muted">What has to be done in a room again and again: microphone batteries, a projector's filter, wiping the panel. Tick a task off with the name of who did it; the next day it is due counts from there. The day after one was due, a <b>care.overdue</b> <a href="alerts.html">alert</a> goes out.</div>
     <div id="care" class="stack"></div>
+  </div>
+  <div id="pane-assets" class="stack" role="tabpanel" aria-labelledby="tab-assets" hidden>
+    <div class="bar">
+      <span class="muted" style="flex:1 1 320px">What is installed in each room. Name, maker and model come from the confirmed <a href="room.html">room model</a>; a touch panel tells its model, firmware and address itself. Add the rest: serial number, install date, end of the warranty. <b>No passwords</b>, please. A <b>warranty.ending</b> <a href="alerts.html">alert</a> goes out 60 and 14 days before a warranty ends.</span>
+      <button class="small" id="as-all">CSV of all rooms</button>
+    </div>
+    <div id="assets" class="stack"></div>
   </div>
 </main>
 
@@ -107,6 +114,23 @@
   <label class="inline"><input type="checkbox" id="k-help"> Also on the page behind the room's QR code, a few days before it is due. Anyone with the code can read it and tick it off</label>
   <div class="err" id="k-err" role="alert"></div>
   <div class="row"><button type="button" data-close>Cancel</button><button type="button" class="primary" id="k-save">Save</button></div>
+</form></dialog>
+<dialog id="as-dlg" aria-labelledby="as-title"><form method="dialog" onsubmit="return false" class="stack" autocomplete="off">
+  <h2 id="as-title"></h2>
+  <div class="muted" style="font-size:12px">A grey value is what OpenVP knows itself. Leave such a field empty to keep it up to date by itself.</div>
+  <div class="form" id="as-form"></div>
+  <label>Notes<textarea id="as-notes" maxlength="1000" rows="3"></textarea></label>
+  <label>If something was changed on the device, on which day? (may stay empty)<input id="as-on" type="date"></label>
+  <div class="err" id="as-err" role="alert"></div>
+  <div class="row"><button type="button" data-close>Cancel</button><button type="button" class="primary" id="as-save">Save</button></div>
+</form></dialog>
+<dialog id="ai-dlg" class="wide" aria-labelledby="ai-title"><form method="dialog" onsubmit="return false" class="stack">
+  <h2 id="ai-title"></h2>
+  <div class="muted" style="font-size:12px">The first line names the columns: name, kind, maker, model, serial, firmware, address, mac, installed, warranty_ends, notes. Start from a downloaded CSV if you like. A line belongs to the device with its id, else its serial number, else its name; otherwise it is added. An empty cell changes nothing. Days look like 2026-03-31.</div>
+  <label>CSV file<input id="ai-file" type="file" accept=".csv,text/csv,text/plain"></label>
+  <div id="ai-out" aria-live="polite"></div>
+  <div class="err" id="ai-err" role="alert"></div>
+  <div class="row"><button type="button" data-close>Cancel</button><button type="button" class="primary" id="ai-ok" disabled>Take over</button></div>
 </form></dialog>
 <dialog id="kd-dlg" aria-labelledby="kd-title"><form method="dialog" onsubmit="return false" class="stack">
   <h2 id="kd-title"></h2>
@@ -465,10 +489,10 @@ const hrs = h => h >= 100 ? num(Math.round(h)) : String(Math.round(h * 10) / 10)
 const plural = (n, one, many) => `${num(n)} ${n === 1 ? one : many}`;
 let wearOf = null;
 const wearOn = () => !$("#pane-wear").hidden;
-const PANES = ["now", "wear", "com", "care"];
+const PANES = ["now", "wear", "com", "care", "assets"];
 function tab(name) {
   for (const t of PANES) { const on = t === name; $("#pane-" + t).hidden = !on; $("#tab-" + t).classList.toggle("active", on); $("#tab-" + t).setAttribute("aria-selected", on); $("#tab-" + t).tabIndex = on ? 0 : -1; }
-  if (name === "wear") loadWear(); if (name === "com") loadCom(); if (name === "care") loadCare();
+  if (name === "wear") loadWear(); if (name === "com") loadCom(); if (name === "care") loadCare(); if (name === "assets") loadAssets();
 }
 async function loadWear() {
   const days = $("#w-days").value;
@@ -685,10 +709,77 @@ function careLog(c) {
   openvpAuth.apply($("#res-body")); $("#res-dlg").showModal();
 }
 
+// ---- asset records
+const AS = [["name", "Name"], ["kind", "Kind"], ["maker", "Maker"], ["model", "Model"], ["serial", "Serial number"], ["firmware", "Firmware"], ["address", "Address"], ["mac", "MAC address"], ["installed", "Installed on"], ["warrantyEnds", "Warranty until"]];
+const AS_KINDS = ["display", "projector", "screen", "switcher", "dsp", "microphone", "camera", "touchpanel", "codec", "other"], AS_FROM = { device: "It said so itself", model: "From the room model", person: "Written down by a person" };
+let assetsDrawn = "", editing = null, importing = null;
+const assetsOn = () => !$("#pane-assets").hidden;
+async function loadAssets() {
+  try { const d = await api("/api/health/assets"), key = JSON.stringify([d, openvpAuth.me?.perms]); if (key !== assetsDrawn) { assetsDrawn = key; drawAssets(d.rooms); } } catch (e) { fail(e.message); }
+}
+function drawAssets(list) {
+  const box = $("#assets"); box.innerHTML = list.length ? "" : `<div class="card muted">No room yet. Load a program in the <a href="/">console</a> or make a <a href="room.html">room model</a> first.</div>`;
+  $("#as-all").hidden = !list.some(r => r.assets.length);
+  for (const r of list) {
+    const el = document.createElement("section"), name = r.room === `Slot ${r.slot}` ? r.room : `${r.room} (slot ${r.slot})`; el.className = "card"; el.setAttribute("aria-label", name);
+    el.innerHTML = `<h2><span>${esc(name)}</span><span style="flex:1"></span><span class="acts"></span></h2>${r.problem ? `<div class="note">${esc(r.problem)}</div>` : ""}${r.suggested ? `<div class="muted">${plural(r.suggested, "device", "devices")} in the <a href="room.html?slot=${r.slot}">room model</a> ${r.suggested === 1 ? "isn't" : "aren't"} confirmed yet, and so not listed.</div>` : ""}`;
+    const a = el.querySelector(".acts");
+    act(a, "Add…", "Something that isn't in the room model, such as a rack's power supply", () => editAsset(r), "Schedule");
+    act(a, "Import CSV…", "Take over a list", () => { importing = { slot: r.slot }; $("#ai-title").textContent = `Import into ${name}`; $("#ai-file").value = ""; $("#ai-out").innerHTML = ""; $("#ai-err").textContent = ""; $("#ai-ok").disabled = true; $("#ai-dlg").showModal(); }, "Schedule");
+    if (r.assets.length) act(a, "CSV", "Download this room's list", () => assetCsv(`/api/slots/${r.slot}/assets/export`, `openvp-slot${pad(r.slot)}-assets.csv`));
+    if (r.history.length) act(a, "Changes…", "What changed, and when", () => assetLog(r));
+    if (!r.assets.length) { el.insertAdjacentHTML("beforeend", `<div class="muted">Nothing on record yet.</div>`); box.append(el); continue; }
+    const t = document.createElement("table"); t.className = "cards"; t.innerHTML = `<thead><tr><th>Device</th><th>Maker and model</th><th>Serial number</th><th>Firmware</th><th>Address</th><th>Installed</th><th>Warranty until</th><th></th></tr></thead><tbody></tbody>`;
+    for (const x of r.assets) {
+      const f = k => { const v = x.fields[k]; return v ? `<span title="${esc(AS_FROM[v.from] || "")}${v.at ? esc(", " + when(v.at)) : ""}"${v.from === "person" ? "" : ' class="muted"'}>${esc(v.value)}</span>` : ""; }, two = (a, b) => [f(a), f(b)].filter(Boolean).join(" ") || `<span class="muted">not known</span>`, one = k => f(k) || `<span class="muted">not known</span>`;
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td><b>${esc(x.name)}</b> <span class="muted">${esc(x.fields.kind?.value || "")}${x.connection ? ` · ${esc(x.connection)}` : ""}</span>${x.fields.notes ? `<div style="white-space:pre-wrap">${esc(x.fields.notes.value)}</div>` : ""}</td><td data-l="Maker and model">${two("maker", "model")}</td><td data-l="Serial number">${one("serial")}</td><td data-l="Firmware">${one("firmware")}</td><td data-l="Address">${x.fields.mac && x.fields.address ? `${f("address")}<br>${f("mac")}` : f("address") || f("mac") || `<span class="muted">not known</span>`}</td><td data-l="Installed">${one("installed")}</td><td data-l="Warranty until">${one("warrantyEnds")}</td><td class="act"></td>`;
+      const c = tr.lastElementChild;
+      act(c, "Edit…", "Write something down about it", () => editAsset(r, x), "Schedule");
+      if (Object.values(x.fields).some(v => v.from === "person")) act(c, "Delete", "Delete what was written down. The history stays", async () => { if (await confirmBox("Delete this record?", `What was written down about “${x.name}” will be deleted. The history stays.${x.inModel ? " The device stays in the list with what OpenVP knows itself." : ""}`, "Delete", true)) api(`/api/slots/${r.slot}/assets/${encodeURIComponent(x.id)}`, "DELETE").then(() => { flash(); loadAssets(); }).catch(e => fail(e.message)); }, "Schedule", "danger");
+      t.tBodies[0].append(tr);
+      if (x.flags.length) { const n = document.createElement("tr"); n.innerHTML = `<td colspan="8">${x.flags.map(g => `<div>${pill("warn", g.title)} <span class="muted">${esc(g.text)}</span></div>`).join("")}</td>`; t.tBodies[0].append(n); }
+    }
+    el.append(t); box.append(el);
+  }
+  openvpAuth.apply(box);
+}
+async function assetCsv(url, file) { try { await downloadBlob(await api(url, "GET", undefined, true), file); } catch (e) { fail(e.message); } }
+$("#as-all").onclick = () => assetCsv("/api/health/assets/export", "openvp-assets.csv");
+function editAsset(r, x) {
+  editing = { slot: r.slot, id: x?.id, was: {} }; $("#as-title").textContent = x ? x.name : `New device in ${r.room}`;
+  $("#as-form").innerHTML = AS.map(([k, l]) => `<label>${l}${k === "kind" ? `<select data-f="kind"><option value=""></option>${AS_KINDS.map(o => `<option>${o}</option>`).join("")}</select>` : `<input data-f="${k}" maxlength="100"${/installed|warranty/.test(k) ? ' type="date"' : ""}>`}</label>`).join("");
+  for (const i of [...$("#as-form").querySelectorAll("[data-f]"), $("#as-notes")]) {
+    const k = i.dataset.f || "notes", v = x?.fields[k], own = v && v.from !== "person" ? v.value : v?.seen || "";
+    i.value = v?.from === "person" ? v.value : ""; editing.was[k] = i.value;
+    if (k === "kind") i.options[0].textContent = own || ""; else if (own) i.placeholder = own;
+  }
+  $("#as-on").value = ""; $("#as-on").max = r.today; $("#as-err").textContent = ""; $("#as-dlg").showModal();
+}
+$("#as-save").onclick = async () => {
+  const b = {}; for (const i of [...$("#as-form").querySelectorAll("[data-f]"), $("#as-notes")]) { const k = i.dataset.f || "notes"; if (i.value !== editing.was[k]) b[k] = i.value || null; }
+  if (!Object.keys(b).length) { if (editing.id) $("#as-dlg").close(); else $("#as-err").textContent = "Give the device a name."; return; }
+  if ($("#as-on").value) b.on = $("#as-on").value;
+  try { await api(`/api/slots/${editing.slot}/assets${editing.id ? "/" + encodeURIComponent(editing.id) : ""}`, editing.id ? "PUT" : "POST", b); $("#as-dlg").close(); flash(); loadAssets(); } catch (e) { $("#as-err").textContent = e.message; }
+};
+async function assetImport(apply) {
+  const d = await api(`/api/slots/${importing.slot}/assets/import`, "POST", { csv: importing.csv, apply }), n = d.rows.filter(x => x.action !== "same");
+  $("#ai-err").textContent = d.errors.join("\n"); $("#ai-err").style.whiteSpace = "pre-line";
+  $("#ai-out").innerHTML = `${d.ignored.length ? `<div class="note">Not read: ${esc(d.ignored.join(", "))}</div>` : ""}<div>${n.length ? plural(n.length, "device changes", "devices change") : "Nothing changes"}, ${num(d.rows.length - n.length)} the same${d.otherSlots ? `, ${plural(d.otherSlots, "line is", "lines are")} for other slots` : ""}.</div>${n.map(x => `<div class="test">${pill("", x.action === "add" ? "New" : "Changed")} <b>${esc(x.name)}</b> ${x.changes.map(c => `<span class="muted">${esc(c.label)}: ${c.from ? esc(c.from) + " → " : ""}${esc(c.to || "")}</span>`).join("; ")}</div>`).join("")}`;
+  $("#ai-ok").disabled = apply || d.errors.length > 0 || !n.length; return d;
+}
+$("#ai-file").onchange = async () => { const f = $("#ai-file").files[0]; $("#ai-ok").disabled = true; $("#ai-out").innerHTML = ""; $("#ai-err").textContent = ""; if (!f) return; try { importing.csv = await f.text(); await assetImport(false); } catch (e) { $("#ai-err").textContent = e.message; } };
+$("#ai-ok").onclick = async () => { try { if ((await assetImport(true)).applied) { $("#ai-dlg").close(); flash(); loadAssets(); } } catch (e) { $("#ai-err").textContent = e.message; } };
+function assetLog(r) {
+  $("#res-title").textContent = `Devices of ${r.room}: what changed`; $("#res-back").hidden = true;
+  $("#res-body").innerHTML = r.history.map(h => `<div class="test"><b>${esc(h.name)}</b> ${h.field === "added" || h.field === "removed" ? h.field : `${esc(h.label)}: ${h.from ? esc(h.from) : "<i>empty</i>"} → ${h.to ? esc(h.to) : "<i>empty</i>"}`} <span class="muted">${h.source === "device" ? `the device said so, ${esc(when(h.time))}${h.before ? `; before that last seen ${esc(when(h.before))}` : ""}` : `${esc(when(h.time))} by ${esc(h.by)}${h.source === "csv" ? " (CSV)" : h.source === "mcp" ? " (assistant)" : ""}${h.on ? `, changed on ${esc(h.on)}` : ""}`}</span></div>`).join("");
+  $("#res-dlg").showModal();
+}
+
 for (const t of PANES) $("#tab-" + t).onclick = () => tab(t);
 document.querySelector(".tabs").onkeydown = e => { const k = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (k) { const n = PANES[(PANES.findIndex(t => !$("#pane-" + t).hidden) + k + PANES.length) % PANES.length]; tab(n); $("#tab-" + n).focus(); } };
-document.addEventListener("openvp-me", () => { load(); if (wearOn()) loadWear(); if (comOn()) loadCom(); if (careOn()) loadCare(); });
-(async () => { await load(); setInterval(load, 4000); setInterval(() => { if (comOn()) loadCom(); }, 5000); if (location.hash === "#new") edit(); if (location.hash === "#wear") tab("wear"); if (location.hash === "#commissioning") tab("com"); if (location.hash === "#care") tab("care"); setInterval(() => { if (careOn()) loadCare(); }, 10000); })();
+document.addEventListener("openvp-me", () => { load(); if (wearOn()) loadWear(); if (comOn()) loadCom(); if (careOn()) loadCare(); if (assetsOn()) loadAssets(); });
+(async () => { await load(); setInterval(load, 4000); setInterval(() => { if (comOn()) loadCom(); }, 5000); if (location.hash === "#new") edit(); if (location.hash === "#wear") tab("wear"); if (location.hash === "#commissioning") tab("com"); if (location.hash === "#care") tab("care"); if (location.hash === "#assets") tab("assets"); setInterval(() => { if (assetsOn()) loadAssets(); }, 15000); setInterval(() => { if (careOn()) loadCare(); }, 10000); })();
 </script>
 </body>
 </html>

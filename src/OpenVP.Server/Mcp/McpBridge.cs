@@ -38,6 +38,8 @@ public sealed class McpBridge(Processor processor, Authz authz)
     public OpenVP.Core.Ratings.RoomRatingService? Ratings { get; set; }
     /// <summary>Care tasks (OpenVpTools.Care.cs).</summary>
     public OpenVP.Core.Care.CareService? Care { get; set; }
+    /// <summary>The asset records (room_assets).</summary>
+    public OpenVP.Core.Assets.AssetService? Assets { get; set; }
     /// <summary>Tickets of rooms that keep failing (OpenVpTools.Tickets.cs).</summary>
     public TicketApi? Tickets { get; set; }
     /// <summary>The commissioning gate (get_room_health with commissioning).</summary>

@@ -178,6 +178,15 @@ public static class PolicyTable
         Schedule DELETE /api/slots/{n:int}/care/{id}
         AlertAck POST /api/slots/{n:int}/care/{id}/done
         Schedule DELETE /api/slots/{n:int}/care/done/{id}
+        # Asset records. Nothing here touches the room, so a locked slot doesn't stop them.
+        View GET /api/health/assets
+        View GET /api/health/assets/export
+        View GET /api/slots/{n:int}/assets
+        View GET /api/slots/{n:int}/assets/export
+        Schedule POST /api/slots/{n:int}/assets
+        Schedule POST /api/slots/{n:int}/assets/import
+        Schedule PUT /api/slots/{n:int}/assets/{id}
+        Schedule DELETE /api/slots/{n:int}/assets/{id}
         # Tickets of rooms that keep failing. Nothing here touches the room. The settings hold an address and keys, and are about every slot.
         View GET /api/tickets
         View GET /api/slots/{n:int}/tickets/{id}
