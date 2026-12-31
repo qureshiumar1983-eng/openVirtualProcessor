@@ -101,6 +101,31 @@ public static class CareTaskTests
     }
 
     [Test]
+    public static void The_alert_goes_on_after_a_restart_and_nobody_is_told_twice()
+    {
+        using var r = new Rig();
+        var file = Path.Combine(r.Dir, "alerts", "state.json"); var sent = new FakeDispatcher(); var told = 0;
+        AlertEngine Engine() { var e = new AlertEngine(() => AlertEngineTests.Config(new AlertRule { Id = "r", Name = "all", Channels = ["a"] }), sent, file, () => r.Now, TimeZoneInfo.Utc); e.Raised += _ => told++; return e; }
+        CareService Care(AlertEngine e) => new(r.P, r.Rooms, e, n => $"Room {n}", TimeZoneInfo.Utc, () => r.Now, autoStart: false);
+        var id = r.Add().Task.Id; r.Now += TimeSpan.FromDays(1);
+        string first;
+        using (var e = Engine()) using (var c = Care(e)) { c.Tick(); first = e.Active().Single().Id; e.Acknowledge(first, "Sam"); }
+        var before = sent.Sent.Count;
+        Assert.True(before == 1 && told == 1, "told once: " + before);
+        r.Now = r.Now.AddHours(-5);   // before 08:00: what goes on needs no hour
+        using (var e = Engine()) using (var c = Care(e))
+        {
+            Assert.Equal(0, e.Active().Count, "not until it was looked at");
+            c.Tick(); c.Tick();
+            Assert.True(e.Active().Single() is { State: "active", AckBy: "Sam", Count: 1 } a && a.Id == first && e.History().Count == 1, "the same alert, still acknowledged");
+            Assert.True(sent.Sent.Count == before && told == 1, "and silent");
+            c.Done(1, id, "Kim", null, "console");
+            Assert.True(e.Active().Count == 0 && sent.Sent.Count == before + 1, "whoever heard of it hears that it is over");
+        }
+        using (var e = Engine()) using (var c = Care(e)) { c.Tick(); Assert.Equal(0, e.Active().Count, "over is over"); }
+    }
+
+    [Test]
     public static void Suggestions_fit_the_devices_and_go_once_used()
     {
         using var r = new Rig();

@@ -56,6 +56,8 @@ public sealed class AlertEngine : IDisposable
     private readonly Dictionary<string, Entry> _lastTransient = new();
     private readonly Dictionary<(string Rule, string Key), DateTimeOffset> _lastSent = new();
     private readonly Dictionary<string, DateTimeOffset> _mutes = new();
+    /// <summary>Ids of the alerts that were active when OpenVP stopped (<see cref="Restore"/>).</summary>
+    private readonly HashSet<string> _interrupted = new();
     private Timer? _saveTimer;
     private int _dirty;
     private bool _disposed;
@@ -135,6 +137,33 @@ public sealed class AlertEngine : IDisposable
         }
         Finish(sends);
         return true;
+    }
+
+    /// <summary>
+    /// Makes an alert active again that a source had raised before OpenVP restarted, without telling anybody a second time: it goes on as the same alert, with who has seen it,
+    /// and whoever heard about it hears when it is over. Does nothing if it is active.
+    /// </summary>
+    public void Restore(AlertCandidate c)
+    {
+        lock (_gate)
+        {
+            if (_active.ContainsKey(c.Key)) return;
+            var now = _clock();
+            var e = _history.FindLast(x => x.Key == c.Key);
+            if (e == null || !_interrupted.Contains(e.Id))
+            {
+                e = new Entry { Id = Guid.NewGuid().ToString("N")[..12], Key = c.Key, Kind = c.Kind, Slot = c.Slot, FirstTime = now, LastTime = now };
+                _history.Add(e);
+            }
+            (e.State, e.ResolvedTime, e.Severity, e.Title, e.Message) = ("active", null, c.Severity, c.Title, c.Message);
+            if (c.Facts != null) e.Facts = c.Facts.ToList();
+            _interrupted.Remove(e.Id);
+            foreach (var d in e.Deliveries.Where(d => d.Status == "sent" && d.Event != "resolved")) e.Notified.Add(d.ChannelId);
+            _active[c.Key] = e;
+            if (_history.Count > MaxHistory) TrimHistory();
+            MarkDirty();
+        }
+        RaiseChanged();
     }
 
     public bool IsActive(string key) { lock (_gate) return _active.ContainsKey(key); }
@@ -419,6 +448,7 @@ public sealed class AlertEngine : IDisposable
                 };
                 foreach (var d in v.Deliveries ?? []) e.Deliveries.Add(new Delivery { Time = d.Time, ChannelId = d.ChannelId, ChannelName = d.ChannelName, Event = d.Event, Status = d.Status == "queued" ? "failed" : d.Status, Note = d.Status == "queued" ? "OpenVP stopped before this was sent." : d.Note, Attempts = d.Attempts, Ms = d.Ms });
                 _history.Add(e);
+                if (ended) _interrupted.Add(e.Id);
             }
             foreach (var (k, u) in s.Mutes ?? new()) if (u > _clock()) _mutes[k] = u;
         }

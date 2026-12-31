@@ -18,7 +18,7 @@ A task can hold the id of a photo (`photo`, over REST). Nothing shows it yet.
 
 ## Reminders
 
-From 08:00 on the day after a task was due, the room raises a **care.overdue** alert (a warning) that names every overdue task, through the channels your [rules](../README.md) choose. It is repeated when another task becomes overdue, and otherwise once a week. It ends when nothing is overdue. After OpenVP restarts, the alert is no longer among the active ones until the next reminder; the Care tab always shows what is overdue. When alerts are switched off in the settings, there are no reminders.
+From 08:00 on the day after a task was due, the room raises a **care.overdue** alert (a warning) that names every overdue task, through the channels your [rules](../README.md) choose. It is repeated when another task becomes overdue, and otherwise once a week. It ends when nothing is overdue. After OpenVP restarts, the same alert is active again within a minute, and nobody is told a second time. When alerts are switched off in the settings, there are no reminders.
 
 ## On the QR page
 

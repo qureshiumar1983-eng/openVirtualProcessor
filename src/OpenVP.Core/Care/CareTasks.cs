@@ -283,10 +283,13 @@ public sealed class CareService : IDisposable
             else
             {
                 var ids = late.Select(v => $"{v.Task.Id}@{v.Due:yyyy-MM-dd}").ToList();
+                var alert = new AlertCandidate(AlertKinds.CareOverdue, key, AlertSeverity.Warning, $"{_name(slot)}: {(late.Count == 1 ? "a care task is overdue" : $"{late.Count} care tasks are overdue")}",
+                    string.Join("\n", late.Take(10).Select(v => $"{v.Task.Title}: {(v.Days == -1 ? "1 day" : $"{-v.Days} days")} overdue{(v.Last == null ? "" : $", last done {DayOf(v.Last.Time):yyyy-MM-dd}")}.")) + (late.Count > 10 ? $"\nAnd {late.Count - 10} more." : ""), slot);
+                // Told before OpenVP restarted: it is still going on, and nobody needs to hear it twice.
+                if (ids.Any(r.Log.Told.Contains) && !_alerts.IsActive(key)) _alerts.Restore(alert);
                 if (Local.Hour < RemindHour || (ids.All(r.Log.Told.Contains) && now >= r.Log.ToldAt && now - r.Log.ToldAt < RemindAgain)) return;
                 (r.Log.Told, r.Log.ToldAt) = (ids, now);
-                raise = new AlertCandidate(AlertKinds.CareOverdue, key, AlertSeverity.Warning, $"{_name(slot)}: {(late.Count == 1 ? "a care task is overdue" : $"{late.Count} care tasks are overdue")}",
-                    string.Join("\n", late.Take(10).Select(v => $"{v.Task.Title}: {(v.Days == -1 ? "1 day" : $"{-v.Days} days")} overdue{(v.Last == null ? "" : $", last done {DayOf(v.Last.Time):yyyy-MM-dd}")}.")) + (late.Count > 10 ? $"\nAnd {late.Count - 10} more." : ""), slot);
+                raise = alert;
             }
             // In memory it counts either way, so a full disk doesn't mean a reminder a minute.
             try { Write(LogOf(slot), r.Log, true); } catch (InvalidOperationException e) { _processor.Slot(slot).Log("Warning", e.Message); }
