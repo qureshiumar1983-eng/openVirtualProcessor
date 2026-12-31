@@ -20,6 +20,7 @@ public static class AlertKinds
     public const string EarlyWarning = "early.warning";
     public const string PowerOwed = "power.owed";
     public const string SelfHealStopped = "selfheal.stopped";
+    public const string WarrantyEnding = "warranty.ending";
 
     public static readonly (string Id, string Label)[] All =
     [
@@ -45,6 +46,7 @@ public static class AlertKinds
         (WearLimit, "A device in a room reached its service life"),
         (Workaround, "A room is running with a temporary workaround"),
         (CareOverdue, "A care task of a room is overdue"),
+        (WarrantyEnding, "The warranty of a device in a room ends"),
         (TicketOpen, "A room keeps failing its checks and has a ticket"),
         (EarlyWarning, "Something in a room is getting worse"),
         (PowerOwed, "A device was switched off and couldn't be switched on again"),
@@ -73,6 +75,9 @@ public sealed record Notification(string Event, string Id, string Key, string Ki
     string? Room, string? Program, DateTimeOffset Time, int Count, IReadOnlyList<KeyValuePair<string, string>> Facts, string Host,
     string? Html = null, string? ConsoleUrl = null)
 {
+    /// <summary>For a report that is a document of its own: an email gets <see cref="Html"/> as a file with this name, not as its text.</summary>
+    public string? HtmlFile { get; init; }
+
     /// <summary>Raised, reminder, resolved, test or report.</summary>
     public bool IsResolved => Event == "resolved";
 }
@@ -197,6 +202,31 @@ public sealed record MorningStatusSettings
     }
 }
 
+/// <summary>The monthly service report (docs/paperwork.md): when it goes out and where, and what "ready in the morning" means here.</summary>
+public sealed record MonthlyReportSettings
+{
+    public bool Enabled { get; init; }
+    /// <summary>1 to 28.</summary>
+    public int Day { get; init; } = 1;
+    public string Time { get; init; } = "08:00";
+    public string[] Channels { get; init; } = [];
+    /// <summary>By when a room has to be ready.</summary>
+    public string ReadyAt { get; init; } = "08:00";
+    /// <summary>Only Monday to Friday count.</summary>
+    public bool Weekdays { get; init; } = true;
+    /// <summary>The site's name on the documents, or empty.</summary>
+    public string Site { get; init; } = "";
+
+    internal MonthlyReportSettings Validated(IReadOnlyList<AlertChannel> channels)
+    {
+        if (!QuietHours.TryTime(Time, out _) || !QuietHours.TryTime(ReadyAt, out _)) throw new ArgumentException("The times of the service report must look like 08:00.");
+        if (Day is < 1 or > 28) throw new ArgumentException("The day of the service report must be 1 to 28.");
+        var site = (Site ?? "").Trim();
+        if (site.Length > 100 || site.Any(char.IsControl)) throw new ArgumentException("The site's name can be at most 100 characters on one line.");
+        return this with { Time = Time.Trim(), ReadyAt = ReadyAt.Trim(), Site = site, Channels = (Channels ?? []).Distinct().Where(id => channels.Any(c => c.Id == id)).ToArray() };
+    }
+}
+
 public sealed record AlertConfig
 {
     public AlertSettings Settings { get; init; } = new();
@@ -205,6 +235,7 @@ public sealed record AlertConfig
     public List<ThresholdDef> Thresholds { get; init; } = [];
     public ReportSchedule Report { get; init; } = new();
     public MorningStatusSettings Morning { get; init; } = new();
+    public MonthlyReportSettings Monthly { get; init; } = new();
 
     public static AlertConfig Default() => new();
 
@@ -306,7 +337,7 @@ public static class AlertConfigValidator
         if (!QuietHours.TryTime(rep.Time, out _)) throw new ArgumentException("The report time must look like 08:00.");
         if (rep.Day is < 0 or > 6) throw new ArgumentException("The report day must be 0 (Sunday) to 6 (Saturday).");
         var repChans = (rep.Channels ?? []).Distinct().Where(id => channels.Any(x => x.Id == id)).ToArray();
-        return new AlertConfig { Settings = s, Channels = channels, Rules = rules, Thresholds = th, Report = rep with { Frequency = freq, Channels = repChans }, Morning = (c.Morning ?? new()).Validated(channels) };
+        return new AlertConfig { Settings = s, Channels = channels, Rules = rules, Thresholds = th, Report = rep with { Frequency = freq, Channels = repChans }, Morning = (c.Morning ?? new()).Validated(channels), Monthly = (c.Monthly ?? new()).Validated(channels) };
     }
 
     public static IEnumerable<string> Addresses(string? list) =>

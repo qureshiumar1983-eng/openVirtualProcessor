@@ -197,6 +197,12 @@ public sealed class ReportScheduler : IDisposable
         if (!QuietHours.TryTime(s.Time, out var at)) return null;
         var local = TimeZoneInfo.ConvertTime(now, zone);
         var day = local.Date;
+        if (s.Frequency == "monthly")
+        {
+            var month = new DateTime(day.Year, day.Month, s.Day) + at;
+            if (month > local.DateTime) month = month.AddMonths(-1);
+            return new DateTimeOffset(month, zone.GetUtcOffset(month));
+        }
         if (s.Frequency == "weekly") while ((int)day.DayOfWeek != s.Day) day = day.AddDays(-1);
         var due = day + at;
         if (due > local.DateTime) due = due.AddDays(s.Frequency == "weekly" ? -7 : -1);

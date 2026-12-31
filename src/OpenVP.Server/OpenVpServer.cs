@@ -1134,6 +1134,11 @@ public static class OpenVpServer
         roomStatus.Known = knownIssues.Now;
         mcp.KnownIssues = knownIssues;
         KnownIssueEndpoints.Map(app, slotApi, processor, knownIssues, roomStatus.NameOf, Who, (c, a, t, sl) => Note(c, a, t, sl));
+        // Asset records (docs/asset-records.md): model, serial number, firmware and warranty of the devices, and what changed.
+        var assets = new OpenVP.Core.Assets.AssetService(processor, rooms, wear, alerts?.Engine, roomStatus.NameOf, scheduler.Zone);
+        assets.Noticed += (n, text) => activity.Add("asset.seen", $"Slot {n}: {text}", n, Actors.Auto);
+        mcp.Assets = assets;
+        AssetEndpoints.Map(app, slotApi, processor, assets, roomStatus.NameOf, (c, a, t, sl) => Note(c, a, t, sl));
         // Start a room fresh (docs/room-reset.md).
         roomReset = new RoomResetService(processor, rooms, roomChecks, slotLocks, recordings,
             n => Task.Run(async () => { await uploadLocks[n - 1].WaitAsync(); try { RestartSlot(n); } finally { uploadLocks[n - 1].Release(); } }), roomStatus.NameOf);
@@ -1185,6 +1190,7 @@ public static class OpenVpServer
         gitQuiet.UnionWith(["issue.save", "issue.close", "issue.reopen", "issue.report"]); // the same
         gitQuiet.UnionWith(["care.done", "care.undo"]); // history too (the tasks themselves are in git)
         gitQuiet.Add("trend.accept"); // history as well
+        gitQuiet.Add("asset.seen"); // the same
         gitQuiet.UnionWith(["playbook", "playbook.act"]); // working through a playbook changes no settings (saving one does)
         git.Committed += r => { if (r.Committed) activity.Add("git", "Committed the config to git: " + r.Message, null, Actors.Auto); else if (r.Hash == null && !r.Message.StartsWith("Nothing")) activity.Add("git", "Couldn't commit the config to git: " + r.Message, null, Actors.Auto); };
 
@@ -1193,7 +1199,7 @@ public static class OpenVpServer
         var importer = new ProcessorImporter(processor, snapshots, secretStore, versions)
         {
             BeforeSlot = StopWatching,
-            AfterSlotFiles = n => { processor.Slot(n).Io.Reload(); integrations.Store.ReloadSlot(n); crash.ClearHistory(n); flight.Reload(n); problems.Reload(n); care.Reload(n); reloadTriggers?.Invoke(n); reloadPhotos?.Invoke(n); },
+            AfterSlotFiles = n => { processor.Slot(n).Io.Reload(); integrations.Store.ReloadSlot(n); crash.ClearHistory(n); flight.Reload(n); problems.Reload(n); care.Reload(n); assets.Reload(n); reloadTriggers?.Invoke(n); reloadPhotos?.Invoke(n); },
             Loader = (n, path, start) => { try { processor.LoadProgram(n, path, start); return null; } catch (Exception e) { return Readiness.Explain(e); } },
             RecentRestored = list => recent.MergePaths(list),
             SettingsReplaced = what =>
@@ -1205,7 +1211,7 @@ public static class OpenVpServer
                         case "alerts": alerts?.Config.Reload(); break;
                         case "schedules": scheduler.Reload(); break;
                         case "error tables": errorTables.Reload(); break;
-                        case "history": wear.Reload(); ratings.Reload(); care.Reload(); commissioning.Reload(); trends.Reload(); knownIssues.Reload(); reloaders["tickets"](); reloaders["calendars"](); break;
+                        case "history": wear.Reload(); ratings.Reload(); care.Reload(); assets.Reload(); commissioning.Reload(); trends.Reload(); knownIssues.Reload(); reloaders["tickets"](); reloaders["calendars"](); break;
                         case "calendars": reloaders["calendars"](); break;
                         case "tickets": reloaders["tickets"](); break;
                         case "targets": pushTargets.Reload(); break;
@@ -1289,6 +1295,15 @@ public static class OpenVpServer
         reloadPhotos += n => { if (n is { } one) guides.Reload(one); };
         mcp.Guides = new GuideApi(guides, photos, roomStatus.NameOf);
         GuideEndpoints.Map(slotApi, processor, mcp.Guides, cfg["ScreenshotBrowser"], (c, a, t, sl) => Note(c, a, t, sl));
+        // The handover pack and the monthly service report (docs/paperwork.md), from what the others recorded.
+        var paperwork = new OpenVP.Core.Paperwork.PaperworkService(new(processor, roomChecks, wear, assets, care, commissioning, guides, photos, problems, ratings, roomStatus.NameOf)
+        {
+            Uptime = alerts?.Uptime, Alerts = alerts?.Engine, Config = alerts?.Config
+        }, scheduler.Zone);
+        paperwork.Sent += text => activity.Add("report", text, null, Actors.Auto);
+        mcp.Paperwork = paperwork;
+        PaperworkEndpoints.Map(app, slotApi, processor, paperwork, roomStatus.NameOf, (c, a, t, sl) => Note(c, a, t, sl));
+        gitQuiet.UnionWith(["paperwork.contacts", "paperwork.fixed"]); // people's names and numbers aren't in git
         PhotoEndpoints.Map(app, slotApi, photos, (c, a, t, sl) => Note(c, a, t, sl));
         gitQuiet.Add("troubleshoot.fix");
         mcp.Troubleshooter = new OpenVP.Core.Troubleshooting.Troubleshooter(processor, rooms, playbooks.Engine, deviceFaults);
@@ -2350,7 +2365,7 @@ public static class OpenVpServer
         }, (c, a, t, sl) => Note(c, a, t, sl));
 
         app.Lifetime.ApplicationStarted.Register(() => { try { integrations.Start(); } catch (Exception e) { Console.WriteLine("Integrations not started: " + e.Message); } });
-        app.Lifetime.ApplicationStopping.Register(() => { liveHelp.Dispose(); backupPanels.Dispose(); selfHealing?.Dispose(); power.Dispose(); meetings.Dispose(); knownIssues.Dispose(); tickets.Dispose(); trends.Dispose(); care.Dispose(); commissioning.Dispose(); workarounds.Dispose(); wear.Dispose(); hubLink.Dispose(); triggers.Dispose(); presses.Dispose(); fuzz.Dispose(); soak.Dispose(); grade.Dispose(); scripts.Dispose(); deploys.Dispose(); problems.Dispose(); playbooks.Dispose(); roomStatus.Dispose(); bisect.Dispose(); sideBySide.Dispose(); mutation.Dispose(); repro.Dispose(); roomReset.Dispose(); scheduler.Dispose(); crash.Dispose(); knownGood.Dispose(); roomChecks.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); logpoints.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); rooms.Dispose(); processor.Dispose(); logs?.Dispose(); });
+        app.Lifetime.ApplicationStopping.Register(() => { liveHelp.Dispose(); backupPanels.Dispose(); selfHealing?.Dispose(); power.Dispose(); meetings.Dispose(); knownIssues.Dispose(); paperwork.Dispose(); tickets.Dispose(); trends.Dispose(); assets.Dispose(); care.Dispose(); commissioning.Dispose(); workarounds.Dispose(); wear.Dispose(); hubLink.Dispose(); triggers.Dispose(); presses.Dispose(); fuzz.Dispose(); soak.Dispose(); grade.Dispose(); scripts.Dispose(); deploys.Dispose(); problems.Dispose(); playbooks.Dispose(); roomStatus.Dispose(); bisect.Dispose(); sideBySide.Dispose(); mutation.Dispose(); repro.Dispose(); roomReset.Dispose(); scheduler.Dispose(); crash.Dispose(); knownGood.Dispose(); roomChecks.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); logpoints.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); rooms.Dispose(); processor.Dispose(); logs?.Dispose(); });
         // If the process ends some other way (not a clean stop), still take cloudflared down with it.
         EventHandler atExit = (_, _) => tunnel?.Stop();
         AppDomain.CurrentDomain.ProcessExit += atExit;

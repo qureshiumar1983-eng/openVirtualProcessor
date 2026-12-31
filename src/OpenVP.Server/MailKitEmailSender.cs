@@ -20,7 +20,9 @@ public sealed class MailKitEmailSender : IEmailSender
         msg.Subject = m.Subject;
         msg.Headers.Add("X-Mailer", "OpenVP");
         msg.Headers.Add("Auto-Submitted", "auto-generated");
-        msg.Body = new BodyBuilder { TextBody = m.Text, HtmlBody = m.Html }.ToMessageBody();
+        var body = new BodyBuilder { TextBody = m.Text, HtmlBody = m.Html };
+        if (m.Attachment is { } a) body.Attachments.Add(a.Name, System.Text.Encoding.UTF8.GetBytes(a.Html), new ContentType("text", "html"));
+        msg.Body = body.ToMessageBody();
         return msg;
     }
 

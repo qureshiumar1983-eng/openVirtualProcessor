@@ -6,7 +6,8 @@ using System.Text.Json.Nodes;
 namespace OpenVP.Core.Alerts;
 
 /// <summary>A plain email, ready for any SMTP transport.</summary>
-public sealed record EmailMessage(string From, IReadOnlyList<string> To, string Subject, string Text, string Html);
+/// <param name="Attachment">An HTML file to go with it: its name and what is in it.</param>
+public sealed record EmailMessage(string From, IReadOnlyList<string> To, string Subject, string Text, string Html, (string Name, string Html)? Attachment = null);
 
 /// <summary>How a notification looks on each channel. Pure functions, so every payload can be checked in a unit test.</summary>
 public static class AlertFormats
@@ -190,7 +191,7 @@ public static class AlertFormats
     /// <summary>The HTML body: a coloured header, the message, a table of facts. Everything is inline-styled, since mail clients drop style sheets. A report supplies its own HTML.</summary>
     public static string EmailHtml(Notification n)
     {
-        if (n.Event == "report" && n.Html != null) return n.Html;
+        if (n.Event == "report" && n.Html != null && n.HtmlFile == null) return n.Html;
         var sb = new StringBuilder();
         sb.Append("<!doctype html><html><body style=\"margin:0;padding:16px;background:#f3f5f8;font-family:Segoe UI,Arial,sans-serif;color:#1b2330\">");
         sb.Append("<table role=\"presentation\" width=\"100%\" style=\"max-width:600px;margin:0 auto;background:#fff;border:1px solid #d2d9e2;border-radius:8px;border-collapse:separate\">");
@@ -207,7 +208,7 @@ public static class AlertFormats
     }
 
     public static EmailMessage Email(Notification n, string from, IEnumerable<string> to) =>
-        new(from, to.ToList(), EmailSubject(n), EmailText(n), EmailHtml(n));
+        new(from, to.ToList(), EmailSubject(n), EmailText(n), EmailHtml(n), n.Event == "report" && n is { Html: { } html, HtmlFile: { } file } ? (file, html) : null);
 
     private static string Trunc(string s, int max) => s.Length <= max ? s : s[..(max - 1)] + "…";
 

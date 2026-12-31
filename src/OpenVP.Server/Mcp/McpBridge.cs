@@ -50,6 +50,10 @@ public sealed class McpBridge(Processor processor, Authz authz)
     public OpenVP.Core.KnownIssues.KnownIssueService? KnownIssues { get; set; }
     /// <summary>When rooms are taken, and which are free (OpenVpTools.Meetings.cs).</summary>
     public OpenVP.Core.Meetings.MeetingService? Meetings { get; set; }
+    /// <summary>The asset records (room_assets).</summary>
+    public OpenVP.Core.Assets.AssetService? Assets { get; set; }
+    /// <summary>The handover pack and the service report (room_paperwork).</summary>
+    public OpenVP.Core.Paperwork.PaperworkService? Paperwork { get; set; }
     /// <summary>Tickets of rooms that keep failing (OpenVpTools.Tickets.cs).</summary>
     public TicketApi? Tickets { get; set; }
     /// <summary>The commissioning gate (get_room_health with commissioning).</summary>

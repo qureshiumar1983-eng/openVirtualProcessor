@@ -195,6 +195,26 @@ public static class PolicyTable
         Admin DELETE /api/slots/{n:int}/calendar
         Admin POST /api/slots/{n:int}/calendar/file
         Admin POST /api/slots/{n:int}/calendar/refresh
+        # Asset records. Nothing here touches the room, so a locked slot doesn't stop them.
+        View GET /api/health/assets
+        View GET /api/health/assets/export
+        View GET /api/slots/{n:int}/assets
+        View GET /api/slots/{n:int}/assets/export
+        Schedule POST /api/slots/{n:int}/assets
+        Schedule POST /api/slots/{n:int}/assets/import
+        Schedule PUT /api/slots/{n:int}/assets/{id}
+        Schedule DELETE /api/slots/{n:int}/assets/{id}
+        # Paperwork. Nothing here touches the room. The settings and sending are about every room.
+        View GET /api/health/paperwork
+        View GET /api/health/paperwork/service
+        View GET /api/slots/{n:int}/paperwork
+        View GET /api/slots/{n:int}/paperwork/handover
+        View GET /api/slots/{n:int}/paperwork/service
+        Schedule PUT /api/slots/{n:int}/paperwork/contacts
+        AlertAck PUT /api/slots/{n:int}/paperwork/incidents/{id}
+        Admin GET /api/paperwork/settings +all
+        Admin PUT /api/paperwork/settings +all
+        Admin POST /api/paperwork/send +all
         # Tickets of rooms that keep failing. Nothing here touches the room. The settings hold an address and keys, and are about every slot.
         View GET /api/tickets
         View GET /api/slots/{n:int}/tickets/{id}
