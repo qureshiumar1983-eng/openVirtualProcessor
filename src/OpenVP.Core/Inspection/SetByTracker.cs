@@ -112,6 +112,8 @@ internal sealed class SlotSetBy : IDisposable
         if (minutes is < 1 or > SetByTracker.MaxMinutes) throw new ArgumentException($"minutes must be 1 to {SetByTracker.MaxMinutes}.");
         // The spelling the program uses. A join nothing has set yet isn't in the list, so an unknown name is not a mistake.
         try { signal = _slot.Runtime?.GetSignals().FirstOrDefault(s => s.Name.Equals(signal, StringComparison.OrdinalIgnoreCase))?.Name ?? signal; } catch (Exception) { }
+        // .NET gets its own part of this ready the first time, which takes a while: here, not on the program's thread.
+        try { _ = Spots(); _ = new StackTrace(true).FrameCount; } catch (Exception) { }
         lock (_config)
         {
             ObjectDisposedException.ThrowIf(_disposed, typeof(SetByTracker));

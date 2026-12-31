@@ -35,7 +35,7 @@ Choose a signal. From then on, each time it is set, OpenVP looks at the call sta
 
 **Release builds are only near.** .NET optimizes a Release build and then only knows roughly where in a method a call was: the line can be a few off, usually too early. Such lines say `near` (`"exact": false`). A Debug build gives the exact line.
 
-**What it costs.** The stack can only be seen on the program's own thread, so each look takes that thread's time. It is measured and shown under the list. On a busy two-core test machine a look took about 0.2 ms on average, and up to 5 ms the first time at a place. At most 50 looks a second per slot; more are only counted. While anything is chosen the slot traces its changes, as with an open debugger. It switches itself off after 10 minutes (1 to 240) and isn't on after a restart of OpenVP. At most 20 signals per slot. With nothing chosen it costs nothing.
+**What it costs.** The stack can only be seen on the program's own thread, so each look takes that thread's time. It is measured and shown under the list. On a busy two-core test machine a look took 0.04 to 0.25 ms on average, and up to 7 ms the first time at a place. At most 50 looks a second per slot; more are only counted. While anything is chosen the slot traces its changes, as with an open debugger. It switches itself off after 10 minutes (1 to 240) and isn't on after a restart of OpenVP. At most 20 signals per slot. With nothing chosen it costs nothing.
 
 ## Stopping at a line: attach a .NET debugger
 

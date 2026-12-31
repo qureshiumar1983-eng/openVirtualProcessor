@@ -69,7 +69,7 @@ async function loadSetBy() {
     if (my !== slot) return;
     SRC.list = d.signals;
     const c = d.cost;
-    $("#sb-cost").textContent = c.looked ? `Looked ${c.looked} times: ${c.averageUs} µs each on the program's own thread, ${c.longestUs} µs at most, ${c.totalMs} ms in all.` : "";
+    $("#sb-cost").textContent = c.looked ? `Looked ${c.looked} time${c.looked === 1 ? "" : "s"}, on the program's own thread: ${(c.averageUs / 1000).toFixed(2)} ms each, ${(c.longestUs / 1000).toFixed(2)} ms at most, ${c.totalMs} ms in all.` : "";
   } catch { return; }
   paintSetBy();
 }
