@@ -201,7 +201,7 @@ public static class WorkaroundTests
         Assert.Equal(1, r.W.List().Count, "not yet");
         r.Locks.Lock(1, Tess, "gala", null);
         r.After(TimeSpan.FromMinutes(2)); r.After(TimeSpan.FromSeconds(2));
-        Assert.True(r.W.List().Count == 1 && r.Noted.Count == 1 && r.Noted[0].Contains("until the slot is unlocked"), "waits, and says so once: " + string.Join("|", r.Noted));
+        Assert.True(r.W.List().Count == 1 && r.Noted.Count(n => n.Contains("workaround.wait")) == 1 && r.Noted[^1].Contains("until the slot is unlocked"), "waits, and says so once: " + string.Join("|", r.Noted));
         r.Locks.Unlock(1, Tess);
         r.Busy = "A check is running.";
         r.After(TimeSpan.FromSeconds(2));

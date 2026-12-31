@@ -19,6 +19,10 @@ A mode is for one device in one slot. It has any of these:
 
 Saving approves the mode, with your name. A device can have several modes with names of their own ("with the spare"); only one can be on. The modes are in `devices/runwithout.json` in the slot's folder, so they go along with snapshots, exports and Git.
 
+## Work around a device now
+
+For a device that breaks and isn't prepared: **Work around a device now…** has the same choices, and asks why and for how long (a quarter of an hour to 14 days). It starts at once and isn't kept as a mode. Everything below holds for it too. See [temporary workarounds](workarounds.md).
+
 ## Switch it on
 
 **Run without it…** asks for how long and why. It is refused when:
@@ -35,6 +39,8 @@ While it is on:
 - the console has a banner and a badge on the slot, and [room status](room-status.md) says "running without the projector until 17:00"
 - the alert **A room is running with a temporary workaround** stays up, and so does the "isn't answering" alert that was there: a stand-in that answers is no news about the device
 - [room checks](room-checks.md) are amber at best, never green, because a check that passes says nothing about what was replaced. A failed check is still red
+- a test suite run by hand says `workaround` in its result, and its report isn't a pass
+- an alert reminds people a day and an hour before it ends
 - it survives a program reload and a restart of OpenVP
 
 ## How it ends
@@ -62,10 +68,11 @@ A held signal gets back the last value the program gave it. If the program meanw
 | `POST /api/slots/{n}/run-without` | Simulator | Prepares a mode: `device`, `name`, `kind` (`com`, `tcp`), `target`, `simulator` (an id, or `profile:projector`), `spare`, `holds` (`[{"signal","value"}]`), `hiddenSources`, `guidance`, `hours`, `maxHours`, `endWhenBack` |
 | `PUT`, `DELETE /api/slots/{n}/run-without/{id}` | Simulator | Changes one (what is left out stays) or deletes it. What is on goes on as it was |
 | `POST /api/slots/{n}/run-without/{id}/start` | Operate, slot not locked | `hours`, `why`, `evenIfAnswering`. 409 with a `reason` when it can't be, 423 when locked |
+| `POST /api/slots/{n}/workarounds` | Simulator, slot not locked | A one-off: the fields of a mode, with `hours`, `why` and `evenIfAnswering` |
 | `POST /api/slots/{n}/workarounds/{id}/end` | Operate, slot not locked | |
-| `POST /api/slots/{n}/workarounds/{id}/extend` | Operate, slot not locked | `hours` from now |
+| `POST /api/slots/{n}/workarounds/{id}/extend` | Operate (Simulator for a one-off), slot not locked | `hours` from now |
 
-Over MCP, `run_without` with `action` `list` (View), `start` or `end` (Operate, and the "Allow AI testing (MCP)" rule). An assistant can't prepare or approve a mode there. None of this is on the internet tunnel.
+Over MCP, `run_without` with `action` `list` (View), `start`, `extend` or `end` (Operate), or `fix` for a one-off (Simulator). All but `list` need the "Allow AI testing (MCP)" rule. An assistant can't prepare or approve a mode there. None of this is on the internet tunnel.
 
 ## The engine
 

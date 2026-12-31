@@ -143,7 +143,7 @@ public sealed class WorkaroundService : IDisposable
         if (p.EndWhenBack) notes.Add(l.UpAllAlong && !l.Missed ? "The device accepted connections all along, so OpenVP can't tell when it is repaired. End this yourself."
             : l.Seen > 0 ? "The device seems to be back. Making sure." : "Ends by itself when the device is back.");
         return new WorkaroundView(w.Id, w.Slot, p.Title, p.Device, TextOf(w), w.By, p.Why, w.Started, p.Until, p.EndWhenBack, p.Guidance, p.HiddenSources, does, notes, problems, p.Source, p.SourceId)
-            { Ending = w.Reminded == null ? null : $"It ends soon, at {When(p.Until)}. {Then(p)}" };
+            { Ending = w.Reminded == null || l.Waiting != null ? null : $"It ends soon, at {When(p.Until)}. {Then(p)}" };
     }
 
     /// <summary>What happens at the end, and what to do about it.</summary>
