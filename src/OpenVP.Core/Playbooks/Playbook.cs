@@ -41,6 +41,9 @@ public static class PlaybookSymptoms
         (WontTurnOn, "The room won't turn on"),
         (ProgramStopped, "The room's program has stopped"),
     ];
+
+    /// <summary>The ones to offer someone in the room: the other two aren't things a person there sees.</summary>
+    public static readonly (string Id, string Label)[] ForPeople = [.. All.Where(s => s.Id is not (DeviceNotAnswering or ProgramStopped))];
 }
 
 /// <summary>

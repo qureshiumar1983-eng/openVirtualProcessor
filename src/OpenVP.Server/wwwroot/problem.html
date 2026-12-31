@@ -31,6 +31,16 @@
   #x-head { font-size:20px; line-height:1.4; font-weight:600; margin:0; overflow-wrap:anywhere; } #x-notes { margin:0; padding-left:20px; font-size:16px; }
   #x-steps { list-style:none; margin:0; padding:0; } #x-steps li { display:grid; grid-template-columns:96px 1fr; gap:2px 10px; padding:9px 0; border-top:1px solid var(--line); font-size:16px; overflow-wrap:anywhere; } #x-steps .pill { justify-self:start; align-self:start; margin-top:3px; }
   #x-warn ul { margin:4px 0; padding-left:20px; } #x-warn { font-size:16px; }
+  /* The sticker is black on white in every theme: it is made to be printed. */
+  #pane-qr { max-width:900px; width:100%; margin:0 auto; }
+  #sticker { background:#fff; color:#000; border:1px solid #999; border-radius:12px; padding:18px; width:300px; max-width:100%; text-align:center; align-self:center; }
+  #sticker b { display:block; font-size:22px; line-height:1.2; overflow-wrap:anywhere; } #sticker span { display:block; font-size:15px; margin-top:6px; }
+  #sticker svg { width:100%; height:auto; display:block; margin:8px 0; }
+  @media print {
+    body.sticker { background:#fff; display:block; }
+    body.sticker > header, body.sticker .tabs, body.sticker #fail, body.sticker #pane-qr > :not(#qr-on), body.sticker #qr-on > :not(#sticker) { display:none !important; }
+    body.sticker #sticker { width:80mm; margin:0; }
+  }
 </style>
 </head>
 <body>
@@ -45,7 +55,7 @@
 </header>
 <main>
   <div id="fail" class="note" role="alert" hidden></div>
-  <div class="tabs"><button id="t-report">Report a problem</button><button id="t-reset">Start fresh</button><button id="t-list">Reports</button></div>
+  <div class="tabs"><button id="t-report">Report a problem</button><button id="t-reset">Start fresh</button><button id="t-list">Reports</button><button id="t-qr" data-perm="Share">QR code for the room</button></div>
 
   <div class="pane" id="pane-report">
     <form id="form" class="stack">
@@ -93,7 +103,31 @@
         <div class="bar"><button class="primary">Save</button><button type="button" id="b-off">Remove the button</button></div>
       </form></details>
   </div>
+
+  <div class="pane" id="pane-qr">
+    <div class="bar"><select id="q-room" aria-label="Room for the QR code"></select></div>
+    <p>A sticker for the wall. Whoever scans it sees how this room is, gets help with a fault and can report a problem, without signing in. The code opens this one room and nothing else, and you can take it back.</p>
+    <div id="qr-off" hidden><button class="primary" id="q-make">Make the QR code</button></div>
+    <div id="qr-on" class="stack" hidden>
+      <div id="sticker"><b id="q-name"></b><div id="q-svg"></div><span>Something not working? Scan this for help.</span></div>
+      <div class="bar"><button class="primary" id="q-print">Print</button><button id="q-open">Open the page</button><span class="sp"></span><button id="q-new">Make a new code…</button><button id="q-stop" class="danger">Turn it off…</button></div>
+      <div class="card stack">
+        <label>Address in the code<input id="q-addr" list="q-addrs" maxlength="200" spellcheck="false" autocomplete="off"><datalist id="q-addrs"></datalist></label>
+        <div class="muted" id="q-addr-note"></div>
+        <label class="inline"><input type="checkbox" id="q-internet"> Also works from outside this network</label>
+        <div class="muted">Through Internet access, when that is on. The address it gets there changes every time Internet access starts, so a printed code for it stops working then.</div>
+        <label class="inline"><input type="checkbox" id="q-actions"> May carry out playbook steps that are approved for users</label>
+        <div class="muted">Such as turning on the display, after the person says yes. A locked slot still refuses. Off, the page only gives advice.</div>
+        <div class="muted" id="q-used"></div>
+      </div>
+    </div>
+  </div>
 </main>
+<dialog id="cf-dlg" aria-labelledby="cf-title"><form method="dialog" id="cf-form">
+  <h2 id="cf-title"></h2><div id="cf-text"></div>
+  <div class="row"><button type="button" data-close>Cancel</button><button value="ok" id="cf-ok" class="primary">OK</button></div>
+</form></dialog>
+<script src="qrcode.js"></script>
 <script src="openvp-auth.js"></script>
 <script src="openvp-ops.js"></script>
 <script>
@@ -105,10 +139,13 @@ const room = n => data.rooms.find(r => r.slot === n);
 
 function showTab(t) {
   for (const x of ["report", "reset", "list"]) { $("#t-" + x).classList.toggle("active", x === t); $("#t-" + x).setAttribute("aria-pressed", x === t); $("#pane-" + x).classList.toggle("on", x === t); }
-  history.replaceState(null, "", location.pathname + location.search + (t === "list" ? "#reports" : t === "reset" ? "#reset" : ""));
+  history.replaceState(null, "", location.pathname + location.search + (t === "list" ? "#reports" : t === "reset" ? "#reset" : ""));  for (const x of ["report", "list", "qr"]) { $("#t-" + x).classList.toggle("active", x === t); $("#t-" + x).setAttribute("aria-pressed", x === t); $("#pane-" + x).classList.toggle("on", x === t); }
+  history.replaceState(null, "", location.pathname + location.search + (t === "list" ? "#reports" : t === "qr" ? "#qr" : ""));
   if (t === "list" && data) loadList();
   if (t === "reset" && data) loadReset(true);
+  if (t === "qr" && data) loadQr();
 }
+$("#t-qr").onclick = () => showTab("qr");
 $("#t-report").onclick = () => showTab("report");
 $("#t-list").onclick = () => showTab("list");
 $("#t-reset").onclick = () => showTab("reset");
@@ -212,17 +249,53 @@ $("#x-stop").onclick = async () => { try { await api(resetUrl() + "/stop", "POST
 $("#x-room").onchange = () => { params.set("slot", $("#x-room").value); history.replaceState(null, "", location.pathname + "?" + params + location.hash); loadReset(true); };
 $("#x-form").onsubmit = async e => { e.preventDefault(); try { await api(resetUrl() + "/settings", "PUT", { allowUsers: $("#x-users").checked, checkId: $("#x-check").value || null }); flash(); loadReset(true); } catch (x) { fail(x.message); } };
 
+// ---------------------------------------------------------------- the QR code of a room
+let qr = null, bases = null;
+const qrUrl = () => `/api/slots/${Number($("#q-room").value)}/help-page`;
+const isHere = u => { try { return ["localhost", "127.0.0.1", "[::1]"].includes(new URL(u).hostname); } catch { return false; } };
+async function addresses() {
+  if (bases) return bases;
+  const out = isHere(location.origin) ? [] : [location.origin];
+  try { const i = await api("/api/network"); for (const a of i.lan) out.push(`${location.protocol}//${a.address}${location.port ? ":" + location.port : ""}`); } catch { }
+  try { const t = await api("/api/tunnel"); if (t.state === "on" && t.url) out.push(t.url); } catch { }
+  return bases = [...new Set(out.length ? out : [location.origin])];
+}
+async function loadQr() {
+  const n = $("#q-room").value; if (!n) return;
+  try { const [d, a] = await Promise.all([api(qrUrl()), addresses()]); if (n !== $("#q-room").value) return; $("#q-addrs").innerHTML = a.map(x => `<option value="${esc(x)}">`).join(""); drawQr(d); }
+  catch (e) { fail(e.message); }
+}
+function drawQr(d) {
+  qr = d; const l = d.link; $("#qr-off").hidden = !!l; $("#qr-on").hidden = !l; if (!l) return;
+  const address = l.address || bases[0], url = address + l.path;
+  $("#q-name").textContent = d.room; $("#q-addr").value = address; $("#q-internet").checked = l.internet; $("#q-actions").checked = l.actions;
+  $("#q-addr-note").textContent = isHere(address) ? "This address only works on this computer. Enter the one phones in the room can reach." : "Phones in the room have to reach this address. Give this computer a fixed one, or the printed code stops working when it changes.";
+  $("#q-used").textContent = `Made ${when(l.createdAt)}${l.createdBy ? " by " + l.createdBy : ""}. ${l.lastUsed ? "Last used " + ago(l.lastUsed) + "." : "Not used since OpenVP started."}`;
+  const q = qrcode(0, "M"); q.addData(url); q.make(); $("#q-svg").innerHTML = q.createSvgTag({ cellSize: 4, margin: 4, scalable: true });
+}
+async function changeQr(method, body) { try { drawQr(await api(qrUrl(), method, body)); flash(); } catch (e) { fail(e.message); loadQr(); } }
+$("#q-room").onchange = loadQr;
+$("#q-make").onclick = () => changeQr("POST");
+$("#q-new").onclick = async () => { if (await confirmBox("Make a new code?", "The code on the wall stops working at once. Print the new one and replace it.", "Make a new code")) changeQr("POST"); };
+$("#q-stop").onclick = async () => { if (await confirmBox("Turn off the help page?", "The code on the wall stops working at once. If you turn it on again, it gets a new code.", "Turn it off", true)) changeQr("DELETE"); };
+$("#q-addr").onchange = () => changeQr("PUT", { address: $("#q-addr").value });
+$("#q-internet").onchange = e => changeQr("PUT", { internet: e.target.checked });
+$("#q-actions").onchange = e => changeQr("PUT", { actions: e.target.checked });
+$("#q-open").onclick = () => window.open(qr.link.path, "_blank", "noopener");
+$("#q-print").onclick = () => { document.body.classList.add("sticker"); window.addEventListener("afterprint", () => document.body.classList.remove("sticker"), { once: true }); print(); };
+
 // ---------------------------------------------------------------- start
 document.addEventListener("openvp-me", () => { if (data && $("#pane-list").classList.contains("on")) loadList(); if (data) loadReset(true); });
 (async () => {
-  showTab(location.hash === "#reports" ? "list" : location.hash === "#reset" ? "reset" : "report");
+  showTab(location.hash === "#reports" ? "list" : location.hash === "#reset" ? "reset" : "report");  const first = location.hash === "#reports" ? "list" : location.hash === "#qr" ? "qr" : "report";
+  showTab(first);
   try {
     data = await api("/api/problems?max=1");
     const options = data.rooms.map(r => `<option value="${r.slot}">${esc(r.name)}${r.name === "Slot " + r.slot ? "" : ` (slot ${r.slot})`}</option>`).join("");
-    $("#room").innerHTML = $("#x-room").innerHTML = options; $("#f-room").innerHTML = `<option value="">All rooms</option>` + options;
-    const want = Number(params.get("slot")); if (room(want)) { $("#room").value = $("#x-room").value = want; $("#f-room").value = want; }
+    $("#room").innerHTML = $("#x-room").innerHTML = options; $("#f-room").innerHTML = `    $("#room").innerHTML = options; $("#q-room").innerHTML = options; $("#f-room").innerHTML = `<option value="">All rooms</option>` + options;
+    const want = Number(params.get("slot")); if (room(want)) { $("#room").value = $("#x-room").value = want; $("#f-room").value = want; }    const want = Number(params.get("slot")); if (room(want)) { $("#room").value = want; $("#f-room").value = want; $("#q-room").value = want; }
     $("#choices").innerHTML = data.choices.map(c => `<label><input type="radio" name="what" value="${esc(c.id)}">${esc(c.label)}</label>`).join("") + `<label><input type="radio" name="what" value="" checked>Something else</label>`;
-    drawRoom(); if (location.hash === "#reports") loadList(); if (location.hash === "#reset") loadReset(true);
+    drawRoom(); if (location.hash === "#reports") loadList(); if (location.hash === "#reset") loadReset(true);    drawRoom(); if (first === "list") loadList(); if (first === "qr") loadQr();
   } catch (e) { fail(e.message); }
 })();
 </script>

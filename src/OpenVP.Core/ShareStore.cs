@@ -104,7 +104,7 @@ public sealed class ShareStore
 
     public static bool IsValidPin(string? pin) => pin != null && PinRe.IsMatch(pin);
 
-    private static string NewToken() => B64Url(RandomNumberGenerator.GetBytes(24)); // 192 bits
+    internal static string NewToken() => B64Url(RandomNumberGenerator.GetBytes(24)); // 192 bits
     private static string B64Url(byte[] b) => Convert.ToBase64String(b).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
     public ShareLink Create(int slot, uint ipId, string? label, string? pin, TimeSpan? lifetime)

@@ -10,12 +10,10 @@ namespace OpenVP.Server;
 /// <summary>Reported problems (<see cref="ProblemReportService"/>) as the REST API, problem.html and the MCP tools show them.</summary>
 public sealed class ProblemApi(Processor processor, ProblemReportService service, FlightRecorder flight, RoomModels rooms)
 {
-    /// <summary>What the page offers to choose from. A report may use any of <see cref="PlaybookSymptoms"/>; these two aren't things a person in the room sees.</summary>
-    private static readonly string[] NotOffered = [PlaybookSymptoms.DeviceNotAnswering, PlaybookSymptoms.ProgramStopped];
-
     public ProblemReportService Service { get; } = service;
 
-    public static object Choices => PlaybookSymptoms.All.Where(s => !NotOffered.Contains(s.Id)).Select(s => new { id = s.Id, label = s.Label });
+    /// <summary>What the page offers to choose from. A report may use any of <see cref="PlaybookSymptoms"/>.</summary>
+    public static object Choices => PlaybookSymptoms.ForPeople.Select(s => new { id = s.Id, label = s.Label });
 
     /// <summary>The rooms a caller can report about: slots with a program, a name or a room model.</summary>
     public IEnumerable<object> Rooms(Func<int, bool> visible) =>

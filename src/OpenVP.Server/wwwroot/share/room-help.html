@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<title>Help for this room</title>
+<style nonce="{{nonce}}">
+  :root { color-scheme:light dark; --bg:#f3f5f8; --card:#fff; --line:#cbd3dd; --text:#1b2330; --muted:#566172; --accent:#1d5fd6; --on:#fff; --ok:#1c7a4f; --bad:#b3261e; --unk:#7a5600; }
+  @media (prefers-color-scheme:dark) { :root { --bg:#0f1216; --card:#181d23; --line:#343d49; --text:#e6e9ee; --muted:#9aa4b2; --accent:#7fb0ff; --on:#0f1216; --ok:#6fd3a4; --bad:#ff9b9b; --unk:#f2cf7a; } }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; font:17px/1.45 system-ui, sans-serif; background:var(--bg); color:var(--text); overflow-wrap:anywhere; }
+  main { max-width:620px; margin:0 auto; padding:18px 16px 40px; display:flex; flex-direction:column; gap:14px; }
+  h1 { font-size:26px; line-height:1.2; margin:0; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; }
+  h2 { font-size:20px; margin:0 0 10px; } h3 { font-size:18px; margin:0 0 6px; }
+  h3:focus, p:focus { outline:none; }
+  p { margin:0 0 10px; } ul { margin:0 0 10px; padding-left:20px; }
+  .muted { color:var(--muted); font-size:15px; }
+  .state { font-weight:650; border-left:6px solid var(--unk); padding-left:12px; } .state.ok { border-color:var(--ok); } .state.problem { border-color:var(--bad); }
+  .bad { color:var(--bad); }
+  .col { display:flex; flex-direction:column; gap:8px; margin:10px 0 0; }
+  button { font:inherit; min-height:52px; padding:10px 14px; border-radius:12px; border:1px solid var(--line); background:var(--bg); color:var(--text); text-align:left; cursor:pointer; }
+  button.main { background:var(--accent); border-color:var(--accent); color:var(--on); font-weight:650; text-align:center; }
+  #h-report + div > div > button.main { width:100%; }
+  button.link { background:none; border:0; color:var(--accent); min-height:44px; padding:6px 0; }
+  button:disabled { opacity:.55; } button:focus-visible, select:focus-visible, textarea:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+  label { display:block; margin:0 0 10px; }
+  select, textarea { display:block; width:100%; margin-top:4px; font:inherit; font-size:17px; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:11px; }
+  textarea { min-height:96px; resize:vertical; }
+  .big { font-size:19px; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="room">Help for this room</h1>
+  <p id="fail" class="bad" role="alert" hidden></p>
+</main>
+<script nonce="{{nonce}}">
+"use strict";
+const base = "/r/" + location.pathname.split("/")[2];
+/* Makes an element. Text only ever goes in as text: some of it comes from people and devices. */
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function button(text, cls, fn) { const b = el("button", cls, text); b.type = "button"; b.onclick = fn; return b; }
+async function call(path, body) {
+  let r, d = {};
+  try { r = await fetch(base + "/" + path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}); }
+  catch { throw new Error("The room's control system can't be reached. Check that your phone is on the same Wi-Fi."); }
+  try { d = await r.json(); } catch { }
+  if (r.ok) return d;
+  const e = new Error(d.error || "That didn't work. Try again in a moment."); e.status = r.status; throw e;
+}
+const say = (box, e) => { const p = el("p", "bad", e.message); p.setAttribute("role", "alert"); box.append(p); };
+
+/* The parts of the page. The server says which ones this room has, and gives each its data; a new part is an entry here with the id of its section.
+   draw(box, data, first): first is true once, the later calls bring fresh data every half minute. */
+const parts = {
+  status: {
+    title: "How the room is",
+    draw(box, d) {
+      const html = JSON.stringify(d); if (box.dataset.was === html) return; box.dataset.was = html;
+      box.replaceChildren(el("p", "state " + d.status, d.headline));
+      const list = (a, cls) => { if (a.length) { const u = el("ul", cls); for (const t of a) u.append(el("li", "", t)); box.append(u); } };
+      list(d.lines); list(d.now, "muted");
+    }
+  },
+  trouble: {
+    title: "What is wrong?",
+    draw(box, d, first) {
+      if (!first) return;
+      box.setAttribute("aria-live", "polite");
+      const start = () => { const c = el("div", "col"); for (const s of d.choices) c.append(button(s.text, "", () => look({ symptom: s.id }, s.text))); box.replaceChildren(el("p", "muted", "Choose what you notice. Looking changes nothing in the room."), c); };
+      const again = () => button("Something else is wrong", "link", start);
+      let turn = 0;                                             // an answer that comes after someone went on is dropped
+      const busy = async (text, work) => { const mine = ++turn; for (const b of box.querySelectorAll("button")) b.disabled = true; box.append(el("p", "muted", text));
+        try { const r = await work(); if (mine === turn) return r; } catch (e) { if (mine === turn) { box.replaceChildren(); say(box, e); box.append(again()); } } return null; };
+      const show = (head, ...rest) => { head.tabIndex = -1; box.replaceChildren(head, ...rest.filter(Boolean)); head.focus({ preventScroll: true }); box.parentElement.scrollIntoView({ block: "nearest" }); };
+      const report = q => button("Report it", "", () => parts.report.open?.(q.symptom));
+
+      async function look(q, label) {
+        const r = await busy("Looking…", () => call("trouble/look", q)); if (!r) return;
+        const head = el("h3", "", label), c = el("div", "col"), found = el("div");
+        if (!r.known) found.append(el("p", "", r.text));
+        for (const x of r.causes) { found.append(el("p", "big", (x.maybe ? "Maybe: " : "") + x.text), el("p", "", x.advice)); }
+        if (r.question) { found.append(el("p", "big", r.question.text)); for (const a of r.question.choices) c.append(button(a.text, "", () => look({ ...q, [r.question.id]: a.id }, label))); }
+        const steps = el("div", "col");
+        for (const h of r.help) steps.append(button("Step by step: " + h.title, r.question || steps.children.length ? "" : "main", async () => { const s = await busy("Starting…", () => call("trouble/start", { ...q, playbook: h.id })); if (s) step(s, q); }));
+        steps.append(report(q), again());
+        show(head, found, c.children.length ? c : null, steps);
+      }
+
+      function step(s, q) {
+        if (s.phase === "over") {
+          const c = el("div", "col"); if (s.result !== "fixed") c.append(report(q)); c.append(again());
+          show(el("h3", "", s.result === "fixed" ? "Fixed" : s.title), el("p", "big", s.message), c);
+          return;
+        }
+        const c = el("div", "col"), text = el("p", "big", s.step.text);
+        const go = (label, cls, more) => button(label, cls, async () => { const n = await busy("One moment…", async () => {
+          try { return await call("trouble/step", { session: s.session, seq: s.seq, ...more }); }
+          catch (e) { if (e.status !== 409) throw e; return call("trouble/at", { session: s.session }); } }); if (n) step(n, q); });
+        if (s.phase === "read") c.append(go("Done, go on", "main", { do: "continue" }));
+        else if (s.phase === "answer") for (const a of s.step.answers) c.append(go(a.text, "", { do: "answer", answer: a.id }));
+        else if (s.phase === "agree") c.append(go("Yes, do it", "main", { do: "continue" }), go("No, go on without it", "", { do: "decline" }));
+        else {
+          c.append(el("p", "muted", s.phase === "check" ? "Checking the room…" : "Doing it…"));
+          // Asks until the step is over; the page is only drawn again when something changed.
+          const mine = ++turn, poll = () => setTimeout(async () => {
+            if (mine !== turn) return;
+            try { const n = await call("trouble/at", { session: s.session }); if (mine === turn) n.seq === s.seq && n.phase === s.phase ? poll() : step(n, q); }
+            catch (e) { if (mine === turn) { box.replaceChildren(); say(box, e); box.append(again()); } }
+          }, 1500);
+          poll();
+        }
+        c.append(go("Stop", "link", { do: "stop" }));
+        show(text, c);
+      }
+      start();
+    }
+  },
+  report: {
+    title: "Report a problem",
+    draw(box, d, first) {
+      if (!first) return;
+      const what = el("select"), text = el("textarea"), l1 = el("label", "", "What is wrong?"), l2 = el("label", "", "In your own words, if you like"), send = button("Send the report", "main");
+      what.append(new Option("Something else", "")); for (const c of d.choices) what.append(new Option(c.text, c.id));
+      text.maxLength = d.max; l1.append(what); l2.append(text);
+      const form = el("div"), out = el("div"); out.setAttribute("role", "status");
+      form.append(el("p", "muted", "The people who look after this room get it, with what the room is doing now. Your name isn't sent; write it down if they may contact you."), l1, l2, send); box.append(form, out);
+      send.onclick = async () => {
+        send.disabled = true; out.replaceChildren();
+        try { const r = await call("report/send", { what: what.value, text: text.value }); form.hidden = true; const p = el("p", "big", r.message); p.tabIndex = -1; out.replaceChildren(p, button("Report something else", "link", () => { text.value = ""; what.value = ""; form.hidden = false; out.replaceChildren(); what.focus(); })); p.focus(); }
+        catch (e) { say(out, e); }
+        send.disabled = false;
+      };
+      this.open = symptom => { form.hidden = false; out.replaceChildren(); what.value = symptom || ""; box.parentElement.scrollIntoView({ block: "start" }); text.focus({ preventScroll: true }); };
+    }
+  }
+};
+
+const boxes = {}; let ended = false;
+async function load() {
+  let d; const fail = document.getElementById("fail");
+  try { d = await call("now"); fail.hidden = true; }
+  catch (e) { if (e.status === 410 || e.status === 404) { ended = true; location.reload(); return; } fail.textContent = e.message; fail.hidden = false; return; }
+  if (d.room) { document.getElementById("room").textContent = d.room; document.title = "Help: " + d.room; }
+  for (const s of d.sections) {
+    const part = parts[s.id]; if (!part) continue;
+    const first = !boxes[s.id];
+    if (first) { const sec = el("section"), h = el("h2", "", part.title); h.id = "h-" + s.id; sec.setAttribute("aria-labelledby", h.id); boxes[s.id] = el("div"); sec.append(h, boxes[s.id]); document.querySelector("main").append(sec); }
+    part.draw(boxes[s.id], s.data, first);
+  }
+}
+load();
+setInterval(() => { if (!document.hidden && !ended) load(); }, 30000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !ended) load(); });
+</script>
+</body>
+</html>

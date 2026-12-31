@@ -17,6 +17,8 @@ public sealed class PlaybookEngine : IDisposable
     /// <summary>A signal the running program doesn't have may still come for this long (a program that just restarted), then the check can't be done.</summary>
     private static readonly TimeSpan SignalGrace = TimeSpan.FromSeconds(10);
 
+    private const string NothingFromHere = "Nothing in the room may be changed from here.";
+
     private sealed class Session
     {
         public readonly object Gate = new();
@@ -230,7 +232,8 @@ public sealed class PlaybookEngine : IDisposable
                     if ((id = Look(s, check, now)) == null) return;
                     break;
                 case ActStep act:
-                    if (_room.Control(s.Where, act.Action.Control ?? "") == null) Note(s, now, "unavailable", "This room has no such control.", s.By);
+                    if (s.By.ReadOnly) Note(s, now, "unavailable", NothingFromHere, s.By);
+                    else if (_room.Control(s.Where, act.Action.Control ?? "") == null) Note(s, now, "unavailable", "This room has no such control.", s.By);
                     else if (WhyNot(s, act, s.By) is { } why) Refuse(s, why, now, s.By, after);
                     else
                     {
@@ -292,6 +295,7 @@ public sealed class PlaybookEngine : IDisposable
     /// <param name="action">A <see cref="PlaybookAction"/> kind: press, set or restart.</param>
     public string? WhyNotAct(int slot, string action, PlaybookActor by)
     {
+        if (by.ReadOnly) return NothingFromHere;
         if (by.Who is { } who)
         {
             var need = action == PlaybookAction.Restart ? Perm.Operate : Perm.Signal;

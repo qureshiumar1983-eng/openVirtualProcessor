@@ -2666,6 +2666,7 @@ function paletteItems() {
   add("Example programs: load one in a click", "Examples", () => window.open("examples.html", "openvp-examples"), "samples demo learn starter");
   add("Compatibility: what is supported, and report something", "Compatibility", () => window.open("compat.html", "openvp-compat"), "unsupported report github issue primitives panel");
   add("Remote EISC links to another OpenVP", "Labs", () => window.open("eisc.html", "openvp-eisc"), "intersystem network machine link");
+  add(`QR code for the room in slot ${sel}: a help page without signing in`, "new window", () => window.open(`problem.html?slot=${sel}#qr`, "openvp-problem"), "sticker phone scan print help page guest");
   add(`Report a problem in slot ${sel}`, "new window", () => window.open(`problem.html?slot=${sel}`, "openvp-problem"), "problem reports broken wrong room complaint");
   add(`Start the room in slot ${sel} fresh`, "new window", () => window.open(`problem.html?slot=${sel}#reset`, "openvp-problem"), "reset room restart everything off start over");
   add("Fix a problem: step-by-step playbooks", "Playbooks", () => window.open(`playbooks.html?slot=${sel}`, "openvp-playbooks"), "fault no picture no sound help guide troubleshoot repair");

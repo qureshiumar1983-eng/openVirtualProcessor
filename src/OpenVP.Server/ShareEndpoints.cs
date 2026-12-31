@@ -35,6 +35,28 @@ internal static class ShareEndpoints
         return p;
     }
 
+    /// <summary>The address of whoever has the link, for limits and the activity feed. Shared with the rooms' help pages.</summary>
+    internal static string ClientKey(HttpContext ctx)
+    {
+        // cloudflared connects from 127.0.0.1 and passes the visitor's address on; only trust that on the tunnel port.
+        if (ctx.Items.ContainsKey(TunnelGate.ItemKey))
+        {
+            var cf = ctx.Request.Headers["Cf-Connecting-IP"].ToString();
+            if (cf.Length is > 0 and <= 64) return cf;
+        }
+        var ip = ctx.Connection.RemoteIpAddress;
+        if (ip is { IsIPv4MappedToIPv6: true }) ip = ip.MapToIPv4();
+        return ip?.ToString() ?? "?";
+    }
+
+    internal static void Harden(HttpContext ctx)
+    {
+        var h = ctx.Response.Headers;
+        h["Referrer-Policy"] = "no-referrer";           // the address holds the secret; never leak it to other sites
+        h["X-Content-Type-Options"] = "nosniff";
+        h["Cache-Control"] = "no-store";
+    }
+
     public static void Map(WebApplication app, Processor processor, ShareStore shares, Ch5Panels ch5, TunnelManager? tunnel, TunnelGate gate, string? tunnelUnavailable,
         ActivityLog activity, Func<HttpContext, string> actor, Func<OpenVP.Panels.CipServer> cip)
     {
@@ -190,27 +212,6 @@ internal static class ShareEndpoints
         });
 
         // ------------------------------------------------------------------ what a link holder gets
-
-        string ClientKey(HttpContext ctx)
-        {
-            // cloudflared connects from 127.0.0.1 and passes the visitor's address on; only trust that on the tunnel port.
-            if (gate.IsTunnelRequest(ctx))
-            {
-                var cf = ctx.Request.Headers["Cf-Connecting-IP"].ToString();
-                if (cf.Length is > 0 and <= 64) return cf;
-            }
-            var ip = ctx.Connection.RemoteIpAddress;
-            if (ip is { IsIPv4MappedToIPv6: true }) ip = ip.MapToIPv4();
-            return ip?.ToString() ?? "?";
-        }
-
-        static void Harden(HttpContext ctx)
-        {
-            var h = ctx.Response.Headers;
-            h["Referrer-Policy"] = "no-referrer";           // the address holds the secret; never leak it to other sites
-            h["X-Content-Type-Options"] = "nosniff";
-            h["Cache-Control"] = "no-store";
-        }
 
         static bool IsSecure(HttpContext ctx) =>
             ctx.Request.IsHttps
