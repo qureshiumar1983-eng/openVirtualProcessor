@@ -104,6 +104,8 @@ function draw() {
   const q = waiting(), now = JSON.stringify([v, q.map(o => o.body.op)]); if (now === was || document.activeElement?.closest?.("#wrap")) return; was = now;
   const i = v.visit, over = !!i.finished, left = v.steps.filter(s => s.state === "open").length;
   const scroll = document.activeElement?.closest?.("[data-step]")?.dataset.step, button = document.activeElement?.dataset?.do;
+  // What was typed and not saved yet stays when something else on the page changes.
+  const typed = $("#wrap") && Object.fromEntries(["w-notes", "w-tech", "w-client"].filter(k => $("#" + k).value !== $("#" + k).dataset.saved).map(k => [k, $("#" + k).value]));
   $("#one").innerHTML = `<div><b style="font-size:18px">${esc(i.place || i.rooms.map(r => r.name).join(", "))}</b><div class="muted">${esc(i.technician)}${i.client ? " for " + esc(i.client) : ""}, began ${esc(when(i.started))}${over ? `, finished ${esc(when(i.finished))}` : ""}</div>
     <div class="prog" style="margin:8px 0"><div style="width:${v.steps.length ? Math.round(100 * i.done / i.steps) : 0}%"></div></div><div class="muted" role="status">${i.done} of ${i.steps} done</div></div>
     ${over ? `<div class="see ${v.verdict.good ? "ok" : ""}"><b>${esc(v.verdict.word)}</b><div>${esc(v.verdict.why)}</div></div>` : ""}
@@ -114,7 +116,7 @@ function draw() {
       <label>Notes for the report<textarea id="w-notes" rows="4" maxlength="4000"></textarea></label><label>Technician<input id="w-tech" maxlength="100" required></label><label>Client<input id="w-client" maxlength="100"></label>
       <div class="muted">Names are kept as you type them. The report has room to sign on paper.</div><div class="bar"><button type="button" id="w-save">Save, go on later</button><button class="primary">Finish</button></div></form>`}
     <div class="bar"><a class="btn" href="${base}/report">${over ? "Download the report" : "Download the report so far"}</a><span class="sp"></span><a class="btn" href="visit.html">All visits</a></div>`;
-  if (!over) { $("#w-notes").value = v.notes; $("#w-tech").value = i.technician; $("#w-client").value = i.client; }
+  if (!over) { $("#w-notes").value = v.notes; $("#w-tech").value = i.technician; $("#w-client").value = i.client; for (const k of ["w-notes", "w-tech", "w-client"]) { $("#" + k).dataset.saved = $("#" + k).value; if (typed && k in typed) $("#" + k).value = typed[k]; } }
   if (scroll && button) $(`[data-step="${CSS.escape(scroll)}"] [data-do="${button}"]`)?.focus({ preventScroll: true });
   const go = f => () => Promise.resolve(f()).catch(e => fail(lost(e) ? "No connection. Try again when it is back." : e.message));
   for (const b of $$("#one [data-do]")) b.onclick = go(() => act(b.dataset.do, v.steps.find(s => s.id === b.closest("[data-step]").dataset.step)));
