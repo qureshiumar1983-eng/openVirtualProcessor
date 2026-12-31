@@ -130,6 +130,9 @@ public static class McpInstructions
         What is installed: room_assets lists model, serial number, firmware and warranty of the devices in a room, what changed, and flags such as a firmware that
         changed the day before faults began. That is timing, not proof: say so. Never put a password in a record.
 
+        Paperwork: room_paperwork gives the month's service numbers of a room (ready in the morning, time to detect and to fix, incidents) and what its handover pack
+        still lacks. Quote its gaps along with the numbers, and never fill one in yourself.
+
         Rooms that keep failing get a ticket: room_tickets lists them and reads one with its evidence. Its note action sends your likely cause to the ticket
         system, marked as written by an AI: only when the user asks, and only what the evidence shows.
 

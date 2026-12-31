@@ -41,12 +41,13 @@ public static class CommissioningReport
         _ => new("Open", Badge: ReportTone.Bad)
     };
 
-    private static void Items(HtmlReport h, IReadOnlyList<CommissioningItem> items, TimeZoneInfo zone)
+    /// <summary>The checklist with who confirmed and waived what, and the evidence.</summary>
+    internal static void Items(HtmlReport h, IReadOnlyList<CommissioningItem> items, TimeZoneInfo zone, int level = 2)
     {
-        h.Heading("The list").Table(["Item", "Result", "How it was"], items.Select(i => (IReadOnlyList<ReportCell>)[T(i.Title), Badge(i.State), i is { Manual: true, Done: true, Decision: { } d } ? $"{T(d.Name)}: {T(d.Note)}" : T(i.Text)]));
+        h.Heading("The list", level).Table(["Item", "Result", "How it was"], items.Select(i => (IReadOnlyList<ReportCell>)[T(i.Title), Badge(i.State), i is { Manual: true, Done: true, Decision: { } d } ? $"{T(d.Name)}: {T(d.Note)}" : T(i.Text)]));
         var said = items.Where(i => i.Decision is { Lapsed: null } && i.State is CommissioningState.Confirmed or CommissioningState.Waived).ToList();
         if (said.Count > 0)
-            h.Heading("Confirmed and waived by a person").Table(["Item", "What", "By", "When", "Note or reason"], said.Select(i => (IReadOnlyList<ReportCell>)
+            h.Heading("Confirmed and waived by a person", level).Table(["Item", "What", "By", "When", "Note or reason"], said.Select(i => (IReadOnlyList<ReportCell>)
                 [T(i.Title), Badge(i.State), new(T(i.Decision!.Name), $"account: {T(i.Decision.By)}"), HtmlReport.When(i.Decision.Time, zone), T(i.Decision.Note)]));
         foreach (var i in items.Where(i => !i.Manual && i.Missing.Count + i.Evidence.Count > 0))
         {

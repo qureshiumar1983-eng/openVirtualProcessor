@@ -401,6 +401,15 @@ public sealed class CommissioningService : IDisposable
     /// <summary>Commissioning was started in this slot at some time.</summary>
     public bool Has(int slot) { var r = Of(slot); lock (r.Gate) return r.File.Started != null; }
 
+    /// <summary>The last sign-off, and whether it was for the program that is loaded now. Null when the room was never signed off.</summary>
+    public (CommissioningSignOff SignOff, bool Current)? LastSignOff(int slot)
+    {
+        var r = Of(slot);
+        CommissioningSignOff? s;
+        lock (r.Gate) s = r.File.SignOffs.LastOrDefault();
+        return s == null ? null : (s, s.Program.Same(Loaded(r.Slot)));
+    }
+
     /// <summary>The report of a sign-off, or without an id how far the room is now. Null when there's no such sign-off.</summary>
     public string? Report(int slot, string? signOff)
     {
