@@ -20,7 +20,7 @@ An alternative is for one device. It has:
 
 **Suggestions** come from confirmed devices of the same kind: a display or projector for another, a microphone for another, and one source for another when the devices' names say which source they are. A suggestion is never offered to anybody. An integrator looks at it, completes it (the display's input, say) and saves it. Saving confirms it, and that takes a signed-in person who may load programs, not a token, the access key or an assistant.
 
-They are in `devices/alternatives.json` in the slot's folder and go along with snapshots, exports and Git. When the room model changes so that one can't be done any more, the page says so and it isn't offered.
+They are in `devices/alternatives.json` in the slot's folder and go along with snapshots, exports and Git. One that came from another installation isn't offered until somebody here confirms it ([confirmations](confirmations.md)). When the room model changes so that one can't be done any more, the page says so and it isn't offered.
 
 ## When the device breaks
 

@@ -9,7 +9,7 @@ In the console it is **Monitor → Report a problem** (`/problem.html?slot=1`): 
 - the room, the time, who reported it, and what they said
 - what the room was doing, in sentences, from the [room model](room-model.md) (only what a person confirmed; without a model it says so)
 - what OpenVP already knew was wrong: active [device faults](error-codes.md), [watched devices](device-watch.md) that aren't answering, a program that stopped with an error
-- the id of a [flight recorder](flight-recorder.md) capture with the minutes before it
+- the id of a [flight recorder](flight-recorder.md) capture with the minutes before it. Another report within 10 minutes points to the same one
 
 Reporting only reads the room. It sets no signal, and works in a locked slot and when the program has stopped.
 

@@ -26,7 +26,7 @@ internal sealed class CommissioningStore(string dataDirectory)
             if (new FileInfo(path).Length > MaxBytes) throw new JsonException("It is too big.");
             var text = _marks.Check(MarkedFile.Commissioning, slot, File.ReadAllText(path), out var dropped);
             return (Clean(JsonSerializer.Deserialize<CommissioningFile>(text, Json) ?? throw new JsonException("It is empty.")),
-                dropped == 0 ? null : "The commissioning of this room came with an import, so its sign-offs and what was confirmed or seen there don't count here. Look at it again: start commissioning the room.");
+                dropped == 0 ? null : "The commissioning of this room came with an import, so its sign-offs and what was confirmed or seen there don't count here. Look at it again and commission the room here.");
         }
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException or NotSupportedException)
         {

@@ -198,8 +198,8 @@ public sealed class HumanMarks
                 break;
             case MarkedFile.Commissioning:
                 // All of it: a sign-off rests on what was seen, so that counts as little from elsewhere as the sign-off itself.
-                if (new[] { "decisions", "signOffs", "proofs" }.Any(n => root[n] is JsonObject { Count: > 0 } or JsonArray { Count: > 0 }) || Says(root, "recording"))
-                    yield return new("commissioning", root, root, () => { foreach (var n in new[] { "decisions", "signOffs", "proofs", "recording", "started", "startedBy" }) root.Remove(n); });
+                if (new[] { "decisions", "signOffs", "proofs" }.Any(n => root[n] is JsonObject { Count: > 0 } or JsonArray { Count: > 0 }))
+                    yield return new("commissioning", root, root, () => { foreach (var n in new[] { "decisions", "signOffs", "proofs" }) root.Remove(n); });
                 break;
             case MarkedFile.Guide:
                 if (Says(root, "shown")) yield return new("guide", root, root, () => root["shown"] = false);

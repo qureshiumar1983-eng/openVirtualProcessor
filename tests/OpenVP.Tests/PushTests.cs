@@ -46,7 +46,8 @@ public static class PushTests
         var fp = new string('a', 64);
         var withFp = s.Add("Cloud", "https://openvp.example.com", null, string.Join(":", Enumerable.Range(0, 32).Select(_ => "aa")));
         Assert.Equal(fp.ToUpperInvariant(), withFp.Fingerprint, "fingerprint normalised");
-        Assert.True(s.Update(t.Id, "Lobby", "http://192.168.1.21:8080", null, null)!.Url.EndsWith(".21:8080") && s.HasKey(t.Id), "update keeps the key when none is sent");
+        Assert.True(s.Update(t.Id, "Lobby", "http://192.168.1.21:8080", null, null)!.Url.EndsWith(".21:8080") && !s.HasKey(t.Id), "another address needs the key again");
+        Assert.True(s.Update(t.Id, "Lobby", "http://192.168.1.21:8080", "key-2", null) != null && s.Update(t.Id, "Lobby 1", "http://192.168.1.21:8080", null, null) != null && s.HasKey(t.Id), "update keeps the key when none is sent");
         s.Update(t.Id, "Lobby", "http://192.168.1.21:8080", "", null);
         Assert.True(!s.HasKey(t.Id), "an empty key removes it");
         Assert.True(s.Remove(withFp.Id) && s.List().Count == 1, "remove");

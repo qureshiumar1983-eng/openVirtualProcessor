@@ -46,7 +46,7 @@ Every proposal is **unconfirmed** until a person confirms it. Unconfirmed roles 
 
 Only a person can confirm: someone signed in with their own user name, or someone at the OpenVP computer (a direct request from `localhost` that needs no login). An API token, the access key, an MCP client and a call through the Hub are refused by the server, whatever their permissions, and there is no MCP tool for it. With no user accounts and no browser on the OpenVP computer, make an account first (Security). A confirmation also names the revision that was looked at, so an item that changed meanwhile isn't confirmed by mistake.
 
-Two limits. OpenVP can't tell a program running on the OpenVP computer from a person sitting at it, so switch off "this computer needs no login" (Security) if an assistant runs commands there. And an import, a restored snapshot or a Git pull brings back a model as it was saved, with its confirmations, so an Admin who edits an export can bring in anything.
+Two limits. OpenVP can't tell a program running on the OpenVP computer from a person sitting at it, so switch off "this computer needs no login" (Security) if an assistant runs commands there. And confirmations count only on the installation where they were given: after an import from elsewhere, or a change to the file by hand, the items are suggestions again ([confirmations](confirmations.md)).
 
 The proposer only uses a name when it understands every word in it, so `PowerPoint_Start`, `Display_Page_3` and `Volume_Popup_FB` are left alone. It misses unusual names rather than inventing roles: expect to add some by hand. It reads English words and usual short forms only, and it can't propose which number an analog input selector uses.
 

@@ -248,15 +248,15 @@ public static class IntegrationServiceTests
         r.H.Store.SetMqtt(new MqttSettings { Enabled = false, Host = "b.test", Username = "u" }, "hunter2");
         var global = File.ReadAllText(Path.Combine(r.Dir, "integrations", "global.json"));
         Assert.True(!global.Contains("hunter2"), "global.json has no password");
-        Assert.True(r.H.Store.Secrets.Has("mqtt.password") && r.H.Store.Secrets.Get("mqtt.password") == "hunter2", "the secret store has it");
+        Assert.True(r.H.Store.Secrets.Has("mqtt.password") && r.H.Store.MqttPassword == "hunter2", "the secret store has it");
         if (!OperatingSystem.IsWindows())
         {
             var mode = File.GetUnixFileMode(r.H.Store.Secrets.FilePath);
             Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, mode, "secrets file is readable only by its owner");
         }
         // A password change that leaves the field out keeps it; clear removes it.
-        r.H.Store.SetMqtt(r.H.Store.Global.Mqtt with { Port = 8883 });
-        Assert.Equal("hunter2", r.H.Store.Secrets.Get("mqtt.password")!, "kept when not sent");
+        r.H.Store.SetMqtt(r.H.Store.Global.Mqtt with { ClientId = "other" });
+        Assert.Equal("hunter2", r.H.Store.MqttPassword!, "kept when not sent");
         r.H.Store.SetMqtt(r.H.Store.Global.Mqtt, clearPassword: true);
         Assert.True(!r.H.Store.Secrets.Has("mqtt.password"), "cleared");
 

@@ -225,7 +225,7 @@ public static class HubTests
     public static void Hub_key_copied_to_another_installation_is_refused()
     {
         using var h = new TestHub(); using var s = new TestSite(); s.Join(h, "Site");
-        using var ws = new ClientWebSocket(); ws.Options.SetRequestHeader("Authorization", "Bearer " + new SecretStore(s.Dir).Get(SiteConnector.KeyName));
+        using var ws = new ClientWebSocket(); ws.Options.SetRequestHeader("Authorization", "Bearer " + new SecretStore(s.Dir).GetFor(SiteConnector.KeyName, SecretStore.PlaceOf(h.Url)));
         ws.ConnectAsync(new Uri("ws" + h.Url[4..] + "/site/link"), default).GetAwaiter().GetResult();
         var ch = new HubChannel(ws);
         ch.SendAsync(new HubFrame { T = "hello", V = 1, Instance = "ffffffffffffffffffffffff", Scope = "programmer" }, default).GetAwaiter().GetResult();

@@ -17,7 +17,7 @@ A mode is for one device in one slot. It has any of these:
 | **Lasts / at most** | The usual time and the longest anyone may choose (14 days at the very most) |
 | **End it when the device is back** | See below |
 
-Saving approves the mode, with your name. A device can have several modes with names of their own ("with the spare"); only one can be on. The modes are in `devices/runwithout.json` in the slot's folder, so they go along with snapshots, exports and Git.
+Saving approves the mode, with your name. A device can have several modes with names of their own ("with the spare"); only one can be on. The modes are in `devices/runwithout.json` in the slot's folder, so they go along with snapshots, exports and Git. One that came from another installation can't be switched on until somebody here saves it ([confirmations](confirmations.md)).
 
 ## Work around a device now
 

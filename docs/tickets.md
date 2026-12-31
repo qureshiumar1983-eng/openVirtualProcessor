@@ -22,9 +22,11 @@ You can't close a ticket in OpenVP. Closing it in your ticket system doesn't tel
 **To a ticket system**, as a JSON request to one address, if you enter one.
 
 - Without a template, each event is a `POST` of the body below.
-- What fails is tried again after 10 s, 30 s, 2, 10 and 30 minutes, then every hour, at most 30 times, also after a restart. An answer from 300 to 499 (except 408 and 429) is final: OpenVP says so on the page and in the activity feed, and tries again at the next change, when the settings are saved, or with **Send again**. Redirects aren't followed.
+- What fails is tried again after 10 s, 30 s, 2, 10 and 30 minutes, then every hour, at most 30 times, also after a restart. An answer from 300 to 499 (except 408 and 429) is final: OpenVP says so on the page and in the activity feed, and tries again at the next change, when the settings are saved, or with **Send again**. Redirects aren't followed. The address may be on your own network, but link-local and cloud metadata addresses are refused. OpenVP connects directly, without a proxy.
 - Updates go out at most once an hour (0 to 10080 minutes); the newest state is sent. A note from an assistant and the end don't wait.
 - The new ticket's number is read from the answer, from the field `id` unless you name another one (`result.number`), and kept with the ticket. Everything after that can use it. A number starts with a letter or digit and has at most 100 letters, digits, `_ . : # -`.
+- The headers' values and the signing secret belong to the scheme, host and port they were entered for. After a change of those nothing is sent until you enter them again, or remove them.
+- Of an answer OpenVP keeps only the ticket's number, and shows only the status.
 - If you change the address, tickets that are open are opened again there, and the old system hears nothing more.
 
 **Duplicates.** OpenVP never opens a second ticket for a room by itself. But when the ticket system made a ticket and its answer got lost, the next try can make another one, unless the receiver looks at `ticket` (also in the header `X-OpenVP-Ticket`), which is the same in every try. If the room recovers before opening was ever confirmed, nothing more is sent; the page shows the last error, so look whether a ticket is there.
