@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using OpenVP.Core.Security;
 
 namespace OpenVP.Core.Commissioning;
 
@@ -10,6 +11,8 @@ internal sealed class CommissioningStore(string dataDirectory)
     private const long MaxBytes = 16 * 1024 * 1024;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
     private readonly string _dir = Path.Combine(dataDirectory, "history", "commissioning");
+
+    private readonly HumanMarks _marks = HumanMarks.Open(dataDirectory);
 
     private string FileOf(int slot) => Path.Combine(_dir, $"slot{slot:00}.json");
 
@@ -21,7 +24,9 @@ internal sealed class CommissioningStore(string dataDirectory)
         {
             if (!File.Exists(path)) return (new(), null);
             if (new FileInfo(path).Length > MaxBytes) throw new JsonException("It is too big.");
-            return (Clean(JsonSerializer.Deserialize<CommissioningFile>(File.ReadAllText(path), Json) ?? throw new JsonException("It is empty.")), null);
+            var text = _marks.Check(MarkedFile.Commissioning, slot, File.ReadAllText(path), out var dropped);
+            return (Clean(JsonSerializer.Deserialize<CommissioningFile>(text, Json) ?? throw new JsonException("It is empty.")),
+                dropped == 0 ? null : "The commissioning of this room came with an import, so its sign-offs and what was confirmed or seen there don't count here. Look at it again: start commissioning the room.");
         }
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException or NotSupportedException)
         {
@@ -57,7 +62,7 @@ internal sealed class CommissioningStore(string dataDirectory)
         {
             Directory.CreateDirectory(_dir);
             var tmp = FileOf(slot) + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(f, Json), new UTF8Encoding(false));
+            File.WriteAllText(tmp, _marks.Sign(MarkedFile.Commissioning, slot, JsonSerializer.Serialize(f, Json)), new UTF8Encoding(false));
             // It has people's names in it.
             if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(tmp, UnixFileMode.UserRead | UnixFileMode.UserWrite);
             File.Move(tmp, FileOf(slot), true);

@@ -35,6 +35,8 @@ public sealed record HttpDeliveryResult(bool Ok, int? Status, int Attempts, doub
 {
     /// <summary>The beginning of a good answer, when it was asked for.</summary>
     public string? Body { get; init; }
+    /// <summary>Why the last try didn't get an answer, or null when it did.</summary>
+    public Exception? Fault { get; init; }
 }
 
 /// <summary>
@@ -48,7 +50,7 @@ public static class WebhookHttp
     public static async Task<HttpDeliveryResult> PostAsync(HttpClient http, string url, byte[] body, IReadOnlyDictionary<string, string>? headers, string? secret,
         string eventName, long deliveryId, TimeSpan[] pauses, TimeSpan timeout, CancellationToken ct, HttpMethod? method = null, int readBytes = 0)
     {
-        string? answer = null;
+        string? answer = null; Exception? fault = null;
         var sw = Stopwatch.StartNew();
         var attempts = 0; int? status = null; string? error = null; var ok = false;
         for (var i = 0; ; i++)
@@ -68,7 +70,7 @@ public static class WebhookHttp
                 using var attempt = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 attempt.CancelAfter(timeout);
                 using var resp = await http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, attempt.Token);
-                status = (int)resp.StatusCode;
+                status = (int)resp.StatusCode; fault = null;
                 if (resp.IsSuccessStatusCode)
                 {
                     ok = true; error = null;
@@ -80,11 +82,11 @@ public static class WebhookHttp
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { error = "Cancelled."; retryable = false; }
             catch (OperationCanceledException) { error = $"No answer within {timeout.TotalSeconds:0} s."; }
-            catch (Exception e) { error = e is HttpRequestException { InnerException: { } inner } ? inner.Message : e.Message; }
+            catch (Exception e) { fault = e; error = e is HttpRequestException { InnerException: { } inner } ? inner.Message : e.Message; }
             if (!retryable || i >= pauses.Length || ct.IsCancellationRequested) break;
             try { await Task.Delay(pauses[i], ct); } catch (OperationCanceledException) { break; }
         }
-        return new HttpDeliveryResult(ok, status, attempts, Math.Round(sw.Elapsed.TotalMilliseconds, 1), error) { Body = answer };
+        return new HttpDeliveryResult(ok, status, attempts, Math.Round(sw.Elapsed.TotalMilliseconds, 1), error) { Body = answer, Fault = fault };
     }
 
     /// <summary>An answer that can't be read is no reason to send again: the server already said yes.</summary>
@@ -151,7 +153,8 @@ public sealed class WebhookService : IDisposable
     public WebhookService(Processor processor, IntegrationStore store, SignalDirectory directory, HttpMessageHandler? handler = null)
     {
         _processor = processor; _store = store; _directory = directory;
-        _http = handler == null ? new HttpClient() : new HttpClient(handler, disposeHandler: false);
+        // Not redirected: the headers and the signature are for the address that was entered.
+        _http = handler == null ? new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false }) : new HttpClient(handler, disposeHandler: false);
         _http.Timeout = System.Threading.Timeout.InfiniteTimeSpan; // each attempt has its own timeout
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("OpenVP/0.1");
     }

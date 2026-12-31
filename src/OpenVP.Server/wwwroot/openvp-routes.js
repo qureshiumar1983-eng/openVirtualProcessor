@@ -55,7 +55,7 @@ if (document.getElementById("pane-without")) {
     ra = d; $("#ra-err").textContent = d.loadError || ""; $("#ra-err").hidden = !d.loadError; $("#ra-new").disabled = d.devices.length === 0;
     $("#ra-empty").hidden = d.alternatives.length > 0; $("#ra-empty").textContent = d.devices.length ? "Nothing is confirmed for this slot yet." : "This needs devices that are confirmed in the slot's room model.";
     setRows("#ra-list", d.alternatives.map((x, i) => card(x.alternative, i, `<button class="small" data-act="edit" data-perm="LoadProgram">Edit…</button><button class="small danger" data-act="del" data-perm="LoadProgram">Delete</button>`,
-      `${x.problem ? `<div class="err">Not offered: ${esc(x.problem)}</div>` : ""}<small class="muted">Confirmed by ${esc(x.alternative.confirmedBy)} on ${esc(new Date(x.alternative.confirmedAt).toLocaleDateString())}.</small>`)).join(""));
+      `${x.problem ? `<div class="err">Not offered: ${esc(x.problem)}</div>` : ""}${x.alternative.confirmedBy ? `<small class="muted">Confirmed by ${esc(x.alternative.confirmedBy)} on ${esc(new Date(x.alternative.confirmedAt).toLocaleDateString())}.</small>` : ""}`)).join(""));
     $("#ra-sugs-d").hidden = !d.suggestions.length;
     setRows("#ra-sugs", d.suggestions.map((a, i) => card(a, i, `<button class="small" data-act="use" data-perm="LoadProgram">Look at it…</button>`)).join(""));
     openvpAuth.apply($("#pane-without"));

@@ -104,6 +104,7 @@ public sealed class MqttBridge : IDisposable
     {
         public MqttSettings Settings = new();
         public string? Password;
+        public string? Problem;
         public string Base = "";
         public Dictionary<int, Dictionary<string, Entry>> Slots = new();
         public Dictionary<string, (int Slot, string Signal)> SetTopics = new(StringComparer.Ordinal);
@@ -181,7 +182,8 @@ public sealed class MqttBridge : IDisposable
     private Plan BuildPlan()
     {
         var g = _store.Global.Mqtt;
-        var p = new Plan { Settings = g, Base = g.EffectiveBase, Password = _store.Secrets.Get("mqtt.password") };
+        var p = new Plan { Settings = g, Base = g.EffectiveBase, Password = _store.MqttPassword };
+        if (p.Password == null && _store.Secrets.Has("mqtt.password")) p.Problem = "The saved password was entered for another broker. Enter it again, or remove it.";
         foreach (var slot in _processor.Slots)
         {
             var list = _store.Slot(slot.Number).Mqtt;
@@ -246,6 +248,7 @@ public sealed class MqttBridge : IDisposable
             try
             {
                 lock (_gate) { _state = "connecting"; _attempts++; }
+                if (conn.Problem is { } no) throw new InvalidOperationException(no);
                 t = _factory();
                 t.MessageReceived += OnMessage;
                 t.Disconnected += why => lost.TrySetResult(why);

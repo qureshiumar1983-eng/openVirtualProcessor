@@ -69,6 +69,7 @@ public sealed class SiteConnector : IDisposable
         _http = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(15) };
         var s = IntegrationFiles.Load<SiteLinkSettings>(_file);
         _settings = s.SiteId.Length > 0 ? s : null;
+        if (_settings != null) _secrets.GetFor(KeyName, SecretStore.PlaceOf(_settings.Url)); // ties a key from before to the hub it is for
     }
 
     public SiteLinkStatus Status() { lock (_gate) return new(_state, _message, _since, _next, Interlocked.Read(ref _calls), _settings); }
@@ -117,7 +118,7 @@ public sealed class SiteConnector : IDisposable
             if (reply is not { SiteId.Length: > 0, Key.Length: > 0 }) throw new ArgumentException("That address answered, but not like an OpenVP hub.");
             lock (_gate)
             {
-                _secrets.Set(KeyName, reply.Key);
+                _secrets.SetFor(KeyName, reply.Key, SecretStore.PlaceOf(s.Url));
                 Save(s with { SiteId = reply.SiteId, Name = reply.Name ?? reply.SiteId });
                 Restart();
             }
@@ -219,7 +220,7 @@ public sealed class SiteConnector : IDisposable
     private async Task<string> ConnectAsync(SiteLinkSettings s, CancellationTokenSource me, Action linked, CancellationToken ct)
     {
         using var ws = new ClientWebSocket();
-        ws.Options.SetRequestHeader("Authorization", "Bearer " + (_secrets.Get(KeyName) ?? throw new RefusedException("This site's key is missing or can't be read. Enroll again with a new code from the hub.")));
+        ws.Options.SetRequestHeader("Authorization", "Bearer " + (_secrets.GetFor(KeyName, SecretStore.PlaceOf(s.Url)) ?? throw new RefusedException("This site's key is missing or can't be read. Enroll again with a new code from the hub.")));
         ws.Options.CollectHttpResponseDetails = true;
         using (var t = CancellationTokenSource.CreateLinkedTokenSource(ct))
         {

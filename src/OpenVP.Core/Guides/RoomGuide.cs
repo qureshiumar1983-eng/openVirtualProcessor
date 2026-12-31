@@ -74,22 +74,25 @@ internal static class GuideFile
 {
     public static string PathOf(string slotFolder) => Path.Combine(slotFolder, "guide", "guide.json");
 
-    public static (RoomGuide? Guide, string? Problem) Load(string path)
+    public static (RoomGuide? Guide, string? Problem, bool Damaged) Load(string path, Security.HumanMarks marks, int slot)
     {
         try
         {
             var f = new FileInfo(path);
-            if (!f.Exists) return (null, null);
-            return f.Length > RoomGuide.MaxFileBytes ? throw new JsonException("It is too large.") : (RoomGuide.FromJson(File.ReadAllText(path)), null);
+            if (!f.Exists) return (null, null, false);
+            if (f.Length > RoomGuide.MaxFileBytes) throw new JsonException("It is too large.");
+            // Only a person here puts it on the page behind the QR code.
+            var g = RoomGuide.FromJson(marks.Check(Security.MarkedFile.Guide, slot, File.ReadAllText(path), out var dropped));
+            return (g, dropped == 0 ? null : "This guide came with an import, so it isn't on the help page. Look at it again, then show it.", false);
         }
-        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException or NotSupportedException) { return (null, $"The saved guide couldn't be read. Making a new one keeps the old file as guide.json.bad. ({e.Message})"); }
+        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException or NotSupportedException) { return (null, $"The saved guide couldn't be read. Making a new one keeps the old file as guide.json.bad. ({e.Message})", true); }
     }
 
-    public static void Save(string path, RoomGuide g, bool keepBad)
+    public static void Save(string path, RoomGuide g, bool keepBad, Security.HumanMarks marks, int slot)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         if (keepBad && File.Exists(path)) File.Move(path, path + ".bad", true);
-        File.WriteAllText(path + ".tmp", g.ToJson(), new UTF8Encoding(false));
+        File.WriteAllText(path + ".tmp", marks.Sign(Security.MarkedFile.Guide, slot, g.ToJson()), new UTF8Encoding(false));
         File.Move(path + ".tmp", path, true);
     }
 }

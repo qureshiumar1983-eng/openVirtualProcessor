@@ -7,7 +7,7 @@ namespace OpenVP.Core.Integrations;
 /// <summary>OpenVP won't connect to an address; the message says why.</summary>
 public sealed class AddressRefusedException(string message) : Exception(message);
 
-/// <summary>Where OpenVP may download from when somebody else wrote the address: a program over MCP, a room's calendar. For <see cref="SocketsHttpHandler.ConnectCallback"/>, without a proxy.</summary>
+/// <summary>Where OpenVP may download from when somebody else wrote the address: a program over MCP, a room's calendar; and where it may send tickets. For <see cref="SocketsHttpHandler.ConnectCallback"/>, without a proxy.</summary>
 public static class OutgoingGuard
 {
     private const string McpSetting = "OpenVP:McpUrlLoad=public";
@@ -41,10 +41,9 @@ public static class OutgoingGuard
         if (v6[0] == 0x20 && v6[1] == 0x01 && v6[2] == 0 && v6[3] == 0) return [At(4), new([(byte)~v6[12], (byte)~v6[13], (byte)~v6[14], (byte)~v6[15]])];
         if (v6[0] == 0 && v6[1] == 0x64 && v6[2] == 0xff && v6[3] == 0x9b)
         {
-            // NAT64: 64:ff9b::/96, and the local 64:ff9b:1::/48, whose operator chooses where in it the address is (RFC 6052): after 48, 56, 64 or 96 bits, leaving out byte 8.
+            // NAT64 (64:ff9b::/96): at the end. In the local 64:ff9b:1::/48 whoever runs the network chooses where it is, so nobody can tell: 0.0.0.0, which is refused.
             if (Zero(4, 12)) return [At(12)];
-            if (v6[4] == 0 && v6[5] == 1)
-                return [new([v6[6], v6[7], v6[9], v6[10]]), new([v6[7], v6[9], v6[10], v6[11]]), new(v6.AsSpan(9, 4)), At(12)];
+            if (v6[4] == 0 && v6[5] == 1) return [IPAddress.Any];
         }
         // IPv4-compatible (::a.b.c.d), but not :: and ::1.
         return Zero(0, 12) && !(Zero(12, 15) && v6[15] <= 1) ? [At(12)] : null;

@@ -33,7 +33,10 @@ public sealed class SecretStore
 
     public bool Has(string name) { lock (_gate) return _values.TryGetValue(name, out var v) && v.Length > 0; }
 
-    public string? Get(string name)
+    /// <summary>The value, or null. Null too for one that was saved with <see cref="SetFor"/>: that has to be asked for with the place it would go to.</summary>
+    public string? Get(string name) => Raw(name) is { } v && !v.StartsWith(Bound, StringComparison.Ordinal) ? v : null;
+
+    private string? Raw(string name)
     {
         lock (_gate)
         {
@@ -41,6 +44,76 @@ public sealed class SecretStore
             if (!v.StartsWith(Prefix, StringComparison.Ordinal)) return v;
             return _unprotect(v[Prefix.Length..]);
         }
+    }
+
+    // ------------------------------------------------------------------ secrets that belong to one place
+
+    // The place is kept with the value, so neither a changed setting nor an imported settings file can send it anywhere else.
+    private const string Bound = "\u0001for:";
+
+    /// <summary>What a secret is tied to: scheme, host and port of an address. Empty for something that isn't an address.</summary>
+    public static string PlaceOf(string? url) => Uri.TryCreate(url?.Trim(), UriKind.Absolute, out var u) && u.Host.Length > 0 ? $"{u.Scheme}://{u.IdnHost}:{u.Port}".ToLowerInvariant() : "";
+
+    /// <summary>Saves a value that may only go to <paramref name="place"/>; null or empty removes it.</summary>
+    public void SetFor(string name, string? value, string place) => Set(name, string.IsNullOrEmpty(value) ? null : $"{Bound}{place}\n{value}");
+
+    /// <summary>
+    /// The value, if it was entered for this place; else null. One from before places were kept belongs to where it is used now: each store asks for its secrets once when it
+    /// starts, before anything can change the address, and that ties them.
+    /// </summary>
+    public string? GetFor(string name, string place)
+    {
+        lock (_gate)
+        {
+            if (Raw(name) is not { } v) return null;
+            if (v.StartsWith(Bound, StringComparison.Ordinal))
+                return v.IndexOf('\n') is var at && at > 0 && place.Length > 0 && v[Bound.Length..at] == place ? v[(at + 1)..] : null;
+            if (place.Length == 0) return null;
+            try { SetFor(name, v, place); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            return v;
+        }
+    }
+
+    /// <summary>There is a value, but it was entered for another place, so it has to be entered again.</summary>
+    public bool IsForElsewhere(string name, string place) => Has(name) && GetFor(name, place) == null;
+
+    /// <summary>What must never show up in anything that leaves this computer: every saved value as it would be sent, without what is kept with it.</summary>
+    public IReadOnlyList<string> Sensitive()
+    {
+        var all = new HashSet<string>(StringComparer.Ordinal);
+        void Add(string? v) { if (v is { Length: >= 4 }) all.Add(v); }
+        foreach (var v in Snapshot().Values)
+        {
+            if (v.StartsWith(Bound, StringComparison.Ordinal)) { Add(v[(v.IndexOf('\n') + 1)..]); continue; }
+            if (v[0] is '{' or '[')
+                try
+                {
+                    // A few are kept with what belongs to them, as JSON: the password of an outlet, the codes of the help pages.
+                    using var d = System.Text.Json.JsonDocument.Parse(v);
+                    var items = d.RootElement.ValueKind == System.Text.Json.JsonValueKind.Array ? d.RootElement.EnumerateArray().ToList() : [d.RootElement];
+                    foreach (var p in items.Where(i => i.ValueKind == System.Text.Json.JsonValueKind.Object).SelectMany(i => i.EnumerateObject()))
+                        if (p.Value.ValueKind == System.Text.Json.JsonValueKind.String && p.Name.ToLowerInvariant() is "value" or "token" or "key" or "password" or "secret") Add(p.Value.GetString());
+                    continue;
+                }
+                catch (System.Text.Json.JsonException) { }
+            Add(v);
+        }
+        return all.OrderByDescending(v => v.Length).ToList();
+    }
+
+    /// <summary>The ways a value can be written in a file: as it is, as JSON writes it, and as an address does.</summary>
+    public static IEnumerable<string> Forms(string value) => new[]
+    {
+        value, System.Text.Json.JsonEncodedText.Encode(value).ToString(), System.Text.Json.JsonEncodedText.Encode(value, System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping).ToString(), Uri.EscapeDataString(value)
+    }.Distinct(StringComparer.Ordinal);
+
+    /// <summary>The text without any saved secret in it.</summary>
+    public string Hide(string text) => Hide(text, Sensitive());
+
+    public static string Hide(string text, IEnumerable<string> secrets)
+    {
+        foreach (var f in secrets.SelectMany(Forms).OrderByDescending(f => f.Length)) text = text.Replace(f, Reports.SecretWords.Hidden, StringComparison.Ordinal);
+        return text;
     }
 
     /// <summary>Every saved secret with its value, for an export that the person protects with a password. Names whose value can't be read are left out.</summary>
@@ -51,7 +124,7 @@ public sealed class SecretStore
             var all = new Dictionary<string, string>();
             foreach (var name in _values.Keys)
             {
-                var v = Get(name);
+                var v = Raw(name);
                 if (!string.IsNullOrEmpty(v)) all[name] = v;
             }
             return all;

@@ -30,7 +30,7 @@ public static class IntegrationEndpoints
         {
             enabled = s.Enabled, host = s.Host, port = s.Port, tls = s.Tls, username = s.Username, clientId = s.ClientId, baseTopic = s.BaseTopic,
             homeAssistant = s.HomeAssistant, discoveryPrefix = s.DiscoveryPrefix,
-            hasPassword = h.Store.Secrets.Has("mqtt.password"),
+            hasPassword = h.Store.MqttPassword != null,
             effectiveBase = s.EffectiveBase, effectiveClientId = s.EffectiveClientId,
             status = h.Mqtt.Status()
         };
@@ -44,7 +44,7 @@ public static class IntegrationEndpoints
 
     private static object WebhookDto(WebhookRule r) => new
     {
-        id = r.Id, name = r.Name, url = r.Url, headers = r.Headers, hasSecret = !string.IsNullOrEmpty(r.Secret), signal = r.Signal, expression = r.Expression, enabled = r.Enabled
+        id = r.Id, name = r.Name, url = r.Url, headers = r.ShownHeaders, hasSecret = !string.IsNullOrEmpty(r.Secret), signal = r.Signal, expression = r.Expression, enabled = r.Enabled
     };
 
     private static object SlotDto(SlotIntegrations s) => new { mqtt = s.Mqtt, osc = s.Osc, artnet = s.ArtNet, webhooks = s.Webhooks.Select(WebhookDto) };

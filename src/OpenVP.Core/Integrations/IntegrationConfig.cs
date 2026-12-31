@@ -24,6 +24,9 @@ public sealed record MqttSettings
     public string EffectiveBase => string.IsNullOrWhiteSpace(BaseTopic) ? "openvp/" + HostName() : BaseTopic!.Trim().Trim('/');
     public string EffectiveClientId => string.IsNullOrWhiteSpace(ClientId) ? "openvp-" + HostName() : ClientId!.Trim();
 
+    /// <summary>What the password is tied to (<see cref="SecretStore.GetFor"/>).</summary>
+    [JsonIgnore] public string Place => $"{(Tls ? "mqtts" : "mqtt")}://{(Host ?? "").Trim().ToLowerInvariant()}:{Port}";
+
     public MqttSettings Validated()
     {
         var host = Host?.Trim() ?? "";
@@ -130,6 +133,11 @@ public sealed record WebhookRule
     public string? Expression { get; init; }
     public bool Enabled { get; init; } = true;
 
+    /// <summary>What the API shows, and takes back, in place of a header's value that may be a login.</summary>
+    public const string SavedValue = "(saved)";
+    public static bool IsSecretHeader(string name) => Regex.IsMatch(name, "auth|key|token|secret|password|cookie", RegexOptions.IgnoreCase);
+    [JsonIgnore] public IReadOnlyDictionary<string, string> ShownHeaders => Headers.ToDictionary(h => h.Key, h => IsSecretHeader(h.Key) && h.Value.Length > 0 ? SavedValue : h.Value);
+
     public string Label => string.IsNullOrWhiteSpace(Name) ? (Signal ?? Expression ?? Id) : Name!;
 }
 
@@ -212,6 +220,10 @@ public sealed record SlotIntegrations
             var expr = string.IsNullOrWhiteSpace(r0.Expression) ? null : r0.Expression.Trim();
             if ((signal == null) == (expr == null)) throw new ArgumentException($"{(string.IsNullOrWhiteSpace(r0.Name) ? url : r0.Name)}: choose either a signal or a condition.");
             if (expr != null && !SignalExpression.TryParse(expr, out _, out var err)) throw new ArgumentException($"Condition '{expr}': {err}");
+            var old = existing.FirstOrDefault(e => e.Id == id);
+            // What was entered for one address doesn't go to another one.
+            var moved = old != null && SecretStore.PlaceOf(old.Url) != SecretStore.PlaceOf(url);
+            var label = string.IsNullOrWhiteSpace(r0.Name) ? url : r0.Name.Trim();
             var headers = new Dictionary<string, string>();
             foreach (var (k, v) in r0.Headers ?? new())
             {
@@ -220,10 +232,21 @@ public sealed record SlotIntegrations
                 if (!Regex.IsMatch(name, "^[A-Za-z0-9-]{1,60}$")) throw new ArgumentException($"'{name}' isn't a valid header name.");
                 if ((v ?? "").Any(c => c is '\r' or '\n')) throw new ArgumentException($"The value of header {name} can't have line breaks.");
                 if (name.Equals("Content-Type", StringComparison.OrdinalIgnoreCase) || name.Equals("Content-Length", StringComparison.OrdinalIgnoreCase) || name.Equals("Host", StringComparison.OrdinalIgnoreCase)) continue;
+                if (v == WebhookRule.SavedValue)
+                {
+                    if (moved || old?.Headers.FirstOrDefault(h => h.Key.Equals(name, StringComparison.OrdinalIgnoreCase)).Value is not { } saved)
+                        throw new ArgumentException($"{label}: enter the value of the header {name} again. The saved one is only for the address it was entered for.");
+                    headers[name] = saved;
+                    continue;
+                }
                 headers[name] = v ?? "";
             }
             var secret = r0.Secret;
-            if (secret == null) secret = existing.FirstOrDefault(e => e.Id == id)?.Secret;
+            if (secret == null)
+            {
+                secret = old?.Secret;
+                if (moved && !string.IsNullOrEmpty(secret)) throw new ArgumentException($"{label}: the address has changed, so enter the signing secret again, or remove it. The saved one is only for the address it was entered for.");
+            }
             else if (secret.Length == 0) secret = null;
             res.Add(r0 with { Id = id, Url = url, Signal = signal, Expression = expr, Headers = headers, Secret = secret, Name = string.IsNullOrWhiteSpace(r0.Name) ? null : r0.Name.Trim() });
         }
@@ -250,11 +273,13 @@ public static class IntegrationFiles
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { return new T(); }
     }
 
-    public static void Save<T>(string path, T value, bool ownerOnly = false)
+    public static void Save<T>(string path, T value, bool ownerOnly = false) => SaveText(path, JsonSerializer.Serialize(value, Json), ownerOnly);
+
+    public static void SaveText(string path, string json, bool ownerOnly = false)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var tmp = path + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(value, Json));
+        File.WriteAllText(tmp, json);
         if (ownerOnly && !OperatingSystem.IsWindows()) File.SetUnixFileMode(tmp, UnixFileMode.UserRead | UnixFileMode.UserWrite);
         File.Move(tmp, path, true);
     }

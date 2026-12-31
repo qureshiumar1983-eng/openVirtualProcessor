@@ -59,7 +59,7 @@ async function refreshPower() {
     <button class="small" data-act="edit" data-perm="Simulator">Edit…</button><button class="small danger" data-act="del" data-perm="Simulator">Delete</button></div>
     ${x.running ? `<div class="note">${esc(PW_PHASE[x.running.phase] || "Working on it…")}</div>` : ""}${x.powerOwed ? `<div class="err">It may still be without power.</div>` : ""}
     ${x.whyNot && !x.running && !x.doNotCycle ? `<div class="muted">${esc(x.whyNot)}</div>` : ""}${x.last ? `<div>${esc(new Date(x.last.started).toLocaleString())}: ${esc(x.last.text || "")}</div>` : ""}
-    <small class="muted">${x.onByItself ? "The outlet switches it on by itself" : `${x.offSeconds} s without power`}, at most ${x.maxPerDay} times in 24 hours (${x.lastDay} so far). Approved by ${esc(x.approvedBy || "nobody known")}.</small></div>`).join(""));
+    <small class="muted">${x.onByItself ? "The outlet switches it on by itself" : `${x.offSeconds} s without power`}, at most ${x.maxPerDay} times in 24 hours (${x.lastDay} so far). ${x.imported ? "Came with an import: look at it again and save it." : `Approved by ${esc(x.approvedBy || "nobody known")}.`}</small></div>`).join(""));
   $("#pw-hist-d").hidden = !d.runs.length;
   setRows("#pw-hist", pwList(d.runs.map(r => `${new Date(r.started).toLocaleString()}, ${r.automatic ? "OpenVP by itself" : r.by}: ${r.text || r.device + " is being restarted"}`)));
   openvpAuth.apply($("#pane-power"));

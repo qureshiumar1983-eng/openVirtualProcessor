@@ -133,6 +133,8 @@ public sealed class ProcessorImporter
         var entries = SafeZip.Validate(zip, _limits);
         var m = ReadManifest(zip, entries, _limits);
         var warnings = new List<string>();
+        // What was confirmed here is signed before anything from elsewhere arrives (HumanMarks), so the two can always be told apart.
+        Security.HumanMarks.Open(Data);
 
         // Secrets first: a wrong password stops everything before any file is touched.
         ExportBlob? blob = null;
@@ -290,7 +292,11 @@ public sealed class ProcessorImporter
 
             // The slot's settings: the program is remembered as an uploaded copy (a path on the old computer means nothing here), and a Room ID someone else holds is dropped.
             var remembered = programFile == null ? null : new ProgramMemory { Source = ProgramMemory.Upload, File = programFile, Running = imported.Program?.Running ?? true, Watch = false };
-            var settings = (imported with { Program = remembered }).Validated();
+            // Letting an assistant act in the slot, and letting anyone call its web scripts, is for somebody here to allow: a file can keep that on, not switch it on.
+            var (mcp, cws) = (imported.McpTesting && slot.Settings.McpTesting, imported.CwsPublic && slot.Settings.CwsPublic);
+            if (mcp != imported.McpTesting) slot.Log("Notice", "“Allow AI testing” was on in the file. It is off here until someone switches it on.");
+            if (cws != imported.CwsPublic) slot.Log("Notice", "The file lets anyone call the slot's web scripts without signing in. That is off here until someone switches it on.");
+            var settings = (imported with { Program = remembered, McpTesting = mcp, CwsPublic = cws }).Validated();
             slot.UpdateSettings(_ => settings);
             if (!string.IsNullOrEmpty(imported.RoomId))
             {
@@ -344,7 +350,7 @@ public sealed class ProcessorImporter
         foreach (var src in DataLayout.PlaybookFiles(stage))
         {
             var file = Path.GetFileName(src);
-            if (!Playbooks.Playbook.IsValidId(Path.GetFileNameWithoutExtension(file)) || new FileInfo(src).Length > Playbooks.Playbook.MaxBytes) { warnings.Add($"The playbook file {file} wasn't imported: its name or size isn't right."); continue; }
+            if (!Playbooks.Playbook.IsValidId(Path.GetFileNameWithoutExtension(file)) || new FileInfo(src).Length > Playbooks.Playbook.MaxBytes + Security.HumanMarks.PlaybookExtra) { warnings.Add($"The playbook file {file} wasn't imported: its name or size isn't right."); continue; }
             var dst = Path.Combine(Data, "playbooks", file);
             if (File.Exists(dst)) { Directory.CreateDirectory(Path.Combine(backup, "playbooks")); File.Copy(dst, Path.Combine(backup, "playbooks", file), true); }
             Directory.CreateDirectory(Path.GetDirectoryName(dst)!);

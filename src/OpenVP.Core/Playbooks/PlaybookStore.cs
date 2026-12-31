@@ -24,6 +24,7 @@ public sealed class PlaybookStore
     public const int MaxPlaybooks = 500;
 
     private readonly string _dir;
+    private readonly Security.HumanMarks _marks;
     private readonly object _gate = new();
     private readonly IReadOnlyDictionary<string, Playbook> _builtIn;
     private readonly Dictionary<string, Playbook> _own = new(StringComparer.Ordinal);
@@ -35,6 +36,7 @@ public sealed class PlaybookStore
     public PlaybookStore(string dataDirectory, IEnumerable<Playbook>? builtIn = null)
     {
         _dir = Path.Combine(dataDirectory, "playbooks");
+        _marks = Security.HumanMarks.Open(dataDirectory);
         _builtIn = (builtIn ?? BuiltInPlaybooks.All).ToDictionary(p => p.Id, StringComparer.Ordinal);
         Reload();
     }
@@ -58,9 +60,16 @@ public sealed class PlaybookStore
                 try
                 {
                     if (_own.Count >= MaxPlaybooks) { _problems.Add(new(name, $"Not loaded: there can be at most {MaxPlaybooks} playbooks.")); continue; }
-                    if (new FileInfo(f).Length > Playbook.MaxBytes) { _problems.Add(new(name, "Not loaded: the file is too large.")); continue; }
-                    var pb = Playbook.Parse(File.ReadAllText(f));
+                    if (new FileInfo(f).Length > Playbook.MaxBytes + Security.HumanMarks.PlaybookExtra) { _problems.Add(new(name, "Not loaded: the file is too large.")); continue; }
+                    var text = File.ReadAllText(f);
+                    var pb = Playbook.Parse(Security.HumanMarks.PlaybookOf(text));
                     if (name != pb.Id + ".json") { _problems.Add(new(name, $"Not loaded: the file has to be called {pb.Id}.json, like the id in it.")); continue; }
+                    // Who an action is approved for is for somebody here to say, not for the file.
+                    if (!_marks.IsPlaybookFromHere(text) && pb.Steps.OfType<ActStep>().Any())
+                    {
+                        pb = pb with { Steps = pb.Steps.Select(s => s is ActStep a ? a with { ApprovedFor = PlaybookApproval.None } : s).ToList() };
+                        _problems.Add(new(name, "Came with an import or was changed outside OpenVP, so nothing it does is approved. Look at it again: choose who each action is approved for, and save it."));
+                    }
                     _own[pb.Id] = pb;
                 }
                 catch (Exception e) when (e is PlaybookFormatException or IOException or UnauthorizedAccessException) { _problems.Add(new(name, e.Message)); }
@@ -119,7 +128,7 @@ public sealed class PlaybookStore
             // A file that couldn't be read is kept beside the new one instead of being lost.
             if (!_own.ContainsKey(pb.Id) && File.Exists(path)) File.Move(path, path + ".bad", true);
             var tmp = path + ".tmp";
-            File.WriteAllText(tmp, text);
+            File.WriteAllText(tmp, _marks.SignPlaybook(text));
             File.Move(tmp, path, true);
             _own[pb.Id] = pb;
             _problems.RemoveAll(p => p.File == pb.Id + ".json");

@@ -36,7 +36,7 @@ public static class PushTests
         var t = s.Add("Lobby", "http://192.168.1.20:8080/", "the-key", null);
         Assert.Equal("http://192.168.1.20:8080", t.Url, "trailing slash dropped");
         Assert.True(!File.ReadAllText(Path.Combine(dir, "targets.json")).Contains("the-key"), "the key isn't in targets.json");
-        Assert.Equal("the-key", s.KeyOf(t.Id), "it's in the secret store");
+        Assert.Equal("the-key", s.KeyOf(t), "it's in the secret store");
         Assert.True(Assert.Throws<ArgumentException>(() => s.Add("lobby", "http://x:1", null, null)).Message.Contains("already"), "names are unique");
         Assert.True(Assert.Throws<ArgumentException>(() => s.Add("X", "ftp://x", null, null)).Message.Contains("http"), "scheme");
         Assert.True(Assert.Throws<ArgumentException>(() => s.Add("X", "http://user:pw@x:1", null, null)).Message.Contains("user name"), "credentials in the address");

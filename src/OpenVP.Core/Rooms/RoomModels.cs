@@ -1,4 +1,5 @@
 using System.Text.Json;
+using OpenVP.Core.Security;
 
 namespace OpenVP.Core.Rooms;
 
@@ -30,6 +31,7 @@ public sealed class RoomModels : IDisposable
     private static readonly IReadOnlySet<string> None = new HashSet<string>();
     private readonly Entry[] _slots;
     private readonly Func<DateTimeOffset> _now;
+    private readonly HumanMarks _marks;
     private readonly TimeSpan _settle;
     private volatile bool _disposed;
 
@@ -39,6 +41,7 @@ public sealed class RoomModels : IDisposable
         Processor = processor;
         _settle = settle ?? TimeSpan.FromSeconds(3);
         _now = now ?? (() => DateTimeOffset.UtcNow);
+        _marks = HumanMarks.Open(processor.DataDirectory);
         _slots = processor.Slots.Select(s => new Entry(s)).ToArray();
         foreach (var e in _slots)
         {
@@ -138,7 +141,7 @@ public sealed class RoomModels : IDisposable
     public RoomModel Confirm(int slot, IEnumerable<string> refs, string by, long? expectedRevision = null)
     {
         if (string.IsNullOrWhiteSpace(by)) throw new ArgumentException("Say who confirms it.");
-        return SetConfirmed(slot, refs, o => o with { Confirmed = true, ConfirmedBy = by.Trim(), ConfirmedAt = _now() }, true, expectedRevision);
+        return SetConfirmed(slot, refs, o => o with { Confirmed = true, ConfirmedBy = by.Trim(), ConfirmedAt = _now(), Evidence = o.Evidence?.Where(e => e != HumanMarks.Look).ToList() is { Count: > 0 } why ? why : null }, true, expectedRevision);
     }
 
     /// <summary>Make roles or whole devices suggestions again.</summary>
@@ -302,7 +305,13 @@ public sealed class RoomModels : IDisposable
             try
             {
                 if (s.Item2 > MaxFileBytes) throw new ArgumentException($"it is bigger than {MaxFileBytes / 1024 / 1024} MB");
-                e.Model = RoomModel.FromJson(File.ReadAllText(path));
+                // Read as signed: what a person here didn't confirm is a suggestion, whatever the file says.
+                var dropped = 0;
+                string text;
+                try { text = _marks.Check(MarkedFile.RoomModel, e.Slot.Number, File.ReadAllText(path), out dropped); }
+                catch (JsonException x) { throw new ArgumentException($"The room model isn't valid JSON: {x.Message}"); }
+                e.Model = RoomModel.FromJson(text);
+                if (dropped > 0) e.Slot.Log("Warning", $"Room model: {(dropped == 1 ? "1 confirmation" : $"{dropped} confirmations")} came with an import and {(dropped == 1 ? "doesn't" : "don't")} count here. Look at the room model and confirm what is right.");
             }
             catch (Exception x) when (x is ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException)
             {
@@ -323,7 +332,7 @@ public sealed class RoomModels : IDisposable
             Directory.CreateDirectory(e.Slot.Io.Folder);
             if (e.Error != null && File.Exists(path)) File.Move(path, path + ".bad", true);
             var tmp = path + ".tmp";
-            File.WriteAllText(tmp, model.ToJson());
+            File.WriteAllText(tmp, _marks.Sign(MarkedFile.RoomModel, e.Slot.Number, model.ToJson()));
             File.Move(tmp, path, true);
             var f = new FileInfo(path);
             e.Stamp = (f.LastWriteTimeUtc, f.Length);

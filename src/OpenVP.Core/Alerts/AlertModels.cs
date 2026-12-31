@@ -102,6 +102,7 @@ public sealed record AlertChannel
     public string? To { get; init; }
 
     public static readonly string[] Types = ["email", "teams", "slack", "ntfy", "webhook", "desktop"];
+    public const string NtfyDefault = "https://ntfy.sh";
     public string SecretName(string what) => $"alert.{Id}.{what}";
 }
 

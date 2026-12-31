@@ -39,6 +39,14 @@ public static class FlightTriggers
     public const string Watch = "watch";
     /// <summary>A person or a tool asked for it.</summary>
     public const string Manual = "manual";
+    /// <summary>Somebody reported a problem with the room: anyone with the code on its wall can.</summary>
+    public const string Report = "report";
+}
+
+/// <summary>Captures that something open points to, so they stay longer than others.</summary>
+public sealed record FlightNeeded(IReadOnlySet<string> Tickets, IReadOnlySet<string> Reports)
+{
+    public static readonly FlightNeeded Nothing = new(new HashSet<string>(), new HashSet<string>());
 }
 
 /// <summary>One line of a capture's timeline.</summary>
@@ -142,8 +150,12 @@ public sealed record FlightCapture : FlightCaptureInfo
 /// </summary>
 public sealed class FlightStore
 {
-    /// <summary>All of one slot's captures together stay under this; the oldest go first.</summary>
+    /// <summary>All of one slot's captures together stay under this.</summary>
     public const long MaxBytesPerSlot = 100L * 1024 * 1024;
+    /// <summary>Of those, what captures from reported problems may take, so that they can't push out the others however many there are.</summary>
+    public const long MaxReportBytes = 25L * 1024 * 1024;
+    /// <summary>Captures from reported problems kept: this many, and at most <see cref="MaxNeededReports"/> with those that an open report points to.</summary>
+    public const int MaxReports = 5, MaxNeededReports = 20;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
     private readonly string _root;
@@ -156,8 +168,8 @@ public sealed class FlightStore
     private string SlotDir(int slot) => Path.Combine(_root, $"slot{slot:00}");
     private string? FilePath(int slot, string? id) => RecordingIds.IsValidId(id) ? Path.Combine(SlotDir(slot), id + ".json") : null;
 
-    /// <summary>Saves a capture, then deletes the slot's oldest ones until at most <paramref name="keep"/> are left. Throws IOException or UnauthorizedAccessException.</summary>
-    public void Save(FlightCapture capture, int keep)
+    /// <summary>Saves a capture, then deletes older ones of the slot until at most <paramref name="keep"/> are left, see <see cref="Prune"/>. Throws IOException or UnauthorizedAccessException.</summary>
+    public void Save(FlightCapture capture, int keep, FlightNeeded? needed = null)
     {
         var path = FilePath(capture.Slot, capture.Id) ?? throw new ArgumentException("That isn't a capture ID.");
         lock (_gate)
@@ -178,7 +190,8 @@ public sealed class FlightStore
                 try { File.Delete(tmp); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
                 throw;
             }
-            Prune(capture.Slot, keep, path);
+            _known[path] = (new FileInfo(path).Length, new FileInfo(path).LastWriteTimeUtc, capture.ToInfo());
+            Prune(capture.Slot, keep, path, needed ?? FlightNeeded.Nothing);
         }
     }
 
@@ -190,17 +203,49 @@ public sealed class FlightStore
         File.SetUnixFileMode(dir, owner);
     }
 
-    // The one just saved always stays, even if the clock was set back and its ID sorts first.
-    private void Prune(int slot, int keep, string saved)
+    private sealed record Kept(string File, long Size, string Kind, bool Fixed, bool Needed);
+
+    /// <summary>
+    /// Makes room. Captures from reported problems have a share of their own, because anyone in the room can cause them; what an open report points to goes last, but goes too when
+    /// there are too many. Of the others the kind with the most gives up its oldest. The one just saved always stays (even if the clock was set back and its ID sorts first), and so
+    /// do the newest one of a fault and that of an open ticket: those are few, so the disk can't fill.
+    /// </summary>
+    private void Prune(int slot, int keep, string saved, FlightNeeded needed)
     {
-        var kept = 1;
-        var bytes = new FileInfo(saved).Length;
-        foreach (var f in Files(slot).Where(f => f != saved))
+        // Newest first. One that a fault joined shows that fault, whatever began it.
+        var infos = Files(slot).Select(f => (File: f, Info: InfoOf(slot, f), Size: new FileInfo(f).Length)).ToList();
+        string KindOf(FlightCaptureInfo? i) => i == null ? "" : i.Also.Any(a => a.Trigger == FlightTriggers.Fault) ? FlightTriggers.Fault : i.Trigger;
+        var fault = infos.FirstOrDefault(x => KindOf(x.Info) == FlightTriggers.Fault).File;
+        var all = infos.Select(x =>
         {
-            var size = new FileInfo(f).Length;
-            if (++kept <= keep && (bytes += size) <= MaxBytesPerSlot) continue;
-            try { File.Delete(f); _known.Remove(f); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            var id = Path.GetFileNameWithoutExtension(x.File);
+            return new Kept(x.File, x.Size, KindOf(x.Info), x.File == saved || x.File == fault || needed.Tickets.Contains(id), needed.Reports.Contains(id));
+        }).ToList();
+        void Drop(Kept k)
+        {
+            all.Remove(k);
+            try { File.Delete(k.File); _known.Remove(k.File); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         }
+
+        List<Kept> Reports() => all.Where(k => k.Kind == FlightTriggers.Report).ToList();
+        foreach (var k in Reports().Where(k => !k.Needed).Skip(Math.Min(MaxReports, Math.Max(1, keep))).Where(k => !k.Fixed).Reverse()) Drop(k);
+        while (Reports() is var r && (r.Count > MaxNeededReports || r.Sum(k => k.Size) > MaxReportBytes) && (r.LastOrDefault(k => !k.Fixed && !k.Needed) ?? r.LastOrDefault(k => !k.Fixed)) is { } old) Drop(old);
+
+        List<Kept> Others() => all.Where(k => k.Kind != FlightTriggers.Report).ToList();
+        while (Others() is var o && (o.Count > keep || o.Sum(k => k.Size) > MaxBytesPerSlot - MaxReportBytes))
+        {
+            var free = o.Where(k => !k.Fixed && !k.Needed).GroupBy(k => k.Kind).OrderByDescending(g => g.Count()).ThenBy(g => g.Last().File, StringComparer.Ordinal).FirstOrDefault()?.Last();
+            if ((free ?? o.LastOrDefault(k => !k.Fixed)) is not { } old) break;
+            Drop(old);
+        }
+    }
+
+    private FlightCaptureInfo? InfoOf(int slot, string f)
+    {
+        var file = new FileInfo(f);
+        if (!_known.TryGetValue(f, out var k) || k.Size != file.Length || k.Time != file.LastWriteTimeUtc)
+            _known[f] = k = (file.Length, file.LastWriteTimeUtc, Read(slot, f)?.ToInfo());
+        return k.Info;
     }
 
     // Newest first: an ID starts with its time.
@@ -216,12 +261,7 @@ public sealed class FlightStore
             try
             {
                 foreach (var f in Files(slot))
-                {
-                    var file = new FileInfo(f);
-                    if (!_known.TryGetValue(f, out var k) || k.Size != file.Length || k.Time != file.LastWriteTimeUtc)
-                        _known[f] = k = (file.Length, file.LastWriteTimeUtc, Read(slot, f)?.ToInfo());
-                    if (k.Info != null) list.Add(k.Info);
-                }
+                    if (InfoOf(slot, f) is { } i) list.Add(i);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         }

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using OpenVP.Core.Rooms;
 using OpenVP.Core.Security;
 
@@ -21,6 +22,8 @@ public sealed record RunWithoutMode(string Id, string Device, string? Name = nul
     public const string Source = "run-without";
     public string? ApprovedBy { get; init; }
     public DateTimeOffset? ApprovedAt { get; init; }
+    /// <summary>It came with an import, and nobody here has approved it yet.</summary>
+    public bool? Imported { get; init; }
 
     internal WorkaroundPlan Plan(DateTimeOffset until, string? why)
     {
@@ -62,6 +65,7 @@ public sealed class RunWithoutService(Processor processor, WorkaroundService wor
 
     private readonly Func<DateTimeOffset> _clock = clock ?? (() => DateTimeOffset.UtcNow);
     private readonly object _gate = new();
+    private readonly HumanMarks _marks = HumanMarks.Open(processor.DataDirectory);
 
     public WorkaroundService Workarounds { get; } = workarounds;
 
@@ -76,14 +80,14 @@ public sealed class RunWithoutService(Processor processor, WorkaroundService wor
         string? error = null;
         try
         {
-            foreach (var m in SecurityFiles.Load<FileShape>(FileOf(slot)).Modes ?? [])
+            foreach (var m in (File.Exists(FileOf(slot)) ? JsonSerializer.Deserialize<FileShape>(_marks.Check(MarkedFile.RunWithout, slot, File.ReadAllText(FileOf(slot)), out _), SecurityFiles.Json)?.Modes : null) ?? [])
             {
                 if (m == null || list.Count >= MaxPerSlot) continue;
                 try { if (!string.IsNullOrWhiteSpace(m.Id) && list.All(x => x.Id != m.Id)) list.Add(m.Checked()); }
                 catch (ArgumentException e) { error = $"A saved mode was left out: {e.Message}"; }
             }
         }
-        catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException or NotSupportedException) { error = "The file with the modes couldn't be read. Saving a mode keeps it as runwithout.json.bad."; }
+        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException or NotSupportedException) { error = "The file with the modes couldn't be read. Saving a mode keeps it as runwithout.json.bad."; }
         return (list, error);
     }
 
@@ -96,7 +100,7 @@ public sealed class RunWithoutService(Processor processor, WorkaroundService wor
             var at = string.IsNullOrEmpty(mode.Id) ? -1 : list.FindIndex(m => m.Id == mode.Id);
             if (at < 0 && !string.IsNullOrEmpty(mode.Id)) return null;
             if (at < 0 && list.Count >= MaxPerSlot) throw new ArgumentException($"At most {MaxPerSlot} modes in one slot.");
-            mode = (mode with { Id = at < 0 ? Guid.NewGuid().ToString("N")[..8] : mode.Id, ApprovedBy = by, ApprovedAt = _clock() }).Checked();
+            mode = (mode with { Id = at < 0 ? Guid.NewGuid().ToString("N")[..8] : mode.Id, ApprovedBy = by, ApprovedAt = _clock(), Imported = null }).Checked();
             if (list.Any(m => m.Id != mode.Id && m.Device.Equals(mode.Device, StringComparison.OrdinalIgnoreCase) && string.Equals(m.Name, mode.Name, StringComparison.OrdinalIgnoreCase)))
                 throw new ArgumentException($"There is already a mode for {mode.Device}. Give this one a name of its own.");
             if (at < 0) list.Add(mode); else list[at] = mode;
@@ -122,7 +126,7 @@ public sealed class RunWithoutService(Processor processor, WorkaroundService wor
         try
         {
             if (keepOld && File.Exists(f)) File.Copy(f, f + ".bad", true);
-            SecurityFiles.Save(f, new FileShape { Modes = [.. list] });
+            SecurityFiles.SaveText(f, _marks.Sign(MarkedFile.RunWithout, slot, JsonSerializer.Serialize(new FileShape { Modes = [.. list] }, SecurityFiles.Json)));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new InvalidOperationException($"The modes couldn't be saved: {e.Message}", e); }
     }
@@ -134,6 +138,7 @@ public sealed class RunWithoutService(Processor processor, WorkaroundService wor
     public WorkaroundView Start(int slot, string id, double? hours, string? why, Principal? by, string who, bool evenIfAnswering = false)
     {
         var m = Modes(slot).Modes.FirstOrDefault(m => m.Id == id) ?? throw new KeyNotFoundException("There's no such mode.");
+        if (m.ApprovedBy == null) throw new ArgumentException(m.Imported == true ? "This came with an import, so nobody here has approved it. Whoever looks after the room's program has to look at it again and save it." : "Nobody has approved this.");
         var h = hours ?? m.Hours;
         if (!double.IsFinite(h) || h <= 0) throw new ArgumentException("Say for how many hours.");
         if (h > m.MaxHours) throw new ArgumentException($"This was approved for at most {m.MaxHours:0.##} hours at a time.");

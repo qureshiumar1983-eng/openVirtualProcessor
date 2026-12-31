@@ -141,7 +141,7 @@ const PAGE = 500;
 const KINDS = { signal: "Signals", touch: "Panel touches", eisc: "EISC", tx: "Sent", rx: "Received", log: "Log", exception: "Errors", state: "Program state", trigger: "Trigger" };
 const ONE = { signal: "signal", touch: "touch", eisc: "EISC", tx: "sent", rx: "received", log: "log", exception: "error", state: "state", trigger: "trigger" };
 const COLOR = { touch: "info", eisc: "info", tx: "ok", rx: "ok", exception: "err", state: "warn", trigger: "warn" };
-const WHY = { fault: ["err", "crash"], exception: ["err", "error"], watch: ["info", "watch"], manual: ["", "asked for"] };
+const WHY = { fault: ["err", "crash"], exception: ["err", "error"], watch: ["info", "watch"], manual: ["", "asked for"], report: ["warn", "reported"] };
 const q = new URLSearchParams(location.search);
 let slot = Number(q.get("slot")) || 1, slots = [], data = null, cap = null, off = new Set(), limit = PAGE, timer = 0, turn = 0;
 const S = p => `/api/slots/${slot}/flight${p}`;

@@ -84,7 +84,7 @@ public sealed class FlightRecorder : IDisposable
     {
         _processor = processor;
         Store = new FlightStore(processor.DataDirectory);
-        _slots = processor.Slots.Select(s => new SlotFlight(s, Store, programVersion, time ?? TimeProvider.System, i => Saved?.Invoke(i))).ToArray();
+        _slots = processor.Slots.Select(s => new SlotFlight(s, Store, programVersion, time ?? TimeProvider.System, i => Saved?.Invoke(i), n => Needed?.Invoke(n))).ToArray();
         foreach (var s in _slots) s.Load();
     }
 
@@ -109,18 +109,22 @@ public sealed class FlightRecorder : IDisposable
 
     public FlightStatus Status(int slot) => Of(slot).Status();
 
+    /// <summary>Which captures of a slot an open ticket or an open report of a problem points to, so that they aren't deleted to make room. Asked on a background thread.</summary>
+    public Func<int, FlightNeeded>? Needed { get; set; }
+
     /// <summary>
     /// Capture now, with a reason ("Projector didn't come on"). Returns at once; the capture is saved after the settings' tail time.
     /// Throws ArgumentException without a reason and InvalidOperationException if the slot's flight recorder is off.
     /// </summary>
-    public FlightTriggerResult Trigger(int slot, string? reason, string? by = null)
+    /// <param name="report">Somebody reported a problem with the room. Such captures have a share of their own of what is kept.</param>
+    public FlightTriggerResult Trigger(int slot, string? reason, string? by = null, bool report = false)
     {
         reason = OneLine(reason);
         if (reason.Length == 0) throw new ArgumentException("Say why: what went wrong, or what you were doing.");
         by = OneLine(by);
         var f = Of(slot);
         if (!f.Settings.Enabled) throw new InvalidOperationException("The flight recorder is off for this slot, so there is nothing to save. Switch it on first.");
-        return f.Trigger(FlightTriggers.Manual, reason, by.Length == 0 ? null : by);
+        return f.Trigger(report ? FlightTriggers.Report : FlightTriggers.Manual, reason, by.Length == 0 ? null : by);
     }
 
     /// <summary>Newest first.</summary>
@@ -198,6 +202,7 @@ internal sealed class SlotFlight : IDisposable
     private readonly Func<int, string?>? _version;
     private readonly TimeProvider _time;
     private readonly Action<FlightCaptureInfo> _saved;
+    private readonly Func<int, FlightNeeded?> _needed;
     private readonly object _config = new();   // switching on and off
     private readonly object _writing = new();  // finishing a capture
     private readonly object _gate = new();     // the timeline; held only for moments, also by the slot's thread
@@ -214,9 +219,9 @@ internal sealed class SlotFlight : IDisposable
     private int _skipped;
     private string? _lastError;
 
-    public SlotFlight(ProgramSlot slot, FlightStore store, Func<int, string?>? version, TimeProvider time, Action<FlightCaptureInfo> saved)
+    public SlotFlight(ProgramSlot slot, FlightStore store, Func<int, string?>? version, TimeProvider time, Action<FlightCaptureInfo> saved, Func<int, FlightNeeded?> needed)
     {
-        _slot = slot; _store = store; _version = version; _time = time; _saved = saved;
+        _slot = slot; _store = store; _version = version; _time = time; _saved = saved; _needed = needed;
     }
 
     public FlightSettings Settings => _settings;
@@ -423,12 +428,12 @@ internal sealed class SlotFlight : IDisposable
             var mark = new FlightEvent { Kind = FlightKinds.Trigger, Name = kind, Value = reason, Source = by };
             if (_pending is { } p)
             {
-                if (p.Also.Count < (kind == FlightTriggers.Manual ? 50 : 20)) { Note(mark); p.Also.Add(new FlightAlso(kind, reason, _time.GetLocalNow(), by)); }
+                if (p.Also.Count < (Asked(kind) ? 50 : 20)) { Note(mark); p.Also.Add(new FlightAlso(kind, reason, _time.GetLocalNow(), by)); }
                 return new(true, p.Info.Id, true, p.ReadyAt, "A capture is already being made; this was added to it.");
             }
             if (Refusal(kind, reason, now, set) is { } no)
             {
-                if (kind != FlightTriggers.Manual) _skipped++;
+                if (!Asked(kind)) _skipped++;
                 return new(false, null, false, null, no);
             }
 
@@ -463,6 +468,8 @@ internal sealed class SlotFlight : IDisposable
     private string CutNote(string what, long oldest, long now, FlightSettings set) => string.Create(System.Globalization.CultureInfo.InvariantCulture,
         $"The slot was busy: {what} only go back {(now - oldest) / (double)_time.TimestampFrequency:0.0} s, not {set.WindowSeconds} s, because the recorder was full ({set.MaxEvents} events, {set.MaxKilobytes} KB).");
 
+    private static bool Asked(string kind) => kind is FlightTriggers.Manual or FlightTriggers.Report;
+
     /// <summary>Why a trigger isn't taken now, or null (and it is counted).</summary>
     private string? Refusal(string kind, string reason, long now, FlightSettings set)
     {
@@ -473,7 +480,7 @@ internal sealed class SlotFlight : IDisposable
             return l;
         }
         var kinds = Recent(_byKind, kind, 3600);
-        if (kind == FlightTriggers.Manual)
+        if (Asked(kind))
         {
             if (kinds.Count >= FlightRecorder.MaxManualPerHour) return $"There were {kinds.Count} manual captures of this slot in the last hour. Try again later.";
             kinds.Add(now);
@@ -548,7 +555,9 @@ internal sealed class SlotFlight : IDisposable
                     SavedAt = _time.GetLocalNow(), Also = p.Also, Notes = p.Notes, Counts = events.GroupBy(e => e.Kind).ToDictionary(g => g.Key, g => g.Count()),
                     SlotState = p.State with { StateWhenSaved = _slot.State.ToString() }, Events = events
                 };
-                _store.Save(capture, set.Keep);
+                FlightNeeded? needed = null;
+                try { needed = _needed(_slot.Number); } catch (Exception) { /* a capture is saved whatever a list of reports does */ }
+                _store.Save(capture, set.Keep, needed);
                 _lastError = null;
                 saved = capture.ToInfo();
                 level = "Notice";

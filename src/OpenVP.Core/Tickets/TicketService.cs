@@ -59,8 +59,13 @@ public sealed class TicketService : IDisposable
     {
         _processor = processor; _checks = checks; _secrets = secrets; _describe = describe; _alerts = alerts; _flight = flight; _console = console ?? (() => null);
         _zone = zone ?? TimeZoneInfo.Local; _clock = clock ?? (() => DateTimeOffset.UtcNow);
-        // Not redirected: the headers may hold a login that isn't meant for another address.
-        _http = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false }) { Timeout = System.Threading.Timeout.InfiniteTimeSpan };
+        // Not redirected: the headers may hold a login that isn't meant for another address. A ticket system may well be on the own network, but an address that hands out a
+        // cloud computer's keys never is one. That is looked at when it connects, so without a proxy.
+        _http = new HttpClient(new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false, UseCookies = false, UseProxy = false, ConnectTimeout = TimeSpan.FromSeconds(10), MaxResponseHeadersLength = 64,
+            ConnectCallback = (c, ct) => OutgoingGuard.ConnectAsync(c, true, ct)
+        }) { Timeout = System.Threading.Timeout.InfiniteTimeSpan };
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("OpenVP/0.1");
         if (autoStart) _timer = new Timer(_ => _ = TickAsync(), null, System.Threading.Timeout.InfiniteTimeSpan, System.Threading.Timeout.InfiniteTimeSpan);
         Reload();
@@ -76,7 +81,14 @@ public sealed class TicketService : IDisposable
     public TicketSettings Settings { get { lock (_gate) return _settings; } }
     /// <summary>The ticket system's address. It may hold a key, so it is never shown in full.</summary>
     public string? Address => _secrets.Get(AddressSecret);
-    public bool HasSecret => _secrets.Has(SigningSecret);
+    /// <summary>What the signing secret and the headers' values are tied to: they go nowhere else.</summary>
+    private string Place => SecretStore.PlaceOf(Address);
+    /// <summary>A signing secret is saved for the address of now.</summary>
+    public bool HasSecret => _secrets.GetFor(SigningSecret, Place) != null;
+    /// <summary>The headers whose value was entered for another address, or isn't here, so it has to be entered again.</summary>
+    public IReadOnlyList<string> MissingHeaders { get { var place = Place; return Settings.Headers.Where(h => _secrets.GetFor(HeaderSecret(h), place) == null).ToList(); } }
+    /// <summary>The signing secret was entered for another address.</summary>
+    public bool SecretElsewhere => _secrets.IsForElsewhere(SigningSecret, Place);
 
     /// <summary>Checks and saves the settings. Throws <see cref="ArgumentException"/>, or <see cref="InvalidOperationException"/> when they can't be saved.</summary>
     public TicketSettings Save(TicketSettingsChange c)
@@ -89,6 +101,7 @@ public sealed class TicketService : IDisposable
         }
         lock (_gate)
         {
+            Tie();
             var headers = _settings.Headers.ToList();
             foreach (var (name, value) in c.Headers ?? [])
             {
@@ -111,8 +124,9 @@ public sealed class TicketService : IDisposable
             {
                 IntegrationFiles.Save(SettingsPath, next);
                 if (address != null) _secrets.Set(AddressSecret, address);
-                if (c.Secret != null) _secrets.Set(SigningSecret, c.Secret);
-                foreach (var (name, value) in c.Headers ?? []) _secrets.Set(HeaderSecret(name), string.IsNullOrWhiteSpace(value) ? null : value.Trim());
+                var place = Place;
+                if (c.Secret != null) _secrets.SetFor(SigningSecret, c.Secret, place);
+                foreach (var (name, value) in c.Headers ?? []) _secrets.SetFor(HeaderSecret(name), string.IsNullOrWhiteSpace(value) ? null : value.Trim(), place);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new InvalidOperationException($"The ticket settings couldn't be saved: {e.Message}", e); }
             _settings = next;
@@ -122,6 +136,14 @@ public sealed class TicketService : IDisposable
         ShowAlerts();
         Wake();
         return Settings;
+    }
+
+    // Secrets from before their place was kept belong to the address they have been going to.
+    private void Tie()
+    {
+        var place = Place;
+        _secrets.GetFor(SigningSecret, place);
+        foreach (var h in _settings.Headers) _secrets.GetFor(HeaderSecret(h), place);
     }
 
     private static string HeaderSecret(string name) => "tickets.header." + name.ToLowerInvariant();
@@ -147,6 +169,7 @@ public sealed class TicketService : IDisposable
         lock (_gate)
         {
             try { _settings = Valid(IntegrationFiles.Load<TicketSettings>(SettingsPath)); } catch (ArgumentException) { _settings = new(); }
+            Tie();
             Problem = null;
             try
             {
@@ -258,6 +281,9 @@ public sealed class TicketService : IDisposable
         }
         return (Math.Max(n, 1), first);
     }
+
+    /// <summary>The captures that the slot's open ticket points to.</summary>
+    public IReadOnlySet<string> CapturesInUse(int slot) { lock (_gate) return _tickets.Where(t => t.Slot == slot && t.IsOpen && t.Capture != null).Select(t => t.Capture!).ToHashSet(); }
 
     private string? Capture(int slot)
     {
@@ -401,17 +427,29 @@ public sealed class TicketService : IDisposable
     /// <summary>One try. When it couldn't even be sent, the error is null and the answer says why: trying again wouldn't help.</summary>
     private async Task<(bool Ok, int? Status, string? Error, string? Answer)> PostAsync(string address, TicketSettings s, string request, string evt, Ticket t)
     {
+        var place = SecretStore.PlaceOf(address);
         var headers = new Dictionary<string, string> { ["X-OpenVP-Ticket"] = t.Id };
         foreach (var h in s.Headers)
-            if (_secrets.Get(HeaderSecret(h)) is { } v) headers[h] = v;
-            else return (false, null, null, $"The value of the header {h} isn't saved here. Enter it again.");
+            if (_secrets.GetFor(HeaderSecret(h), place) is { } v) headers[h] = v;
+            else return (false, null, null, _secrets.Has(HeaderSecret(h)) ? $"The value of the header {h} was entered for another address. Enter it again." : $"The value of the header {h} isn't saved here. Enter it again.");
+        if (_secrets.IsForElsewhere(SigningSecret, place)) return (false, null, null, "The signing secret was entered for another address. Enter it again, or remove it.");
         var how = s.Requests.GetValueOrDefault(request);
         string url;
         try { url = TicketBody.Address(address, how, t); }
         catch (InvalidOperationException e) { return (false, null, null, e.Message); }
-        var r = await WebhookHttp.PostAsync(_http, url, TicketBody.Build(how, evt, t, _console(), Environment.MachineName, _clock(), _zone), headers, _secrets.Get(SigningSecret), "ticket." + evt, Interlocked.Increment(ref _delivery), [], Timeout, _stop.Token,
+        var r = await WebhookHttp.PostAsync(_http, url, TicketBody.Build(how, evt, t, _console(), Environment.MachineName, _clock(), _zone), headers, _secrets.GetFor(SigningSecret, place), "ticket." + evt, Interlocked.Increment(ref _delivery), [], Timeout, _stop.Token,
             new HttpMethod(how?.Method ?? "POST"), MaxAnswer);
-        return (r.Ok, r.Status, r.Error ?? (r.Ok ? null : "It didn't work."), r.Body);
+        return (r.Ok, r.Status, r.Ok ? null : Why(r), r.Body);
+    }
+
+    /// <summary>In words of our own: what the other end wrote, also in its status line, isn't shown. Only the number of a new ticket is taken from an answer.</summary>
+    private string Why(HttpDeliveryResult r)
+    {
+        for (var e = r.Fault; e != null; e = e.InnerException)
+            if (e is AddressRefusedException no) return $"OpenVP won't send tickets there: {no.Message}";
+            else if (e is System.Net.Sockets.SocketException s) return $"The ticket system couldn't be reached: {s.Message}";
+            else if (e is System.Security.Authentication.AuthenticationException) return "The ticket system couldn't be reached: its certificate can't be checked.";
+        return r.Fault != null ? "The ticket system couldn't be reached, or its answer couldn't be read." : r.Status is { } code ? $"The ticket system answered {code}." : r.Error ?? "It didn't work.";
     }
 
     private Ticket Sample() => new()
