@@ -295,7 +295,7 @@ namespace Crestron.SimplSharp.Reflection
         public CType PropertyType => P.PropertyType;
         public bool CanRead => P.CanRead;
         public bool CanWrite => P.CanWrite;
-        public object GetValue(object target, object[] index) => P.GetValue(target, index);
+        public object GetValue(object target, object[] index) { OpenVP.SimplSharp.Interop.SystemCalls.GuardRead(P); return P.GetValue(target, index); }
         public void SetValue(object target, object value, object[] index) => OpenVP.SimplSharp.Interop.SystemCalls.Checked(P).SetValue(target, value, index);
         public MethodInfo GetGetMethod() => P.GetGetMethod() is { } m ? new MethodInfo(m) : null;
         public MethodInfo GetGetMethod(bool nonPublic) => P.GetGetMethod(nonPublic) is { } m ? new MethodInfo(m) : null;
@@ -308,7 +308,7 @@ namespace Crestron.SimplSharp.Reflection
         internal readonly SR.FieldInfo F;
         internal FieldInfo(SR.FieldInfo f) : base(f) { F = f; }
         public CType FieldType => F.FieldType;
-        public object GetValue(object target) => F.GetValue(target);
+        public object GetValue(object target) { OpenVP.SimplSharp.Interop.SystemCalls.GuardRead(F); return F.GetValue(target); }
         public void SetValue(object target, object value) => OpenVP.SimplSharp.Interop.SystemCalls.Checked(F).SetValue(target, value);
         public bool IsStatic => F.IsStatic;
         public bool IsLiteral => F.IsLiteral;

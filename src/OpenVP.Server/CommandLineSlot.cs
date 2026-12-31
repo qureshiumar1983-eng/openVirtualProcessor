@@ -7,7 +7,7 @@ namespace OpenVP.Server;
 
 /// <summary>
 /// A program in a processor of its own, for the automatic tests on the command line: nothing listens, the data folder is temporary, and the program can
-/// reach nothing but this computer from its first moment.
+/// reach nothing but its simulators from its first moment.
 /// </summary>
 internal sealed class CommandLineSlot : IDisposable
 {

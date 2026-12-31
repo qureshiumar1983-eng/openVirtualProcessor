@@ -95,6 +95,7 @@ public static class SystemCallRewriter
         ["System.Net.WebClient::.ctor()"] = "NewWebClient",
         ["System.Net.Http.HttpClientHandler::set_AllowAutoRedirect(bool)"] = "SetAutoRedirect",
         ["System.Net.Http.SocketsHttpHandler::set_AllowAutoRedirect(bool)"] = "SetAutoRedirect",
+        ["System.Net.Http.SocketsHttpHandler::set_ConnectCallback(System.Func`3<System.Net.Http.SocketsHttpConnectionContext,System.Threading.CancellationToken,System.Threading.Tasks.ValueTask`1<System.IO.Stream>>)"] = "SetConnectCallback",
         ["System.Net.HttpWebRequest::set_AllowAutoRedirect(bool)"] = "SetAutoRedirect",
         ["System.Net.HttpWebRequest::set_Proxy(System.Net.IWebProxy)"] = "SetProxy",
         ["System.Net.WebRequest::set_Proxy(System.Net.IWebProxy)"] = "SetProxy",
@@ -376,7 +377,7 @@ public static class SystemCallRewriter
                 if (owner is "System.Linq.Expressions.Expression`1") ps[0] = "System.Linq.Expressions.Expression`1<!!0>";
                 var arity = owner is "System.Linq.Expressions.Expression`1" ? 1 : mr.GenericParameters.Count;
                 var to = Calls.GetMethods().FirstOrDefault(m => m.Name == name && m.GetGenericArguments().Length == arity && m.GetParameters().Select(x => SigNames.Of(x.ParameterType)).SequenceEqual(ps));
-                if (to != null) return new(to, null, null);
+                return to != null ? new(to, null, null) : new(null, null, $"{owner}.{mr.Name}");
             }
             else if (owner == "System.Net.Http.HttpClientHandler") return new(null, new Plan(typeof(HttpClientHandler).GetConstructor(Type.EmptyTypes)!, [], "", After: "GuardHandler"), null);
             else if (owner == "System.Net.Http.HttpClient") return new(null, new Plan(typeof(HttpClient).GetConstructor(Type.EmptyTypes)!, [], "", After: DefaultHandler), null);
@@ -385,6 +386,8 @@ public static class SystemCallRewriter
         // By name it is found through the program's own load context, which looks at what it loads.
         if (owner == "System.Reflection.Assembly" && mr.Name == "Load" && mr.Parameters.Count == 1 && mr.Parameters[0].ParameterType.FullName is "System.String" or "System.Reflection.AssemblyName") return Nothing;
         if (owner == "System.Activator" && mr.Name == "CreateInstance" && mr.Parameters.Count > 0 && mr.Parameters[0].ParameterType.FullName == "System.String") return new(null, null, "System.Activator.CreateInstance with an assembly's name");
+        // A number for a file that is open already: it could be another program's connection.
+        if (owner == "System.IO.FileStream" && mr.Name == ".ctor" && mr.Parameters[0].ParameterType.FullName == "System.IntPtr") return new(null, null, "new System.IO.FileStream with a handle");
         var plan = PlanFor(mr, out var loose);
         if (loose != null) return new(null, null, loose);
         if (plan != null) return new(null, plan, null);
@@ -497,6 +500,7 @@ public static class SystemCallRewriter
         const string member = "GuardMember";
         var looks = owner switch
         {
+            "System.Reflection.PropertyInfo" or "System.Reflection.FieldInfo" when mr.Name is "GetValue" or "GetValueDirect" => true,
             "System.Reflection.MethodBase" or "System.Reflection.MethodInfo" or "System.Reflection.ConstructorInfo" => mr.Name is "Invoke",
             "System.Reflection.PropertyInfo" or "System.Reflection.FieldInfo" => mr.Name is "SetValue" or "SetValueDirect",
             "System.Type" or "System.Reflection.TypeInfo" => mr.Name == "InvokeMember",
@@ -506,13 +510,13 @@ public static class SystemCallRewriter
         var delegates = owner == "System.Delegate" && mr.Name == "CreateDelegate" || mr.Name == "CreateDelegate" && owner is "System.Reflection.MethodInfo" or "System.Reflection.Emit.DynamicMethod";
         var argument = owner == "System.Activator" && mr.Name == "CreateInstance" || owner == "System.Reflection.Emit.ILGenerator" && mr.Name is "Emit" or "EmitCall"
             || owner is "System.Reflection.MethodInvoker" or "System.Reflection.ConstructorInvoker" && mr.Name == "Create";
-        var binder = owner == "Microsoft.CSharp.RuntimeBinder.Binder" && mr.Name is "InvokeMember" or "InvokeConstructor";
+        var binder = owner == "Microsoft.CSharp.RuntimeBinder.Binder" && mr.Name is "InvokeMember" or "InvokeConstructor" or "SetMember";
         var query = owner == "System.Linq.Queryable";
         if (!looks && !delegates && !argument && !binder && !query) return null;
         if (Resolve(mr) is not { } target) return null;
         var ps = target.GetParameters();
         var maps = new List<Mapping>();
-        if (looks && !target.IsStatic) maps.Add(new Mapping(Kind.Check, -1, Helper: owner == "System.Linq.Expressions.LambdaExpression" ? "GuardExpression" : member));
+        if (looks && !target.IsStatic) maps.Add(new Mapping(Kind.Check, -1, Helper: owner == "System.Linq.Expressions.LambdaExpression" ? "GuardExpression" : mr.Name.StartsWith("GetValue", StringComparison.Ordinal) ? "GuardRead" : member));
         for (var i = 0; i < ps.Length; i++)
         {
             var t = ps[i].ParameterType;

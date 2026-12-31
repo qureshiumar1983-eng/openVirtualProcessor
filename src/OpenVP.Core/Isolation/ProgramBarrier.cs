@@ -83,7 +83,7 @@ public static class ProgramBarrier
         ["System.Runtime.InteropServices.NativeLibrary"] = ["*"], ["System.Runtime.InteropServices.ComWrappers"] = ["*"],
         ["System.Runtime.InteropServices.Marshal"] = ["GetDelegateForFunctionPointer", "GetObjectForIUnknown", "GetTypedObjectForIUnknown", "GetUniqueObjectForIUnknown", "GetObjectForNativeVariant*", "BindToMoniker", "GetActiveObject"],
         ["System.Runtime.Loader.AssemblyLoadContext"] = ["LoadFromAssemblyPath", "get_Default", "LoadFromNativeImagePath", "LoadFromStream", "LoadUnmanagedDll*"],
-        ["System.Diagnostics.DefaultTraceListener"] = ["set_LogFileName"],
+        ["Microsoft.Win32.SafeHandles.SafeFileHandle"] = [".ctor"], ["System.Diagnostics.DefaultTraceListener"] = ["set_LogFileName"],
         ["Microsoft.VisualBasic.FileSystem"] = ["*"], ["Microsoft.VisualBasic.Interaction"] = ["Shell", "AppActivate", "CreateObject", "GetObject"],
         ["Microsoft.VisualBasic.CompilerServices.NewLateBinding"] = ["*"], ["Microsoft.VisualBasic.CompilerServices.LateBinding"] = ["*"], ["Microsoft.VisualBasic.CompilerServices.Versioned"] = ["CallByName"],
     };
@@ -188,6 +188,10 @@ public static class ProgramBarrier
     }
 
     private static bool Net(string name) => name.StartsWith("System.", StringComparison.Ordinal) || name.StartsWith("Microsoft.", StringComparison.Ordinal);
+
+    /// <summary>Why a program that is kept in may not read this by reflection; null when it may.</summary>
+    public static string? WhyNotRead(MemberInfo? m) =>
+        m?.DeclaringType is { } t && NameOf(t) is var name && !Own(t, name) && !Net(name) && !name.StartsWith("<", StringComparison.Ordinal) ? $"{name}.{m.Name}" : null;
 
     /// <summary>Why a program that is kept in may not call or set this by reflection; null when it may.</summary>
     public static string? WhyNotMember(MemberInfo? m)

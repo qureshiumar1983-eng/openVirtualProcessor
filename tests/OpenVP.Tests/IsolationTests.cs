@@ -97,7 +97,7 @@ public static class IsolationTests
         typeof(ProbeUdp), typeof(ProbeUdpSpan), typeof(ProbeOwnEndPoint), typeof(ProbeWebClient), typeof(ProbeWebRequest), typeof(ProbeFtp), typeof(ProbeWebSocket), typeof(ProbeSsl), typeof(ProbeTaskFactory),
         typeof(ProbeExpression), typeof(ProbeExpressionByName), typeof(ProbeQueryable), typeof(ProbeDynamic), typeof(ProbeTypeByName), typeof(ProbeInvoke), typeof(ProbeInvokeInvoke), typeof(ProbeCreateDelegate),
         typeof(ProbeEmit), typeof(ProbeInternals), typeof(ProbeConstrained), typeof(ProbeDerived), typeof(ProbeProxy), typeof(ProbeXml), typeof(ProbeFunctionPointer), typeof(ProbeNative), typeof(ProbeProcess), typeof(ProbeSmtp),
-        typeof(ProbeAssemblyLoadContext), typeof(ProbeLazy), typeof(ProbeCallback),
+        typeof(ProbeAssemblyLoadContext), typeof(ProbeLazy), typeof(ProbeCallback), typeof(ProbeProxyUnhooked), typeof(ProbeLateBound),
     ];
 
     private static string Try(Type probe, bool isolated, bool fence)
@@ -138,7 +138,7 @@ public static class IsolationTests
         {
             (typeof(ProbeProcess), "System.Diagnostics.Process.Start"), (typeof(ProbeSmtp), "System.Net.Mail.SmtpClient"), (typeof(ProbeQuic), "System.Net.Quic.QuicConnection"), (typeof(ProbeUnixSocket), "UnixDomainSocketEndPoint"),
             (typeof(ProbeHttpListener), "System.Net.HttpListener"), (typeof(ProbeNative), "native code (libc"), (typeof(ProbeFunctionPointer), "function pointer"), (typeof(ProbeAssemblyLoadContext), "AssemblyLoadContext.LoadFromStream"),
-            (typeof(ProbeExit), "System.Environment.Exit"), (typeof(ProbeLazy), "System.Lazy`1"), (typeof(ProbeOpenVp), "OpenVP.SimplSharp.OpenVPBridge"),
+            (typeof(ProbeExit), "System.Environment.Exit"), (typeof(ProbeHandle), "SafeFileHandle"), (typeof(ProbeLazy), "System.Lazy`1"), (typeof(ProbeOpenVp), "OpenVP.SimplSharp.OpenVPBridge"),
         })
         {
             var refused = In(true, s => (Run(s, probe, "").Refused, s.Processor.IsolationRefusal));
@@ -149,6 +149,7 @@ public static class IsolationTests
         {
             Assert.True(Run(s, typeof(ProbePing), "10.255.0.1").Threw is PingException or IOException, "ping");
             Assert.True(Run(s, typeof(ProbeDns), "example.com").Threw is SocketException { SocketErrorCode: SocketError.HostNotFound }, "name server");
+            Assert.True(Run(s, typeof(ProbeReadOpenVp), "").Threw is NotSupportedException, "OpenVP's own objects");
             Assert.True(Run(s, typeof(ProbeDns), "localhost").Threw == null, "this computer's own name");
             return 0;
         });
@@ -224,6 +225,9 @@ public static class IsolationTests
             server.Stop();
             using var next = new TcpListener(IPAddress.Loopback, port); next.Start();
             Assert.True(!Reaches(port), "not whoever has the port afterwards");
+            Assert.True(SystemCalls.NewListener(IPAddress.Any, 5999).LocalEndpoint is IPEndPoint { Port: 5999 } at && IPAddress.IsLoopback(at.Address), "and nobody else on the network reaches it");
+            if (!OperatingSystem.IsWindows()) foreach (var d in new[] { "/dev/ttyUSB0", "/proc/self/fd/5" }) Assert.Throws<UnauthorizedAccessException>(() => SystemCalls.MapPath(d));
+            Assert.Equal("/etc/hosts", SystemCalls.MapPath("/etc/hosts"), "the room's own files are as ever");
             return 0;
         }, fence: true);
     }

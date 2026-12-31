@@ -26,6 +26,7 @@ namespace OpenVP.SimplSharp.Interop
                 if (OperatingSystem.IsWindows() && path.Replace('/', '\\').StartsWith("\\\\")) throw new UnauthorizedAccessException($"'{path}' is on another computer, which a program under test is kept away from.");
             }
             var mapped = MapPath(slot, path);
+            if (OpenVPBridge.Kept != null && !slot.Processor.Isolated && OpenVP.Core.Isolation.Containment.IsDevice(mapped)) throw new UnauthorizedAccessException($"'{path}' is a device, which a program under test is kept away from.");
             return slot.Processor.Isolated ? OpenVP.Core.Isolation.Containment.Require(slot.Processor.DataDirectory, mapped) : mapped;
         }
 

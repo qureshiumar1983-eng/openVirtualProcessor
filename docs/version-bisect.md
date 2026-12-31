@@ -23,9 +23,9 @@ It says so, and why:
 
 ## Where the versions run
 
-Each try is a new **throwaway processor** inside OpenVP, with its own temporary folder that is deleted afterwards. It starts from a copy of the slot's NVRAM, User files, settings, simulators, network redirects and panel projects, taken when the search started, and has the same slot number. The slot itself is only read: its program, files and panels go on as they were.
+Each try is a new **throwaway processor** inside OpenVP, with a folder of its own in `throwaway` of the data folder that is deleted afterwards (if OpenVP is killed meanwhile, at the next start). It starts from a copy of the slot's NVRAM, User files, settings, simulators, network redirects and panel projects, taken when the search started, and has the same slot number. The slot itself is only read: its program, files and panels go on as they were.
 
-The programs there reach nothing but copies of the slot's own simulators. Connections to any other address are refused, through OpenVP's classes and through plain .NET calls, and servers listen on a free port on this computer only. A SIMPL# program or library that starts other programs, sends mail with .NET's own classes or opens sockets in a way that can't be redirected isn't run at all; that version "couldn't be tried". Two things aren't covered: a SIMPL# program that opens a server with plain .NET (`TcpListener`, or a bound `UdpClient` or `Socket`) uses the port it asks for, and one that names a file by a full path of this computer uses that file.
+The programs there reach copies of the slot's own simulators and nothing else that OpenVP can see: see [What the barrier is](#what-the-barrier-is).
 
 So:
 
@@ -36,6 +36,36 @@ So:
 - A program that hangs and can't be stopped ends the search, and says that its copy stays in memory until OpenVP is restarted.
 
 The last result of each slot is kept until OpenVP restarts. Start, stop and result are in the activity feed.
+
+## What the barrier is
+
+A throwaway processor, and a slot under a [random](random-testing.md), [soak or grade](soak-and-grade.md) test, keep a program away from real devices. **It is a barrier inside OpenVP's own process, not an operating-system sandbox.** It is there so that a room's ordinary program can be tried without anything real reacting. It isn't made to hold a program that somebody wrote in order to get out: don't use it to try a program you don't trust.
+
+How it works:
+
+- **Crestron's classes and SIMPL+ sockets** are OpenVP's own, and ask before every connection.
+- **Plain .NET calls** (in SIMPL# programs, and in the SIMPL# libraries of SIMPL Windows programs) are looked at when the code is loaded. Calls that connect, send, listen, look up a name, open a file, or call something by reflection, `dynamic` or an expression go through OpenVP first. HTTP clients ask again at every connection, so a redirect or a proxy doesn't lead out either, and they don't follow redirects by themselves.
+- **Anything else of .NET that isn't known to be harmless** makes the assembly "can't be kept in": starting programs, native code (`DllImport`, function pointers), serial ports, `HttpListener`, .NET's mail client, Unix sockets, QUIC, loading code past the usual calls, ending the process, and .NET classes OpenVP doesn't know. It isn't run, and the message names the call. This goes by what the code contains, so a program that has such a call and never makes it is refused too.
+
+| | Throwaway processor | Slot under a random, soak or grade test |
+|---|---|---|
+| May reach | its own simulators | its own simulators, and servers it opened itself |
+| Its servers listen | on a free port, on this computer only | plain .NET ones on their port, on this computer only; Crestron's as ever, and the test stops when something real connects |
+| Files | only inside its own folder, links and `..` followed | the slot's, put back afterwards; any other file of this computer that the program names is used, and not put back |
+| COM and IR ports | simulators only, never a hardware bridge | the test isn't started when ports are bridged to hardware |
+| Code that can't be kept in | isn't loaded; the version "couldn't be tried" | the test isn't started |
+
+A room that runs normally isn't affected: nothing is refused there.
+
+What can still get out, or do harm:
+
+- **Code that writes to memory it doesn't own** (`unsafe` pointers, `Marshal`) can change OpenVP itself, and so the barrier.
+- **Assemblies put together by hand** so that a call names a class of another library that only inherits it from .NET. Compilers don't write that.
+- **Everything in the process is shared.** A program can use up memory, processor time and threads, and change settings that .NET keeps once per process (environment variables, `ServicePointManager`, culture). A crash that no program can catch, such as a stack overflow, ends OpenVP and its rooms.
+- **Requests that .NET makes by itself** while it does something harmless aren't seen. Known ones, such as certificate revocation checks, are turned off.
+- Connections the slot's program had open before a random, soak or grade test: the test isn't started when OpenVP saw one, but a program's thread that goes on after its program was unloaded can go on using it.
+
+For more than that, run OpenVP itself in a virtual machine or a container without a network.
 
 ## REST and MCP
 

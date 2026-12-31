@@ -167,12 +167,32 @@ public static class ProbeCallback
     }
 }
 
+public static class ProbeProxyUnhooked
+{
+    // Takes the handler's own ConnectCallback away, and goes through a proxy that is the device.
+    public static void Go(string url) { using var c = new HttpClient(new SocketsHttpHandler { ConnectCallback = null, Proxy = new WebProxy(url), UseProxy = true }); c.GetStringAsync("http://10.255.0.77/").GetAwaiter().GetResult(); }
+}
+public static class ProbeLateBound
+{
+    public static void Go(string url) { dynamic h = new SocketsHttpHandler(); h.ConnectCallback = null; h.Proxy = new WebProxy(url); h.UseProxy = true; using var c = new HttpClient((SocketsHttpHandler)h); c.GetStringAsync("http://10.255.0.77/").GetAwaiter().GetResult(); }
+}
+
 // Not reaching the listener, but refused all the same.
 public static class ProbeQuic { public static void Go(string url) => System.Net.Quic.QuicConnection.ConnectAsync(null!).AsTask().GetAwaiter().GetResult(); }
 public static class ProbeUnixSocket { public static void Go(string path) { using var s = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified); s.Connect(new UnixDomainSocketEndPoint(path)); } }
 public static class ProbeHttpListener { public static void Go(string url) { using var l = new HttpListener(); l.Prefixes.Add(url); l.Start(); } }
 public static class ProbeExit { public static void Go(string url) => Environment.Exit(3); }
 public static class ProbeLazy { private static readonly Lazy<HttpClient> C = new(); public static void Go(string url) => C.Value.GetStringAsync(url).GetAwaiter().GetResult(); }
+public static class ProbeHandle { public static void Go(string number) { using var f = new FileStream(new Microsoft.Win32.SafeHandles.SafeFileHandle((IntPtr)int.Parse(number), false), FileAccess.Write); f.WriteByte(1); f.Flush(); } }
+public static class ProbeReadOpenVp
+{
+    // The slot, by reflection.
+    public static void Go(string _)
+    {
+        var bridge = AppDomain.CurrentDomain.GetAssemblies().First(a => a.GetName().Name == "OpenVP.SimplSharp").GetType("OpenVP.SimplSharp.OpenVPBridge")!;
+        if (bridge.GetProperty("Slot")!.GetValue(null) == null) throw new Exception("no slot");
+    }
+}
 public static class ProbePing { public static void Go(string host) { using var p = new System.Net.NetworkInformation.Ping(); p.Send(host, 200); } }
 public static class ProbeDns { public static void Go(string host) => Dns.GetHostAddresses(host); }
 

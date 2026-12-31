@@ -126,16 +126,16 @@ namespace OpenVP.SimplSharp.Interop
 
         private static T Listening<T>(T listener) { (OpenVPBridge.Slot ?? OpenVPBridge.Kept)?.Io.Barrier.Listens(listener); return listener; }
 
-        /// <summary>Where a program's own server listens: what it asked for, and in a throwaway processor a free port on this computer only.</summary>
-        private static IPEndPoint Bind(IPEndPoint at) => OpenVPBridge.Isolated && at != null ? new IPEndPoint(at.AddressFamily == AddressFamily.InterNetworkV6 ? IPAddress.IPv6Loopback : IPAddress.Loopback, 0) : at;
+        /// <summary>Where a program's own server listens: what it asked for, on this computer only while it is kept in, and in a throwaway processor on a free port.</summary>
+        private static IPEndPoint Bind(IPEndPoint at) => Kept && at != null ? new IPEndPoint(at.AddressFamily == AddressFamily.InterNetworkV6 ? IPAddress.IPv6Loopback : IPAddress.Loopback, OpenVPBridge.Isolated ? 0 : at.Port) : at;
 
-        public static TcpListener NewListener(int port) => Listening(OpenVPBridge.Isolated ? new TcpListener(Bind(new(IPAddress.Any, port))) : new TcpListener(port));
-        public static TcpListener NewListener(IPAddress address, int port) => Listening(OpenVPBridge.Isolated && address != null ? new TcpListener(Bind(new(address, port))) : new TcpListener(address, port));
+        public static TcpListener NewListener(int port) => Listening(Kept ? new TcpListener(Bind(new(IPAddress.Any, port))) : new TcpListener(port));
+        public static TcpListener NewListener(IPAddress address, int port) => Listening(Kept && address != null ? new TcpListener(Bind(new(address, port))) : new TcpListener(address, port));
         public static TcpListener NewListener(IPEndPoint at) => Listening(new TcpListener(Bind(at)));
-        public static TcpListener CreateListener(int port) => Listening(OpenVPBridge.Isolated ? new TcpListener(Bind(new(IPAddress.Any, port))) : TcpListener.Create(port));
-        public static UdpClient NewUdp(int port) => Listening(OpenVPBridge.Isolated ? new UdpClient(Bind(new(IPAddress.Any, port))) : new UdpClient(port));
+        public static TcpListener CreateListener(int port) => Listening(Kept ? new TcpListener(Bind(new(IPAddress.Any, port))) : TcpListener.Create(port));
+        public static UdpClient NewUdp(int port) => Listening(Kept ? new UdpClient(Bind(new(IPAddress.Any, port))) : new UdpClient(port));
         public static UdpClient NewUdp(int port, AddressFamily family) =>
-            Listening(OpenVPBridge.Isolated ? new UdpClient(Bind(new(family == AddressFamily.InterNetworkV6 ? IPAddress.IPv6Any : IPAddress.Any, port))) : new UdpClient(port, family));
+            Listening(Kept ? new UdpClient(Bind(new(family == AddressFamily.InterNetworkV6 ? IPAddress.IPv6Any : IPAddress.Any, port))) : new UdpClient(port, family));
         public static UdpClient NewUdp(IPEndPoint at) => Listening(new UdpClient(Bind(at)));
 
         public static void BindSocket(Socket socket, EndPoint at)
@@ -181,6 +181,7 @@ namespace OpenVP.SimplSharp.Interop
 
         public static void SetAutoRedirect(HttpClientHandler h, bool on) => h.AllowAutoRedirect = on && !Kept;
         public static void SetAutoRedirect(SocketsHttpHandler h, bool on) => h.AllowAutoRedirect = on && !Kept;
+        public static void SetConnectCallback(SocketsHttpHandler h, Func<SocketsHttpConnectionContext, CancellationToken, ValueTask<Stream>> connect) => h.ConnectCallback = connect ?? (Kept ? ConnectKept : null);
         public static void SetDefaultProxy(IWebProxy proxy) { if (!Kept) HttpClient.DefaultProxy = proxy; }
         public static void SetDefaultWebProxy(IWebProxy proxy) { if (!Kept) WebRequest.DefaultWebProxy = proxy; }
 
@@ -252,6 +253,12 @@ namespace OpenVP.SimplSharp.Interop
         public static void GuardMember(SR.MemberInfo member)
         {
             if (Kept && ProgramBarrier.WhyNotMember(member) is { } why) throw Refused(why);
+        }
+
+        /// <summary>Reading a value by reflection is harmless, except OpenVP's own: the slot's objects would be a way out.</summary>
+        public static void GuardRead(SR.MemberInfo member)
+        {
+            if (Kept && ProgramBarrier.WhyNotRead(member) is { } why) throw Refused(why);
         }
 
         public static void GuardDelegate(Delegate made) { if (made != null) GuardMember(made.Method); }

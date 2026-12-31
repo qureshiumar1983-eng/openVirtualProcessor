@@ -14,7 +14,7 @@ The program isn't copied each time. It comes from the kept versions when you dow
 
 ## How it is played
 
-The program runs in a [throwaway processor](version-bisect.md#where-the-versions-run), with the same limits and the same care: it reaches no real device, and the slot isn't touched.
+The program runs in a [throwaway processor](version-bisect.md#where-the-versions-run), with the same limits and the same care: it is kept away from real devices ([what the barrier is](version-bisect.md#what-the-barrier-is)), and the slot isn't touched.
 
 - For each port or address that a real device answered on, OpenVP makes a [learned simulator](learned-simulators.md) from the traffic. Commands whose answers no rule explains, or that got none, get the recorded answers, one after another.
 - The slot's own simulators come along with their state.

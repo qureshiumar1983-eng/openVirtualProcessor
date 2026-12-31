@@ -14,6 +14,16 @@ public static class Containment
         return real.Equals(top, rule) || real.StartsWith(top + Path.DirectorySeparatorChar, rule) ? real : throw no;
     }
 
+    /// <summary>Whether the path, with its links followed, is a port or another device of this computer, or an open file of a running program.</summary>
+    public static bool IsDevice(string path)
+    {
+        string real;
+        try { real = Follow(Path.GetFullPath(path)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { return true; }
+        if (OperatingSystem.IsWindows()) return real.StartsWith(@"\\.\", StringComparison.Ordinal) || real.StartsWith(@"\\?\", StringComparison.Ordinal);
+        return real.StartsWith("/dev/", StringComparison.Ordinal) && real is not ("/dev/null" or "/dev/zero" or "/dev/random" or "/dev/urandom") || real.StartsWith("/proc/", StringComparison.Ordinal) && real.Contains("/fd", StringComparison.Ordinal);
+    }
+
     private static string Follow(string full)
     {
         var links = 0;
