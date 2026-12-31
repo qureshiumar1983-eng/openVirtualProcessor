@@ -139,6 +139,8 @@
   </div>
   <div class="muted" style="font-size:12px">A quiet check is refused when one of its steps presses, sends or changes anything. What keeps a room safe during a full check is the <code>"live"</code> block in the test: <code>requireIdleMinutes</code> waits for an empty room, <code>limits</code> caps volume, <code>neverPress</code> names what must not be touched. The <code>"teardown"</code> steps turn the room off again.</div>
   <div><button type="button" class="small" id="ed-quiet" title="Replaces the test below with one made from this room's panels and devices">Fill in a quiet check for this slot</button></div>
+  <div class="bar"><label>Start from a template<select id="ed-tpl"></select></label><label>Volume at most (%; empty: the template's)<input id="ed-tpl-vol" type="number" min="1" max="100"></label><button type="button" class="small" id="ed-tpl-go" title="Replaces the test below with one made from what is confirmed in this room's room model">Fill in from the room model</button></div>
+  <div class="note" id="ed-tpl-out" role="status" hidden></div>
   <label>Test suite (JSON)<textarea id="ed-suite" spellcheck="false" wrap="off"></textarea></label>
   <label class="inline"><input type="checkbox" id="ed-on" checked> Turned on (off: schedules skip it and it doesn't count towards the room)</label>
   <div class="err" id="ed-err" role="alert"></div>
@@ -416,6 +418,7 @@ async function edit(slot, id) {
     $("#ed-tags").value = (c?.tags || []).join(", "); $("#ed-notags").value = (c?.excludeTags || []).join(", ");
     $("#ed-on").checked = c ? c.enabled : true; $("#ed-suite").value = c ? c.suite : TEMPLATE;
     const w = [c?.problem, c?.warning].filter(Boolean).join(" "); $("#ed-warn").textContent = w; $("#ed-warn").hidden = !w;
+    $("#ed-tpl-vol").value = ""; await templates();
     $("#ed-dlg").showModal(); $("#ed-name").focus();
   } catch (e) { fail(e.message); }
 }
@@ -435,6 +438,22 @@ $("#ed-save").onclick = async () => {
 $("#ed-quiet").onclick = async () => {
   $("#ed-err").textContent = "";
   try { const q = await api(`/api/slots/${editing?.slot ?? Number($("#ed-slot").value)}/checks/quiet-suite`); $("#ed-suite").value = q.suite; $("#ed-depth").value = "quiet"; if (!$("#ed-name").value) $("#ed-name").value = "Quiet check"; } catch (e) { $("#ed-err").textContent = e.message; }
+};
+// The types of room, the one the room model names first chosen.
+async function templates() {
+  const n = editing?.slot ?? Number($("#ed-slot").value); $("#ed-tpl-out").hidden = true;
+  const t = await api(`/api/slots/${n}/checks/templates`), sel = $("#ed-tpl");
+  sel.innerHTML = t.templates.map(x => `<option value="${esc(x.id)}" title="${esc(x.description)}">${esc(x.name)}</option>`).join(""); if (t.suggested) sel.value = t.suggested;
+}
+$("#ed-slot").onchange = async () => { try { await templates(); } catch (e) { $("#ed-err").textContent = e.message; } };
+$("#ed-tpl-go").onclick = async () => {
+  const out = $("#ed-tpl-out"), vol = $("#ed-tpl-vol").value.trim(); $("#ed-err").textContent = ""; out.hidden = true;
+  try {
+    const d = await api(`/api/slots/${editing?.slot ?? Number($("#ed-slot").value)}/checks/templates/${encodeURIComponent($("#ed-tpl").value)}${vol ? "?maxVolume=" + encodeURIComponent(vol) : ""}`);
+    const list = (title, l) => l.length ? `<b>${title}</b><ul style="margin:4px 0;padding-left:20px">${l.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
+    $("#ed-suite").value = d.suite; $("#ed-depth").value = d.depth; $("#ed-time").value = d.timeoutSeconds; if (!$("#ed-name").value) $("#ed-name").value = d.name;
+    out.innerHTML = `${list("Tested", d.tests)}${list("Not tested", d.gaps)}${list("Good to know", d.notes)}Nothing is saved yet. <a href="room.html?slot=${d.slot}" target="_blank">Room model</a>`; out.hidden = false;
+  } catch (e) { $("#ed-err").textContent = e.message; }
 };
 $("#add").onclick = () => edit();
 $("#opts").onclick = async () => { try { const s = await api("/api/checks/settings"); $("#opt-stale").value = s.staleAfterHours; $("#opt-keep").value = s.keepDays; $("#opt-window").value = s.window || ""; $("#opt-idle").value = s.idleMinutes; $("#opt-fails").value = s.keepFailures; $("#opt-err").textContent = ""; $("#opt-dlg").showModal(); } catch (e) { fail(e.message); } };

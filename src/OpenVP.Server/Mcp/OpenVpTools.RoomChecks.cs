@@ -66,10 +66,18 @@ public sealed partial class OpenVpTools
     }
 
     [McpServerTool(Name = "list_room_checks", Title = "List room checks", ReadOnly = true, Idempotent = true)]
-    [Description("The slot's saved room checks: id, name, depth (quiet only looks, full may press), on or off, whether the suite has a \"live\" block and a teardown, the schedules that run it, a warning when it presses things without a live block, and its flaky tests (passing one time and failing another over the kept runs: look at the test before you blame the room). With checkId also the suite's JSON, to read or change it.")]
-    public object ListRoomChecks([Description("Slot number, 1-based.")] int slot, [Description("Only this check, with its suite.")] string? checkId = null)
+    [Description("The slot's saved room checks: id, name, depth (quiet only looks, full may press), on or off, whether the suite has a \"live\" block and a teardown, the schedules that run it, a warning when it presses things without a live block, and its flaky tests (passing one time and failing another over the kept runs: look at the test before you blame the room). With checkId also the suite's JSON, to read or change it. With template, instead: a new check made from the room model a person confirmed, with a live block, a volume cap and a teardown to off. Nothing is saved or pressed. "
+        + "Show the user its tests, gaps (what isn't tested and why) and notes, and fill no gap with a guess: a person confirms the room model. After their yes, save it with save_room_check.")]
+    public object ListRoomChecks([Description("Slot number, 1-based.")] int slot, [Description("Only this check, with its suite.")] string? checkId = null,
+        [Description("Make a check for this type of room: huddle, boardroom, divisible or classroom.")] string? template = null,
+        [Description("With template: the loudest the check may set, in percent (1 to 100). Default: the template's, 20 to 40.")] int? maxVolume = null)
     {
         bridge.Require(Perm.View, slot);
+        if (!string.IsNullOrWhiteSpace(template))
+        {
+            try { return RoomCheckTemplateEndpoints.Make(P, Rooms, slot, template, maxVolume); }
+            catch (Exception e) when (e is ArgumentException or KeyNotFoundException) { throw new McpException(e.Message); }
+        }
         if (!string.IsNullOrWhiteSpace(checkId))
             return Checks.Store.Get(slot, checkId.Trim()) is { } c ? Checks.Check(slot, c, suite: true) : throw new McpException($"Slot {slot} has no room check \"{checkId}\". list_room_checks shows them.");
         return new { slot, checks = Checks.Store.List(slot).Select(x => Checks.Check(slot, x)).ToList() };

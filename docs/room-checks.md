@@ -76,6 +76,8 @@ Room health marks the check, and **Results…** lists the tests with how often t
 
 ## Saving a check
 
+You don't have to write the suite from nothing: [start from a template](room-check-templates.md) for the type of room, made from its confirmed room model.
+
 | | |
 |---|---|
 | Name | Up to 80 characters, one of each per slot |
@@ -122,7 +124,7 @@ They are also copied by [Git-backed config](../README.md#git-backed-config), wit
 |---|---|
 | `get_room_health` | Every room (or one) with its status, reason, checks, what runs now and how long the panel has been idle |
 | `get_health_run` | One result with every test, or the latest results |
-| `list_room_checks` | The slot's checks and their `flaky` tests; with `checkId` also the suite |
+| `list_room_checks` | The slot's checks and their `flaky` tests; with `checkId` also the suite; with `template` a new one [made from the room model](room-check-templates.md) |
 | `save_room_check`, `delete_room_check` | Add, change or delete a check |
 | `run_room_check` | Run a check, or replay a recording as one; `failedFirst` begins with what failed last time. After `waitSeconds` it goes on by itself |
 | `cancel_room_check` | Stop it, or stop it waiting for the room |
@@ -138,6 +140,7 @@ The `write_room_check` prompt has the assistant look at the room without pressin
 | `GET /api/health/rooms` | Every slot's health, with `waiting` (scheduled checks that wait for the room: reason, next try, until) and `next` |
 | `GET /api/health/rooms/days?days=90` | The days on which something ran, per slot |
 | `GET`, `POST /api/slots/{n}/checks` | The slot's checks; add one (`name`, `suite`, `depth`, `enabled`, `timeoutSeconds`, `staleAfterHours`, `window`, `idleMinutes`, `tags`, `excludeTags`) |
+| `GET /api/slots/{n}/checks/templates`, `/templates/{type}` | [Make a check from the room model](room-check-templates.md) |
 | `GET /api/slots/{n}/checks/quiet-suite` | The quiet check OpenVP would make now. `POST` with `"depth": "quiet"` and no suite saves it |
 | `GET`, `PUT`, `DELETE /api/slots/{n}/checks/{id}` | One check, with its suite and `flaky` tests. A PUT changes only the fields it has |
 | `POST /api/slots/{n}/checks/{id}/run` | Run one; `?kind=replay` with a recording's id. `200` with the result if it was over at once, else `202` |

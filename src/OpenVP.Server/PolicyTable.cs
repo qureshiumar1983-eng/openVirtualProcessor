@@ -197,6 +197,8 @@ public static class PolicyTable
         View GET /api/slots/{n:int}/checks
         View GET /api/slots/{n:int}/checks/{id}
         View GET /api/slots/{n:int}/checks/quiet-suite
+        View GET /api/slots/{n:int}/checks/templates
+        View GET /api/slots/{n:int}/checks/templates/{type}
         View GET /api/slots/{n:int}/checks/history
         View GET /api/slots/{n:int}/checks/history/{run}
         View GET /api/slots/{n:int}/reports

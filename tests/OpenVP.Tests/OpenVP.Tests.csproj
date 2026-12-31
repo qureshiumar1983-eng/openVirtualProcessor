@@ -22,6 +22,8 @@
     <ProjectReference Include="../../samples/SplusModule/Sample_Splus.csproj" ReferenceOutputAssembly="false" />
     <!-- A net472 library using plain .NET file and network calls, for the SystemCallRewriter and compatibility check tests. -->
     <ProjectReference Include="../../samples/SystemCallsProbe/SystemCallsProbe.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
+    <!-- The SIMPL# starter project's program, for the tests that ship with it. -->
+    <ProjectReference Include="../StarterProgram/StarterProgram.csproj" ReferenceOutputAssembly="false" />
     <!-- The example plugin, built so the plugin tests can load the real assembly. -->
     <ProjectReference Include="../../examples/plugins/hello/Hello.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
