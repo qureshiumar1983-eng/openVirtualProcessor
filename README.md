@@ -7,7 +7,7 @@ OpenVP runs control programs on any Linux, Windows or macOS machine, like Crestr
 
 You get up to 10 program slots, browser panels and (experimental) real touch panels over CIP, EISC links between slots, a per-slot console, and a web debugger where each slot's signals stay separate.
 
-> **Status: early (0.1).** The sample programs in this repo run end to end and are covered by tests. Real-world programs will hit APIs and symbols that aren't implemented yet. The tool tells you exactly which ones (see [Compatibility](#compatibility)), and filling them in is the main work ahead.
+> **Status: early (0.1).** The sample programs in this repo run end to end and are covered by tests. Real-world programs will hit APIs and symbols that aren't implemented yet. The tool tells you exactly which ones (see [Compatibility](#compatibility)), and filling them in is the main work ahead. The features for [looking after live rooms](#looking-after-live-rooms) are new, and have been tested with automated tests, test programs and simulated devices, not in real rooms.
 
 > **Not affiliated with Crestron.** Crestron, SIMPL, SIMPL#, VC-4 and related names are trademarks of Crestron Electronics, Inc. OpenVP is an independent, clean-room implementation and contains no Crestron code, firmware or SDK files. Read your Crestron license agreements before using this with their software. This isn't legal advice.
 
@@ -87,7 +87,7 @@ Both register a panel at IP ID 03 and an EISC at IP ID 10 on 127.0.0.2. Press di
 
 **Tools → Templates** in the console's top bar (also in the search box) downloads two starter projects. Their files are in [`templates/`](templates) in this repo; the server builds the zips from them when you ask.
 
-- **SIMPL# Pro starter** (`OpenVP-SimplSharp-Starter.zip`): `StarterProgram.csproj`, `ControlSystem.cs` (a touch panel at IP ID 03 and an EISC at IP ID 10, with comments on what each press does), a README and `lib/` with `SimplSharpPro.dll` and `OpenVP.Core.dll`. Unzip it, run `dotnet build` in `StarterProgram/` (needs the .NET 8 SDK), then load `bin/Debug/net8.0/StarterProgram.dll` into a slot. It builds against OpenVP's own copy of the SIMPL# Pro API under Crestron's assembly name (the same stub the sample program uses, see `samples/RefStub`), so the compiled program refers to `SimplSharpPro` as one built with Crestron's SDK does, and nothing in `lib/` is Crestron code. To build the same source for a real processor, point the two `<Reference>` lines in the project at Crestron's SDK.
+- **SIMPL# Pro starter** (`OpenVP-SimplSharp-Starter.zip`): `StarterProgram.csproj`, `ControlSystem.cs` (a touch panel at IP ID 03 and an EISC at IP ID 10, with comments on what each press does), a README and `lib/` with `SimplSharpPro.dll` and `OpenVP.Core.dll`. Unzip it, run `dotnet build` in `StarterProgram/` (needs the .NET 8 SDK), then load `bin/Debug/net8.0/StarterProgram.dll` into a slot. It builds against OpenVP's own copy of the SIMPL# Pro API under Crestron's assembly name (the same stub the sample program uses, see `samples/RefStub`), so the compiled program refers to `SimplSharpPro` as one built with Crestron's SDK does, and nothing in `lib/` is Crestron code. To build the same source for a real processor, point the two `<Reference>` lines in the project at Crestron's SDK. It comes with a [test suite](#test-suites) and a room check that pass on it.
 - **CH5 / HTML panel starter** (`OpenVP-Ch5-Panel-Starter.ch5z`): `index.html`, `app.js` and `style.css` with buttons (digital joins 1, 2, 3 and 10), a slider (analog join 1) and text feedback (serial joins 2 and 10) on numeric joins, using `openvp-crcomlib.js`. Upload it for an IP ID (**Upload .ch5z…** in the IP table) and **Share…** it, see [Sharing a panel](#sharing-a-panel). It also works as a plain page: unzip it and open `index.html?host=localhost:8080&ipid=03&slot=1`, and it loads the join library from the console. It matches the SIMPL# starter (digital 1 lamp, analog 1 echo, serial 1 in upper case on serial 2) but any program works; change the joins.
 
 ## How it works
@@ -181,6 +181,7 @@ A **simulator** is a fake device that answers a program's COM port or TCP/UDP co
 - **Rules.** **Edit rules…** is a rule editor: *when received* matches `PWR ON\r` (literal, or a regular expression, optionally ignoring case), *reply* `PWR=1\r` *after* 50 ms, and *set state* `power=1`. Matching is against what has arrived so far, so a command split across packets or two commands in one packet both work; the matched text is used up. Of several rules matching, the one whose match starts first wins, then the first in the list. Escapes in rules and replies are `\r \n \t \0 \\` and `\xNN`. In a reply, **`{1}`** is a regular expression capture group, **`{name}`** is a state value (and `{vol:D3}` formats a number: `D3` zero-pads, `X2` is hex); in a *set state* value, `{vol}+5` is worked out (`+`, `-`, `*` on whole numbers), and names can use captures too (`{1}.vol` sets `Mic1.vol` when group 1 is `Mic1`). **Try** on a simulator sends a message to a copy of it with its current state and shows what would be sent and after how long, without touching the real state or the program.
 - **On its own.** A simulator can send **timed messages** (every N ms while it runs, to everyone connected) and **connect messages** (when a TCP/UDP client talks to it for the first time, or when the program opens the COM port).
 - **Faults.** To test that a program retries, times out and shows "offline", a simulator can be made to misbehave (MCP `inject_fault`): `offline` (no replies, what it is sent is ignored; a TCP simulator also drops new connections), `delay` (extra ms on every reply, with optional random jitter), `drop` (a percentage of replies, with a seed to drop the same ones each run), `garbage` (replace, corrupt or truncate replies), `disconnect` (close the TCP/UDP clients now, once; a SIMPL# `TCPClient` sees `BROKEN_REMOTELY`) and `refuse_connections` (a TCP simulator stops listening and listens again on the same port when cleared). An EISC's links can be taken `down` too: its links to other slots and any [remote EISC](#remote-eisc) link on it go offline and carry no joins, and both sides resync when it comes back. A fault can clear itself after a set time; `clear_faults` removes them, and **Reset state** clears a simulator's faults. Faults are not saved. The Simulators tab shows active faults as red badges, and `GET /api/slots/{n}/simulators` lists them in `faults`.
+- **Learned from a real device.** **Learn from traffic…** proposes a simulator from what a real device answered (live traffic, a flight recorder capture or a pasted log), says what each rule rests on and scores the rules on traffic that was held back. You review it before it is switched on. See [docs/learned-simulators.md](docs/learned-simulators.md).
 - **Saved per slot.** Simulators, network redirects and the [IP ID remap](#ip-id-remap) are saved in the slot's folder (`data/program01/devices/`: `simulators.json`, `redirects.json`, `ipremap.json`) and included in the slot's snapshots, so rolling back restores them with the program. They are kept when a program is unloaded. At most 20 simulators per slot. The engine is `SimEngine` in `OpenVP.Core`, with unit tests.
 
 ### COM terminal
@@ -316,6 +317,8 @@ Each slot remembers its program in `slot.json` (`program`: the uploaded copy, or
 
 The **crash policy** is per slot: stay stopped (default), restart, or restart up to N times in M minutes and then stay stopped. A crash is a running program that faults: an unhandled exception in an event handler (only if "Unhandled exception = crash" is on; otherwise it is only logged), or one event running for longer than "Stuck after" seconds (0 = never). A program that fails to load or start is not a crash, so a broken program is never restarted in a loop, and plain restart stops after 10 restarts in a minute. Each action is logged and shown on the slot's board tile. Restarting a stuck slot waits for its stuck thread, up to about 35 s.
 
+**Last known good.** With *restart up to N times* you can also tick **Then go back to the known-good version**: when the restarts are used up, the slot loads, once, the version that last passed a [room check](docs/room-checks.md) or that you marked, and says so until someone acknowledges it. Off by default. See [docs/last-known-good.md](docs/last-known-good.md).
+
 ### Status board
 
 The row of tiles at the top of the console shows every slot at a glance: program, state, panels online, events per second, and a red **problem** badge (hover it to read the problem) when the slot is in Error or the Metrics page would list a problem for it. Click a tile to select that slot. A slot that reloads when its file changes shows an **auto-reload** badge. The board refreshes every 2 seconds.
@@ -402,7 +405,7 @@ A restore says exactly what it put back and lists the signals that still differ.
 
 | Included | When |
 |---|---|
-| Programs, NVRAM and User, slot settings, simulators, integrations, recordings, bookmarks, watches, processor settings | Always |
+| Programs, NVRAM and User, slot settings, simulators, integrations, recordings, bookmarks, watches, processor settings, room checks, playbooks, error tables | Always |
 | History: uptime and metrics files, the activity feed, alert history, saved traces | Tick **Include history** |
 | Snapshots and kept program versions | Tick **Include snapshots and program versions** |
 | Secrets (email, MQTT and webhook passwords and signing secrets, auth headers of outgoing webhooks, share-link and incoming-webhook tokens, push-target keys) | Tick **Include secrets** and type an export password |
@@ -430,9 +433,13 @@ Every program loaded into a slot is kept as a **version** in `data/versions/slot
 
 **Compare…** reads two programs, or a version and the program loaded now, **without starting anything** (it loads a copy into a throwaway one-slot processor that is never started, the way [Will it run?](#console-features) does) and writes a report: devices and IP IDs added, removed or changed; signals added, removed or changed kind; for a SIMPL Windows `.smw`, the **symbols** by name and type (added, removed, or changed in parameters or in the signals wired to them: *Serial Send — parameters "Hello from SIMPL" to "Hello again"*, *AND — wiring: outputs no longer both_pressed, now both_pressed_v2*); SIMPL+ modules and, for a compiled program, its IP table; and which files changed. A compiled `.lpz` has no symbol list, and a SIMPL# program creates its devices and signals when it runs, so those are compared by what they do have, with a note saying so. `POST /api/slots/{n}/versions/diff` returns the report as JSON and as text (`ProgramDiff` in `OpenVP.Core`, `ProgramProfiler` in the server).
 
+**Find what broke.** When a room check, test suite or recording used to pass and fails now, OpenVP tries the kept versions, halving the range each time, and shows what changed in the first one that fails. See [docs/version-bisect.md](docs/version-bisect.md).
+
+**Run side by side…** gives two versions the same check, suite or recording and lists what they do differently: signals, text sent to ports, panel joins and pages. Both of these run in throwaway processors with copies of the slot's files and simulators; the room isn't touched. See [docs/side-by-side.md](docs/side-by-side.md).
+
 ### Schedules
 
-**Schedules ↗** runs an action at a time, per slot or for the processor: restart a slot (load its program again and start it), start, stop, load a program version into a slot, load a program file from this computer (only when set up from this computer), set a signal to a value, pulse a digital signal, or run a backup. The engine (`Scheduler`, `CronExpression` in `OpenVP.Core.Ops`) has unit tests including daylight saving changes and downtime.
+**Schedules ↗** runs an action at a time, per slot or for the processor: restart a slot (load its program again and start it), start, stop, load a program version into a slot, load a program file from this computer (only when set up from this computer), set a signal to a value, pulse a digital signal, run a [room check](docs/room-checks.md) or replay a recording and compare it, or run a backup. The engine (`Scheduler`, `CronExpression` in `OpenVP.Core.Ops`) has unit tests including daylight saving changes and downtime.
 
 - **When.** Once (a date and time), every day at a time, certain days of the week at a time, or advanced: a five-field cron expression (`minute hour day-of-month month day-of-week`, with lists `1,15`, ranges `mon-fri`, steps `*/10`, names, `@daily` and friends; as in cron, if both day fields are restricted a day matches when either does). The page shows the next few run times as you type, and each schedule's **next run**, **last run** and result, with a **Run now** button, an on/off switch and a history of the last 500 runs (`data/schedules.json`, `data/schedules-history.jsonl`).
 - **Time zone and daylight saving.** Times are the processor's local time zone (the container's `TZ`, shown at the top of the page). When the clocks go **forward**, a time that doesn't exist (02:30 on the night 02:00 becomes 03:00) runs once, just after the gap. When they go **back**, a time that happens twice (01:30) runs the first time only, except a schedule whose hour field is a wildcard (`0 * * * *`, `*/15 * * * *`), which keeps running every hour or quarter hour through the repeated hour.
@@ -453,6 +460,8 @@ What follows the clock: SIMPL Windows and compiled-program logic timers (Delay, 
 - **Many targets at once.** Targets run in parallel; the page shows each one's state and each slot's result as it goes (`queued`, `running`, `ok`, `failed` with the reason), and one failing (wrong key, unreachable, an older OpenVP without the endpoint) doesn't stop the others. A pushed program is a `push` version on the target.
 - **TLS.** For an `https` target the certificate is verified: valid, trusted and matching the host name. For a self-signed certificate, **Fetch certificate** shows its fingerprint (SHA-256); typing or accepting it **pins that one certificate**: only a certificate with exactly that fingerprint is accepted for the target, whatever the chain says, and any other is refused. Plain `http` works but is marked in the form: the key and programs are not encrypted.
 - Tested against second OpenVP servers started in the test process, including one serving https with a self-signed certificate (`PushTests`).
+
+**Staged deploy** puts a program in several rooms on other OpenVP servers, one after the other, at a quiet time: snapshot, load, the room's own checks, and back to what it had if they fail. A room that can't be tested pauses it for you. See [docs/safe-deploy.md](docs/safe-deploy.md).
 
 ### Git-backed config
 
@@ -516,16 +525,24 @@ A test suite is a JSON file (`*.openvp-test.json`) kept with the program's sourc
 }
 ```
 
-Each step is one object named by its kind: `press`, `set`, `wait`, `expect` (wait for a value, like `wait_for_signal`), `expectLog` (text or `/regex/`), `expectNoExceptions`, `restart`, `replay` (a [recording](#record-and-replay) by id, name or file), and steps that reach past the panel: `expectPortTx` and `sendPortRx` (what the program sends to a device, and a device's reply), `injectFault` and `clearFaults` ([simulator](#device-simulators) and EISC faults), `setClock` and `advanceClock` (the [virtual clock](#virtual-clock)), `snapshotState` and `restoreState` ([state snapshots](#state-snapshots)). Controls are the ids, labels or signal names `list_controls` shows. A test stops at its first failed step and is PASS, FAIL or ERROR, with the step, expected and actual values, and the log lines and exceptions from that test. [docs/test-suites.md](docs/test-suites.md) has every step and option, a worked example against the samples and how to add a step kind; [docs/test-suite.schema.json](docs/test-suite.schema.json) is the schema. `samples/SimplWindows/SampleProgram.openvp-test.json` is an example.
+Each step is one object named by its kind: `press`, `set`, `wait`, `expect` (wait for a value, like `wait_for_signal`), `expectLog` (text or `/regex/`), `expectNoExceptions`, `expectHealthy`, `capture` (remember a value), `restart`, `replay` (a [recording](#record-and-replay) by id, name or file), and steps that reach past the panel: `expectPortTx`, [`expectPortRx`](docs/expect-port-rx.md) and `sendPortRx` (what the program sends to a device, what the device answers, and a made-up reply), `injectFault` and `clearFaults` ([simulator](#device-simulators) and EISC faults), `setClock` and `advanceClock` (the [virtual clock](#virtual-clock)), `snapshotState` and `restoreState` ([state snapshots](#state-snapshots)). Controls are the ids, labels or signal names `list_controls` shows. A test stops at its first failed step and is PASS, FAIL or ERROR, with the step, expected and actual values, and the log lines and exceptions from that test. [docs/test-suites.md](docs/test-suites.md) has every step and option, a worked example against the samples and how to add a step kind; [docs/test-suite.schema.json](docs/test-suite.schema.json) is the schema. `samples/SimplWindows/SampleProgram.openvp-test.json` is an example.
 
-Suites can also walk the real touch panel: `pressPanel`, `setPanel`, `expectPanel` (on/off, level, text, visible) and `expectPanelPage` press and read the loaded [panel project](#panels) by the labels the designer gave its controls, and a suite's `"panels": [{"ipId": "03", "path": "Room.vtz"}]` loads the project before the tests, so `openvp test` covers the panel too. See [Testing the real panel](docs/test-suites.md#testing-the-real-panel) and `samples/SmartObjectProgram/SmartObjectProgram.openvp-test.json`.
+Suites can also walk the real touch panel: `pressPanel`, `setPanel`, `expectPanel` (on/off, level, text, visible), `expectPanelPage` and `screenshot` (a picture for the report) press and read the loaded [panel project](#panels) by the labels the designer gave its controls, and a suite's `"panels": [{"ipId": "03", "path": "Room.vtz"}]` loads the project before the tests, so `openvp test` covers the panel too. See [Testing the real panel](docs/test-suites.md#testing-the-real-panel) and `samples/SmartObjectProgram/SmartObjectProgram.openvp-test.json`.
 
 ```bash
 openvp test tests/Room.openvp-test.json --program bin/Room.cpz --slot 1 --junit results.xml
 # from a source checkout: dotnet run --project src/OpenVP.Server -- test ...
 ```
 
-`openvp test` loads the program into a processor inside the command, with a temporary data folder and no web server, ports or panels, runs the suite, prints a summary and writes JUnit XML with `--junit`. Other options: `--filter <text>` (tests whose name contains it), `--timeout <s>`, `--data <dir>`, `--verbose` (print the program's log). It exits 0 when every test passed, 1 when one failed and 2 when the suite couldn't run (a missing file, a mistake in the suite, a program that won't load). The docs have a GitHub Actions example.
+`openvp test` loads the program into a processor inside the command, with a temporary data folder and no web server, ports or panels, runs the suite, prints a summary and writes JUnit XML with `--junit`. Other options: `--filter <text>` (tests whose name contains it), `--tag` and `--exclude-tag`, `--env sim|live`, `--rig <file>`, `--report <file>` (a [report to sign](docs/evidence-reports.md)), `--timeout <s>`, `--data <dir>`, `--verbose` (print the program's log). It exits 0 when every test passed, 1 when one failed, 2 when the suite couldn't run (a missing file, a mistake in the suite, a program that won't load) and 3 when a live suite couldn't test because the room was in use. It starts its own processor, so a suite with `requireIdleMinutes` always ends with 3 here.
+
+- **Shorter suites**: variables, `repeat` and `forEach` blocks, a test per row of a table, and tags. See [docs/test-suites.md](docs/test-suites.md#shorter-suites-variables-blocks-rows-and-tags).
+- **One file for CI and the room**: `"environments"` holds the simulators and clock for `openvp test` and the rules for a real room. Examples for GitHub Actions and Azure Pipelines are in [docs/suite-environments.md](docs/suite-environments.md).
+- **Test rigs**: one JSON file with a slot's whole test setup (program, IP table, panels, simulators, redirects, clock, faults). Set it up in one go; taking it down brings back what was there. See [docs/test-rigs.md](docs/test-rigs.md).
+- **Random testing**, `openvp fuzz Room.cpz --rule "never A && B"`: presses, broken replies and devices that drop off, checked against your rules, with what breaks boiled down to a short suite. Only with simulators. See [docs/random-testing.md](docs/random-testing.md).
+- **Soak test and stability grade**, `openvp soak` and `openvp grade`: days of use in minutes, measured against limits, and a letter from A to F for how the program copes when each simulated device fails. See [docs/soak-and-grade.md](docs/soak-and-grade.md).
+- **What does a test miss?**, `openvp mutate`: makes small changes in copies of a SIMPL Windows program and lists the ones no test noticed. SIMPL# programs aren't supported. See [docs/mutation-testing.md](docs/mutation-testing.md).
+- **Scripts**: small programs of the same steps with variables, branches, loops and functions, run on the processor from the console's **Scripts** tab or over MCP. They can't reach files, the network or other code. See [docs/scripts.md](docs/scripts.md).
 
 ### Testing with an AI assistant (MCP)
 
@@ -551,7 +568,9 @@ Then ask, for example, *"load bin/Room.cpz into slot 1, press every button on pa
 | `set_value` | Set a slider, text field or held digital, with the same report |
 | `wait_for_signal` | Wait until a signal has a value: a test assertion with pass/fail and the actual value |
 | `test_all_buttons` | Smoke test: press every button (or those matching a search, such as `IPID03`) and list the ones that did nothing visible, logged an error or threw |
+| `wait_for_event` | Wait for the [first of several things](docs/wait-for-event.md): a signal expression, a log line, an exception, port text, an alert, a panel connecting or changing page. With a cursor, nothing between two calls is missed |
 | `read_signals`, `read_log`, `get_exceptions`, `run_console_command` | Look closer |
+| `query_log`, `summarize_log` | Search the [log on disk](docs/persistent-log.md), days back and across restarts · the messages it is full of, most frequent first |
 | `list_recordings`, `replay_recording` | Run a [recording](#record-and-replay) as a regression test and get PASS or FAIL with the differences |
 | `inject_fault` | Make a [simulator](#device-simulators) misbehave (`offline`, `delay`, `drop`, `garbage`, `disconnect`, `refuse_connections`) or take an EISC's links `down`, optionally for a set time, to test that the program copes |
 | `clear_faults`, `list_faults` | Remove injected faults (one, a target's, or all in a slot) and list the active ones with each slot's simulators |
@@ -567,19 +586,46 @@ Then ask, for example, *"load bin/Room.cpz into slot 1, press every button on pa
 | `press_panel_button`, `set_panel_control` | Press a button (down, hold, release) or set a slider (`0`-`65535` or `50%`) or text entry on the real panel, by label. Reports the control before and after, `panelChanges` (what a person would see change: feedback, levels, text, pages and subpages shown or hidden), every signal change, log lines and exceptions. Warns, or refuses with `strict`, when a person couldn't touch it now (its page isn't showing, or it is hidden or disabled) |
 | `get_panel_page`, `wait_for_panel_page` | What the panel shows now (the page whose page-flip join is high, the visible subpages, the controls on screen with their state); wait until a page or subpage shows, and say which shows instead on timeout |
 | `check_panel_wiring` | Compare the loaded smart-graphics panel project with the program, join by join: dead controls (presses or values the program never reads), missing feedback (feedback, level, text, visibility, enable or page joins it never drives), program joins no panel object uses, smart-object ID mismatches, and near-miss hints (*off by one?*). `confidence` is high for SIMPL Windows and `.lpz` (read from the wiring), medium for SIMPL# (a scan of the program's code plus the feedback it has set so far) |
+| `debug_control`, `set_breakpoints`, `debug_watches`, `read_history_at` | [The debugger](docs/mcp-stepping.md): pause, step, look back and resume; stop at signals or conditions; watches; every value at an earlier moment. The program runs again by itself when the assistant goes quiet |
+| `logpoints`, `inspect_program`, `follow_press` | [Log lines](docs/logpoints.md) on a running program · its [variables and the source line](docs/source-view.md) that set a signal (no line breakpoints) · [one press](docs/press-timeline.md) from finger to feedback |
+| `flight_recorder_status`, `set_flight_recorder`, `capture_flight`, `read_flight_capture`, `delete_flight_capture` | The [flight recorder](docs/flight-recorder.md): the minutes before something went wrong |
 | `start_recording`, `stop_recording` | Record presses and the feedback they cause as a baseline for later replays |
 | `run_test_suite`, `validate_test_suite` | Run a saved [test suite](#test-suites) (inline JSON or a file on the OpenVP computer) and get PASS, FAIL or ERROR per test, or check one without running it |
+| `test_rig`, `random_test`, `stability_test`, `mutate_suite` | [Test rigs](docs/test-rigs.md) · [random testing](docs/random-testing.md) · [soak test and stability grade](docs/soak-and-grade.md) · [what a suite misses](docs/mutation-testing.md) |
+| `bisect_versions`, `run_side_by_side`, `reproduce_failure` | Away from the room: [the version that broke a test](docs/version-bisect.md) · [two versions compared](docs/side-by-side.md) · [a failed room check played again](docs/reproduce.md) |
+| `list_scripts`, `save_script`, `run_script`, `script_status`, `list_triggers`, `save_trigger` | [Scripts](docs/scripts.md), and [triggers](docs/triggers.md) that act when something happens. A person switches on a trigger that acts on the room |
 | `list_ports` | The COM ports, IR ports and sockets the program has open, and where each goes (a simulator, a redirect, a serial device server, or nowhere), with the current traffic `mark` |
 | `read_port_traffic` | What the program sent (TX) and received (RX) on a COM port or socket, or all of them, with `\r`/`\xNN` escapes and optional hex, since a `mark` or a time |
 | `send_port_rx` | Give the program text on a COM port as if the device sent it (like the [COM terminal](#com-terminal)'s *Send as RX*), and report what the program did |
 | `expect_port_tx` | Wait until the program sends a literal or regular expression on a port: a test assertion with pass/fail, the match, and what was sent instead |
+| `expect_port_rx` | Wait until [the device answers](docs/expect-port-rx.md): pass/fail, the reply time, and whether a real device or a simulator sent it |
 | `list_simulators`, `create_simulator`, `update_simulator`, `delete_simulator` | [Device simulators](#device-simulators): from a built-in profile or with rules given as JSON |
 | `attach_simulator`, `detach_simulator` | Attach a simulator to a COM port or a local TCP/UDP listener, or switch it off and keep it |
 | `get_simulator_state`, `set_simulator_state`, `reset_simulator` | A simulator's live state and recent activity; change it, or put the starting values back |
+| `learn_simulator` | Propose a [simulator from recorded traffic](docs/learned-simulators.md), or test rules on that traffic |
 | `list_redirects`, `add_redirect`, `remove_redirect` | [Network redirects](#network-redirects), so a program that connects to a device's address reaches a simulator |
+| `list_watched_devices`, `watch_device`, `unwatch_device` | [Watched devices](docs/device-watch.md): whether each one answers the program |
+| `list_device_faults`, `device_fault_history`, `decode_port_errors`, `stop_decoding_port`, `list_error_tables`, `get_error_table`, `try_error_table`, `save_error_table` | [Device error codes](docs/error-codes.md) in plain words, and the tables behind them |
+| `check_device_network`, `plan_device_swap` | [Is it the device or the network?](docs/network-check.md) · what a [replaced device](docs/device-swap.md) changes (a plan; a person does the swap) |
 | `snapshot_state`, `restore_state`, `list_state_snapshots`, `delete_state_snapshot` | Save the running state of a slot under a name and put it back before each test ([state snapshots](#state-snapshots)) |
 | `get_clock`, `set_clock`, `advance_clock` | Run the slot's [clock](#virtual-clock) faster, set the date it reports, or jump ahead firing every timer due on the way |
 | `list_cip_probes`, `start_cip_probe`, `read_cip_probe`, `send_cip_probe_join`, `stop_cip_probe` | Admin, Labs. The [CIP device probe](#cip-device-probe): sign on to a real Crestron processor as a device, read the joins its program sends, answer with feedback joins |
+
+And for looking after rooms ([what each is for](#looking-after-live-rooms)):
+
+| Tool | What it does |
+|---|---|
+| `get_room_health` | [How each room is](docs/room-checks.md): green, amber or red with the reason. Also `plain` words with the next step, `historyDays`, `commissioning`, `trends` and `setup` |
+| `get_health_run`, `list_room_checks`, `save_room_check`, `delete_room_check`, `run_room_check`, `cancel_room_check` | Results, and the room checks themselves |
+| `get_room_state`, `get_room_model`, `propose_room_model`, `check_room_model`, `save_room_model`, `plan_room_action` | [What the room is doing](docs/room-model.md), and the model behind it. Only a person can confirm a model |
+| `service_desk`, `list_problem_reports`, `update_problem_report`, `room_tickets`, `known_issues`, `fix_memory` | [One queue](docs/service-desk.md) of what needs somebody, and what it is made of |
+| `troubleshoot_room`, `apply_room_fix`, `reset_room`, `run_without` | [What is wrong](docs/troubleshooter.md), and what can be done now, each after a person's yes |
+| `find_playbooks`, `list_playbooks`, `get_playbook`, `check_playbook`, `save_playbook`, `start_playbook`, `playbook_step`, `get_playbook_session` | [Fix playbooks](docs/playbooks.md): find one, write one, walk somebody through it |
+| `care_tasks`, `room_assets`, `room_paperwork`, `room_guide`, `room_meetings` | [Upkeep](docs/care-tasks.md), [what is installed](docs/asset-records.md), [reports](docs/paperwork.md), the [guide](docs/room-guide.md) for guests, and [free rooms](docs/meetings.md) |
+| `self_healing` | What OpenVP [fixes by itself](docs/self-healing.md). Reads only |
+| `get_known_good`, `mark_known_good`, `get_deploys`, `deploy_program` | [Known-good versions](docs/last-known-good.md) · [staged deploys](docs/safe-deploy.md) |
+| `get_metrics`, `list_alerts`, `acknowledge_alert`, `program_versions`, `read_slot_files`, `write_slot_file`, `list_schedules`, `backups`, `get_support_bundle` | [The rest of the console](docs/mcp-console.md) |
+| `list_rooms`, `get_room` | The only two tools of a [client's IT team](docs/client-access.md) |
 
 **Testing device control.** Every device tool returns `mark`, a number that grows with every piece of COM and socket traffic in OpenVP. Keep it before a press and pass it as `sinceMark`, so only what came after counts: *"list_ports, press Source 2, expect_port_tx `INPUT HDMI2\r` on COM-01 since the mark, then wait for the input feedback"*. Simulators and redirects made over MCP are the same as ones made in the console (saved per slot, in snapshots, listed in the activity feed marked `(MCP)`). Managing them, and `send_port_rx`, need the Simulator permission, like their REST twins; `send_port_rx` also respects a [slot lock](#slot-lock-and-presence).
 
@@ -589,11 +635,11 @@ Then ask, for example, *"load bin/Room.cpz into slot 1, press every button on pa
 
 **Test slots.** On an OpenVP that runs live rooms, set `OpenVP:McpRequireTestSlot=true`. Then an assistant can only change slots you've marked as safe: tick **Allow AI testing (MCP)** in the slot's settings (or `PUT /api/slots/{n}/settings` with `{"mcpTesting": true}`, which needs LoadProgram, like the other slot settings). On any other slot, every tool that changes something (press, set, load, start, stop, restart, replay, console commands) is refused with a message telling the assistant to ask you to tick the box; reading signals, the log, controls and exceptions still works. No MCP tool can tick it. `list_slots` shows each slot's `aiTesting`. The box is saved in `slot.json`, so it survives restarts and goes into backups and exports. A [locked](#slot-lock-and-presence) slot still refuses changes even when it's marked. The setting is off by default, so existing setups work as before.
 
-**Prompts and resources.** OpenVP also offers ready-made test plans as MCP prompts (in Claude Code they appear as slash commands): `smoke_test_slot`, `regression_check`, `test_button`, `investigate_failure`, `write_test_suite` (explore a program and write a saved [test suite](#test-suites) for it), `test_failure_handling` (make a device misbehave and check the program copes), `walk_the_panel` (visit every page and subpage of the loaded panel project, touch every control as a person would, skipping dangerous ones and putting state back, and report per page what works, has no feedback or does nothing, with suggested fixes) and `panel_test_plan` (read the panel and its wiring and propose a page-by-page test suite without pressing anything). Each takes a slot and returns a short plan that names the tools to use. Read-only resources a client can attach to a conversation: `openvp://slots`, and per slot `openvp://slot/{n}`, `/log`, `/signals`, `/controls` and `/exceptions`; `openvp://slot/{n}/panels` (the panel projects loaded, by IP ID, with their pages and joins) and `openvp://slot/{n}/panel/{ipId}` (one panel project as text: every page and control by its label, with what it shows now). They show what the matching tools show, with the same permissions and slot limits.
+**Prompts and resources.** OpenVP also offers whole jobs as MCP prompts (in Claude Code they appear as slash commands). For rooms: `diagnose_room` (someone says it doesn't work), `morning_review` (are the rooms ready for today?), `commission_room` (what is missing before handover), `investigate_overnight` (what went wrong while nobody watched) and `write_room_check`. For testing: `smoke_test_slot`, `regression_check`, `test_button`, `investigate_failure`, `write_test_suite` (explore a program and write a saved [test suite](#test-suites) for it), `test_failure_handling` (make a device misbehave and check the program copes), `walk_the_panel` (visit every page and subpage of the loaded panel project, touch every control as a person would, skipping dangerous ones and putting state back, and report per page what works, has no feedback or does nothing, with suggested fixes) and `panel_test_plan` (read the panel and its wiring and propose a page-by-page test suite without pressing anything). Each returns a short plan that names the tools to use. See [docs/mcp-testing.md](docs/mcp-testing.md). Read-only resources a client can attach to a conversation: `openvp://guide` (how the tools fit together), `openvp://alerts`, `openvp://slots`, and per slot `openvp://slot/{n}`, `/log`, `/signals`, `/controls` and `/exceptions`; `openvp://slot/{n}/panels` (the panel projects loaded, by IP ID, with their pages and joins) and `openvp://slot/{n}/panel/{ipId}` (one panel project as text: every page and control by its label, with what it shows now). They show what the matching tools show, with the same permissions and slot limits. A client that can subscribe is [told of new alerts and exceptions](docs/wait-for-event.md).
 
 **Sign-in and permissions** are the same as the [REST API](#rest-api). Each tool checks what its REST twin needs: reading needs View, pressing needs Signal, start and stop need Operate, loading and `check_compatibility` need LoadProgram, and so on. A read-only [API token](#api-tokens) can look but not press; a token limited to some slots sees only those. Everything an assistant changes is in the activity feed and the audit log like any other change, and presses, starts, stops, restarts, uploads and URL loads are marked `(MCP)`. Pages on other sites can't call `/mcp`. To turn it off: `OpenVP:McpEnabled=false`.
 
-**Many sites.** To reach OpenVPs in many buildings from one address, run an **OpenVP Hub** (`openvp hub`) and connect each OpenVP to it on its Hub page (`/hub.html`). Each site opens the connection itself, every tool takes the `site` it is for, a new site is read-only until someone there allows more, and only slots ticked **Allow AI testing (MCP)** can be changed. See **[docs/hub.md](docs/hub.md)**.
+**Many sites.** To reach OpenVPs in many buildings from one address, run an **OpenVP Hub** (`openvp hub`) and connect each OpenVP to it on its Hub page (`/hub.html`). Each site opens the connection itself, every tool takes the `site` it is for, a new site is read-only until someone there allows more, and only slots ticked **Allow AI testing (MCP)** can be changed. See **[docs/hub.md](docs/hub.md)**. The hub has four tools of its own: `list_sites`, `get_fleet_health` ([every room of every site](docs/fleet-health.md), worst first), `get_fleet_desk` (all [service desks](docs/service-desk.md) as one queue) and `fleet_run` ([one health read, room check or suite](docs/fleet-runs.md) at many sites; a site that is offline is unknown, never good).
 
 For unit tests of the C# in a SIMPL# program, the assistant runs the project's own tests as usual (`dotnet test`). The MCP tools test the program running in OpenVP, from the panel's side.
 
@@ -619,6 +665,11 @@ Click **Open debugger** in the console (or go to `/debugger.html?slot=N`; add `&
 - **Why is it this value?** (right-click, or `Y`): walks back from a signal through the changes that caused it, using the program's wiring and the slot's recent trace (kept while a debugger window is open, the last 20,000 changes), to the input, force, timer or start-up behind it, and writes it out with times: *fb is 1 because fb went high at 10:02:03.120 (driven by AND S21), because mid went high ..., because press was pressed at 10:02:03.118 on IP ID 03 from panel 192.168.1.20*. Works for `.smw` and `.lpz` programs. For SIMPL# it says what is known: the join, when it was set, whether by the program or a device, and from which address.
 - **Never changed**: lists signals that have not changed since the program started or since a **Reset**, to find logic nothing uses. It tracks only while switched on, so it costs nothing otherwise.
 - **Alerts**: with **Detect races and oscillation** on, a signal that changes more than N times in one burst (default 6; SIMPL# programs have no bursts) or a digital signal that flips N times in M ms (default 20 in 1000 ms) writes a Warning to the slot log, shows a ⚠ badge on the debugger and on the slot's tile on the Status board, and is listed under **Alerts**. Thresholds are per slot. It is off by default, because it needs every change traced.
+
+- **Source** panel: the variables of a running SIMPL# program or compiled SIMPL+ module, and which source line last set a signal you choose, without stopping it. There are no line breakpoints; those take a .NET debugger. See [docs/source-view.md](docs/source-view.md).
+- **Logpoints**: attach a log line with live values to a running program, without recompiling or stopping it. See [docs/logpoints.md](docs/logpoints.md).
+- **Follow one press**: the logic, what went to the devices, their answers and what changed on the panel, as one diagram. What is only known from its timing is marked *likely*. See [docs/press-timeline.md](docs/press-timeline.md).
+- **An AI assistant can step too.** The window shows who holds the slot, with a **Take over** button, and the program runs again by itself when the assistant goes quiet. See [docs/mcp-stepping.md](docs/mcp-stepping.md).
 
 A slot pays for none of this unless it is switched on: with no watch, condition, detector, tracking or open debugger, `ProgramSlot.TraceWanted` stays false and the runtimes take the untraced path.
 
@@ -648,6 +699,8 @@ The console's **Log** (and the same log on its own page, `/log.html?slot=N`) has
 
 **Support bundle.** **Support bundle…** on the Log section (or in the palette) downloads a zip of the slot's log (text and JSON), the recent trace if a debugger was open on the slot, the compatibility report, program summary, metrics snapshot, slot settings, activity for the slot, exceptions, watches and monitor settings, and the OpenVP version, OS and .NET. It never contains the access key, and leaves out the program binaries, NVRAM and User files unless you tick **Include the program files**.
 
+**Log history.** The log is also kept on disk (`data/logs`, 30 days or 200 MB by default). **Full page → History** searches it across restarts, and **What's noisy** counts messages that differ only in their numbers. Whatever a program prints, passwords included, is then on disk too; `OpenVP:LogStore=false` keeps the log in memory only. See [docs/persistent-log.md](docs/persistent-log.md).
+
 **Find a signal in all slots.** The box in the top bar (`F`, and the command palette) finds signals by name across every loaded slot and opens that slot's debugger on the one you pick.
 
 ### Metrics
@@ -676,7 +729,9 @@ The same numbers are available from the slot console: `cpuload`, `ramfree`, `tas
 | `slot.stuck` | The slot thread has been inside one event for 5 s or more (the Metrics page's "Stuck") | Critical |
 | `slot.backlog` | 1000 or more events queued for a slot; clears below 500 | Warning |
 | `crash.restart` / `crash.giveup` | The [crash policy](#autostart-and-crash-policy) restarted a program, or left it stopped (clears when it runs again) | Warning / Critical |
+| `crash.fallback` | A slot went back to its [known-good version](docs/last-known-good.md), or couldn't; stays until acknowledged or another program is loaded | Warning |
 | `device.offline` | A panel or device that was online has been offline for more than N seconds (default 60) in a running slot; clears when it comes back | Warning |
+| `device.silent` | A [watched device](docs/device-watch.md) stopped answering the program | Warning (settable per watch) |
 | `oscillation` | The [oscillation detector](#debugger) fired | Warning |
 | `watch` | A [watch expression](#debugger) became true | Warning |
 | `restore.failed` | A program couldn't be brought back at start-up | Critical |
@@ -685,6 +740,12 @@ The same numbers are available from the slot console: `cpuload`, `ramfree`, `tas
 | `threshold` | A [threshold](#thresholds) was crossed | Warning / Critical |
 | `backup.failed` | A [backup](#backups-and-export) couldn't be written; clears with the next good backup | Critical |
 | `schedule.failed` | A [scheduled action](#schedules) failed; clears with that schedule's next good run | Warning |
+| `check.failed` · `ticket.open` | A [room check](docs/room-checks.md) failed · a room keeps failing and has a [ticket](docs/tickets.md) | Warning |
+| `device.fault` · `problem.reported` | A device reported an [error](docs/error-codes.md) · somebody [reported a problem](docs/problem-reports.md) | As the error table says / Warning |
+| `early.warning` | Something is clearly [worse than usual](docs/early-warnings.md) | Warning |
+| `workaround` · `selfheal.stopped` | A room runs with a [workaround](docs/workarounds.md) · OpenVP [stopped fixing](docs/self-healing.md) a room by itself | Warning · see its page |
+| `power.owed` | A device was [switched off](docs/power-cycle.md) and couldn't be switched on again | Critical |
+| `care.overdue` · `wear.limit` · `warranty.ending` | A [care task](docs/care-tasks.md) is overdue · a device reached its [service life](docs/history-and-wear.md) · a [warranty](docs/asset-records.md) ends | Warning |
 
 **Channels.** Add as many as you like, each with a **Test** button that sends one message, once, and shows what happened:
 
@@ -860,6 +921,75 @@ Each result shows address, name, model and firmware (from Crestron replies), MAC
 
 OpenVP advertises itself over mDNS so phones and PCs on the LAN can find it: `http://openvp.local:8080` and `http://<hostname>.local:8080` resolve to this computer, and a service browser lists **"OpenVP on <hostname>"** as an `_http._tcp` service on the console's port. It is a small responder written for this one job (no extra package; the ready-made mDNS libraries on NuGet are old and pull in several dependencies). `OpenVP:Mdns` turns it on or off: the default is **on** when running from source or in the desktop app and **off inside a container** unless the container uses host networking (set `OpenVP__Mdns=true` with `--network host`; on a bridge network multicast doesn't reach the LAN). `OpenVP:MdnsName` changes `openvp` to another name. If multicast isn't available (no network, a sandbox, blocked by the firewall) it logs `mDNS is off: ...` and carries on; OpenVP is still reachable by IP address. It doesn't check whether another machine already uses the name `openvp.local`; use the host name if two OpenVP computers share a network. Windows may need the firewall to allow UDP 5353 the first time.
 
+## Looking after live rooms
+
+What OpenVP does for a room after the program is loaded: notice that something is wrong, help the person who is there, and keep a record.
+
+> **Not proven in real rooms yet.** All of this has been tested with automated tests, test programs and simulated devices only. Restarting a device by its power has never been tried with a real outlet, and the ConnectWise ticket body is an example nobody has run. Try each feature in a room you can stand in before you rely on it.
+
+A few rules hold everywhere. What nobody could test is *unknown*, never good. A [locked](#slot-lock-and-presence) slot is left alone. Anything that acts on a room by itself is off until a person switches it on, and shows in the activity feed.
+
+### For the people in the room
+
+- **Room help page by QR code.** A sticker opens a page for that one room: how it is, step-by-step help, and a way to report a problem, without signing in. See [docs/room-help.md](docs/room-help.md).
+- **Report a problem.** One button, on a page or the touch panel, keeps what the room was doing, the faults OpenVP knew about and the minutes before. See [docs/problem-reports.md](docs/problem-reports.md).
+- **What is wrong?** Choose "There's no picture" and OpenVP looks for the cause, shows its evidence and offers at most one fix, which a person has to agree to. It says so when it can't tell. See [docs/troubleshooter.md](docs/troubleshooter.md).
+- **Route around it.** When a display, microphone or source stops answering, use the other one the room has, if an integrator confirmed it. See [docs/route-around.md](docs/route-around.md).
+- **Start a room fresh.** One button turns everything off, restarts the program, waits for the devices and says whether the room is ready. See [docs/room-reset.md](docs/room-reset.md).
+- **A phone as the touch panel.** When a touch panel goes offline, the room's page can offer the same CH5 panel on a phone. See [docs/backup-panel.md](docs/backup-panel.md).
+- **Live help.** Somebody in the room lets support use its touch panels for a while, with a code they read out, and can end it at once. See [docs/live-help.md](docs/live-help.md).
+- **How-to guide.** A short guide for guests, in the words of the panel's own buttons, with pictures. See [docs/room-guide.md](docs/room-guide.md).
+- **Rate this room.** Good or Not good, without names; Not good makes a report. See [docs/room-ratings.md](docs/room-ratings.md).
+- **Known issues.** What is broken, what to do meanwhile and when it will be fixed, on the room's own pages, so it isn't reported ten times. See [docs/known-issues.md](docs/known-issues.md).
+
+### For contractors and integrators
+
+**Know how the rooms are**
+
+- **Room health.** A [test suite](#test-suites) kept in the slot as a *room check* runs at night and makes the room green, amber (nobody knows) or red. Quiet checks only look; full ones may press, keep to a quiet window and stop when someone touches a panel. See [docs/room-checks.md](docs/room-checks.md).
+- **Room check templates.** Pick huddle room, boardroom, divisible room or classroom, and get a check made from the room model, with a list of what it doesn't test. See [docs/room-check-templates.md](docs/room-check-templates.md).
+- **Room status and the morning message.** The same in everyday words, for a phone, a wall or your alert channels. See [docs/room-status.md](docs/room-status.md).
+- **Next step and Check now.** What to do about each room that isn't OK, and a quick test after the repair. See [docs/next-step.md](docs/next-step.md).
+- **Room model.** What a slot's signals mean, suggested by OpenVP and confirmed by a person. It is what lets OpenVP say "the display is on HDMI 2", and most features here build on it. See [docs/room-model.md](docs/room-model.md).
+- **Watched devices.** An alert when a device stops answering the program. OpenVP only listens; it never sends anything itself. See [docs/device-watch.md](docs/device-watch.md).
+- **Device error codes.** The errors devices already report, in plain words. PJLink class 1 is built in; other codes you enter from the manual. See [docs/error-codes.md](docs/error-codes.md).
+- **Early warnings.** "Replies slowed from 40 ms to 900 ms", before it fails. See [docs/early-warnings.md](docs/early-warnings.md).
+- **History and wear.** Uptime, hours on, power cycles and faults per device, with gaps shown as gaps. See [docs/history-and-wear.md](docs/history-and-wear.md).
+- **Heads-up before a meeting.** From the room's calendar: tells you when a room with a problem is about to be used, and which rooms are free. See [docs/meetings.md](docs/meetings.md).
+- **Setup audit.** Which rooms lack a backup, an alert that reaches somebody, or a nightly check. See [docs/setup-audit.md](docs/setup-audit.md).
+
+**Fix them**
+
+- **Service desk.** One queue of reports, tickets, red rooms and faults, with evidence and the playbook that fits. See [docs/service-desk.md](docs/service-desk.md).
+- **Fix playbooks.** Step-by-step ways to fix a known fault, for the person in the room, the technician and the programmer, with your own [photos](docs/photos.md) and a [test picture](docs/test-picture.md) to tell display, cable and computer apart. See [docs/playbooks.md](docs/playbooks.md).
+- **Fix memory.** "Seen 14 times on this model: 12 fixed by a power cycle", as plain counts. See [docs/fix-memory.md](docs/fix-memory.md).
+- **AV or IT?** Compares a silent device with its neighbours, says which is likelier, and writes the message to IT. See [docs/network-check.md](docs/network-check.md).
+- **Restart a stuck device** through a switched outlet, a network port or a relay that you set up, when a person confirms. See [docs/power-cycle.md](docs/power-cycle.md).
+- **Run without it.** Modes you prepare for when a device breaks, or a [workaround on the spot](docs/workarounds.md). They end by themselves and keep the room from being called good. See [docs/run-without-it.md](docs/run-without-it.md).
+- **Swap a device.** Points the program at a new address, can be undone, and says beforehand when the program itself has to change. See [docs/device-swap.md](docs/device-swap.md).
+- **Self-healing with limits.** Works through a playbook by itself when an alert comes, only where a person allowed it, with a dry run first. See [docs/self-healing.md](docs/self-healing.md).
+- **Tickets with evidence.** A room that keeps failing gets one ticket, through your alert channels or a signed webhook. See [docs/tickets.md](docs/tickets.md).
+
+**Hand them over and keep them up**
+
+- **Commissioning gate.** The list a room must complete before handover. OpenVP proves most of it; a person confirms the rest and signs. See [docs/commissioning.md](docs/commissioning.md).
+- **Reports to sign.** Any run of a check or suite as one HTML file, with each step, the evidence and room for signatures. See [docs/evidence-reports.md](docs/evidence-reports.md).
+- **Paperwork.** A handover pack and a monthly service report, made only from what was recorded; what nobody knows says so. See [docs/paperwork.md](docs/paperwork.md).
+- **Asset records and care tasks.** What is installed, with firmware and warranty, and what has to be done again and again. See [docs/asset-records.md](docs/asset-records.md) and [docs/care-tasks.md](docs/care-tasks.md).
+- **Site visit.** A technician's checklist on the phone that also works without a connection and ends in a report. See [docs/site-visits.md](docs/site-visits.md).
+- **Access for a client's IT team.** They see their own rooms in plain words, and can change nothing. See [docs/client-access.md](docs/client-access.md).
+- **Many sites.** The hub shows every room of every site, and all service desks as one queue. See [docs/fleet-health.md](docs/fleet-health.md).
+
+### For programmers
+
+- **Flight recorder.** Keeps the last five minutes of a slot in memory and saves them on a crash, an error, a watch or when you ask. Captures can hold passwords, so reading one needs the Programmer role. See [docs/flight-recorder.md](docs/flight-recorder.md).
+- **Play a failure again.** A room check that failed at night runs again away from the room, with simulators that answer as the devices did, here or on your computer (`openvp repro`). See [docs/reproduce.md](docs/reproduce.md).
+- **Triggers.** When an expression comes true, a program crashes or a device goes silent: save a capture or snapshot, write a note, or run a [script](docs/scripts.md). Off until you switch one on. See [docs/triggers.md](docs/triggers.md).
+- **Log history, logpoints, source view and one press from finger to feedback**: see [Log](#log) and [Debugger](#debugger).
+- **Which version broke it, and what does a new one do differently?** See [Versions and diff](#versions-and-diff).
+- **Last known good and staged deploy**: see [Autostart and crash policy](#autostart-and-crash-policy) and [Push to other machines](#push-to-other-machines).
+- **Before it goes to a room**: random tests, soak tests, a stability grade and what your suite misses, under [Test suites](#test-suites).
+
 ## Compatibility
 
 Every time a program loads, anything in it OpenVP doesn't support yet goes into **[`docs/unsupported.md`](docs/unsupported.md)**: SIMPL symbols, sub-devices and hardware, compiled primitive types, SIMPL+ modules that can't run, and SIMPL# types, members and assemblies. Each row counts how many programs needed it, so the top of each kind is what to build next. Only symbol names are written, never program names.
@@ -962,6 +1092,7 @@ Add users on the **Security** page (the console's header, Admins only). Password
 | **Programmer** | Load, unload and roll back programs, the debugger (stepping, watches, traces, forcing signals), files, recordings, snapshots, simulators, COM ports and redirects, a slot's integrations and incoming hooks, schedules, console commands, plus everything a Technician can. |
 | **Technician** | Start, stop and restart, panels and signals, the IP table, shared panel links, acknowledging and muting alerts, locking a slot, and viewing everything. |
 | **Viewer** | Read-only: it can read everything that isn't a secret (slots, signals, logs, metrics, files and program downloads, the activity feed), and changes nothing. It doesn't see share-link tokens, incoming-hook tokens, push targets or any key. |
+| **Client** | For a client's IT team: only how their rooms are, in plain words. Changes nothing. See [docs/client-access.md](docs/client-access.md). |
 
 - A user limited to slots sees and changes only those: other slots return 403, lists leave them out, and the debugger stream of another slot won't open. Things that reach every slot (schedules, incoming hooks, whole-processor settings) are closed to a limited user.
 - **Sessions** are a random 256-bit id in an HttpOnly, `SameSite=Strict` cookie (`Secure` on https), kept on the server only as a hash. A session ends after 60 idle minutes or 12 hours after sign-in, whichever is first (Security, Settings). Changing your password ends your other sessions; so does an Admin resetting, disabling or deleting you.
@@ -981,6 +1112,7 @@ Make one on the Security page (Admins). Choose a **scope**, optionally the slots
 | `programmer` | Operator plus load programs, the debugger, files, recordings, snapshots, simulators, integrations, schedules. |
 | `admin` | Everything, like the access key. |
 | `eisc-link` | Only opens the [remote EISC](#remote-eisc) link WebSocket (`/ws/eisc`), for the other end of a link. Nothing else. |
+| `client` | The same as the Client role; an AI assistant with it gets two tools. |
 
 The token (`ovp_…`) is shown once; OpenVP keeps a SHA-256 hash. Send it as `Authorization: Bearer ovp_…` or `X-OpenVP-Key: ovp_…`. The list shows each token's last use, address and status; **Revoke** stops it at once. [Push targets](#push-to-other-machines) accept a token in place of the access key: a `programmer` token is enough to push a program, a whole export needs `admin`.
 
@@ -1098,6 +1230,9 @@ kubectl port-forward svc/openvp-openvp 8080:8080     # then open http://localhos
 | `OpenVP:Mdns` | on, except in a container | Advertise `openvp.local` and an `_http._tcp` service over mDNS (see [openvp.local](#openvplocal-mdns)). In Docker it is off unless you set it (use host networking) |
 | `OpenVP:MdnsName` | `openvp` | The extra host name to answer for (`<name>.local`) |
 | `OpenVP:Alerts` | `true` | `false` turns off the alert engine, uptime and metrics history, thresholds and reports (the pages then say so). Settings and history are in `data/alerts` and `data/history`; see [Alerts](#alerts) |
+| `OpenVP:LogStore` | `true` | Keep the [log on disk](docs/persistent-log.md) in `data/logs`. Its limits: `OpenVP:LogMaxFileMB` (`10`), `OpenVP:LogMaxTotalMB` (`200`), `OpenVP:LogRetentionDays` (`30`), `OpenVP:LogQueueLimit` (`10000`); the console's Log settings win over these |
+| `OpenVP:BackupPanelAfterSeconds` | `30` | How long a panel is offline before a [phone](docs/backup-panel.md) is offered in its place |
+| `OpenVP:CalendarPrivateAddresses` | `false` | `true` lets a room's [calendar](docs/meetings.md) be read from this computer or a private network. Link-local and cloud metadata addresses are always refused |
 | `OpenVP:Autoload:slot1` | | Program file to load into slot 1 at startup. Wins over the slot's remembered program (see [Autostart](#autostart-and-crash-policy)) |
 | `Urls` | `http://0.0.0.0:8080` | Web console address. HTTPS is added by the Security page (port 8443 by default) |
 | `--healthcheck` | | A command-line flag, not a setting: `openvp --healthcheck` asks the console port of the OpenVP already running (same `Urls`) for `/healthz` and exits 0 or 1. For containers, see [Deploying](#deploying-with-docker-compose-and-helm) |
@@ -1293,6 +1428,8 @@ Every endpoint needs a credential except the [public ones](#public-endpoints) (s
 | POST · DELETE | `/api/slots/{n}/lock` | Technician and up. `{"reason":"Live event","hours":4}` (or `"expires"`) locks the slot (409 if someone else has) · unlock (403 unless you made it or are an Admin) |
 | GET | `/.well-known/acme-challenge/{token}` | No login. Answers a Let's Encrypt check while a certificate is being requested |
 
+The features under [Looking after live rooms](#looking-after-live-rooms), the log on disk, scripts, triggers, test rigs, random and mutation testing, soak tests, version search, side by side and staged deploys list their endpoints and permissions on their own pages in [`docs/`](docs).
+
 ## Development
 
 ```bash
@@ -1309,6 +1446,7 @@ If a program fails with "needs Crestron assemblies OpenVP has no facade for: X",
 - The rest of the SIMPL logic library, and confirming the *documented* symbols' pins and codes with the symbol survey (see [docs/symbols.md](docs/symbols.md))
 - Confirm IP ID storage from real `.smw` files
 - Validate CIP against real touch panels; remote EISC has only been tested between two OpenVP servers (Labs), not against a real processor or a real EISC
+- Try the features for [live rooms](#looking-after-live-rooms) in real rooms with real devices
 - Try the [CIP device probe](#cip-device-probe) against a real processor: confirm the device sign-on, work out any handshake frames it records, and map a first device (DM-NVX) one join at a time
 - **Run compiled SIMPL Windows programs (`.lpz`) directly** so every program works, with or without its source. Progress:
   - [x] Read the package, IP table, compiled logic (`.bin`) and signal names (`.sig`). Checked against 101 real programs; see [docs/lpz-format.md](docs/lpz-format.md)
