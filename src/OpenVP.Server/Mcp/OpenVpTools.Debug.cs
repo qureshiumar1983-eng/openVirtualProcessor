@@ -23,6 +23,8 @@ public sealed partial class OpenVpTools
     {
         public SignalJournal Journal { get; } = new(slot);
         public SignalCheckpoints Checkpoints { get; } = new();
+        /// <summary>Made by the first wait_for_event (OpenVpTools.Events.cs).</summary>
+        public OpenVP.Core.Events.SlotEventFeed? Events;
     }
 
     private static readonly ConditionalWeakTable<ProgramSlot, DebugState> DebugStates = new();

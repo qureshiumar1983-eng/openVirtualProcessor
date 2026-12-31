@@ -15,7 +15,9 @@ public static class McpInstructions
            state in toggles or variables; read differences and notRestored in the result).
         3. list_controls to see every button, slider and text field on the program's panel.
         4. press_button / set_value to use them. Each returns the control's feedback before and after, every signal that changed, log lines and exceptions.
-        5. wait_for_signal to assert a value that arrives later. read_signals, read_log and get_exceptions to look closer.
+        5. wait_for_signal to assert a value that arrives later. wait_for_event for the first of several things (a signal expression, a log line, an exception,
+           text on a port, an alert, a panel connecting or changing page): call it with no conditions for a cursor, act, then wait with since=cursor, and
+           go on with each new cursor, so nothing in between is missed. read_signals, read_log and get_exceptions to look closer.
            For what happened earlier (hours or days ago, before a restart): summarize_log shows what the stored log is full of, query_log searches it.
         6. test_all_buttons for a quick smoke test; replay_recording runs a recording as a regression test (start_recording / stop_recording make one).
 
