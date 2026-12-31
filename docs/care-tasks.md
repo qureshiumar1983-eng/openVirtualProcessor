@@ -24,7 +24,7 @@ From 08:00 on the day after a task was due, the room raises a **care.overdue** a
 
 With **Also on the page behind the room's QR code**, the task is on the [room help page](room-help.md) while it is due, and up to a quarter of its interval before (a week at most). Whoever has the code can read it and tick it off with a name; nobody checks the name. The history marks it as coming from the QR code. The page never shows who did something.
 
-It is off for every task until a person turns it on: an API token and an assistant are refused.
+It is off for every task until [a person](room-model.md#who-is-a-person) turns it on. Only a person can change a task that is there, too: the access key, an API token and an assistant are refused.
 
 ## Where it is kept
 

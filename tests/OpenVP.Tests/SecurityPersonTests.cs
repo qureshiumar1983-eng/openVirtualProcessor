@@ -53,14 +53,17 @@ public static class SecurityPersonTests
     }
 
     [Test]
-    public static void Somebody_at_this_computer_is_a_person_also_after_signing_in_with_the_key()
+    public static void Somebody_at_this_computer_is_a_person_without_the_key()
     {
         using var s = new OpsTestServer(localRequiresKey: false);
         Qr(s);
         using var here = new SecClient(s);
         Assert.Equal(200, here.Put("/api/slots/1/help-page", new { internet = true }).Status, "no sign-in needed here");
         here.Post("/api/login", new { key = s.Key });
-        Assert.Equal(200, here.Put("/api/slots/1/help-page", new { actions = true }).Status, "the key's cookie takes nothing away");
+        var no = here.Put("/api/slots/1/help-page", new { actions = true });
+        Assert.True(no.Status == 403 && no.Text.Contains("sign out of the access key"), "with the key it says how: " + no.Text);
+        here.Post("/api/logout");
+        Assert.Equal(200, here.Put("/api/slots/1/help-page", new { actions = true }).Status, "and that works");
         Assert.Equal(403, s.Put("/api/slots/1/help-page", new { liveHelp = true }).Status, "a program that sends the key isn't a person");
     }
 

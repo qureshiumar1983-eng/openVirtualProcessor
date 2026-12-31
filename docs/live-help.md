@@ -4,7 +4,7 @@ Somebody in a room lets support see and use that room's touch panels for a while
 
 ## How it goes
 
-1. Once per room, a person turns it on: **Monitor → Report a problem → QR code for the room → People in the room may let support in for a while** (Share permission; API tokens are refused).
+1. Once per room, a person turns it on: **Monitor → Report a problem → QR code for the room → People in the room may let support in for a while** (Share permission, and [a person](room-model.md#who-is-a-person): the access key and API tokens are refused).
 2. In the room, somebody opens the page behind the [QR code](room-help.md), chooses 15, 30 or 60 minutes (30 to begin with) under **Let support in**, and presses **Allow it and show the code**. The phone shows a 6-digit code.
 3. Support, signed in to OpenVP, sees the request on **Monitor → Report a problem → Live help** and on **Room status**, and types the code that the room reads out. The code is good for 10 minutes, once. After 5 wrong tries the room has to ask again.
 4. Support gets a link to each touch panel of that room: its CH5 project if one is loaded, else OpenVP's test panel. They see the program's feedback and can press what somebody at the panel can press. Which page the real panel is on isn't shown.

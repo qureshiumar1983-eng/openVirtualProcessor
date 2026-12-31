@@ -49,7 +49,7 @@ A new report, or a thumbs down, with the same symptom is added to the issue. It 
 | POST `.../{id}/reopen` | | AlertAck |
 | PUT, DELETE `.../{id}/reports/{report}` | adds a report, or takes it out | AlertAck |
 
-Only a person can put one on the QR page, or change one that is there: an API token and an assistant are refused. They work in a locked slot, because nothing in the room changes.
+Only [a person](room-model.md#who-is-a-person) can put one on the QR page, or change one that is there: the access key, an API token and an assistant are refused. They work in a locked slot, because nothing in the room changes.
 
 Over MCP, `known_issues` lists, saves, closes and reopens them, under the test-slot rule.
 

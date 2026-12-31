@@ -27,7 +27,7 @@ Below them come items of your own, which a person confirms. A room starts with t
 3. **Confirm…** what OpenVP can't see. **Waive…** what won't be done. Both need a name and a note.
 4. **Sign off…** when nothing is open. **Report** gives the sign-off as one file, with room for two signatures on paper. **Report so far** is the same list at any time, with nothing to sign.
 
-Deciding and signing take a person: a signed-in user, or someone at the OpenVP computer. An access key, an API token, the hub and an AI assistant are refused.
+Deciding and signing take [a person](room-model.md#who-is-a-person): a signed-in user, or someone at the OpenVP computer. An access key, an API token, the hub and an AI assistant are refused.
 
 ## What counts, and for how long
 

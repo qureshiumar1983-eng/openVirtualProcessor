@@ -36,7 +36,7 @@ What is gone for an hour is forgotten with its notes; if it comes back sooner, i
 
 The [hub's](hub.md) page has a **Service desk** with the queues of every site that is online. The hub keeps no copy: it asks each site, and says which ones it couldn't ask. You can talk somebody through a playbook from there too. An assistant on the hub gets the same with `get_fleet_desk`.
 
-Reading works with any access. For assigning, notes and closing from the hub, a site has to give the hub **Programmer** access, and the slot needs **Allow AI testing (MCP)**, as for everything the hub changes. Otherwise the site refuses, and the hub shows what it said.
+Reading works with any access. For assigning, notes and closing from the hub, a site has to give the hub **Technician** access. The slot needn't be marked **Allow AI testing (MCP)**, because nothing in the room changes. Otherwise the site refuses, and the hub shows what it said. A site with an older OpenVP still needs **Programmer** and the mark.
 
 ## REST and MCP
 
@@ -48,4 +48,4 @@ Reading works with any access. For assigning, notes and closing from the hub, a 
 | POST `/api/slots/{n}/desk/{id}/note` | `{"text": "..."}`, up to 1000 characters | AlertAck |
 | POST `/api/slots/{n}/desk/{id}/close` | `{"cause": "cable", "fix": "cable", "text": "...", "worked": true}`, all optional; the words are in [fix memory](fix-memory.md) | AlertAck |
 
-Over MCP, `service_desk` lists, assigns, notes and closes, under the test-slot rule. None of this touches a room, so it works in a locked slot.
+Over MCP, `service_desk` lists, assigns, notes and closes. None of this touches a room, so it works in a locked slot.

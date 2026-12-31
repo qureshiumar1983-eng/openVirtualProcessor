@@ -100,7 +100,7 @@ public static class LiveHelpTests
         var qr = Qr(s);
         Assert.True(Section(phone, qr, "support") == null && phone.Post(qr + "/support/ask", new { minutes = 30 }).Status == 403, "off by default");
         using (var token = Token(s, "admin")) Assert.Equal(403, token.Put("/api/slots/1/help-page", new { liveHelp = true }).Status, "a token can't turn it on");
-        Assert.True(s.Put("/api/slots/1/help-page", new { liveHelp = true, internet = true }).Json.GetProperty("link").GetProperty("liveHelp").GetBoolean(), "a person can");
+        Assert.True(s.Person.Put("/api/slots/1/help-page", new { liveHelp = true, internet = true }).Json.GetProperty("link").GetProperty("liveHelp").GetBoolean(), "a person can");
 
         using var outside = new SecClient(s, url: $"http://127.0.0.1:{port}");
         Assert.True(outside.Get(qr + "/now").Status == 200 && Section(outside, qr, "support") == null && outside.Post(qr + "/support/ask", new { minutes = 30 }).Status == 403, "nobody consents from the internet");

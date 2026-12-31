@@ -108,9 +108,8 @@ public sealed class Authz
         var sess = Sessions.Validate(ctx.Request.Cookies[SessionCookie]);
         if (sess != null && Users.Get(sess.UserId) is { Disabled: false } u)
             return Principal.ForRole(u.Role, u.Name, ip, u.Slots, u.Id);
-        // Somebody at this computer is that, also in a browser that once signed in with the key.
-        if (LocalExempt && ApiAuth.IsDirectLocal(ctx)) return Principal.LocalMachine(ip);
         if (Key.Enabled && Key.Matches(ctx.Request.Cookies[ApiAuth.CookieName])) return Principal.AccessKey(ip);
+        if (LocalExempt && ApiAuth.IsDirectLocal(ctx)) return Principal.LocalMachine(ip);
         // Auth switched off with OpenVP:ApiKey=off and no users: open, as before. Once users exist "off" no longer opens anything.
         if (!Key.Enabled && !Users.Any) return Principal.LocalMachine(ip);
         return Principal.Anonymous(ip);

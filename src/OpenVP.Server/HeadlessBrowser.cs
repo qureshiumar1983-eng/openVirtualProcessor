@@ -127,7 +127,7 @@ public static class HeadlessBrowser
     public const int MaxHeight = 4000;
 
     /// <summary>What the browser is started with. It opens one page of this OpenVP and nothing else, so everything it would do on the internet by itself is off: updates of itself and its parts, sync, first-run checks, experiments, reports.</summary>
-    internal static List<string> Arguments(Shot shot, string profile) =>
+    public static List<string> Arguments(Shot shot, string profile) =>
     [
         "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--hide-scrollbars", "--mute-audio",
         "--no-proxy-server", "--disable-extensions", "--disable-background-networking", "--disable-sync", "--disable-component-update",

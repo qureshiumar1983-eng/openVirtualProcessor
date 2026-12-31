@@ -206,14 +206,14 @@ public static class RoomHelpTests
         Assert.Equal("Call someone.", Str(s.Post(url + "/trouble/start", start).Json, "message"), "also with the access key");
 
         using (var token = Token(s, "admin")) Assert.Equal(403, token.Put(Admin, new { actions = true }).Status, "a token can't open it");
-        Assert.True(s.Put(Admin, new { actions = true }).Json.GetProperty("link").GetProperty("actions").GetBoolean(), "a person can");
+        Assert.True(s.Person.Put(Admin, new { actions = true }).Json.GetProperty("link").GetProperty("actions").GetBoolean(), "a person can");
         v = phone.Post(url + "/trouble/start", start);
         Assert.True(Str(v.Json, "phase") == "agree" && Str(v.Json.GetProperty("step"), "text") == "Turn the display on?" && rt.Set.Count == 0, "asks first, and only what is for users: " + v.Text);
         var step = new { session = Str(v.Json, "session"), seq = v.Json.GetProperty("seq").GetInt32(), @do = "continue" };
 
-        s.Put(Admin, new { actions = false });
+        s.Person.Put(Admin, new { actions = false });
         Assert.True(Str(phone.Post(url + "/trouble/step", step).Json, "message") == "Call someone." && rt.Set.Count == 0, "switched off meanwhile");
-        s.Put(Admin, new { actions = true });
+        s.Person.Put(Admin, new { actions = true });
         v = phone.Post(url + "/trouble/start", start);
         s.Post("/api/slots/1/lock", new { reason = "Umar's live event" });
         v = phone.Post(url + "/trouble/step", new { session = Str(v.Json, "session"), seq = v.Json.GetProperty("seq").GetInt32(), @do = "continue" });
@@ -356,7 +356,7 @@ public static class RoomHelpTests
         int Get(string path, params (string, string)[] h) => Raw(s, HttpMethod.Get, tun + path, headers: h).Status;
         int Look(string at, params (string, string)[] h) => Raw(s, HttpMethod.Post, tun + at + "/trouble/look", "{\"symptom\":\"no-picture\"}", headers: h).Status;
         Assert.True(Get(one) == 404 && Get(one + "/now") == 404 && Look(one) == 404, "off by default");
-        Assert.Equal(200, s.Put(Admin, new { internet = true }).Status, "a person opens room 1");
+        Assert.Equal(200, s.Person.Put(Admin, new { internet = true }).Status, "a person opens room 1");
         Assert.True(Get(one) == 200 && Get(one + "/now") == 200 && Look(one) == 200, "now it is there");
         Assert.True(Get(two) == 404 && Get(two + "/now") == 404 && Look(two) == 404, "the other room isn't");
         foreach (var path in new[] { "/r", "/r/", "/r/" + new string('A', 32), one + "x", "/api/slots/1/help-page", "/api/slots", "/problem.html", "/share/room-help.html", "/qrcode.js", one + "/../../api/slots", one + "/%2e%2e/%2e%2e/api/slots", one + "/api/slots", one + "/ws" })
@@ -368,7 +368,7 @@ public static class RoomHelpTests
         Assert.Equal(200, Get(one + "/now", ("Cf-Connecting-IP", "203.0.113.8")), "and others aren't");
         for (var i = 0; i < 130; i++) last = Raw(s, HttpMethod.Get, one + "/now", headers: ("Cf-Connecting-IP", "10.9.8." + i)).Status;
         Assert.Equal(429, last, "on the local port that header is nobody's to choose");
-        s.Put(Admin, new { internet = false });
+        s.Person.Put(Admin, new { internet = false });
         Assert.True(Get(one) == 404 && Raw(s, HttpMethod.Get, one).Status is 200 or 429, "closed again; the room's own network still works");
     }
 

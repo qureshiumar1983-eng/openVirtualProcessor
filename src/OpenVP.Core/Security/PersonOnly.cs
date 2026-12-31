@@ -8,7 +8,7 @@ namespace OpenVP.Core.Security;
 public static class PersonOnly
 {
     /// <summary>What to do instead, for somebody who only has the access key too.</summary>
-    public const string How = "Sign in with your own user name (an Admin can make one on the Users and security page), or do it on the OpenVP computer itself, without the key.";
+    public const string How = "Sign in with your own user name (an Admin can make one on the Security page), or do it on the OpenVP computer itself (sign out of the access key there first).";
 
     public static bool Is(Principal? p) => WhyNot(p) == null;
 

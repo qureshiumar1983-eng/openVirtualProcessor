@@ -203,11 +203,11 @@ public static class CareTaskTests
         JsonElement? Part() => phone.Get(page + "/now").Json.GetProperty("sections").EnumerateArray().Where(x => Id(x) == "care").Select(x => (JsonElement?)x.GetProperty("data")).FirstOrDefault();
         var hidden = Id(s.Post(Url, new { title = "Hidden one", every = 1, unit = "week" }).Json);
         Assert.True(Part() == null, "nothing is there by itself");
-        var made = s.Post(Url, new { title = "Wipe the panel", instructions = "Softly", every = 1, unit = "week", helpPage = true });
+        var made = s.Person.Post(Url, new { title = "Wipe the panel", instructions = "Softly", every = 1, unit = "week", helpPage = true });
         Assert.Equal(200, made.Status, "a person may: " + made.Text);
         var id = Id(made.Json);
-        s.Post(Url, new { title = "Not yet", every = 1, unit = "week", helpPage = true, start = "2100-01-01" });
-        var other = Id(s.Post("/api/slots/2/care", new { title = "Other room", helpPage = true }).Json);
+        s.Person.Post(Url, new { title = "Not yet", every = 1, unit = "week", helpPage = true, start = "2100-01-01" });
+        var other = Id(s.Person.Post("/api/slots/2/care", new { title = "Other room", helpPage = true }).Json);
         var tasks = Part()!.Value.GetProperty("tasks");
         Assert.True(tasks.GetArrayLength() == 1 && Id(tasks[0]) == id && tasks[0].GetProperty("when").GetString() == "Due today", "only that one: " + tasks.GetRawText());
         foreach (var no in new[] { hidden, other, "../x", "" }) Assert.Equal(404, phone.Post(page + "/care/done", new { task = no, name = "Kim" }).Status, "not theirs: " + no);
@@ -221,7 +221,7 @@ public static class CareTaskTests
         Assert.True(s.Get("/api/activity").Text.Contains("QR code"), "in the feed");
         for (var i = 0; i < 12; i++) phone.Post(page + "/care/done", new { task = "x", name = "Kim" });
         Assert.Equal(429, phone.Post(page + "/care/done", new { task = "x", name = "Kim" }).Status, "only so often");
-        s.Put($"{Url}/{id}", new { helpPage = false });
+        s.Person.Put($"{Url}/{id}", new { helpPage = false });
         Assert.True(!phone.Get(page + "/now").Text.Contains("Wipe"), "taken off the page");
     }
 

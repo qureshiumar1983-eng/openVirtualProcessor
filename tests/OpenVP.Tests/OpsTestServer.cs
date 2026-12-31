@@ -35,6 +35,10 @@ public sealed class OpsTestServer : IDisposable
         Http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Key);
     }
 
+    /// <summary>A signed-in Admin, for what only a person may do (PersonOnly): the calls below send the access key, which isn't one.</summary>
+    public SecClient Person => _person ??= BackupPanelTests.User(this, "person", "admin");
+    private SecClient? _person;
+
     public (int Status, JsonElement Json, string Text) Call(HttpMethod m, string path, object? body = null)
     {
         var req = new HttpRequestMessage(m, Url + path);

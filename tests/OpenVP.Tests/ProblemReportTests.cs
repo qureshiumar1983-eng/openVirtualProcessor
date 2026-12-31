@@ -91,7 +91,7 @@ public static class ProblemReportTests
         Assert.True(p.Faults.Count == 1 && p.Faults[0] is { Device: "Projector", Text: "Filter clogged.", Action: "Clean the filter." }, "known faults");
         Assert.True(p.CaptureId != null && p.CaptureProblem == null && done.Message.Contains("last minutes"), "captured: " + done.Message);
         Assert.Eventually(() => r.Flight.Get(1, p.CaptureId) != null, "the capture is saved", 5000);
-        Assert.Equal("Reported problem: There's no picture", r.Flight.Get(1, p.CaptureId)!.Reason, "and says why");
+        Assert.Equal($"Reported problem {p.Id}: There's no picture", r.Flight.Get(1, p.CaptureId)!.Reason, "and says why");
 
         var n = r.Sent.Sent.Single().Note;
         Assert.True(n.Kind == "problem.reported" && n.Title.StartsWith("Boardroom") && n.Text.Contains("again") && n.Text.Contains("Filter clogged") && n.Text.Contains("The display is on."), "the message: " + n.Text);

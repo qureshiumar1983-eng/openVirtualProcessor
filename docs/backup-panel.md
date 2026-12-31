@@ -4,7 +4,7 @@ When a room's touch panel goes offline, people can open the same panel in the br
 
 ## Allowing it
 
-**Monitor → Report a problem → QR code for the room → A phone as the touch panel**: tick the panel and choose for how long at a time (5 to 240 minutes, 60 to begin with). Nothing is allowed by itself. It takes a person with the Programmer role or higher; API tokens and assistants are refused.
+**Monitor → Report a problem → QR code for the room → A phone as the touch panel**: tick the panel and choose for how long at a time (5 to 240 minutes, 60 to begin with). Nothing is allowed by itself. It takes [a person](room-model.md#who-is-a-person) with the Programmer role or higher; the access key, API tokens and assistants are refused. Taking back the room's QR code ends every phone link that was given out with it, also when somebody who is signed in opened the panel first; they can open it again.
 
 The panel needs its **CH5 project** loaded in OpenVP (**HTML web xpanel** in the console), because that is what a share link can show. A smart-graphics project, or no project, can't be offered: OpenVP's test panel with numbered buttons isn't the same panel.
 

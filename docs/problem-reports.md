@@ -9,7 +9,7 @@ In the console it is **Monitor → Report a problem** (`/problem.html?slot=1`): 
 - the room, the time, who reported it, and what they said
 - what the room was doing, in sentences, from the [room model](room-model.md) (only what a person confirmed; without a model it says so)
 - what OpenVP already knew was wrong: active [device faults](error-codes.md), [watched devices](device-watch.md) that aren't answering, a program that stopped with an error
-- the id of a [flight recorder](flight-recorder.md) capture with the minutes before it
+- the id of a [flight recorder](flight-recorder.md) capture with the minutes before it. The capture names the report, not what the person typed
 
 Reporting only reads the room. It sets no signal, and works in a locked slot and when the program has stopped.
 
@@ -46,7 +46,7 @@ The button is saved in `devices/problembutton.json` in the slot's folder, so it 
 
 Anyone who can see a slot can report a problem in it, a Viewer and a read-only token too: the person in the room is the one who notices. Reading the capture needs Debug. None of this is on the internet tunnel. Someone without an account can report from the [room help page](room-help.md), with limits of its own.
 
-MCP has `list_problem_reports` (View) and `update_problem_report` (AlertAck, and the "Allow AI testing (MCP)" rule), which adds a note, closes or reopens. There is no tool to make a report.
+MCP has `list_problem_reports` (View) and `update_problem_report` (AlertAck), which adds a note, closes or reopens. There is no tool to make a report.
 
 ## Where they are
 

@@ -27,7 +27,7 @@ public static class SecurityQrPageTests
     private static string Book(string id, string text, bool enabled = true, string symptom = "no-picture", string? photo = null) => JsonSerializer.Serialize(new
     {
         id, title = "Look at the lamp", enabled, appliesTo = new { symptoms = new[] { symptom } },
-        steps = new object[] { photo == null ? new { id = "say", say = text, next = "end" } : new { id = "say", say = text, photo, next = "end" }, new { id = "end", end = "escalate", text = "Call someone." } }
+        steps = new object[] { photo == null ? new { id = "say", kind = "say", text, next = "end" } : new { id = "say", kind = "say", text, photo, next = "end" }, new { id = "end", kind = "end", result = "escalate", text = "Call someone." } }
     });
 
     [Test]

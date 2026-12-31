@@ -38,7 +38,7 @@ Only those where OpenVP knows it: the calendar was read within 2 hours (a file: 
 
 ## Writing to organizers
 
-Off. An Admin, signed in and not an API token, can turn on **Also write to the organizer of the meeting** and choose an email channel for its server and sender. If the calendar has the organizer's email address, they get what is wrong, the workaround and the free rooms. The address is only in memory, is never saved, shown or logged, and is forgotten when this is turned off. It works with an address, not with a file. At most 50 a day.
+Off. An Admin who is [a person](room-model.md#who-is-a-person) (not the access key or an API token) can turn on **Also write to the organizer of the meeting** and choose an email channel for its server and sender. If the calendar has the organizer's email address, they get what is wrong, the workaround and the free rooms. The address is only in memory, is never saved, shown or logged, and is forgotten when this is turned off. It works with an address, not with a file. At most 50 a day.
 
 ## What it can read
 

@@ -103,8 +103,7 @@ public static class ProblemReportApiTests
         Assert.Equal(0, Call(two, "list_problem_reports", new() { ["status"] = "all" }).Json.GetProperty("total").GetInt32(), "not another account's slot");
         Assert.True(Call(two, "list_problem_reports", new() { ["slot"] = 1 }).Error, "nor when asked for");
         var close = new Dictionary<string, object?> { ["slot"] = 1, ["id"] = id, ["action"] = "close", ["note"] = "Done" };
-        Assert.True(Call(s.Key, "update_problem_report", close) is { Error: true } no && no.Text.Contains("AI testing"), "the test-slot rule");
-        Assert.Equal(200, s.Put("/api/slots/1/settings", new { mcpTesting = true }).Status, "marked");
+        Assert.True(Call(s.Key, "control_slot", new() { ["slot"] = 1, ["action"] = "restart" }) is { Error: true } no && no.Text.Contains("AI testing"), "the test-slot rule is for what touches the room; a report doesn't");
         Assert.True(Call(Token(s, "operator"), "update_problem_report", close).Error, "needs AlertAck");
         var closed = Call(s.Key, "update_problem_report", close);
         Assert.True(!closed.Error && closed.Json.GetProperty("status").GetString() == "closed" && closed.Json.GetProperty("notes").GetArrayLength() == 1, "closed: " + closed.Text);
