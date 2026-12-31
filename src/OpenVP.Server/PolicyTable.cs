@@ -215,6 +215,36 @@ public static class PolicyTable
         Admin GET /api/paperwork/settings +all
         Admin PUT /api/paperwork/settings +all
         Admin POST /api/paperwork/send +all
+        # What fixed what. Writing it down changes nothing in the room; what leaves for other sites is an Admin's choice.
+        View GET /api/fixes
+        View GET /api/fixes/choices
+        Admin GET /api/fixes/sharing +all
+        Admin PUT /api/fixes/sharing +all
+        AlertAck POST /api/slots/{n:int}/fixes
+        AlertAck DELETE /api/slots/{n:int}/fixes/{id}
+        # The service desk: a view of reports, tickets, checks and faults. Nothing in the room changes.
+        View GET /api/desk
+        View GET /api/slots/{n:int}/desk/{id}
+        AlertAck POST /api/slots/{n:int}/desk/{id}/assign
+        AlertAck POST /api/slots/{n:int}/desk/{id}/note
+        AlertAck POST /api/slots/{n:int}/desk/{id}/close
+        # Site visits. One can be about several slots, so VisitEndpoints checks them: with a slot the caller may not use, the visit isn't there. A playbook's actions and a check's steps need their own permissions.
+        AlertAck GET /api/visits
+        AlertAck POST /api/visits
+        AlertAck GET /api/visits/{id}
+        AlertAck PUT /api/visits/{id}
+        Admin DELETE /api/visits/{id}
+        AlertAck POST /api/visits/{id}/refresh
+        AlertAck POST /api/visits/{id}/finish
+        AlertAck GET /api/visits/{id}/report
+        AlertAck POST /api/visits/{id}/steps
+        AlertAck POST /api/visits/{id}/steps/{step}/done
+        AlertAck POST /api/visits/{id}/steps/{step}/skip
+        AlertAck POST /api/visits/{id}/steps/{step}/playbook
+        AlertAck POST /api/visits/{id}/steps/{step}/check
+        AlertAck PUT /api/visits/{id}/photos/{photo}
+        AlertAck DELETE /api/visits/{id}/photos/{photo}
+        AlertAck GET /api/visits/{id}/photos/{photo}/image
         # Tickets of rooms that keep failing. Nothing here touches the room. The settings hold an address and keys, and are about every slot.
         View GET /api/tickets
         View GET /api/slots/{n:int}/tickets/{id}

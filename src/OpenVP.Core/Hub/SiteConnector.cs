@@ -53,6 +53,11 @@ public sealed class SiteConnector : IDisposable
     private DateTimeOffset? _since, _next;
     private long _calls;
 
+    /// <summary>What this site shares about fixes (docs/fix-memory.md) for these slots, or null to send nothing. Set it before <see cref="Start"/>.</summary>
+    public Func<IReadOnlyList<int>?, FixMemory.FixShare?>? Fixes { get; set; }
+    /// <summary>What the hub says the other sites know about fixes.</summary>
+    public Action<JsonElement>? OtherFixes { get; set; }
+
     /// <param name="run">Runs one call here and returns the tool result as JSON. A failure's message goes back to the assistant.</param>
     /// <param name="programs">The slots now, for list_sites. This class leaves out the ones that aren't shared.</param>
     /// <param name="note">Activity feed: (action, text).</param>
@@ -205,6 +210,12 @@ public sealed class SiteConnector : IDisposable
         catch (Exception) { return null; }   // the link matters more; the hub says the health is out of date
     }
 
+    private JsonElement? Shared(SiteLinkSettings s)
+    {
+        try { return Fixes?.Invoke(s.Slots) is { } x ? JsonSerializer.SerializeToElement(x, HubLink.Json) : null; }
+        catch (Exception) { return null; }
+    }
+
     private async Task<string> ConnectAsync(SiteLinkSettings s, CancellationTokenSource me, Action linked, CancellationToken ct)
     {
         using var ws = new ClientWebSocket();
@@ -227,13 +238,18 @@ public sealed class SiteConnector : IDisposable
             {
                 try
                 {
-                    var (sent, at) = ("", DateTimeOffset.MinValue);
+                    var (sent, at, told) = ("", DateTimeOffset.MinValue, "");
                     while (true)
                     {
                         if (Health(s) is { } h && (h.ToString() is var text && text != sent || DateTimeOffset.UtcNow - at >= HubLink.HealthEvery))
                         {
                             await ch.SendAsync(new HubFrame { T = "health", Body = h }, link.Token);   // a hub that doesn't know it ignores it
                             (sent, at) = (text, DateTimeOffset.UtcNow);
+                        }
+                        if (Shared(s) is { } x && x.ToString() is var fixes && fixes != told)
+                        {
+                            await ch.SendAsync(new HubFrame { T = "fixes", Body = x }, link.Token);
+                            told = fixes;
                         }
                         await Task.Delay(HubLink.StatusEvery, link.Token); await ch.SendAsync(Report("status", s), link.Token);
                     }
@@ -249,6 +265,7 @@ public sealed class SiteConnector : IDisposable
                         Set(me, "connected", $"Connected as “{f.Name}”.");
                         _note?.Invoke("hub.on", $"Connected to the hub at {s.Url} as “{f.Name}”");
                         break;
+                    case "fixes" when f.Body is { } others: try { OtherFixes?.Invoke(others); } catch (Exception) { /* the link matters more */ } break;
                     case "call" when f.Id is { } id:
                         if (running.Count >= HubLink.MaxCallsAtOnce) { await ch.SendAsync(new HubFrame { T = "result", Id = id, Error = "This site is busy with other calls. Try again in a moment." }, link.Token); break; }
                         var one = CancellationTokenSource.CreateLinkedTokenSource(link.Token);

@@ -50,7 +50,7 @@
 </header>
 <main>
   <div id="fail" class="note" role="alert" hidden></div>
-  <div class="tabs" id="tabs"><button id="t-fix">Fix a problem</button><button id="t-books">Playbooks</button><button id="t-photos">Photos</button><button id="t-auto">By itself</button></div>
+  <div class="tabs" id="tabs"><button id="t-fix">Fix a problem</button><button id="t-books">Playbooks</button><button id="t-photos">Photos</button><button id="t-auto">By itself</button><button id="t-before">Fixed before</button></div>
 
   <div class="pane" id="pane-fix">
     <div id="pick" class="big">
@@ -85,6 +85,7 @@
   </div>
   <div class="pane" id="pane-photos"><div class="stack"></div></div>
   <div class="pane" id="pane-auto"></div>
+  <div class="pane" id="pane-before"><div class="stack"></div></div>
 </main>
 <dialog id="cf-dlg" aria-labelledby="cf-title"><form method="dialog" id="cf-form">
   <h2 id="cf-title"></h2><div id="cf-text" style="white-space:pre-wrap"></div>
@@ -96,6 +97,7 @@
 <script src="openvp-netcheck.js"></script>
 <script src="openvp-selfheal.js"></script>
 <script src="openvp-routes.js"></script>
+<script src="openvp-fixes.js"></script>
 <script>
 "use strict";
 openvpAuth.init();
@@ -104,7 +106,7 @@ let lib = null, slots = [], ses = null, drawn = "", timer = null, busy = false, 
 
 // ---------------------------------------------------------------- tabs
 function showTab(t) {
-  for (const x of ["fix", "books", "photos", "auto"]) { $("#t-" + x).classList.toggle("active", x === t); $("#t-" + x).setAttribute("aria-pressed", x === t); $("#pane-" + x).classList.toggle("on", x === t); }
+  for (const x of ["fix", "books", "photos", "auto", "before"]) { $("#t-" + x).classList.toggle("active", x === t); $("#t-" + x).setAttribute("aria-pressed", x === t); $("#pane-" + x).classList.toggle("on", x === t); }
   history.replaceState(null, "", location.pathname + location.search + (t === "fix" ? "" : "#" + t));
 }
 $("#t-fix").onclick = () => showTab("fix");
@@ -113,6 +115,8 @@ const openPhotos = () => { showTab("photos"); openvpPhotos.tab($("#pane-photos >
 $("#t-photos").onclick = openPhotos;
 const openAuto = () => { showTab("auto"); openvpSelfHeal($("#pane-auto"), $("#fix-slot")); };
 $("#t-auto").onclick = openAuto;
+const openBefore = () => { showTab("before"); openvpFixes.tab($("#pane-before > div"), $("#fix-slot").innerHTML).catch(e => fail(e.message)); };
+$("#t-before").onclick = openBefore;
 
 // ---------------------------------------------------------------- choosing
 const slot = () => Number($("#fix-slot").value);
@@ -140,12 +144,12 @@ async function find(symptom) {
     const r = await api(`/api/slots/${slot()}/playbooks/match`, "POST", situation(symptom));
     $("#symptoms").hidden = true;
     $("#what-q").textContent = r.matches.length ? "What to try" : "There's no playbook for this";
-    drawMatches(r.matches, symptom);
+    drawMatches(r.matches, symptom, r.before);
   } catch (e) { fail(e.message); }
 }
-function drawMatches(matches, symptom) {
+function drawMatches(matches, symptom, before) {
     const tech = openvpAuth.can("Operate") && !$("#as-user").checked;
-    $("#matches").innerHTML = matches.map(m => {
+    $("#matches").innerHTML = (tech ? openvpFixes.before(before) : "") + matches.map(m => {
       const about = lib.playbooks.find(p => p.id === m.id)?.description;
       return `<button data-start="${esc(m.id)}">${esc(m.title)}${about ? `<small>${esc(about)}</small>` : ""}</button>` +
         (tech ? `<details><summary>Why this one</summary><ul>${[...m.reasons, ...m.notes].map(x => `<li>${esc(x)}</li>`).join("")}</ul></details>` : "");
@@ -188,8 +192,9 @@ function drawDiag(d, q, result) {
   rest += `<div><button id="d-again">Check again</button></div>`;
   $("#diag").innerHTML = `<div class="card">${h}<div id="d-rest" class="stack"${result?.outcome === "worked" ? " hidden" : ""}>${rest}</div></div>`;
   $("#diag").hidden = false;
-  const steps = () => {
+  const ours = asked, steps = () => {
     drawMatches(d.playbooks, d.symptom);
+    if (openvpAuth.can("Operate") && !$("#as-user").checked) api(`/api/slots/${d.slot}/playbooks/match`, "POST", situation(d.symptom)).then(r => { if (ours === asked) $("#matches").insertAdjacentHTML("afterbegin", openvpFixes.before(r.before)); }).catch(() => { });   // only extra
     if (d.playbooks.length) $("#matches").insertAdjacentHTML("afterbegin", `<div class="q">Step by step</div>`);
   };
   if (result?.outcome === "worked") {
@@ -252,6 +257,7 @@ function show(v) {
 function drawStep(v) {
   const s = v.step, over = v.phase === "over";
   let h = `<div class="muted">${esc(v.title)}</div>`;
+  if (aloud() && !over) h += `<div class="note" style="font-size:15px">${v.phase === "agree" ? "Ask the person in the room whether you may do this:" : v.phase === "read" || v.phase === "answer" ? "Read this to the person in the room, and choose what they answer:" : "OpenVP looks at the room."}</div>`;
   if (over) h += `<div class="result ${RESULT[v.result][0]}">${RESULT[v.result][1]}</div>`;
   h += `<p class="step" id="step" tabindex="-1">${esc(over ? v.message : s.text)}</p>`;
   if (!over && s.photo) h += `<figure class="photo" id="photo"></figure>`;
@@ -265,7 +271,7 @@ function drawStep(v) {
   if (v.phase === "read") h += `<button class="primary" data-do="continue">Done, go on</button>`;
   if (v.phase === "answer") h += s.answers.map(a => `<button data-answer="${esc(a.id)}">${esc(a.text)}</button>`).join("");
   if (v.phase === "agree") h += `<button class="primary" data-do="continue">Do it</button><button data-do="decline">Skip this</button>`;
-  if (over) h += `<button class="primary" id="again">Back to the start</button>`;
+  if (over) h += `<button class="primary" id="again">${aloud() ? "Back to the service desk" : visit() ? "Back to the visit" : "Back to the start"}</button>`;
   h += `</div>`;
   if (over) h += `<details><summary>Summary for whoever takes over</summary><div class="sum" id="sum">${esc(v.summary)}</div><p><button id="copy">Copy the summary</button></p></details>`;
   else h += `<div><button id="stop">Stop here</button></div>`;
@@ -273,7 +279,7 @@ function drawStep(v) {
   for (const b of $$("#run [data-do]")) b.onclick = () => act(b.dataset.do);
   for (const b of $$("#run [data-answer]")) b.onclick = () => act("answer", b.dataset.answer);
   if (over) {
-    $("#again").onclick = () => { remember({ alert: null, test: null, device: null }); leave(); };
+    $("#again").onclick = () => { if (aloud()) return location.href = "desk.html"; if (visit()) return location.href = "visit.html?id=" + encodeURIComponent(visit()); remember({ alert: null, test: null, device: null }); leave(); };
     $("#copy").onclick = async () => { try { await navigator.clipboard.writeText(v.summary); flash("Copied"); } catch { getSelection().selectAllChildren($("#sum")); fail("This browser can't copy from here. The summary is selected: copy it yourself."); } };
   } else $("#stop").onclick = async () => { if (await confirmBox("Stop here?", "The problem is then noted as not fixed.", "Stop")) act("stop"); };
   if ($("#photo")) drawPhoto($("#photo"), v.situation.slot, s.photo);
@@ -285,6 +291,8 @@ async function drawPhoto(box, slot, id) {
     i.src = openvpPhotos.src(slot, p); i.alt = p.caption || "Photo for this step"; c.textContent = p.caption; box.replaceChildren(i, c);
   } catch (e) { box.textContent = e.status === 404 ? `Nobody has taken the photo “${id}” for this step yet.` : e.message; box.className = "muted"; }
 }
+// Read out by the service desk, or a step of a site visit: where to go back to.
+const aloud = () => params.get("aloud") === "desk", visit = () => params.get("visit");
 const url = what => `/api/slots/${ses.situation.slot}/playbooks/sessions/${encodeURIComponent(ses.id)}${what ? "/" + what : ""}`;
 async function act(what, answer) {
   if (busy) return; busy = true; clearTimeout(timer);
@@ -379,14 +387,14 @@ addEventListener("beforeunload", e => { if (editing && mayEdit() && $("#ed-text"
 function applyMe() { $("#as-row").hidden = !openvpAuth.can("Operate"); drawBooks(); }
 document.addEventListener("openvp-me", applyMe);
 (async () => {
-  const tab = location.hash; showTab(tab === "#books" ? "books" : tab === "#photos" ? "photos" : tab === "#auto" ? "auto" : "fix");
+  const tab = location.hash; showTab(tab === "#books" ? "books" : tab === "#photos" ? "photos" : tab === "#auto" ? "auto" : tab === "#before" ? "before" : "fix");
   try {
     [slots] = await Promise.all([api("/api/slots"), loadLib()]);
     const rooms = slots.filter(s => s.program || s.file), want = Number(params.get("slot"));
     if (want && !rooms.some(s => s.number === want)) { const s = slots.find(s => s.number === want); if (s) rooms.push(s); }
     $("#fix-slot").innerHTML = rooms.map(s => `<option value="${s.number}">${esc(s.name || s.program || s.file || "Slot " + s.number)} (slot ${s.number})</option>`).join("") || `<option value="">No slot has a program</option>`;
     if (rooms.some(s => s.number === want)) $("#fix-slot").value = want;
-    applyMe(); if (tab === "#photos") openPhotos(); if (tab === "#auto") openAuto();
+    applyMe(); if (tab === "#photos") openPhotos(); if (tab === "#auto") openAuto(); if (tab === "#before") openBefore();
     if (params.get("session")) return resume(params.get("session"));
     drawPick(); drawOpen();
   } catch (e) { fail(e.message); }

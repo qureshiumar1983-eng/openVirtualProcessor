@@ -150,6 +150,12 @@ public static class McpInstructions
         Rooms that keep failing get a ticket: room_tickets lists them and reads one with its evidence. Its note action sends your likely cause to the ticket
         system, marked as written by an AI: only when the user asks, and only what the evidence shows.
 
+        "What needs doing?": service_desk is one queue of open reports, tickets, red rooms and device faults with evidence and a suggested playbook. Assign, note and
+        close only when the user asks.
+
+        Seen it before? fix_memory counts what fixed the same trouble earlier, on this model or kind of device. Quote its numbers, not more; and when the user says what
+        fixed something, offer to write it down with it.
+
         Fixing a known fault with someone in the room: find_playbooks for the symptom, alert or failed test, start_playbook, then playbook_step one step at a
         time. You are the go-between: ask the person each question and pass on what they answer; continue on a step in phase agree presses a real control.
 

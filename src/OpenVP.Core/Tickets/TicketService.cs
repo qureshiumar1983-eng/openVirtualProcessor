@@ -48,6 +48,8 @@ public sealed class TicketService : IDisposable
     public string? Problem { get; private set; }
     /// <summary>For the activity feed: the action, a sentence and the slot.</summary>
     public event Action<string, string, int>? Happened;
+    /// <summary>A ticket was resolved because its checks passed again.</summary>
+    public event Action<Ticket>? Settled;
 
     /// <param name="describe">The room in plain words, right after a check failed.</param>
     /// <param name="console">The address people open the console at, without a slash at the end, or null.</param>
@@ -232,7 +234,7 @@ public sealed class TicketService : IDisposable
             if (was.Runs.Any(r => r.Id == run.Id)) return;
             now = was with
             {
-                Room = TicketBody.Cut(Clean(f.Room, 100), 100), Reason = Clean(f.Reason, 1000), NextStep = f.NextStep == null ? null : Clean(f.NextStep, 1000), PlaybookId = f.PlaybookId, PlaybookTitle = f.PlaybookTitle,
+                Room = TicketBody.Cut(Clean(f.Room, 100), 100), Reason = Clean(f.Reason, 1000), NextStep = f.NextStep == null ? null : Clean(f.NextStep, 1000), PlaybookId = f.PlaybookId, PlaybookTitle = f.PlaybookTitle, About = f.About ?? was.About,
                 Problems = f.Problems?.Take(10).ToList() ?? [], Program = run.Program, Updated = _clock(), LastFailed = run.Finished, Failures = was.Failures + 1,
                 Checks = [.. was.Checks.Where(c => (c.Kind, c.Id) != (check.Kind, check.Id)).TakeLast(20), check], Runs = [.. was.Runs.TakeLast(MaxRuns - 1), new TicketRun(run.Id, check.Name, run.Finished)],
                 Delivery = Again(was.Delivery) with { Changes = was.Delivery.Changes + 1 }
@@ -270,18 +272,20 @@ public sealed class TicketService : IDisposable
         if (Red(slot).Count > 0) return;
         var health = _checks.Health(slot).Checks;
         Ticket now;
+        bool passed;
         lock (_gate)
         {
             var at = _tickets.FindIndex(t => t.Slot == slot && t.IsOpen);
             if (at < 0) return;
             var was = _tickets[at];
-            var passed = was.Checks.Count > 0 && was.Checks.All(c => health.Any(h => h.Enabled && h.Kind == c.Kind && h.CheckId == c.Id && h.LastTested is { Status: RoomHealth.Green }));
+            passed = was.Checks.Count > 0 && was.Checks.All(c => health.Any(h => h.Enabled && h.Kind == c.Kind && h.CheckId == c.Id && h.LastTested is { Status: RoomHealth.Green }));
             var words = passed ? $"The room works again: {string.Join(", ", was.Checks.Select(c => $"“{c.Name}”"))} passed." : "The check that failed was switched off or deleted, or its result is gone, so nobody knows if the room works. OpenVP doesn't follow it any more.";
             now = was with { Status = Ticket.Resolved, ResolvedAt = _clock(), Updated = _clock(), Resolution = words, Delivery = Again(was.Delivery) with { Changes = was.Delivery.Changes + 1 } };
             _tickets[at] = now;
             Keep();
         }
         _alerts?.Resolve(AlertKey(slot), now.Resolution);
+        if (passed) try { Settled?.Invoke(now); } catch { /* a listener's trouble isn't the ticket's */ }
         Tell("ticket.resolve", $"Resolved the ticket for {now.Room} ({now.Id}). {now.Resolution}", slot);
     }
 
@@ -531,6 +535,7 @@ public sealed class TicketService : IDisposable
     {
         var row = status.Build(n => n == slot).Rooms.FirstOrDefault();
         var step = row == null ? null : next?.For(row);
-        return new(status.NameOf(slot), row is { Text.Count: > 0 } ? string.Join(" ", row.Text.Select(RoomStatusService.Sentence)) : "A room check failed.", step?.Text, step?.Guide?.Id, step?.Guide?.Title, problems?.Invoke(slot));
+        return new(status.NameOf(slot), row is { Text.Count: > 0 } ? string.Join(" ", row.Text.Select(RoomStatusService.Sentence)) : "A room check failed.", step?.Text, step?.Guide?.Id, step?.Guide?.Title, problems?.Invoke(slot),
+            step?.Guide?.Facts is { } a ? new(a.Symptoms.FirstOrDefault(), a.DeviceId, a.DeviceKind, a.Maker, a.Model) : null);
     };
 }

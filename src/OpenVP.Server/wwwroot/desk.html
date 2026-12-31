@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="openvp-theme.css">
+<link rel="stylesheet" href="openvp-skins.css">
+<link rel="stylesheet" href="openvp-ops.css">
+<script src="openvp-theme.js"></script>
+<title>OpenVP: service desk</title>
+<style>
+  .it { display:flex; flex-direction:column; gap:6px; overflow-wrap:anywhere; } .it h2 { margin:0; } .it ul { margin:0; padding-left:18px; }
+  .it.r0 { border-left:4px solid var(--err); } .it.r1 { border-left:4px solid var(--warn); } .it.wait { opacity:.9; border-left:4px solid var(--ok); }
+  .it .bar button, .it .bar a { min-height:34px; } a.btn { padding:6px 12px; border-radius:6px; background:var(--chip); color:var(--text); border:1px solid var(--line); text-decoration:none; }
+  .words { white-space:pre-wrap; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Service desk</h1>
+  <span id="saved" role="status" aria-live="polite"></span>
+  <span class="sp"></span>
+  <span id="who-chip"></span>
+  <button class="theme-btn" data-theme-toggle></button>
+  <a href="visit.html">Site visit</a>
+  <a href="/">Console</a>
+  <a href="help.html#service-desk" target="openvp-help">Help</a>
+</header>
+<main>
+  <div id="fail" class="note" role="alert" hidden></div>
+  <div class="bar"><select id="f-room" aria-label="Room"><option value="">All rooms</option></select><select id="f-who" aria-label="Who looks after it"><option value="">Everybody's</option><option value="none">Nobody's yet</option></select><span class="muted" id="count" role="status"></span></div>
+  <div id="list" class="stack"><p class="muted">Looking…</p></div>
+</main>
+<dialog id="in-dlg" aria-labelledby="in-title"><form method="dialog" id="in-form"><h2 id="in-title"></h2><label><span id="in-label"></span><textarea id="in-text" rows="3" maxlength="1000" style="font:inherit"></textarea></label><div class="row"><button type="button" data-close>Cancel</button><button value="ok" id="in-ok" class="primary">Save</button></div></form></dialog>
+<script src="openvp-auth.js"></script>
+<script src="openvp-ops.js"></script>
+<script src="openvp-fixes.js"></script>
+<script>
+"use strict";
+openvpAuth.init();
+let data = null, seq = 0, timer = 0, was = "";
+const KIND = { report: ["info", "reported"], ticket: ["err", "ticket"], room: ["err", "room check failed"], fault: ["warn", "device fault"], silent: ["warn", "not answering"] };
+const at = i => `/api/slots/${i.slot}/desk/${encodeURIComponent(i.id)}`;
+const local = u => /^(\/api\/slots\/|[a-z]+\.html)/.test(u || "");
+function card(i) {
+  const may = openvpAuth.can("AlertAck"), k = KIND[i.kind] || ["", i.kind];
+  return `<div class="card it r${Number(i.rank)}${i.fixed ? " wait" : ""}" data-id="${esc(i.id)}"><h2>${esc(i.room)} ${pill(...k)} ${i.fixed ? pill("ok", "called fixed, waiting for the proof") : ""}</h2>
+    <div class="words"><b>${esc(i.title)}</b></div>
+    ${i.knownIssue ? `<div class="muted">Known issue: ${esc(i.knownIssue)}</div>` : ""}
+    ${i.details.length ? `<ul>${i.details.map(d => `<li>${esc(d)}</li>`).join("")}</ul>` : ""}
+    ${i.before ? openvpFixes.before({ here: { text: i.before } }) : ""}
+    <details><summary>Evidence</summary><ul>${i.evidence.map(e => `<li>${local(e.url) ? `<a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(e.text)}</a>` : esc(e.text)}</li>`).join("")}</ul></details>
+    ${i.notes.map(n => `<div class="words">${esc(n.text)}\n<span class="muted">${esc(when(n.time))}, ${esc(n.by)}</span></div>`).join("")}
+    <div class="muted">${i.since ? `Since ${esc(when(i.since))}, ${esc(ago(i.since))}. ` : ""}${i.assignee ? `${esc(i.assignee)} looks after it.` : "Nobody looks after it yet."}${i.fixed ? ` ${esc(i.fixed.by)} said ${esc(ago(i.fixed.at))} that it is fixed.` : ""}</div>
+    <div class="bar">${i.playbook ? `<button class="primary" data-do="talk" title="${esc(i.playbook.title)}">Talk them through it</button><a class="btn" data-fix href="playbooks.html?slot=${Number(i.slot)}${i.playbook.facts.alertKind ? "&alert=" + encodeURIComponent(i.playbook.facts.alertKind) : ""}${i.playbook.facts.deviceId ? "&device=" + encodeURIComponent(i.playbook.facts.deviceId) : ""}">Work on it yourself</a>` : ""}
+      ${may ? `<button data-do="take">${i.assignee ? "Give it to…" : "Take it"}</button><button data-do="note">Add a note…</button><button data-do="close">${i.kind === "report" ? "Close it…" : "It's fixed…"}</button>` : ""}</div></div>`;
+}
+function draw() {
+  const room = $("#f-room").value, who = $("#f-who").value;
+  const list = data.items.filter(i => (!room || i.slot === Number(room)) && (!who || (who === "none" ? !i.assignee : i.assignee === who.slice(1))));
+  const now = JSON.stringify([list, openvpAuth.me?.name]); if (now === was) return; was = now;
+  const open = $$("#list details[open]").map(d => d.closest("[data-id]").dataset.id), focus = document.activeElement?.closest?.("[data-id]")?.dataset.id, button = document.activeElement?.dataset?.do;
+  $("#count").textContent = `${data.open} open, ${data.unassigned} with nobody, ${data.waiting} waiting for the proof`;
+  $("#list").innerHTML = (data.problem ? `<div class="note">${esc(data.problem)}</div>` : "") + (list.map(card).join("") || `<p class="muted">${data.items.length ? "Nothing here with this choice." : "Nothing needs anybody now. OpenVP only knows what people report, what checks find and what devices say."}</p>`);
+  for (const id of open) { const d = $(`#list [data-id="${CSS.escape(id)}"] details`); if (d) d.open = true; }
+  if (focus && button) $(`#list [data-id="${CSS.escape(focus)}"] [data-do="${button}"]`)?.focus();
+  for (const b of $$("#list [data-do]")) b.onclick = () => act(b, data.items.find(i => i.id === b.closest("[data-id]").dataset.id)).catch(e => { fail(e.message); load(); });
+}
+async function act(b, i) {
+  if (b.dataset.do === "talk") {
+    const f = i.playbook.facts, s = await api(`/api/slots/${i.slot}/playbooks/sessions`, "POST", { playbookId: i.playbook.id, situation: f, as: "user" });
+    location.href = `playbooks.html?slot=${i.slot}&session=${encodeURIComponent(s.id)}&aloud=desk`; return;
+  }
+  if (b.dataset.do === "take") {
+    const to = i.assignee ? await askText("Who looks after it?", "Name. Leave it empty to give it back", i.assignee) : (openvpAuth.me?.kind === "user" ? openvpAuth.me.name : await askText("Who looks after it?", "Name"));
+    if (to == null) return; await api(at(i) + "/assign", "POST", { to });
+  } else if (b.dataset.do === "note") {
+    const text = await askText("Add a note", "Everyone who may see this room can read it"); if (!text?.trim()) return; await api(at(i) + "/note", "POST", { text });
+  } else return openvpFixes.dialog({ title: i.kind === "report" ? "Close the report" : "Is it fixed?", ok: "Save", text: i.kind === "report" ? "What you choose here helps the next time the same thing goes wrong." : "It leaves the queue when a check passes or the device shows it. If it doesn't, it is back here.",
+    save: async r => { const a = await api(at(i) + "/close", "POST", { cause: r.cause, fix: r.fix, text: r.words, worked: r.worked }); flash(a.message); await load(); } });
+  flash(); await load();
+}
+async function load() {
+  clearTimeout(timer); const mine = ++seq;
+  try {
+    const d = await api("/api/desk"); if (mine !== seq) return; data = d; $("#fail").hidden = true;
+    const keep = (sel, first, list) => { const v = sel.value, h = first + list.map(([a, t]) => `<option value="${esc(a)}">${esc(t)}</option>`).join(""); if (sel.dataset.h !== h) { sel.dataset.h = h; sel.innerHTML = h; if ([...sel.options].some(o => o.value === v)) sel.value = v; } };
+    keep($("#f-room"), `<option value="">All rooms</option>`, [...new Map(d.items.map(i => [i.slot, i.room]))]);
+    keep($("#f-who"), `<option value="">Everybody's</option><option value="none">Nobody's yet</option>`, [...new Set(d.items.map(i => i.assignee).filter(Boolean))].map(n => ["=" + n, n]));
+    draw();
+  } catch (e) { if (mine === seq) fail(e.message); }
+  timer = setTimeout(() => document.hidden ? load.later = true : load(), 10000);
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && load.later) { load.later = false; load(); } });
+$("#f-room").onchange = $("#f-who").onchange = () => data && draw();
+document.addEventListener("openvp-me", () => data && draw());
+load();
+</script>
+</body>
+</html>

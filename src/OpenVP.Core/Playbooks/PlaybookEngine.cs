@@ -32,7 +32,7 @@ public sealed class PlaybookEngine : IDisposable
         public PlaybookStep? Step;
         public int Seq;
         public PlaybookResult? Result;
-        public string? Message, Summary;
+        public string? Message, Summary, LastDone;
         public readonly List<PlaybookHistoryEntry> History = new();
         public readonly Dictionary<string, int> ActRuns = new(StringComparer.Ordinal);
         public CancellationTokenSource? Cancel;
@@ -56,6 +56,9 @@ public sealed class PlaybookEngine : IDisposable
     /// <summary>Has the last word on every action with nobody present. Null: only what the playbook, the slot lock and <see cref="PlaybookEngineOptions"/> say.</summary>
     public IAutomaticGuard? Guard { get; set; }
 
+    /// <summary>How the playbooks did for such a trouble before, by their ids (docs/fix-memory.md). It only changes the order a little.</summary>
+    public Func<PlaybookSituation, IReadOnlyDictionary<string, FixMemory.PlaybookPast>>? Memory { get; set; }
+
     /// <summary>Raised (outside the locks) when a session ends.</summary>
     public event Action<PlaybookSessionView>? Finished;
     /// <summary>Raised (outside the locks) after an action ran or was refused, for the activity feed and the audit log.</summary>
@@ -71,7 +74,10 @@ public sealed class PlaybookEngine : IDisposable
     // ------------------------------------------------------------------ calls
 
     /// <summary>The playbooks that fit a situation, best first.</summary>
-    public IReadOnlyList<PlaybookMatch> Match(PlaybookSituation where, int max = 20) => PlaybookMatcher.Match(_store.List(), where, _room, max);
+    public IReadOnlyList<PlaybookMatch> Match(PlaybookSituation where, int max = 20) => PlaybookMatcher.Match(_store.List(), where, _room, max, Memory?.Invoke(where));
+
+    /// <summary>Whether there is such a playbook and it is turned on.</summary>
+    public bool Has(string id) => _store.Get(id)?.Playbook.Enabled == true;
 
     /// <summary>Starts a playbook. Throws <see cref="PlaybookSessionException"/> when there is no such playbook, the caller may not use the slot, or too many are open.</summary>
     public PlaybookSessionView Start(string playbookId, PlaybookSituation where, PlaybookActor by)
@@ -410,6 +416,7 @@ public sealed class PlaybookEngine : IDisposable
                 return;
             }
             Note(s, now, word, outcome.Message, request.By);
+            if (outcome.Status == PlaybookActStatus.Done) s.LastDone = act.Action.Do;
             RaiseActed(s, after);
             s.Touched = now;
             Enter(s, outcome.Status switch { PlaybookActStatus.Done => act.OnPass, PlaybookActStatus.Failed => act.OnFail, _ => act.OnUnavailable ?? act.OnFail }, now, after);
@@ -512,7 +519,7 @@ public sealed class PlaybookEngine : IDisposable
             step = new(x.Id, x.Kind, x.Text, x switch { SayStep y => y.Photo, AskStep y => y.Photo, _ => null },
                 x is AskStep q ? q.Answers.Select(a => new PlaybookAnswerView(a.Id, a.Text)).ToList() : [], x is ActStep act ? Playbook.Name(act.Risk) : null, left, (x as ActStep)?.Action.Do, x is SayStep { TestPicture: true } or AskStep { TestPicture: true });
         }
-        return new(s.Id, s.Playbook.Id, s.Playbook.Title, s.Playbook.Version, s.Where, s.By.Caller, s.By.Name, s.Started, s.Ended, s.Phase, s.Seq, step, s.Result, s.Message, s.Summary, s.History.ToList()) { DryRun = s.By.DryRun };
+        return new(s.Id, s.Playbook.Id, s.Playbook.Title, s.Playbook.Version, s.Where, s.By.Caller, s.By.Name, s.Started, s.Ended, s.Phase, s.Seq, step, s.Result, s.Message, s.Summary, s.History.ToList()) { DryRun = s.By.DryRun, ReachedEnd = s.Over && s.Step is EndStep, LastDone = s.LastDone };
     }
 
     /// <summary>What happened, for whoever takes over: plain text of bounded length.</summary>

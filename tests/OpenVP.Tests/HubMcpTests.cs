@@ -63,7 +63,7 @@ public static class HubMcpTests
 
         var tools = c.ListToolsAsync().GetAwaiter().GetResult().ToList();
         Assert.True(tools.Count > 60 && tools.Any(t => t.Name == "list_sites") && tools.All(t => !t.Name.Contains("cip_probe")), "tools: " + tools.Count);
-        foreach (var t in tools.Where(t => t.Name is not ("list_sites" or "get_fleet_health" or "fleet_run")))
+        foreach (var t in tools.Where(t => t.Name is not ("list_sites" or "get_fleet_health" or "get_fleet_desk" or "fleet_run")))
             Assert.True(t.JsonSchema.GetProperty("required").EnumerateArray().Any(r => r.GetString() == "site") && !t.JsonSchema.GetProperty("properties").TryGetProperty("bridge", out _), t.Name + " needs a site");
         Assert.True(c.ServerInstructions!.Contains("OpenVP Hub") && c.ServerInstructions.Contains("press_button"), "instructions");
 

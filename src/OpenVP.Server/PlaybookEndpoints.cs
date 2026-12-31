@@ -41,6 +41,8 @@ public sealed class PlaybooksHost : IDisposable
 
     public PlaybookStore Store { get; }
     public PlaybookEngine Engine { get; }
+    /// <summary>What happened before with such a trouble (docs/fix-memory.md), for the page.</summary>
+    public Func<PlaybookSituation, object>? Before { get; set; }
     /// <summary>Where the test picture page is open.</summary>
     public TestPictures Pictures { get; }
 
@@ -178,7 +180,7 @@ public static class PlaybookEndpoints
         });
 
         // ------------------------------------------------------------------ working through one. View is enough to read along; the engine checks permission and lock before each action.
-        slotApi.MapPost("/playbooks/match", (int n, JsonElement body) => Try(() => new { matches = host.Match(Situation(n, body)), you = PlaybookActor.For(Who()).Caller }));
+        slotApi.MapPost("/playbooks/match", (int n, JsonElement body) => Try(() => new { matches = host.Match(Situation(n, body)), before = host.Before?.Invoke(host.Fill(Situation(n, body))), you = PlaybookActor.For(Who()).Caller }));
         slotApi.MapGet("/playbooks/sessions", (int n, bool? active) => Try(() => host.Engine.List(n, active ?? false)));
         slotApi.MapPost("/playbooks/sessions", (int n, JsonElement body) => Try(() =>
         {

@@ -75,6 +75,8 @@
     <a href="#flight">Flight recorder</a>
     <a href="#playbooks">Playbooks</a>
     <a href="#problems">Report a problem</a>
+    <a href="#service-desk">Service desk</a>
+    <a href="#site-visit">Site visit</a>
     <a href="#security">Security</a>
     <a href="#metrics">Metrics</a>
     <a href="#panel">Test panel</a>
@@ -1200,6 +1202,7 @@
     <dt>The <b>Photos</b> tab</dt><dd>Pictures that steps show, for every room or for one room; a room's own photo goes before a shared one with the same name. On a phone, <b>Take a photo</b> opens the camera. It is made smaller, and where and when it was taken is removed. The list says which steps use a photo and which photos nobody has taken yet. In the editor of a playbook you can take the photos of its steps too. People with a room's QR code see the photo of the step they are at, so keep names, passwords and faces out of it.</dd>
     <dt id="self-healing">The <b>By itself</b> tab (self-healing)</dt><dd>Lets OpenVP work through a playbook by itself when an alert is raised in a room. It is off until a person switches it on for a slot and ticks the playbooks that may be used; only playbooks with steps approved for automatic use are offered. Begin with <b>Only say what it would do</b>. It never acts in a locked slot, nor while the room may be in use, except for steps you allow for that; restarting the program or a device never happens then. Per hour, per day and per alert it does only a few things.</dd>
     <dt>It has stopped</dt><dd>After a playbook that didn't help, or at a limit, it does nothing more in that slot and raises an alert. Look at the room, then choose <b>Start again</b>. When an allowed playbook is changed, or how a device's power is switched, someone has to allow it again. Everything it does is listed here and in the activity feed.</dd>
+    <dt id="fix-memory">The <b>Fixed before</b> tab</dt><dd>What went wrong earlier and what fixed it, as plain counts, such as “Seen 14 times on this model: 12 fixed by a power cycle”. OpenVP learns it from playbooks that were gone through to their end, from reports when you close them and say what fixed it, and from tickets that were resolved. A Technician can write one down and take one back. The counts also show above the playbooks for a fault, and lift one that often helped a little in the list; never over a safer one that fits as well. On the <a href="#hub">Hub</a> page an Admin can share the counts with other sites; that is off until then.</dd>
     <dt><span class="b">Check</span></dt><dd>Lists every problem in what you typed without saving it. Save does the same check and refuses a playbook with problems.</dd>
     <dt>From an alert</dt><dd><b>How to fix it</b> on an active alert opens the playbooks that fit it.</dd>
   </dl>
@@ -1217,6 +1220,32 @@
     <dt>The <b>QR code for the room</b> tab</dt><dd>Makes a sticker to print. Whoever scans it gets a page for that one room, without signing in: how the room is, likely causes and step-by-step help, and a way to report a problem. A Technician or higher can make it. <b>Make a new code</b> and <b>Turn it off</b> stop the old sticker at once. It works on your own network; <b>Also works from outside this network</b> and <b>May carry out playbook steps that are approved for users</b> are off until you turn them on.</dd>
     <dt id="backup-panel"><b>A phone as the touch panel</b></dt><dd>On the same tab. Tick a panel, and while it is offline the room's QR page and <a href="#room-status">Room status</a> offer to open the same panel on a phone, for the minutes you set. It ends when the panel is back. The panel needs its CH5 project loaded in OpenVP. Every use is in the activity feed, and <span class="b">End it now</span> stops one at once. Only a person with the Programmer role or higher can allow it; it stays on your own network unless you tick <b>Also from outside this network</b>.</dd>
     <dt id="live-help">The <b>Live help</b> tab</dt><dd>Somebody in a room can let you see and use that room's touch panels while you talk to them. Turn it on per room on the QR code tab with <b>People in the room may let support in for a while</b>. They press <b>Allow it and show the code</b> on their phone and read you the code; you type it here within 10 minutes. It ends after the time they chose (30 minutes unless they change it), when you press <span class="b">End it now</span>, or at once when somebody in the room does. The links work only for you, and your other rights stay as they are.</dd>
+  </dl>
+</section>
+
+<section id="service-desk">
+  <h2>Service desk</h2>
+  <p class="muted">Monitor → <b>Service desk</b>. One queue of what needs somebody: reported problems, rooms with a ticket or a failed check, faults that devices report, and devices that aren't answering.</p>
+  <dl>
+    <dt>The order</dt><dd>Rooms that fail their checks first, then reports and silent devices, then smaller faults; what has waited longest goes before what is new. A report of a known issue comes last.</dd>
+    <dt><span class="b">Talk them through it</span></dt><dd>Goes through the suggested playbook with only the steps for someone in the room. Read each step aloud and choose what the person answers. Nothing is pressed until you choose it.</dd>
+    <dt><span class="b">Take it</span> · <span class="b">Add a note…</span></dt><dd>Says who looks after it, and keeps notes. Needs a Technician. Notes on a report are kept with the report.</dd>
+    <dt><span class="b">Close it…</span> · <span class="b">It's fixed…</span></dt><dd>Asks for the cause and the fix, and remembers them for the <a href="#fix-memory">next time</a>. A report is closed. Anything else waits for its proof: it leaves the queue when the room's check passes or the device answers or stops reporting the fault, and comes back by itself when it is still wrong.</dd>
+    <dt>All sites</dt><dd>The <a href="#hub">Hub</a> shows the queues of every site that is online as one.</dd>
+  </dl>
+</section>
+
+<section id="site-visit">
+  <h2>Site visit</h2>
+  <p class="muted">Monitor → Service desk → <b>Site visit</b>, or <code>/visit.html</code> on a phone. A checklist for a technician on site. Needs a Technician.</p>
+  <dl>
+    <dt><span class="b">Make the list</span></dt><dd>Choose the rooms and type who you are. The list has what is on the <a href="#service-desk">service desk</a> for these rooms, the care tasks that are due within a week, and a room check at the end of each room.</dd>
+    <dt>OpenVP confirms · OpenVP sees</dt><dd>Under each step stands what OpenVP sees itself, at this moment: the device answers again, the fault is still reported, the check passed. Where it can't see anything it says so. Your tick and what OpenVP sees are kept apart, also in the report.</dd>
+    <dt><span class="b">Go through the steps</span></dt><dd>Opens the playbook that fits, with the steps for a technician, and comes back here.</dd>
+    <dt><span class="b">Done…</span></dt><dd>Asks for the cause and the fix. A report is closed, a care task is ticked off with your name, and the fix is remembered for the next time.</dd>
+    <dt><span class="b">Check the room now</span></dt><dd>Runs the room's own checks. They can turn things on and off. Only a check that passed after the last step counts.</dd>
+    <dt>Without a connection</dt><dd>What you tick off, skip, add or write is kept on the phone and sent when the connection is back; each change is done once. Leave the page open, or open the same address again. Photos, playbooks and room checks need the connection.</dd>
+    <dt><span class="b">Finish</span></dt><dd>Ends the visit. The report is one HTML file with every step, what OpenVP saw, your notes, the photos and the names as you typed them, with room to sign on paper.</dd>
   </dl>
 </section>
 

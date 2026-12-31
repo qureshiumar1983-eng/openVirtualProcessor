@@ -15,7 +15,7 @@ using OpenVP.Core.Security;
 namespace OpenVP.Hub;
 
 /// <summary>The hub's parts, for the MCP endpoint and for tests.</summary>
-public sealed record HubServices(HubStore Store, HubSessions Sessions, HubRouter Router, HubOAuth OAuth, AuditLog Audit, string AdminKey, FleetStore Fleet);
+public sealed record HubServices(HubStore Store, HubSessions Sessions, HubRouter Router, HubOAuth OAuth, AuditLog Audit, string AdminKey, FleetStore Fleet, SharedFixStore? Fixes = null);
 
 /// <summary>Who is calling <c>/mcp</c>, set for the length of the request.</summary>
 public static class HubCaller
@@ -46,12 +46,13 @@ public static class HubServer
         var audit = new AuditLog(dir);
         var store = new HubStore(dir);
         var fleet = new FleetStore(dir, store);
-        var sessions = new HubSessions(store, (a, t) => audit.Add(a, t), fleet);
+        var fixes = new SharedFixStore(dir, store);   // docs/fix-memory.md
+        var sessions = new HubSessions(store, (a, t) => audit.Add(a, t), fleet, fixes);
         var oauth = new HubOAuth(dir, store, (cfg["OAuthRedirectHosts"] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
         var router = new HubRouter(store, sessions, audit, siteTools, TimeSpan.FromSeconds(Math.Clamp(cfg.GetValue("CallTimeoutSeconds", 300), 5, 3600)), fleet);
         var throttle = new AuthThrottle(perAddress: 10, global: 100);
 
-        builder.Services.AddSingleton(new HubServices(store, sessions, router, oauth, audit, adminKey, fleet));
+        builder.Services.AddSingleton(new HubServices(store, sessions, router, oauth, audit, adminKey, fleet, fixes));
         services?.Invoke(builder.Services);
         var app = builder.Build();
 
@@ -123,7 +124,7 @@ public static class HubServer
         app.Lifetime.ApplicationStopping.Register(router.Runs.Dispose);
 
         MapOAuth(app, store, oauth, audit, throttle, Base, Ip);
-        MapAdmin(app, store, sessions, router, fleet, oauth, audit, throttle, adminKey, Bearer, Ip);
+        MapAdmin(app, store, sessions, router, fleet, fixes, oauth, audit, throttle, adminKey, Bearer, Ip);
         map?.Invoke(app);
         return app;
     }
@@ -261,7 +262,7 @@ public static class HubServer
         return (true, v.EnumerateArray().Select(x => x.GetString()!).ToList());
     }
 
-    private static void MapAdmin(WebApplication app, HubStore store, HubSessions sessions, HubRouter router, FleetStore fleet, HubOAuth oauth, AuditLog audit, AuthThrottle throttle, string adminKey, Func<HttpContext, string?> bearer, Func<HttpContext, string> ip)
+    private static void MapAdmin(WebApplication app, HubStore store, HubSessions sessions, HubRouter router, FleetStore fleet, SharedFixStore fixes, HubOAuth oauth, AuditLog audit, AuthThrottle throttle, string adminKey, Func<HttpContext, string?> bearer, Func<HttpContext, string> ip)
     {
         using (var r = new StreamReader(typeof(HubServer).Assembly.GetManifestResourceStream("hub.html")!))
         {
@@ -305,7 +306,7 @@ public static class HubServer
         api.MapPost("/sites", (HttpContext c, JsonElement b) => { var (s, code) = store.AddSite(Str(b, "name")); Log(c, "site.add", $"Added the site {s.Name}"); return Results.Json(new { site = SiteDto(s), code }); });
         api.MapPost("/sites/{id}/code", (HttpContext c, string id) => { if (store.NewCode(id) is not { } r) return Gone("site"); Log(c, "site.code", $"Made a new code for {r.Site.Name}"); return Results.Json(new { site = SiteDto(r.Site), code = r.Code }); });
         api.MapPut("/sites/{id}", (HttpContext c, string id, JsonElement b) => { if (store.RenameSite(id, Str(b, "name")) is not { } s) return Gone("site"); Log(c, "site.rename", $"Renamed {id} to {s.Name}"); return Results.Json(SiteDto(s)); });
-        api.MapDelete("/sites/{id}", (HttpContext c, string id) => { if (store.RemoveSite(id) is not { } s) return Gone("site"); sessions.Drop(id, "The site was removed from the hub."); fleet.Forget(id); Log(c, "site.remove", $"Removed the site {s.Name}"); return Results.NoContent(); });
+        api.MapDelete("/sites/{id}", (HttpContext c, string id) => { if (store.RemoveSite(id) is not { } s) return Gone("site"); sessions.Drop(id, "The site was removed from the hub."); fleet.Forget(id); fixes.Forget(id); Log(c, "site.remove", $"Removed the site {s.Name}"); return Results.NoContent(); });
 
         api.MapGet("/people", () => store.People().Select(PersonDto));
         api.MapPost("/people", (HttpContext c, JsonElement b) => { var (p, token) = store.AddPerson(Str(b, "name"), Str(b, "scope"), Strings(b, "sites").List); Log(c, "person.add", $"Added {p.Name} ({p.Scope})"); return Results.Json(new { person = PersonDto(p), token }); });
@@ -320,6 +321,22 @@ public static class HubServer
         api.MapDelete("/people/{id}", (HttpContext c, string id) => { if (store.RemovePerson(id) is not { } p) return Gone("person"); oauth.SignOut(id); Log(c, "person.remove", $"Removed {p.Name}"); return Results.NoContent(); });
 
         api.MapGet("/fleet", (string? search, string? status, string? only, int? limit) => Results.Json(router.Fleet(null, new FleetQuery(search, status, only, limit ?? 200)), HubLink.Json));
+        // The service desk of all sites (docs/service-desk.md). A site lets the hub write there only with programmer access and on slots marked for testing over MCP.
+        api.MapGet("/desk", async (int? limit, CancellationToken ct) => Results.Json(await router.Desk.ListAsync(FleetRuns.Admin, true, limit ?? 200, ct), HubLink.Json));
+        async Task<IResult> AtSite(HttpContext c, string site, HubPerson who, string tool, object args, int slot, string? log)
+        {
+            if (store.Site(site) is not { } s) return Gone("site");
+            var (json, error) = await router.Desk.CallAsync(s, who, tool, args, c.RequestAborted);
+            if (log != null) audit.Add("hub.call", $"{log} at {s.Name}", who.Name, ip(c), slot, error == null ? "ok" : "refused or failed at the site");
+            return json is { } j ? Results.Json(j) : Results.Json(new { error = error ?? "No answer." }, statusCode: 502);
+        }
+        api.MapPost("/desk/{site}/{slot:int}/{id}/{action}", (HttpContext c, string site, int slot, string id, string action, JsonElement b) => action is not ("assign" or "note" or "close") ? Task.FromResult(Gone("action"))
+            : AtSite(c, site, FleetRuns.Admin with { Scope = "programmer" }, FleetDesk.Tool, new { action, slot, id, to = Str(b, "to"), text = Str(b, "text"), cause = Str(b, "cause"), fix = Str(b, "fix"), worked = b.ValueKind == JsonValueKind.Object && b.TryGetProperty("worked", out var w) && w.ValueKind == JsonValueKind.False ? false : (bool?)null }, slot, $"{FleetDesk.Tool} {action}"));
+        // Talking somebody through a playbook there: only ever the steps for the person in the room.
+        api.MapPost("/talk/{site}/{slot:int}", (HttpContext c, string site, int slot, JsonElement b) => AtSite(c, site, FleetRuns.Admin, "start_playbook", new Dictionary<string, object?> { ["slot"] = slot, ["id"] = Str(b, "playbook"), ["as"] = "user", ["symptom"] = Str(b, "symptom"), ["deviceId"] = Str(b, "deviceId"), ["alertKind"] = Str(b, "alertKind"), ["failedTest"] = Str(b, "failedTest") }.Where(x => x.Value != null).ToDictionary(), slot, "start_playbook"));
+        api.MapGet("/talk/{site}/{slot:int}/{session}", (HttpContext c, string site, int slot, string session) => AtSite(c, site, FleetRuns.Admin, "get_playbook_session", new { slot, sessionId = session, waitSeconds = 5 }, slot, null));
+        api.MapPost("/talk/{site}/{slot:int}/{session}", (HttpContext c, string site, int slot, string session, JsonElement b) =>
+            AtSite(c, site, FleetRuns.Admin, "playbook_step", new { slot, sessionId = session, seq = b.ValueKind == JsonValueKind.Object && b.TryGetProperty("seq", out var q) && q.ValueKind == JsonValueKind.Number && q.TryGetInt32(out var n) ? n : -1, action = Str(b, "action"), answer = Str(b, "answer") }, slot, "playbook_step"));
         // One call at many sites (docs/fleet-runs.md), as "Hub admin". The sites decide what that may do there.
         api.MapGet("/fleet/runs", () => Results.Json(router.Runs.List(null), HubLink.Json));
         api.MapPost("/fleet/runs", (HttpContext c, JsonElement b) =>

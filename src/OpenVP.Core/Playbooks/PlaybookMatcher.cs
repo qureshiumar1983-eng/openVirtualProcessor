@@ -16,10 +16,37 @@ public static class PlaybookMatcher
 {
     public const int SymptomPoints = 40, TestPoints = 35, AlertPoints = 30, ModelPoints = 25, ConditionPoints = 25, DeviceKindPoints = 20, MakerPoints = 15, RoomTypePoints = 10;
 
-    public static IReadOnlyList<PlaybookMatch> Match(IEnumerable<StoredPlaybook> playbooks, PlaybookSituation where, IPlaybookRoom? room = null, int max = 20) =>
-        playbooks.Select(p => Match(p, where, room)).OfType<PlaybookMatch>()
+    /// <summary>The most that earlier fixes can add: less than any one thing that says a playbook fits, so what worked elsewhere never goes before what fits better here.</summary>
+    public const int MaxMemoryPoints = 9;
+
+    /// <param name="past">How playbooks did for such a trouble before. It never brings in a playbook that doesn't fit, and never lifts one over a safer one that fits as well.</param>
+    public static IReadOnlyList<PlaybookMatch> Match(IEnumerable<StoredPlaybook> playbooks, PlaybookSituation where, IPlaybookRoom? room = null, int max = 20, IReadOnlyDictionary<string, FixMemory.PlaybookPast>? past = null) =>
+        Remember(playbooks.Select(p => (Book: p, Match: Match(p, where, room))).Where(x => x.Match != null).Select(x => (x.Book, x.Match!)).ToList(), past)
             .OrderByDescending(m => m.Score).ThenBy(m => m.Source == PlaybookSource.BuiltIn).ThenBy(m => m.Title, StringComparer.OrdinalIgnoreCase).ThenBy(m => m.Id, StringComparer.Ordinal)
             .Take(Math.Clamp(max, 1, 100)).ToList();
+
+    /// <summary>Two points for each time a playbook fixed it more often than not, <see cref="MaxMemoryPoints"/> at most, and the numbers as a reason.</summary>
+    private static List<PlaybookMatch> Remember(List<(StoredPlaybook Book, PlaybookMatch Match)> found, IReadOnlyDictionary<string, FixMemory.PlaybookPast>? past)
+    {
+        if (past is not { Count: > 0 }) return found.Select(f => f.Match).ToList();
+        var done = new List<(PlaybookRisk? Risk, int Fits, PlaybookMatch Match)>();
+        foreach (var (book, m) in found.OrderBy(f => Risk(f.Book.Playbook) is { } r ? (int)r : -1))
+        {
+            var risk = Risk(book.Playbook);
+            var now = m;
+            if (past.GetValueOrDefault(m.Id) is { } p)
+            {
+                var points = Math.Clamp(2 * (p.Fixed - p.NotFixed), 0, MaxMemoryPoints);
+                // One that can interrupt a room stays behind every safer one that fits at least as well, whatever its record.
+                foreach (var d in done.Where(d => (d.Risk ?? (PlaybookRisk)(-1)) < (risk ?? (PlaybookRisk)(-1)) && d.Fits >= m.Score)) points = Math.Clamp(d.Match.Score - m.Score - 1, 0, points);
+                now = p.Fixed > 0 ? m with { Score = m.Score + points, Reasons = [.. m.Reasons, p.Text] } : m with { Notes = [.. m.Notes, p.Text] };
+            }
+            done.Add((risk, m.Score, now));
+        }
+        return done.Select(d => d.Match).ToList();
+
+        static PlaybookRisk? Risk(Playbook pb) => pb.Steps.OfType<ActStep>().Select(a => (PlaybookRisk?)a.Risk).Max();
+    }
 
     /// <summary>How well one playbook fits, or null when it doesn't.</summary>
     public static PlaybookMatch? Match(StoredPlaybook stored, PlaybookSituation where, IPlaybookRoom? room = null)

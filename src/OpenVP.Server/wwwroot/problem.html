@@ -146,6 +146,7 @@
 <script src="openvp-auth.js"></script>
 <script src="openvp-ops.js"></script>
 <script src="openvp-issues.js"></script>
+<script src="openvp-fixes.js"></script>
 <script>
 "use strict";
 openvpAuth.init();
@@ -205,7 +206,7 @@ function card(r) {
     <div class="muted">${captureText(r)}</div>${r.issue ? `<div class="muted">Belongs to a known issue of this room (<a href="health.html">Room health</a>).</div>` : ""}
     ${r.notes.map(n => `<div class="words">${esc(n.text)}\n<span class="muted">${esc(when(n.time))}, ${esc(n.by)}</span></div>`).join("")}
     ${open ? "" : `<div class="muted">Closed ${esc(when(r.closedAt))} by ${esc(r.closedBy)}</div>`}
-    ${may ? `<textarea maxlength="1000" aria-label="Note" placeholder="A note"></textarea><div class="bar"><button data-do="note">Add the note</button>${open && !r.issue ? `<button data-issue>Known issue…</button>` : ""}<button data-do="${open ? "close" : "reopen"}" class="${open ? "primary" : ""}">${open ? "Close it" : "Open it again"}</button></div>` : ""}</div>`;
+    ${may ? `<textarea maxlength="1000" aria-label="Note" placeholder="A note"></textarea><div class="bar"><button data-do="note">Add the note</button>${open && !r.issue ? `<button data-issue>Known issue…</button>` : ""}<button data-do="${open ? "close" : "reopen"}" class="${open ? "primary" : ""}">${open ? "Close it…" : "Open it again"}</button></div>` : ""}</div>`;
 }
 async function loadList() {
   const n = Number($("#f-room").value), status = $("#f-status").value;
@@ -221,6 +222,14 @@ async function loadList() {
   } catch (e) { fail(e.message); }
 }
 async function change(b) {
+  if (b.dataset.do === "close") {
+    const c = b.closest(".rep"), url = `/api/slots/${c.dataset.slot}`, id = c.dataset.id, words = c.querySelector("textarea").value.trim();
+    return openvpFixes.dialog({ title: "Close the report", text: "What you choose here helps the next time the same thing goes wrong. You can leave it out.", ok: "Close it", save: async r => {
+      if (words) await api(`${url}/problems/${encodeURIComponent(id)}/note`, "POST", { note: words });
+      if (openvpFixes.said(r)) await api(`${url}/fixes`, "POST", { ...r, report: id, close: true }); else await api(`${url}/problems/${encodeURIComponent(id)}/close`, "POST", {});
+      flash(); await loadList();
+    } }).catch(e => fail(e.message));
+  }
   const c = b.closest(".rep"), buttons = c.querySelectorAll("button");
   for (const x of buttons) x.disabled = true;
   try { await api(`/api/slots/${c.dataset.slot}/problems/${encodeURIComponent(c.dataset.id)}/${b.dataset.do}`, "POST", { note: c.querySelector("textarea").value }); flash(); await loadList(); }

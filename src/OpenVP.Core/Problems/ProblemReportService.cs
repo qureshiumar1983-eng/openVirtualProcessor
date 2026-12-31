@@ -57,6 +57,8 @@ public sealed class ProblemReportService : IDisposable
 
     /// <summary>A problem was reported. Raised on the thread that reported it, after it was saved.</summary>
     public event Action<ProblemReport>? Reported;
+    /// <summary>A report was closed or opened again. Raised after it was saved.</summary>
+    public event Action<ProblemReport>? Settled;
 
     /// <summary>The known issue that a report of this slot and symptom belongs to, or null (docs/known-issues.md).</summary>
     public Func<int, string?, KnownIssues.KnownIssueShown?>? Known { get; set; }
@@ -192,16 +194,21 @@ public sealed class ProblemReportService : IDisposable
 
     private ProblemReport? Change(int slot, string? id, Func<ProblemReport, ProblemReport> change, string? note, string by)
     {
+        bool? was = null;
+        ProblemReport? now;
         try
         {
-            return Store.Update(_processor.Slot(slot).Number, id, r =>
+            now = Store.Update(_processor.Slot(slot).Number, id, r =>
             {
+                was = r.IsOpen;
                 if (note != null && r.Notes.Count >= ProblemReportStore.MaxNotes) throw new ArgumentException($"A report can have at most {ProblemReportStore.MaxNotes} notes.");
                 r = change(r);
                 return note == null ? r : r with { Notes = [.. r.Notes, new ProblemNote(_clock(), by, note)] };
             });
         }
         catch (Exception x) when (x is IOException or UnauthorizedAccessException) { throw new InvalidOperationException($"The report couldn't be saved: {x.Message}", x); }
+        if (now != null && was != now.IsOpen) try { Settled?.Invoke(now); } catch { /* a listener's trouble isn't the caller's */ }
+        return now;
     }
 
     /// <summary>A person's text: trimmed, line breaks kept, no other control characters. Null when nothing is left.</summary>

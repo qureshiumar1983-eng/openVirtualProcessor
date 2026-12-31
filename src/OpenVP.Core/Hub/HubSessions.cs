@@ -11,7 +11,7 @@ public sealed record HubReply(JsonElement? Body, string? Error);
 public sealed record HubSiteReport(string Scope, IReadOnlyList<int>? Slots, IReadOnlyList<HubProgram> Programs, string? Version, DateTimeOffset Since);
 
 /// <summary>The hub's end of every site's link: one session per site, and the calls waiting for an answer.</summary>
-public sealed class HubSessions(HubStore store, Action<string, string>? log = null, FleetStore? fleet = null)
+public sealed class HubSessions(HubStore store, Action<string, string>? log = null, FleetStore? fleet = null, SharedFixStore? fixes = null)
 {
     private sealed class Session(HubChannel channel, CancellationTokenSource end)
     {
@@ -54,11 +54,15 @@ public sealed class HubSessions(HubStore store, Action<string, string>? log = nu
             store.Seen(site.Id, hello.Version);
             log?.Invoke("site.on", $"{site.Name} connected (OpenVP {hello.Version})");
             await ch.SendAsync(new HubFrame { T = "welcome", V = HubLink.Version, Name = store.Site(site.Id)?.Name ?? site.Name }, end.Token);
+            long told = 0;
+            // What other sites learned (docs/fix-memory.md), to a site that shares, when it changed.
+            async Task TellFixes() { if (fixes?.For(site.Id, ref told) is { } s) await ch.SendAsync(new HubFrame { T = "fixes", Body = JsonSerializer.SerializeToElement(s, HubLink.Json) }, end.Token); }
             while (await ch.ReceiveAsync(end.Token) is { } f)
                 switch (f.T)
                 {
-                    case "status": me.Report = Read(f, since); await ch.SendAsync(new HubFrame { T = "ok" }, end.Token); break;
+                    case "status": me.Report = Read(f, since); await ch.SendAsync(new HubFrame { T = "ok" }, end.Token); await TellFixes(); break;
                     case "health" when f.Body is { } health: fleet?.Accept(site, health); break;
+                    case "fixes" when f.Body is { } shared: fixes?.Accept(site, shared); await TellFixes(); break;
                     case "result" when f.Id is { } id:
                         if (me.Waiting.TryRemove(id, out var w)) w.TrySetResult(new HubReply(f.Body, f.Error ?? (f.Body == null ? "The site sent an empty answer." : null)));
                         break;
