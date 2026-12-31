@@ -59,7 +59,7 @@ public static class RoomInUseTests
         Assert.True(r.Why() == null, "free: " + r.Why());
         void Says(string part, Action on, Action off) { on(); Assert.True(r.Why()?.Contains(part) == true, part + ": " + r.Why()); off(); Assert.True(r.Why() == null, "free again: " + r.Why()); }
         Says("meeting", () => r.Meeting = "By the room's calendar a meeting goes on until 14:00.", () => r.Meeting = null);
-        Says("touched", () => r.Quiet = TimeSpan.FromMinutes(3), () => r.Quiet = TimeSpan.FromHours(3));
+        Says("3 minutes", () => r.Quiet = TimeSpan.FromMinutes(3), () => r.Quiet = TimeSpan.FromHours(3));
         Says("call", () => r.Set("In_Call_Fb", true), () => r.Set("In_Call_Fb", false));
         Says("call", () => r.Set("Conf_Active", true), () => r.Set("Conf_Active", false));
         r.Model(true, [Fb("occupied", "Occ"), Fb("source", "Src", new RoomValue("HDMI 1", Value: "1"), new RoomValue("Off", Value: "9"))], Display());
@@ -103,7 +103,7 @@ public static class RoomInUseTests
     {
         using var r = new Rig();
         string? Cant(string? except = null, bool down = false) => r.Use.CantTell(1, except, down);
-        Assert.True(Cant()!.Contains("presentation") && Cant()!.Contains("room model") && Cant()!.Contains("confirm"), "no model: why, and what to do: " + Cant());
+        Assert.True(Cant()!.Contains("presentation") && Cant()!.Contains("Room model") && Cant()!.Contains("confirm"), "no model: why, and what to do: " + Cant());
         r.Model(false, [Fb("occupied", "Occ")], Display());
         Assert.True(Cant()!.Contains("nothing confirmed"), "suggestions don't count");
         r.Model(true, [Fb("volume", "Src")]);

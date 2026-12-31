@@ -83,9 +83,9 @@ public sealed class RoomUse(Processor processor, RoomModels? rooms, Func<Program
     /// <param name="programDown">A program that isn't running can't say anything, and restarting it takes nothing away.</param>
     public string? CantTell(int slot, string? except = null, bool programDown = false)
     {
-        const string how = " Open the room model (Monitor, Room model), and confirm the signal that says whether the room is in use, or whether its display is on.";
+        const string how = " Open the slot's Room model, and confirm the signal that says whether the room is in use, or whether its display is on.";
         var m = rooms?.Get(slot);
-        var roles = m == null ? [] : m.AllRoles().Where(r => r.Role is { IsCommand: false, Origin.Confirmed: true } && r.Device?.Origin.Confirmed != false && r.Device?.Id != except && r.Device?.Name.Equals(except, StringComparison.OrdinalIgnoreCase) != true
+        var roles = m == null ? [] : m.AllRoles().Where(r => r.Role is { IsCommand: false, Origin.Confirmed: true } && (r.Device is not { } own || (own.Origin.Confirmed && own.Id != except && !own.Name.Equals(except, StringComparison.OrdinalIgnoreCase)))
             && r.Role.Meaning is RoomMeaning.Occupied or RoomMeaning.Power).ToList();
         if (roles.Count == 0) return "OpenVP doesn't do this by itself here, because nothing confirmed tells it whether somebody is in the room: a long presentation touches no panel." + how;
         if (processor.Slot(slot).State != SlotState.Running) return programDown ? null : "The program isn't running, so nothing tells whether somebody is in the room.";

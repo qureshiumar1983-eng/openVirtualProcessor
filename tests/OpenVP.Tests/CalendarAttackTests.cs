@@ -30,10 +30,10 @@ public static class CalendarAttackTests
             ("200 yearly parts with a count", Zone("X y", Enumerable.Repeat(Part("FREQ=YEARLY;COUNT=1000000"), 200).ToArray()) + Many(100, _ => Event("RRULE:FREQ=DAILY\r\n" + Years()))),
             ("clocks that change every day", Zone("X y", Enumerable.Repeat(Part(all), 200).ToArray()) + Many(200, _ => Event("RRULE:FREQ=DAILY\r\n" + Years()))),
             ("a zone with 15000 parts", Zone("X y", Enumerable.Repeat(Part("FREQ=YEARLY"), 15_000).ToArray()) + Event("RRULE:FREQ=DAILY\r\n")),
-            ("2000 zones", Many(2000, i => Zone("Z " + i, Part("FREQ=YEARLY"))) + Many(2000, i => Event("RRULE:FREQ=DAILY\r\n" + Years("Z " + i, 2000, 200), "Z " + i))),
+            ("1000 zones", Many(1000, i => Zone("Z " + i, Part("FREQ=YEARLY"))) + Many(1000, i => Event("RRULE:FREQ=DAILY\r\n" + Years("Z " + i, 2000, 200), "Z " + i))),
             ("50000 names of zones", Event(Many(900, i => $"EXDATE;TZID=Q{i}/A:20260101T100000\r\n")) + Many(100, j => Event(Many(500, i => $"EXDATE;TZID=Q{j}/B{i}:20260101T100000\r\n")))),
             ("the 30th of February, for ever", Many(5000, _ => Event("RRULE:FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=30;COUNT=1000000\r\n", "UTC"))),
-            ("the most work for each step", Many(15_000, _ => Event("RRULE:FREQ=YEARLY;COUNT=1000000;BYMONTH=1,2,3,4,5,6,7,8,9,10,11,12;BYDAY=" + string.Join(",", new[] { "SU", "MO", "TU", "WE", "TH", "FR", "SA" }.SelectMany(d => Enumerable.Range(1, 5).SelectMany(n => new[] { n + d, "-" + n + d }))) + "\r\n", "UTC"))),
+            ("the most work for each step", Many(5000, _ => Event("RRULE:FREQ=YEARLY;COUNT=1000000;BYMONTH=1,2,3,4,5,6,7,8,9,10,11,12;BYDAY=" + string.Join(",", new[] { "SU", "MO", "TU", "WE", "TH", "FR", "SA" }.SelectMany(d => Enumerable.Range(1, 5).SelectMany(n => new[] { n + d, "-" + n + d }))) + "\r\n", "UTC"))),
             ("days that begin long ago with a count", Many(15_000, _ => $"BEGIN:VEVENT\r\nDTSTART:19010101T000000Z\r\nDURATION:PT1M\r\nRRULE:FREQ=DAILY;COUNT=1000000;BYMONTHDAY=31;BYMONTH=2\r\nEND:VEVENT\r\n")),
             ("meetings of ten years, daily", Many(2000, _ => "BEGIN:VEVENT\r\nDTSTART:20000101T000000Z\r\nDURATION:P3650D\r\nRRULE:FREQ=DAILY\r\nEND:VEVENT\r\n")),
             ("half a million left-out days", Event("RRULE:FREQ=DAILY\r\n" + Many(100, _ => "EXDATE:" + string.Join(",", Enumerable.Repeat("20260102", 5000)) + "\r\n"), "UTC")),
@@ -42,7 +42,7 @@ public static class CalendarAttackTests
         })
         {
             var whole = Begin + text + End;
-            if (whole.Length > CalendarReader.MaxBytes) whole = Begin + End; // the service refuses it before
+            Assert.True(whole.Length <= CalendarReader.MaxBytes, what + " is small enough to get here");
             var clock = Stopwatch.StartNew();
             var t = Task.Factory.StartNew(() => Read(whole), TaskCreationOptions.LongRunning);
             Assert.True(t.Wait(TimeSpan.FromSeconds(30)), $"{what} ({whole.Length / 1024} KB) keeps a thread busy");
