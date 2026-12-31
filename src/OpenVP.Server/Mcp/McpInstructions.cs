@@ -114,6 +114,9 @@ public static class McpInstructions
         Problems people reported: list_problem_reports gives what they said, what the room was doing, known faults and the flight recorder capture to read next.
         update_problem_report adds a note, closes or reopens one: close it only when the user says it is dealt with.
 
+        Upkeep: care_tasks lists what has to be done again and again in a room and what is overdue, suggests tasks for its devices, and ticks one off when the user
+        says who did it.
+
         Fixing a known fault with someone in the room: find_playbooks for the symptom, alert or failed test, start_playbook, then playbook_step one step at a
         time. You are the go-between: ask the person each question and pass on what they answer; continue on a step in phase agree presses a real control.
 

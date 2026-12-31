@@ -36,6 +36,8 @@ public sealed class McpBridge(Processor processor, Authz authz)
     public OpenVP.Core.Rooms.RoomWearService? Wear { get; set; }
     /// <summary>Thumbs up and down (get_room_health with historyDays).</summary>
     public OpenVP.Core.Ratings.RoomRatingService? Ratings { get; set; }
+    /// <summary>Care tasks (OpenVpTools.Care.cs).</summary>
+    public OpenVP.Core.Care.CareService? Care { get; set; }
     /// <summary>The commissioning gate (get_room_health with commissioning).</summary>
     public OpenVP.Core.Commissioning.CommissioningService? Commissioning { get; set; }
     /// <summary>Starting a room fresh (OpenVpTools.RoomReset.cs).</summary>

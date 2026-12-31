@@ -14,6 +14,7 @@ public static class AlertKinds
     public const string DeviceFault = "device.fault";
     public const string ProblemReported = "problem.reported";
     public const string WearLimit = "wear.limit";
+    public const string CareOverdue = "care.overdue";
 
     public static readonly (string Id, string Label)[] All =
     [
@@ -37,6 +38,7 @@ public static class AlertKinds
         (CrashFallback, "A crashing slot went back to its known-good version"),
         (ProblemReported, "Somebody reported a problem in a room"),
         (WearLimit, "A device in a room reached its service life"),
+        (CareOverdue, "A care task of a room is overdue"),
     ];
 
     public static bool IsKnown(string id) => id == Test || All.Any(k => k.Id == id);

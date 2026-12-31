@@ -27,11 +27,11 @@
   button.main { background:var(--accent); border-color:var(--accent); color:var(--on); font-weight:650; text-align:center; }
   #h-report + div > div > button.main { width:100%; }
   button.link { background:none; border:0; color:var(--accent); min-height:44px; padding:6px 0; }
-  button:disabled { opacity:.55; } button:focus-visible, select:focus-visible, textarea:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+  button:disabled { opacity:.55; } button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
   label { display:block; margin:0 0 10px; }
-  select, textarea { display:block; width:100%; margin-top:4px; font:inherit; font-size:17px; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:11px; }
+  select, textarea, input { display:block; width:100%; margin-top:4px; font:inherit; font-size:17px; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:11px; }
   textarea { min-height:96px; resize:vertical; }
-  .big { font-size:19px; }
+  .big { font-size:19px; } .lines { white-space:pre-wrap; } .task + .task { border-top:1px solid var(--line); margin-top:14px; padding-top:14px; }
   .pair { display:flex; flex-wrap:wrap; gap:10px; } .pair button { flex:1 1 150px; text-align:center; } .pair svg { width:22px; height:22px; vertical-align:-4px; margin-right:8px; } .turn { transform:rotate(180deg); }
 </style>
 </head>
@@ -143,6 +143,29 @@ const parts = {
         f.append(l1, l2, el("p", "muted", "What the room is doing now is saved with it. Who you are isn't."), c); pair.replaceWith(f); what.focus();
       });
       good.prepend(thumb(false)); bad.prepend(thumb(true)); pair.append(good, bad); box.append(pair, out);
+    }
+  },
+  care: {
+    title: "Looking after this room",
+    draw(box, d) {
+      // Somebody who is writing a name isn't interrupted.
+      const html = JSON.stringify(d); if (box.dataset.was === html || box.querySelector("form")) return; box.dataset.was = html;
+      const note = box.querySelector("[role=status]") || el("div"); note.setAttribute("role", "status"); box.replaceChildren(note);
+      if (!d.tasks.length) box.append(el("p", "muted", "Nothing has to be done right now."));
+      for (const t of d.tasks) {
+        const row = el("div", "task"), done = button("Done", "", () => {
+          note.replaceChildren();
+          const f = el("form"), name = el("input"), l = el("label", "", "Your name, for the people who look after this room"), send = el("button", "main", "Tick it off"), out = el("div"), c = el("div", "col");
+          name.maxLength = d.maxName; name.required = true; name.autocomplete = "name"; l.append(name); c.append(send, button("Back", "link", () => { f.replaceWith(done); done.focus(); })); f.append(l, c, out);
+          f.onsubmit = async e => {
+            e.preventDefault(); send.disabled = true; out.replaceChildren();
+            try { const r = await call("care/done", { task: t.id, name: name.value }); f.remove(); note.replaceChildren(el("p", "big", r.message)); box.dataset.was = ""; row.remove(); load(); }
+            catch (x) { say(out, x); send.disabled = false; }
+          };
+          done.replaceWith(f); name.focus();
+        });
+        row.append(el("h3", "", t.title), el("p", t.late ? "bad" : "muted", t.when)); if (t.instructions) row.append(el("p", "lines", t.instructions)); row.append(done); box.append(row);
+      }
     }
   },
   report: {

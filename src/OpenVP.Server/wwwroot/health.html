@@ -52,7 +52,7 @@
 </header>
 <main>
   <div id="fail" class="note" role="alert" hidden></div>
-  <div class="tabs" role="tablist" aria-label="Room health"><button type="button" role="tab" id="tab-now" aria-controls="pane-now" aria-selected="true" class="active">Checks</button><button type="button" role="tab" id="tab-wear" aria-controls="pane-wear" aria-selected="false">History and wear</button><button type="button" role="tab" id="tab-com" aria-controls="pane-com" aria-selected="false" tabindex="-1">Commissioning</button></div>
+  <div class="tabs" role="tablist" aria-label="Room health"><button type="button" role="tab" id="tab-now" aria-controls="pane-now" aria-selected="true" class="active">Checks</button><button type="button" role="tab" id="tab-wear" aria-controls="pane-wear" aria-selected="false">History and wear</button><button type="button" role="tab" id="tab-com" aria-controls="pane-com" aria-selected="false" tabindex="-1">Commissioning</button><button type="button" role="tab" id="tab-care" aria-controls="pane-care" aria-selected="false" tabindex="-1">Care</button></div>
   <div id="pane-now" class="stack" role="tabpanel" aria-labelledby="tab-now">
   <div class="bar">
     <span class="muted" style="flex:1 1 320px">Does every room still work? A room check is a saved test that presses a few things in a room and looks at the answer. Put it on a <a href="schedules.html">schedule</a> to know every morning. <b>Green</b>: it passed recently. <b>Amber</b>: nobody knows, because it couldn't be tested or not lately. <b>Red</b>: something failed.</span>
@@ -73,6 +73,10 @@
     <div class="muted">What has to be done before a room is handed over. OpenVP ticks off what it sees itself. What it can't see, a person confirms; what won't be done, a person waives with a reason. When nothing is open, sign the room off. A sign-off counts for one version of the program.</div>
     <div id="com" class="stack"></div>
   </div>
+  <div id="pane-care" class="stack" role="tabpanel" aria-labelledby="tab-care" hidden>
+    <div class="muted">What has to be done in a room again and again: microphone batteries, a projector's filter, wiping the panel. Tick a task off with the name of who did it; the next day it is due counts from there. The day after one was due, a <b>care.overdue</b> <a href="alerts.html">alert</a> goes out.</div>
+    <div id="care" class="stack"></div>
+  </div>
 </main>
 
 <dialog id="w-dlg" aria-labelledby="w-title"><form method="dialog" onsubmit="return false" class="stack" autocomplete="off">
@@ -91,6 +95,23 @@
   <label><span id="c-what"></span><textarea id="c-note" maxlength="500" rows="4"></textarea></label>
   <div class="err" id="c-err" role="alert"></div>
   <div class="row"><button type="button" data-close>Cancel</button><button type="button" class="primary" id="c-ok"></button></div>
+</form></dialog>
+<dialog id="k-dlg" aria-labelledby="k-title"><form method="dialog" onsubmit="return false" class="stack" autocomplete="off">
+  <h2 id="k-title"></h2>
+  <label>What to do<input id="k-name" maxlength="80"></label>
+  <label>How to do it<textarea id="k-text" maxlength="2000" rows="5"></textarea></label>
+  <div class="form"><label>Every<input id="k-every" type="number" min="1" max="1000"></label><label>Unit<select id="k-unit"><option value="day">days</option><option value="week">weeks</option><option value="month">months</option></select></label><label>Next due<input id="k-start" type="date"></label></div>
+  <label class="inline"><input type="checkbox" id="k-on"> Turned on</label>
+  <label class="inline"><input type="checkbox" id="k-help"> Also on the page behind the room's QR code, a few days before it is due. Anyone with the code can read it and tick it off</label>
+  <div class="err" id="k-err" role="alert"></div>
+  <div class="row"><button type="button" data-close>Cancel</button><button type="button" class="primary" id="k-save">Save</button></div>
+</form></dialog>
+<dialog id="kd-dlg" aria-labelledby="kd-title"><form method="dialog" onsubmit="return false" class="stack">
+  <h2 id="kd-title"></h2>
+  <label>Who did it<input id="kd-name" maxlength="60" autocomplete="name"></label>
+  <label>Note (may stay empty)<textarea id="kd-note" maxlength="500" rows="3"></textarea></label>
+  <div class="err" id="kd-err" role="alert"></div>
+  <div class="row"><button type="button" data-close>Cancel</button><button type="button" class="primary" id="kd-ok">Done</button></div>
 </form></dialog>
 <dialog id="cl-dlg" aria-labelledby="cl-title"><form method="dialog" onsubmit="return false" class="stack">
   <h2 id="cl-title">Commissioning list</h2>
@@ -339,10 +360,10 @@ const hrs = h => h >= 100 ? num(Math.round(h)) : String(Math.round(h * 10) / 10)
 const plural = (n, one, many) => `${num(n)} ${n === 1 ? one : many}`;
 let wearOf = null;
 const wearOn = () => !$("#pane-wear").hidden;
-const PANES = ["now", "wear", "com"];
+const PANES = ["now", "wear", "com", "care"];
 function tab(name) {
   for (const t of PANES) { const on = t === name; $("#pane-" + t).hidden = !on; $("#tab-" + t).classList.toggle("active", on); $("#tab-" + t).setAttribute("aria-selected", on); $("#tab-" + t).tabIndex = on ? 0 : -1; }
-  if (name === "wear") loadWear(); if (name === "com") loadCom();
+  if (name === "wear") loadWear(); if (name === "com") loadCom(); if (name === "care") loadCare();
 }
 async function loadWear() {
   const days = $("#w-days").value;
@@ -503,10 +524,66 @@ $("#cl-save").onclick = async () => {
 };
 async function comReport(slot, id) { try { await downloadBlob(await api(`/api/slots/${slot}/commissioning/report${id ? `?signOff=${encodeURIComponent(id)}` : ""}`, "GET", undefined, true), `openvp-commissioning-slot${pad(slot)}.html`); } catch (e) { fail(e.message); } }
 
+// ---- care tasks
+const CARE = { overdue: "err", due: "warn", later: "", off: "" }, BY = { "help-page": "QR code", mcp: "assistant" };
+let careDrawn = "", caring = null; const careOpen = new Set();
+const careOn = () => !$("#pane-care").hidden;
+const every = t => t.every === 1 ? `every ${t.unit}` : `every ${t.every} ${t.unit}s`;
+const dueText = t => t.state === "off" ? "Off" : t.days < 0 ? `${plural(-t.days, "day", "days")} overdue` : t.days === 0 ? "Due today" : t.days === 1 ? "Due tomorrow" : `Due in ${num(t.days)} days`;
+async function loadCare() {
+  try { const d = await api("/api/health/care"), key = JSON.stringify([d, openvpAuth.me?.perms]); if (key !== careDrawn) { careDrawn = key; drawCare(d.rooms); } } catch (e) { fail(e.message); }
+}
+async function careDo(path, method, body) { await api(`/api/slots/${path}`, method, body); flash(); await loadCare(); }
+function drawCare(list) {
+  const box = $("#care"); box.innerHTML = list.length ? "" : `<div class="card muted">No room yet. Load a program in the <a href="/">console</a> or make a <a href="room.html">room model</a> first.</div>`;
+  for (const c of list) {
+    const el = document.createElement("section"), name = c.room === `Slot ${c.slot}` ? c.room : `${c.room} (slot ${c.slot})`, late = c.tasks.filter(t => t.state === "overdue").length; el.className = "card"; el.setAttribute("aria-label", name);
+    el.innerHTML = `<h2>${late ? pill("err", `${late} overdue`) : ""} <span>${esc(name)}</span><span style="flex:1"></span><span class="acts"></span></h2>${c.problem ? `<div class="note">${esc(c.problem)}</div>` : ""}${c.tasks.length ? "" : `<div class="muted">No care tasks yet.</div>`}`;
+    const a = el.querySelector(".acts");
+    act(a, "Add…", "A new care task for this room", () => editCare(c), "Schedule", c.tasks.length ? "" : "primary");
+    if (c.history.length) act(a, "History…", "Who did what, and when", () => careLog(c));
+    for (const t of c.tasks) {
+      const d = document.createElement("div"); d.className = "com-i";
+      d.innerHTML = `${pill(CARE[t.state] || "", dueText(t))} <b>${esc(t.title)}</b> <span class="muted">${esc(every(t))}${t.state === "off" ? "" : ` · ${esc(t.due)}`}${t.helpPage ? " · on the QR page" : ""}</span>${t.instructions ? `<div style="white-space:pre-wrap">${esc(t.instructions)}</div>` : ""}<div class="muted">${t.last ? `Last done ${esc(when(t.last.time))} by ${esc(t.last.name)}${BY[t.last.source] ? ` (${BY[t.last.source]})` : ""}${t.last.note ? `: ${esc(t.last.note)}` : ""}` : "Never done yet"}</div><div class="acts"></div>`;
+      const b = d.querySelector(".acts");
+      act(b, "Done…", "Tick it off", () => { caring = { slot: c.slot, t }; $("#kd-title").textContent = t.title; $("#kd-note").value = ""; $("#kd-err").textContent = ""; if (!$("#kd-name").value && openvpAuth.me?.kind === "user") $("#kd-name").value = openvpAuth.me.name || ""; $("#kd-dlg").showModal(); }, "AlertAck", t.state === "overdue" || t.state === "due" ? "primary" : "");
+      act(b, "Edit…", "Change the task", () => editCare(c, t), "Schedule");
+      act(b, "Delete", "Delete the task. Its history stays", async () => { if (await confirmBox("Delete this care task?", `“${t.title}” will be deleted, and nobody is reminded of it any more. Its history stays.`, "Delete", true)) careDo(`${c.slot}/care/${encodeURIComponent(t.id)}`, "DELETE").catch(e => fail(e.message)); }, "Schedule", "danger");
+      el.append(d);
+    }
+    if (c.suggestions.length && openvpAuth.can("Schedule")) {
+      const d = document.createElement("details"); d.className = "com-i"; d.open = careOpen.has(c.slot) || !c.tasks.length; d.ontoggle = () => d.open ? careOpen.add(c.slot) : careOpen.delete(c.slot); d.innerHTML = "<summary>Suggestions for this room</summary>";
+      for (const s of c.suggestions) { const x = document.createElement("div"); x.innerHTML = `<b>${esc(s.title)}</b> <span class="muted">${esc(every(s))}${s.devices.length ? ` · ${esc(s.devices.join(", "))}` : ""}</span> `; act(x, "Add…", "Look at it, change it and save it", () => editCare(c, null, s), "Schedule"); d.append(x); }
+      el.append(d);
+    }
+    box.append(el);
+  }
+  openvpAuth.apply(box);
+}
+function editCare(c, t, s) {
+  const x = t || s || { title: "", instructions: "", every: 1, unit: "month" }; caring = { slot: c.slot, id: t?.id, template: s?.template, start: t?.due };
+  $("#k-title").textContent = t ? "Edit care task" : `New care task for ${c.room}`; $("#k-name").value = x.title; $("#k-text").value = x.instructions; $("#k-every").value = x.every; $("#k-unit").value = x.unit;
+  $("#k-start").value = t ? t.due : c.today; $("#k-on").checked = t ? t.enabled : true; $("#k-help").checked = !!t?.helpPage; $("#k-err").textContent = ""; $("#k-dlg").showModal();
+}
+$("#k-save").onclick = async () => {
+  const { slot, id, template, start } = caring, b = { title: $("#k-name").value, instructions: $("#k-text").value, every: Number($("#k-every").value), unit: $("#k-unit").value, enabled: $("#k-on").checked, helpPage: $("#k-help").checked };
+  if (template) b.template = template; if ($("#k-start").value && $("#k-start").value !== start) b.start = $("#k-start").value;
+  try { await careDo(`${slot}/care${id ? "/" + encodeURIComponent(id) : ""}`, id ? "PUT" : "POST", b); $("#k-dlg").close(); } catch (e) { $("#k-err").textContent = e.message; }
+};
+$("#kd-ok").onclick = async () => { try { await careDo(`${caring.slot}/care/${encodeURIComponent(caring.t.id)}/done`, "POST", { name: $("#kd-name").value, note: $("#kd-note").value }); $("#kd-dlg").close(); } catch (e) { $("#kd-err").textContent = e.message; } };
+function careLog(c) {
+  $("#res-title").textContent = `Care of ${c.room}`; $("#res-back").hidden = true; $("#res-body").innerHTML = "";
+  for (const h of c.history) {
+    const d = document.createElement("div"); d.className = "test"; d.innerHTML = `<b>${esc(h.title)}</b> <span class="muted">${esc(when(h.time))} by ${esc(h.name)}${BY[h.source] ? ` (${BY[h.source]})` : ""}</span>${h.note ? `<div style="white-space:pre-wrap">${esc(h.note)}</div>` : ""} `;
+    act(d, "Take back", "It wasn't done after all", () => careDo(`${c.slot}/care/done/${encodeURIComponent(h.id)}`, "DELETE").then(() => d.remove()).catch(e => fail(e.message)), "Schedule"); $("#res-body").append(d);
+  }
+  openvpAuth.apply($("#res-body")); $("#res-dlg").showModal();
+}
+
 for (const t of PANES) $("#tab-" + t).onclick = () => tab(t);
 document.querySelector(".tabs").onkeydown = e => { const k = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (k) { const n = PANES[(PANES.findIndex(t => !$("#pane-" + t).hidden) + k + PANES.length) % PANES.length]; tab(n); $("#tab-" + n).focus(); } };
-document.addEventListener("openvp-me", () => { load(); if (wearOn()) loadWear(); if (comOn()) loadCom(); });
-(async () => { await load(); setInterval(load, 4000); setInterval(() => { if (comOn()) loadCom(); }, 5000); if (location.hash === "#new") edit(); if (location.hash === "#wear") tab("wear"); if (location.hash === "#commissioning") tab("com"); })();
+document.addEventListener("openvp-me", () => { load(); if (wearOn()) loadWear(); if (comOn()) loadCom(); if (careOn()) loadCare(); });
+(async () => { await load(); setInterval(load, 4000); setInterval(() => { if (comOn()) loadCom(); }, 5000); if (location.hash === "#new") edit(); if (location.hash === "#wear") tab("wear"); if (location.hash === "#commissioning") tab("com"); if (location.hash === "#care") tab("care"); setInterval(() => { if (careOn()) loadCare(); }, 10000); })();
 </script>
 </body>
 </html>
