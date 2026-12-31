@@ -20,6 +20,7 @@ public static class RunWithoutApiTests
             JsonElement j = default; try { j = JsonDocument.Parse(text).RootElement.Clone(); } catch (JsonException) { }
             return (r.IsError == true, text, j);
         }
+        public string Suite(Dictionary<string, object?> args) => string.Concat(client.CallToolAsync("run_test_suite", args).GetAwaiter().GetResult().Content.OfType<TextContentBlock>().Select(b => b.Text));
         public void Dispose() { try { client.DisposeAsync().AsTask().GetAwaiter().GetResult(); } catch { } }
     }
 
@@ -109,5 +110,48 @@ public static class RunWithoutApiTests
         var start = c.Call(new() { ["slot"] = 1, ["action"] = "start", ["id"] = id, ["hours"] = 1, ["why"] = "asked" });
         Assert.True(!start.IsError && start.Json.GetProperty("active")[0].GetProperty("by").GetString()!.EndsWith("(MCP)"), "starts: " + start.Text);
         Assert.True(c.Call(new() { ["slot"] = 1, ["action"] = "start", ["id"] = "nope" }).Text.Contains("no such mode") && c.Call(new() { ["slot"] = 1, ["action"] = "approve" }).IsError, "nothing else");
+    }
+
+    [Test]
+    public static void A_one_off_workaround_over_REST_and_MCP()
+    {
+        using var s = new OpsTestServer(more: "--OpenVP:McpRequireTestSlot=true");
+        s.LoadSample(1);
+        const string Url = "/api/slots/1/workarounds";
+        var fix = new { device = "Projector <b>", kind = "tcp", target = "10.9.8.7:23", spare = "10.9.8.8:23", hours = 2, why = "Lamp <i>" };
+        string op = Token(s, new { name = "o", scope = "operator" }), prog = Token(s, new { name = "p", scope = "programmer" }), two = Token(s, new { name = "two", scope = "programmer", slots = new[] { 2 } });
+        As(s, op); Assert.Equal(403, s.Post(Url, fix).Status, "an operator only switches on what is prepared");
+        As(s, two); Assert.Equal(403, s.Post(Url, fix).Status, "not in another slot");
+        As(s, s.Key);
+        foreach (var (body, says) in new (object, string)[] { (new { fix.device, fix.kind, fix.target, fix.spare, fix.why }, "how many hours"), (new { fix.device, fix.kind, fix.target, fix.spare, fix.hours }, "the reason"), (new { fix.device, fix.kind, fix.target, fix.spare, hours = 500, fix.why }, "usual time"), (new { fix.device, fix.hours, fix.why }, "does nothing") })
+            Assert.True(s.Post(Url, body) is { Status: 400 } bad && bad.Text.Contains(says), "refused: " + says);
+        s.Post("/api/slots/1/lock", new { reason = "gala" });
+        As(s, prog); Assert.Equal(423, s.Post(Url, fix).Status, "locked");
+        As(s, s.Key); s.Delete("/api/slots/1/lock");
+        As(s, prog);
+        var on = s.Post(Url, fix);
+        Assert.True(on.Status == 200 && on.Json.GetProperty("source").GetString() == "one-off" && on.Json.GetProperty("by").GetString()!.Contains('p'), "on: " + on.Text);
+        var id = on.Json.GetProperty("id").GetString()!;
+        Assert.True(s.Get("/api/slots/1").Json.GetProperty("workarounds")[0].GetProperty("why").GetString() == "Lamp <i>" && s.Get(Base).Json is var v && v.GetProperty("modes").GetArrayLength() == 0 && v.GetProperty("checksHeldBack").GetArrayLength() == 0, "the banner, and no mode");
+        As(s, op);
+        Assert.Equal(403, s.Post($"{Url}/{id}/extend", new { hours = 3 }).Status, "an operator doesn't give it another end");
+        Assert.Equal(200, s.Post($"{Url}/{id}/end").Status, "but ends it");
+        As(s, s.Key);
+        Assert.True(s.Get("/api/activity").Text.Contains("Why: Lamp"), "in the activity feed");
+
+        var args = new Dictionary<string, object?> { ["slot"] = 1, ["action"] = "fix", ["device"] = "Projector", ["kind"] = "tcp", ["target"] = "10.9.8.7:23", ["simulator"] = "profile:projector", ["hours"] = 1, ["why"] = "asked" };
+        using (var c = Connect(s, s.Key)) Assert.True(c.Call(args).Text.Contains("AI testing"), "only in a slot marked for it");
+        s.Put("/api/slots/1/settings", new { mcpTesting = true });
+        using (var o = Connect(s, op)) Assert.True(o.Call(args).Text.Contains("Simulator"), "needs Simulator");
+        using var m = Connect(s, s.Key);
+        Assert.True(m.Call(new(args) { ["hours"] = null }).IsError && m.Call(new(args) { ["why"] = null }).IsError && m.Call(new(args) { ["holds"] = "{" }).IsError, "refused");
+        var started = m.Call(args);
+        Assert.True(!started.IsError && started.Json.GetProperty("active")[0].GetProperty("by").GetString()!.EndsWith("(MCP)"), "started: " + started.Text);
+        id = started.Json.GetProperty("active")[0].GetProperty("id").GetString()!;
+        using (var o = Connect(s, op)) Assert.True(o.Call(new() { ["slot"] = 1, ["action"] = "extend", ["id"] = id, ["hours"] = 3 }).IsError, "an operator doesn't extend it");
+        Assert.True(!m.Call(new() { ["slot"] = 1, ["action"] = "extend", ["id"] = id, ["hours"] = 3 }).IsError, "another end");
+        var suite = m.Suite(new() { ["slot"] = 1, ["suite"] = "{\"name\":\"S\",\"tests\":[{\"name\":\"t\",\"steps\":[{\"wait\":1}]}]}" });
+        Assert.True(suite.Contains("\"workaround\":\"Running with a workaround for the projector"), "a suite's result says so: " + suite);
+        Assert.True(!m.Call(new() { ["slot"] = 1, ["action"] = "end", ["id"] = id }).IsError, "ended");
     }
 }

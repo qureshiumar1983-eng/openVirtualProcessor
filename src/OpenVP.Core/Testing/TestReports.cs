@@ -38,8 +38,9 @@ public static class TestReports
             sb.AppendLine("  !! TEARDOWN FAILED: the room may not be back to normal. Check it.");
             foreach (var d in left) sb.AppendLine($"     {(d.Test == null ? "suite" : $"test \"{d.Test}\"")}, step {d.Failure.Index}{(d.Failure.Place is { } p ? $" (in the file: {p})" : "")}: {d.Failure.Step}\n       {d.Failure.Message}");
         }
+        if (r.Workaround != null) sb.AppendLine($"  WORKAROUND  {r.Workaround}. A pass says nothing about what the workaround replaces.");
         sb.AppendLine();
-        sb.AppendLine($"{(r.Outcome == "ABORTED" ? "ABORTED (couldn't test)" : r.Passed ? "PASSED" : "FAILED")}: {r.PassedCount} passed{(r.FlakyCount > 0 ? $" ({r.FlakyCount} flaky)" : "")}, {r.Failed} failed, {r.Errors} errors{(r.Skipped > 0 ? $", {r.Skipped} skipped" : "")}{(r.AbortedCount > 0 ? $", {r.AbortedCount} aborted" : "")}{(r.TeardownFailures is { Count: > 0 } n ? $", {n.Count} teardown failure{(n.Count == 1 ? "" : "s")}" : "")} in {r.DurationMs / 1000.0:0.0} s");
+        sb.AppendLine($"{(r.Outcome == "ABORTED" ? "ABORTED (couldn't test)" : r.Passed ? r.Workaround != null ? "PASSED WITH A WORKAROUND" : "PASSED" : "FAILED")}: {r.PassedCount} passed{(r.FlakyCount > 0 ? $" ({r.FlakyCount} flaky)" : "")}, {r.Failed} failed, {r.Errors} errors{(r.Skipped > 0 ? $", {r.Skipped} skipped" : "")}{(r.AbortedCount > 0 ? $", {r.AbortedCount} aborted" : "")}{(r.TeardownFailures is { Count: > 0 } n ? $", {n.Count} teardown failure{(n.Count == 1 ? "" : "s")}" : "")} in {r.DurationMs / 1000.0:0.0} s");
         return sb.ToString();
     }
 

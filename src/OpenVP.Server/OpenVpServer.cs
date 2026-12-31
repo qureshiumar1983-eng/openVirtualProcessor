@@ -913,6 +913,8 @@ public static class OpenVpServer
         rooms.Around = workarounds.Around;
         var runWithout = new RunWithoutApi(processor, new OpenVP.Core.Workarounds.RunWithoutService(processor, workarounds));
         mcp.RunWithout = runWithout;
+        runWithout.ChecksHeldBack = roomChecks.HeldBack;
+        mcp.WorkingAround = workarounds.Summary;
         RunWithoutEndpoints.Map(slotApi, runWithout, (c, a, t, sl) => Note(c, a, t, sl));
         roomChecks.Finished += run => RoomCheckApi.Log(activity, run);
         roomChecks.DeviceFaults = deviceFaults.Lasting;
@@ -1354,7 +1356,7 @@ public static class OpenVpServer
             (call, ct) => mcpEnabled ? hubCalls.RunAsync(call, ct) : throw new InvalidOperationException("MCP is switched off at this site (OpenVP:McpEnabled)."),
             () => processor.Slots.Select(s => new HubProgram(s.Number, s.Settings.Name, s.Runtime?.ProgramName, s.State.ToString())).ToList(),
             (a, t) => activity.Add(a, t, null, Actors.Auto),
-            new FleetReporter(processor, roomChecks, rooms, alerts?.Engine).Build);   // docs/fleet-health.md
+            new FleetReporter(processor, roomChecks, rooms, alerts?.Engine) { WorkingAround = workarounds.Summary }.Build);   // docs/fleet-health.md
         HubLinkEndpoints.Map(app, hubLink, processor, (c, a, t) => Note(c, a, t));
         app.Lifetime.ApplicationStarted.Register(hubLink.Start);
         var plugins = new PluginHost(processor, processor.DataDirectory, () => labs.IsOn(LabsCatalog.Plugins), (a, t) => activity.Add(a, t, null, Actors.Auto));

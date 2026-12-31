@@ -34,6 +34,8 @@ public sealed class TestRunOptions
     public Func<PictureRequest, CancellationToken, Task<PictureResult>>? TakePicture { get; init; }
     /// <summary>The faults the slot's devices report now, in words, for expectHealthy. Null, or a null answer: no device's replies are read for faults.</summary>
     public Func<int, IReadOnlyList<string>?>? DeviceFaults { get; init; }
+    /// <summary>The temporary workaround a slot is running with, or null: the result then says so (<see cref="SuiteResult.Workaround"/>).</summary>
+    public Func<int, string?>? WorkingAround { get; init; }
     /// <summary>Stop the run when a person touches a panel, for a suite without a "live" block (which says it itself). It ends as aborted, and its teardowns run.</summary>
     public bool AbortOnTouch { get; init; }
     /// <summary>Called as each test finishes (the CLI prints progress with it).</summary>
@@ -109,6 +111,8 @@ public sealed class SuiteResult
     /// <summary>Why a live run was stopped or didn't start (the room was in use), or null. Not a failure: the rest couldn't be tested.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Aborted { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int AbortedCount { get; set; }
+    /// <summary>The temporary workaround the slot was running with ("Running without the projector until 17:00"), or null. A pass then says nothing about what it replaces.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Workaround { get; set; }
     /// <summary>Tests that passed only on a retry (counted in <see cref="PassedCount"/> too).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int FlakyCount { get; set; }
     /// <summary>Teardown steps that failed, or null. The run doesn't pass with any: the room may not be back to normal.</summary>
@@ -135,7 +139,7 @@ public static class TestSuiteRunner
     public static async Task<SuiteResult> RunAsync(TestSuite suite, ProgramSlot slot, TestRunOptions? options = null, CancellationToken cancel = default)
     {
         options ??= new TestRunOptions();
-        var result = new SuiteResult { Suite = suite.Name, Slot = slot.Number, Program = slot.Runtime?.ProgramName, StartedAt = DateTimeOffset.Now, Live = suite.Live != null };
+        var result = new SuiteResult { Suite = suite.Name, Slot = slot.Number, Program = slot.Runtime?.ProgramName, StartedAt = DateTimeOffset.Now, Live = suite.Live != null, Workaround = options.WorkingAround?.Invoke(slot.Number) };
         var sw = Stopwatch.StartNew();
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         if (options.Timeout is { } t) cts.CancelAfter(t);
@@ -157,6 +161,7 @@ public static class TestSuiteRunner
                 await run.Go(tests);
             }
         }
+        result.Workaround ??= options.WorkingAround?.Invoke(slot.Number);   // switched on during the run
         result.Total = result.Tests.Count;
         result.PassedCount = result.Tests.Count(x => x.Status == TestStatus.Pass);
         result.Failed = result.Tests.Count(x => x.Status == TestStatus.Fail);

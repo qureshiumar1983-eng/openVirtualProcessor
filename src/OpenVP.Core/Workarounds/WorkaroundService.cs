@@ -8,7 +8,7 @@ namespace OpenVP.Core.Workarounds;
 
 /// <summary>
 /// Temporary workarounds (docs/run-without-it.md): stand-ins, redirects and held signals that a person switches on and that always end, at a set time, by hand, or
-/// when the device itself is back. Each has an alert that stays up while it is on. They are kept in <c>data/workarounds/active.json</c>, survive a restart and a
+/// when the device itself is back. Each has an alert that stays up while it is on, and people are reminded before its time is up. They are kept in <c>data/workarounds/active.json</c>, survive a restart and a
 /// program reload, and are laid over the slot's own settings, so ending one leaves nothing behind. Create it before saved programs are restored. What is allowed
 /// to be asked for, and by whom, is up to the caller.
 /// </summary>
@@ -16,6 +16,9 @@ public sealed class WorkaroundService : IDisposable
 {
     public const int MaxPerSlot = 10, SeenBefore = 3;
     public static readonly TimeSpan Shortest = TimeSpan.FromMinutes(1), Longest = TimeSpan.FromDays(14), LookEvery = TimeSpan.FromSeconds(10);
+
+    /// <summary>How long before the end people are reminded, in minutes: a day and an hour, each only when it is at most half of the whole time; ten minutes for a short one.</summary>
+    internal static readonly int[] RemindBefore = [24 * 60, 60], RemindShort = [10];
 
     private sealed class Live(Workaround w)
     {
@@ -139,8 +142,13 @@ public sealed class WorkaroundService : IDisposable
         if (l.Waiting is { } wait) notes.Add(wait);
         if (p.EndWhenBack) notes.Add(l.UpAllAlong && !l.Missed ? "The device accepted connections all along, so OpenVP can't tell when it is repaired. End this yourself."
             : l.Seen > 0 ? "The device seems to be back. Making sure." : "Ends by itself when the device is back.");
-        return new WorkaroundView(w.Id, w.Slot, p.Title, p.Device, TextOf(w), w.By, p.Why, w.Started, p.Until, p.EndWhenBack, p.Guidance, p.HiddenSources, does, notes, problems, p.Source, p.SourceId);
+        return new WorkaroundView(w.Id, w.Slot, p.Title, p.Device, TextOf(w), w.By, p.Why, w.Started, p.Until, p.EndWhenBack, p.Guidance, p.HiddenSources, does, notes, problems, p.Source, p.SourceId)
+            { Ending = w.Reminded == null || l.Waiting != null ? null : $"It ends soon, at {When(p.Until)}. {Then(p)}" };
     }
+
+    /// <summary>What happens at the end, and what to do about it.</summary>
+    private static string Then(WorkaroundPlan p) =>
+        (p.Actions.Count > 0 ? $"Then everything it changed is undone{(p.Actions.Any(a => a.Do != WorkaroundAction.Hold) ? ", and the program talks to the device itself again" : "")}. " : "") + "If it isn't repaired by then, give it another end.";
 
     // ------------------------------------------------------------------ starting
 
@@ -250,7 +258,7 @@ public sealed class WorkaroundService : IDisposable
         {
             if ((l = Find(slot, id)) == null) return null;
             var was = l.W;
-            l.W = was with { Plan = was.Plan with { Until = until } };
+            l.W = was with { Plan = was.Plan with { Until = until }, EndSet = _clock(), Reminded = null };
             try { Save(_live); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { l.W = was; throw new WorkaroundException(WorkaroundRefusal.Failed, $"The new end couldn't be saved: {e.Message}"); }
             l.Waiting = null;
@@ -327,6 +335,7 @@ public sealed class WorkaroundService : IDisposable
             {
                 var now = _clock();
                 if (_alerts?.IsActive(KeyOf(l.W)) == false) Raise(l);
+                Remind(l, now);
                 if (l.W.Plan.Until <= now) Over(l, "its time was up.");
                 else if (l.W.Plan.EndWhenBack && l.Seen >= SeenBefore) Over(l, "the device is back.");
                 else if (l.W.Plan.EndWhenBack && now >= l.NextLook && Interlocked.Exchange(ref l.Looking, 1) == 0)
@@ -338,6 +347,34 @@ public sealed class WorkaroundService : IDisposable
         }
         catch (Exception e) { Console.WriteLine($"Workarounds: {e.Message}"); }
         finally { Interlocked.Exchange(ref _ticking, 0); }
+    }
+
+    /// <summary>Reminds people when the end is near. A one-off alert each time, so that an acknowledged "is running with a workaround" doesn't keep it quiet.</summary>
+    private void Remind(Live l, DateTimeOffset now)
+    {
+        Workaround w;
+        int before;
+        lock (_change)
+        {
+            w = l.W;
+            var left = w.Plan.Until - now;
+            if (left <= TimeSpan.Zero || !_live.Contains(l)) return;
+            var whole = w.Plan.Until - (w.EndSet ?? w.Started);
+            var fits = RemindBefore.Where(m => TimeSpan.FromMinutes(m) * 2 <= whole).ToArray();
+            if (fits.Length == 0) fits = RemindShort.Where(m => TimeSpan.FromMinutes(m) * 2 <= whole).ToArray();
+            // After a long time off only the nearest counts.
+            before = fits.Where(m => left <= TimeSpan.FromMinutes(m)).DefaultIfEmpty(0).Min();
+            if (before == 0 || w.Reminded <= before) return;
+            w = l.W = w with { Reminded = before };
+            // Not saved: at worst the same reminder comes again after a restart.
+            try { Save(_live); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }
+        var text = $"{Headline(w)}. {Then(w.Plan)}";
+        Noted?.Invoke(w.Slot, "workaround.remind", $"Ends soon in slot {w.Slot}: {text}");
+        var name = _processor.Slot(w.Slot).Name;
+        _alerts?.Raise(new AlertCandidate(AlertKinds.Workaround, $"{KeyOf(w)}:ends:{w.Plan.Until.ToUnixTimeSeconds()}:{before}", AlertSeverity.Warning,
+            $"Slot {w.Slot}{(string.IsNullOrWhiteSpace(name) ? "" : $" ({name})")}: a workaround ends soon", $"{text} {w.By} switched it on{(w.Plan.Why is { } y ? $": {y.TrimEnd('.')}" : "")}.",
+            w.Slot, true, [new("Device", w.Plan.Device), new("Ends", When(w.Plan.Until))]));
     }
 
     /// <summary>Ends one by itself, but not under a lock ("live event, don't touch") or a check.</summary>

@@ -188,6 +188,7 @@
     <style>#wo-active .card, #wo-modes .card { display:flex; flex-direction:column; gap:6px; margin-bottom:10px; overflow-wrap:anywhere; } #wo-active .card { border-color:var(--warn-line); background:var(--warn-box); } #pane-without ul { margin:0; padding-left:20px; }</style>
     <div class="bar">
       <button id="wo-new" class="primary" data-perm="Simulator">Prepare a device…</button>
+      <button id="wo-fix" data-perm="Simulator" title="For a device that is broken now and isn't prepared">Work around a device now…</button>
       <span class="muted">Write down now what the room should do when a device breaks. When it does, someone switches it on here. It always ends by itself. <a href="help.html#run-without" target="openvp-help">Help</a></span>
     </div>
     <div id="wo-err" class="note" role="status" hidden></div>
@@ -377,7 +378,7 @@
 <dialog id="wo-dlg"><form method="dialog" id="wo-form">
   <b id="wo-title"></b>
   <label>Device, as people call it<input id="wo-device" maxlength="60" required placeholder="Projector" autocomplete="off"></label>
-  <label>Name, if this device has more than one way<input id="wo-name" maxlength="30" placeholder="with the spare" autocomplete="off"></label>
+  <label id="wo-name-l">Name, if this device has more than one way<input id="wo-name" maxlength="30" placeholder="with the spare" autocomplete="off"></label>
   <label>The program reaches it by<select id="wo-kind"><option value="">Doesn't matter here</option><option value="com">COM port</option><option value="tcp">Network, TCP</option></select></label>
   <label class="wo-t">COM port, or address as the program spells it<input id="wo-target" class="mono" list="wo-targets" maxlength="200" placeholder="COM-01 or 192.168.1.50:23" autocomplete="off"><datalist id="wo-targets"></datalist></label>
   <label class="wo-t">What answers in its place<select id="wo-by"></select></label>
@@ -386,11 +387,12 @@
   <label>Sources that don't work without it (one per line)<textarea id="wo-hidden" rows="2" placeholder="Document camera"></textarea></label>
   <label>What people should do meanwhile<input id="wo-guide" maxlength="500" placeholder="Use the display on the side wall." autocomplete="off"></label>
   <label>Lasts (hours)<input id="wo-hours" type="number" min="0.25" max="336" step="any" required></label>
-  <label>At most (hours)<input id="wo-max" type="number" min="0.25" max="336" step="any" required></label>
+  <label id="wo-max-l">At most (hours)<input id="wo-max" type="number" min="0.25" max="336" step="any" required></label>
+  <label id="wo-why-l">Why<input id="wo-why" maxlength="300" placeholder="Lamp is broken, a new one is ordered" autocomplete="off"></label>
   <label class="inline wo-t"><input type="checkbox" id="wo-back"> End it when the device is back</label>
-  <div class="muted">Saving approves it: anyone who may operate the room can then switch it on.</div>
-  <div id="wo-dlg-err" class="err"></div>
-  <div class="row"><button type="button" id="wo-cancel">Cancel</button><button class="primary" type="submit">Save and approve</button></div>
+  <div class="muted" id="wo-note"></div>
+  <div id="wo-dlg-err" class="err" role="alert"></div>
+  <div class="row"><button type="button" id="wo-cancel">Cancel</button><button class="primary" type="submit" id="wo-ok"></button></div>
 </form></dialog>
 <dialog id="wo-on-dlg"><form method="dialog" id="wo-on-form">
   <b id="wo-on-title"></b>
@@ -1134,7 +1136,7 @@ $("#rig-export").onclick = async () => {
 
 // ---- run without it ----
 TABS.without = "t-without"; $("#t-without").onclick = () => showTab("without");
-let wo = null, woEdit = null, woStart = null;
+let wo = null, woEdit = null, woStart = null, woOnce = false, woAnyway = false;
 const woHours = h => h < 1 ? `${Math.round(h * 60)} minutes` : h === 1 ? "1 hour" : `${+h.toFixed(2)} hours`;
 const woList = l => l.length ? `<ul>${l.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
 const woDoes = m => [m.simulator ? `The simulator “${m.simulator.name}” answers on ${m.target}` : m.spare ? `Connections to ${m.target} go to ${m.spare}` : "", ...m.holds.map(h => `${h.signal} is held at ${h.value}`),
@@ -1144,8 +1146,9 @@ async function refreshWithout() {
   try { d = await api(S("/run-without")); } catch (e) { if (n === slot) { $("#wo-err").textContent = e.message; $("#wo-err").hidden = false; } return; }
   if (n !== slot) return;
   wo = d; $("#wo-err").textContent = d.loadError || ""; $("#wo-err").hidden = !d.loadError; $("#wo-empty").hidden = d.modes.length > 0;
-  setRows("#wo-active", d.active.map(w => `<div class="card" data-id="${esc(w.id)}"><b>${esc(w.text)}</b>
+  setRows("#wo-active", d.active.map(w => `<div class="card" data-id="${esc(w.id)}"><b>${esc(w.text)}</b>${w.ending ? `<div><b>${esc(w.ending)}</b></div>` : ""}
     <div>${esc(w.by)} switched it on ${esc(new Date(w.started).toLocaleString())}${w.why ? `: ${esc(w.why)}` : ""}</div>${w.problems.length ? `<div class="err">${woList(w.problems)}</div>` : ""}${woList(w.notes)}
+    ${d.checksHeldBack.length ? `<div>These room checks passed but can't be green meanwhile, because this may hide a real fault: ${d.checksHeldBack.map(c => `“${esc(c)}”`).join(", ")}.</div>` : ""}
     <details><summary>What it does</summary>${woList(w.does) || "It only tells people."}</details>
     <div class="bar"><button class="primary" data-act="end" data-perm="Operate">End it now</button><button data-act="extend" data-perm="Operate">Another end…</button></div></div>`).join(""));
   setRows("#wo-modes", d.modes.map(m => `<div class="card" data-id="${esc(m.id)}"><div class="bar"><b>${esc(m.device)}${m.name ? ", " + esc(m.name) : ""}</b>${m.active ? ` <span class="pill warn">on now</span>` : ""}<span class="sp"></span>
@@ -1183,14 +1186,17 @@ $("#wo-on-form").onsubmit = async e => {
 };
 function woFields() { const k = $("#wo-kind").value; for (const l of document.querySelectorAll(".wo-t")) l.hidden = !k; $("#wo-spare-l").hidden = !k || $("#wo-by").value !== "spare"; $("#wo-by [value=spare]").disabled = k !== "tcp"; }
 $("#wo-kind").onchange = $("#wo-by").onchange = woFields;
-async function woOpen(m) {
+async function woOpen(m, once = false) {
   if (!wo) await refreshWithout();
   if (!wo) return;
-  woEdit = m?.id ?? null;
+  woEdit = m?.id ?? null; woOnce = once; woAnyway = false;
+  $("#wo-name-l").hidden = $("#wo-max-l").hidden = once; $("#wo-why-l").hidden = !once; $("#wo-why").required = once; $("#wo-why").value = "";
+  $("#wo-ok").textContent = once ? "Switch it on" : "Save and approve";
+  $("#wo-note").textContent = once ? "It starts at once in this room, ends by itself, and everything it changed is undone. The program's open connection to the device is closed once." : "Saving approves it: anyone who may operate the room can then switch it on.";
   m ??= { device: "", holds: [], hiddenSources: [], hours: 8, maxHours: 72, endWhenBack: true };
   let known = []; try { const [a, s] = await Promise.all([api(S("/watched-devices")), api(S("/watched-devices/suggestions"))]); known = [...a.watches.map(v => v.watch.target), ...s.map(x => x.target)]; } catch { }
   $("#wo-targets").innerHTML = known.map(t => `<option value="${esc(t)}">`).join("");
-  $("#wo-title").textContent = woEdit ? `Without “${m.device}”` : "Prepare for a broken device";
+  $("#wo-title").textContent = woEdit ? `Without “${m.device}”` : once ? "Work around a device now" : "Prepare for a broken device";
   $("#wo-by").innerHTML = `<option value="">Nothing</option>${m.simulator ? `<option value="keep">The simulator as it was approved (${esc(m.simulator.name)})</option>` : ""}${wo.simulators.map(s => `<option value="sim:${esc(s.id)}">The simulator ${esc(s.name)}</option>`).join("")}${wo.profiles.map(p => `<option value="sim:profile:${esc(p.id)}">${esc(p.name)}</option>`).join("")}<option value="spare">A spare device at another address</option>`;
   $("#wo-by").value = m.simulator ? "keep" : m.spare ? "spare" : "";
   $("#wo-device").value = m.device; $("#wo-name").value = m.name || ""; $("#wo-kind").value = m.kind || ""; $("#wo-target").value = m.target || ""; $("#wo-spare").value = m.spare || "";
@@ -1198,6 +1204,7 @@ async function woOpen(m) {
   $("#wo-hours").value = m.hours; $("#wo-max").value = m.maxHours; $("#wo-back").checked = m.endWhenBack; $("#wo-dlg-err").textContent = ""; woFields(); $("#wo-dlg").showModal();
 }
 $("#wo-new").onclick = () => woOpen(null);
+$("#wo-fix").onclick = () => woOpen(null, true);
 $("#wo-cancel").onclick = () => $("#wo-dlg").close();
 $("#wo-form").onsubmit = async e => {
   e.preventDefault();
@@ -1205,9 +1212,12 @@ $("#wo-form").onsubmit = async e => {
   const body = { device: $("#wo-device").value, name: $("#wo-name").value, kind: k || null, target: k ? $("#wo-target").value : null, spare: by === "spare" ? $("#wo-spare").value : null,
     holds: lines("#wo-holds").map(l => { const i = l.lastIndexOf("="); return i < 0 ? { signal: l, value: "" } : { signal: l.slice(0, i), value: l.slice(i + 1) }; }), hiddenSources: lines("#wo-hidden"), guidance: $("#wo-guide").value,
     hours: Number($("#wo-hours").value), maxHours: Number($("#wo-max").value), endWhenBack: !!k && $("#wo-back").checked };
+  if (woOnce) { delete body.name; delete body.maxHours; body.why = $("#wo-why").value; if (woAnyway) body.evenIfAnswering = true; }
   if (by !== "keep") body.simulator = by.startsWith("sim:") ? by.slice(4) : null;
-  try { await api(S("/run-without") + (woEdit ? "/" + encodeURIComponent(woEdit) : ""), woEdit ? "PUT" : "POST", body); $("#wo-dlg").close(); refreshWithout(); }
-  catch (err) { $("#wo-dlg-err").textContent = err.message; }
+  $("#wo-ok").disabled = true;
+  try { await api(woOnce ? S("/workarounds") : S("/run-without") + (woEdit ? "/" + encodeURIComponent(woEdit) : ""), woEdit ? "PUT" : "POST", body); $("#wo-dlg").close(); refreshWithout(); }
+  catch (err) { $("#wo-dlg-err").textContent = err.message; if (woOnce && / is answering\./.test(err.message)) { woAnyway = true; $("#wo-ok").textContent = "Switch it on anyway"; } }
+  $("#wo-ok").disabled = false;
 };
 
 // ---- polling ----

@@ -144,6 +144,7 @@ public sealed class RoomStatusService : IDisposable
         if (_missed?.Invoke(slot, c.Kind, c.CheckId) is { } skipped && now - skipped < TimeSpan.FromHours(24) && !(c.Latest?.Finished > skipped))
             return "the planned check didn't run, because OpenVP was off at the time";
         if (c.Status == RoomHealth.Green) return null;
+        if (c.Reason == RoomCheckService.AfterWorkaround) return "it was last checked while a workaround was on, so it has to be checked again";
         if (c.Latest is not { } last) return "it has never been checked";
         var before = c.LastTested is { Status: RoomHealth.Red } ? ", and the last check that was done found a problem" : "";
         if (!last.Tested) return $"it couldn't be checked: {RoomStatusWords.CouldNot(last.Reason, slot)}{before}";

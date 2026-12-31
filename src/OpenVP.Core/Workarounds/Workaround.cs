@@ -54,6 +54,8 @@ public sealed record WorkaroundAction(string Do, string? Kind = null, string? Ta
 /// <param name="Until">When it ends by itself. There is always an end.</param>
 public sealed record WorkaroundPlan(string Device, string Title, string? Why, DateTimeOffset Until, IReadOnlyList<WorkaroundAction> Actions)
 {
+    /// <summary>The <see cref="Source"/> of one that was made up on the spot (<see cref="RunWithoutService.StartOnce"/>), not from an approved mode.</summary>
+    public const string OneOff = "one-off";
     public const int MaxActions = 12, MaxHidden = 20, MaxName = 60, MaxTitle = 100, MaxWhy = 300, MaxGuidance = 500;
 
     /// <summary>Where it came from: <see cref="RunWithoutMode"/> (with the mode's id in <see cref="SourceId"/>), or another feature's own word.</summary>
@@ -105,14 +107,24 @@ public sealed record WorkaroundPlan(string Device, string Title, string? Why, Da
 }
 
 /// <summary>A workaround that is on.</summary>
-public sealed record Workaround(string Id, int Slot, WorkaroundPlan Plan, string By, DateTimeOffset Started);
+public sealed record Workaround(string Id, int Slot, WorkaroundPlan Plan, string By, DateTimeOffset Started)
+{
+    /// <summary>When its end was last set: reminders fit the time from here.</summary>
+    public DateTimeOffset? EndSet { get; init; }
+    /// <summary>How many minutes before the end the last reminder was due; null when none went out for this end.</summary>
+    public int? Reminded { get; init; }
+}
 
 /// <summary>A workaround with how it is doing, for a page or an assistant.</summary>
 /// <param name="Text">"Running without the projector until 17:00." with the guidance and what isn't available.</param>
 /// <param name="Notes">How it is doing: whether the program uses the stand-in, whether the device was seen again.</param>
 /// <param name="Problems">What doesn't work as it was meant to. For whoever looks after the room; can name signals.</param>
 public sealed record WorkaroundView(string Id, int Slot, string Title, string Device, string Text, string By, string? Why, DateTimeOffset Started, DateTimeOffset Until, bool EndsWhenBack,
-    string? Guidance, IReadOnlyList<string> HiddenSources, IReadOnlyList<string> Does, IReadOnlyList<string> Notes, IReadOnlyList<string> Problems, string Source, string? SourceId);
+    string? Guidance, IReadOnlyList<string> HiddenSources, IReadOnlyList<string> Does, IReadOnlyList<string> Notes, IReadOnlyList<string> Problems, string Source, string? SourceId)
+{
+    /// <summary>Somebody was reminded that it ends: what happens then, and what to do. Else null.</summary>
+    public string? Ending { get; init; }
+}
 
 public enum WorkaroundRefusal { Locked, Busy, Taken, Answering, Failed }
 

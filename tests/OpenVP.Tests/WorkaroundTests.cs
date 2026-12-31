@@ -201,7 +201,7 @@ public static class WorkaroundTests
         Assert.Equal(1, r.W.List().Count, "not yet");
         r.Locks.Lock(1, Tess, "gala", null);
         r.After(TimeSpan.FromMinutes(2)); r.After(TimeSpan.FromSeconds(2));
-        Assert.True(r.W.List().Count == 1 && r.Noted.Count == 1 && r.Noted[0].Contains("until the slot is unlocked"), "waits, and says so once: " + string.Join("|", r.Noted));
+        Assert.True(r.W.List().Count == 1 && r.Noted.Count(n => n.Contains("workaround.wait")) == 1 && r.Noted[^1].Contains("until the slot is unlocked"), "waits, and says so once: " + string.Join("|", r.Noted));
         r.Locks.Unlock(1, Tess);
         r.Busy = "A check is running.";
         r.After(TimeSpan.FromSeconds(2));
@@ -390,5 +390,79 @@ public static class WorkaroundTests
         Assert.True(!Plan("laptop1").Ok && Plan("laptop1") is { Steps.Count: 0 } p && p.Text.Contains("isn't available now") && Plan("Camera").Ok, "refused, the others not: " + Plan("laptop1").Text);
         Assert.Equal("Camera", string.Join(",", rooms.Actions(1).Single().Values), "not offered");
         Assert.True(rooms.State(1) is { HiddenSources.Count: 1 } s && s.Text.Contains("Running without the projector until 17:00"), "the state says so");
+    }
+
+    [Test]
+    public static void A_one_off_needs_a_reason_and_an_end_isnt_kept_as_a_mode_and_comes_back_after_a_restart()
+    {
+        using var r = new Rig();
+        Assert.True(Bad(() => r.S.StartOnce(1, ComMode, " ", Tess, "Tess")).Contains("the reason"), "no reason");
+        Bad(() => r.S.StartOnce(1, ComMode with { Hours = 15 * 24 }, "x", Tess, "Tess"));
+        Bad(() => r.S.StartOnce(1, ComMode with { Hours = double.NaN }, "x", Tess, "Tess"));
+        Bad(() => r.S.StartOnce(1, new RunWithoutMode("", "Projector"), "x", Tess, "Tess"));
+        Assert.True(r.W.List().Count == 0 && r.Io.Diversions.Active.Count == 0, "nothing was changed");
+        var w = r.S.StartOnce(1, ComMode with { Hours = 100, Holds = [new("Online", "1")] }, "Lamp", Tess, "Tess");
+        Assert.True(w is { Source: "one-off", SourceId: null, Why: "Lamp", By: "Tess" } && w.Text.StartsWith("Running with a workaround for the projector until Sun 8 Mar 16:00") && r.S.Modes(1).Modes.Count == 0, w.Text);
+        Assert.Equal(WorkaroundRefusal.Taken, Refused(() => r.On(ComMode)).Reason, "not next to another one for the device");
+        Assert.True(r.S.Extend(1, w.Id, 200, Tess, "Tess") != null, "another end, without a mode's limit");
+        Assert.Eventually(() => Equals(r.Rt.Now("Online"), true), "held");
+        r.W.Dispose();
+        using var again = new Rig(r.Dir, r.Now.AddHours(1));
+        Assert.True(again.W.List(1).Single() is { Source: "one-off", Why: "Lamp" } && again.Io.Diversions.Active.Count == 1, "back after a restart");
+        Assert.True(again.W.End(1, w.Id, Tess, "Tess") && again.Io.Diversions.Active.Count == 0, "and undone");
+    }
+
+    [Test]
+    public static void People_are_reminded_before_the_end_once_each_time_and_again_after_another_end()
+    {
+        using var r = new Rig();
+        List<string> Reminders() => r.Alerts.History().Where(a => a.Key.Contains(":ends:")).Select(a => a.Message).ToList();
+        var w = r.S.StartOnce(1, ComMode with { Hours = 72 }, "Lamp", Tess, "Tess");
+        r.Alerts.Acknowledge(r.Alerts.Active().Single().Id, "Sam");
+        r.After(TimeSpan.FromHours(47));
+        Assert.True(Reminders().Count == 0 && r.W.List(1).Single().Ending == null, "not yet");
+        r.After(TimeSpan.FromHours(1.5)); r.After(TimeSpan.FromMinutes(1));
+        Assert.True(Reminders() is { Count: 1 } one && one[0].Contains("talks to the device itself again") && one[0].Contains("Tess switched it on: Lamp"), "a day before, once: " + string.Join("|", Reminders()));
+        Assert.True(r.W.List(1).Single().Ending!.Contains("ends soon") && r.Noted.Count(n => n.Contains("workaround.remind")) == 1, "on the page and in the feed");
+        r.After(TimeSpan.FromHours(22.75));
+        Assert.True(Reminders().Count == 2 && r.Alerts.History()[0].Deliveries.Any(d => d.Status != "suppressed"), "an hour before, though the first alert was acknowledged");
+        r.W.Extend(1, w.Id, r.Now.AddHours(5), Tess, "Tess");
+        r.After(TimeSpan.FromMinutes(1));
+        Assert.True(Reminders().Count == 2 && r.W.List(1).Single().Ending == null, "another end: nothing to remind of");
+        r.After(TimeSpan.FromHours(4.2));
+        Assert.Equal(3, Reminders().Count, "reminded again");
+        r.W.Dispose();
+        using var again = new Rig(r.Dir, r.Now.AddMinutes(1));
+        again.W.Tick();
+        Assert.True(!again.Noted.Any(n => n.Contains("remind")) && again.W.List(1).Single().Ending != null, "not twice after a restart");
+        again.After(TimeSpan.FromHours(1));
+        Assert.True(again.W.List().Count == 0, "over");
+        again.S.StartOnce(1, ComMode with { Hours = 0.5 }, "x", Tess, "Tess");
+        again.After(TimeSpan.FromMinutes(19)); Assert.True(!again.Noted.Any(n => n.Contains("remind")), "a short one");
+        again.After(TimeSpan.FromMinutes(2)); Assert.True(again.Noted.Any(n => n.Contains("remind")), "ten minutes before");
+    }
+
+    [Test]
+    public static void What_a_workaround_may_hide_isnt_called_good_by_checks_suites_reports_or_the_fleet_board()
+    {
+        using var r = new Rig();
+        using var checks = new RoomCheckService(r.P, r.Locks, alerts: r.Alerts, clock: () => r.Now) { WorkingAround = r.W.Summary };
+        using var status = new RoomStatusService(r.P, checks, clock: () => r.Now, zone: TimeZoneInfo.Utc, autoStart: false) { WorkingAround = r.W.Summary };
+        var fleet = new OpenVP.Core.Hub.FleetReporter(r.P, checks, clock: () => r.Now) { WorkingAround = r.W.Summary };
+        const string Json = """{"name":"x","tests":[{"name":"t","steps":[{"expect":"toggle_press","value":false,"timeoutMs":20}]}]}""";
+        OpenVP.Core.Testing.SuiteResult Suite() => OpenVP.Core.Testing.TestSuiteRunner.RunAsync(OpenVP.Core.Testing.TestSuite.Parse(Json), r.Slot, new() { WorkingAround = r.W.Summary }).GetAwaiter().GetResult();
+        Assert.True(Suite().Workaround == null && checks.HeldBack(1).Count == 0, "nothing is on");
+        var w = r.S.StartOnce(1, ComMode, "Lamp", Tess, "Tess");
+        Assert.True(fleet.Build(null).Rooms!.Single().Reason is var none && none.StartsWith("The room is running with a workaround: Running with a workaround for the projector") && none.EndsWith("No room check is set up."), "the board: " + none);
+        var c = checks.Store.Add(1, new RoomCheck { Name = "Morning", Suite = Json }).Check;
+        checks.RunAsync(new RoomCheckRequest(1, c.Id)).GetAwaiter().GetResult();
+        Assert.Equal("Morning", string.Join(",", checks.HeldBack(1)), "held back");
+        var s = Suite();
+        Assert.True(s.Passed && s.Workaround!.Contains("the projector") && OpenVP.Core.Testing.TestReports.Text(s).Contains("PASSED WITH A WORKAROUND"), "a suite says so");
+        var report = OpenVP.Core.Reports.EvidenceReport.Of(s, r.Slot, "Sam", "mcp");
+        Assert.True(report.Verdict == OpenVP.Core.Reports.EvidenceReport.Unknown && report.Reason.Contains("workaround"), "its report isn't a pass: " + report.Verdict);
+        r.W.End(1, w.Id, Tess, "Tess");
+        Assert.True(checks.HeldBack(1).Count == 0 && checks.Health(1) is { Status: "amber" } h && h.Reason.Contains("Run it again") && !h.Reason.Contains("is running with"), "afterwards: " + checks.Health(1).Reason);
+        Assert.Equal("it was last checked while a workaround was on, so it has to be checked again", status.Build().Rooms[0].Text.Single(), "in plain words");
     }
 }

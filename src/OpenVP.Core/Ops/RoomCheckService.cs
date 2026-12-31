@@ -53,6 +53,7 @@ public sealed partial class RoomCheckService : IDisposable
     private const int MaxMessage = 400;
     /// <summary>How the reason begins of a check that passed while something else stood in for a device.</summary>
     internal const string WithWorkaround = "The room is running with a workaround";
+    internal const string AfterWorkaround = "It passed while a workaround was on, which says nothing about the device itself. Run it again.";
     /// <summary>How the reason of a run begins whose clean-up failed.</summary>
     internal const string NotBackToNormal = "The room may not be back to normal";
 
@@ -528,12 +529,18 @@ public sealed partial class RoomCheckService : IDisposable
         }
         if (WorkingAround?.Invoke(slot) is { } around)
             list = list.Select(c => c.Status == RoomHealth.Green ? c with { Status = RoomHealth.Amber, Reason = $"{WithWorkaround}: {around}. Before that it passed." } : c).ToList();
+        else
+            list = list.Select(c => c.Status == RoomHealth.Amber && c.Reason.StartsWith(WithWorkaround, StringComparison.Ordinal) ? c with { Reason = AfterWorkaround } : c).ToList();
         var all = Together(list);
         return new SlotHealth(slot, all?.Status ?? RoomHealth.Amber, all?.Reason ?? $"No room check is set up for slot {slot}.", all?.LastTested, Running(slot), list)
         {
             Waiting = WaitingIn(slot), Quiet = Together(list.Where(c => c.Depth == RoomCheck.Quiet)), Full = Together(list.Where(c => c.Depth == RoomCheck.Full))
         };
     }
+
+    /// <summary>The names of the checks that would be green now if the slot weren't running with a workaround.</summary>
+    public IReadOnlyList<string> HeldBack(int slot) => WorkingAround?.Invoke(slot) == null ? []
+        : Health(slot).Checks.Where(c => c.Enabled && c.Status == RoomHealth.Amber && c.Reason.StartsWith(WithWorkaround, StringComparison.Ordinal)).Select(c => c.Name).ToList();
 
     /// <summary>As bad as the worst of these that is switched on; null when none is.</summary>
     private static DepthHealth? Together(IEnumerable<RoomCheckHealth> checks)

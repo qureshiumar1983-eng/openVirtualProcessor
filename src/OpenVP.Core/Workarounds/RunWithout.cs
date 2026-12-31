@@ -140,6 +140,18 @@ public sealed class RunWithoutService(Processor processor, WorkaroundService wor
         return Workarounds.Start(slot, m.Plan(_clock() + TimeSpan.FromHours(h), why), by, who, evenIfAnswering);
     }
 
+    /// <summary>
+    /// A workaround made up on the spot for a device that broke, for someone who may set simulators and redirects: described like a mode, but not saved as one. It says why
+    /// and for how long. Throws as <see cref="WorkaroundService.Start"/>.
+    /// </summary>
+    /// <param name="fix">What to do, with <see cref="RunWithoutMode.Hours"/> as how long. Its name and <see cref="RunWithoutMode.MaxHours"/> don't count.</param>
+    public WorkaroundView StartOnce(int slot, RunWithoutMode fix, string? why, Principal? by, string who, bool evenIfAnswering = false)
+    {
+        fix = (fix with { Id = "", Name = null, MaxHours = WorkaroundService.Longest.TotalHours }).Checked();
+        var p = fix.Plan(_clock() + TimeSpan.FromHours(fix.Hours), WorkaroundPlan.Line(why, WorkaroundPlan.MaxWhy, "the reason", true));
+        return Workarounds.Start(slot, p with { Title = $"Running with a workaround for {RoomStateReader.Lower(RoomStateReader.The(p.Device))}", Source = WorkaroundPlan.OneOff, SourceId = null }, by, who, evenIfAnswering);
+    }
+
     /// <summary>Gives a workaround that is on more (or less) time from now, within what its mode was approved for. Null when it isn't on.</summary>
     public WorkaroundView? Extend(int slot, string workaroundId, double hours, Principal? by, string who)
     {
