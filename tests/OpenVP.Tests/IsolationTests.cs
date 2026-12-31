@@ -261,7 +261,7 @@ public static class IsolationTests
         File.WriteAllBytes(Path.Combine(dir, "IsolationProbe.dll"), Cut(typeof(ProbeTcp)));
         File.WriteAllBytes(Path.Combine(dir, "Starter.dll"), Cut(typeof(ProbeProcess), "Starter"));
         var type = typeof(OpenVP.Lpz.LpzRuntime).Assembly.GetType("OpenVP.Lpz.LpzLoadContext", true)!;
-        AssemblyLoadContext New() { var c = (AssemblyLoadContext)Activator.CreateInstance(type, 1, dir, AppContext.BaseDirectory)!; type.GetProperty("Slot")!.SetValue(c, slot); c.LoadFromAssemblyName(new AssemblyName("OpenVP.SimplSharp")).GetType("OpenVP.SimplSharp.OpenVPBridge", true)!.GetProperty("Slot")!.SetValue(null, slot); return c; }
+        AssemblyLoadContext New() { var c = (AssemblyLoadContext)Activator.CreateInstance(type, 1, dir, AppContext.BaseDirectory)!; type.GetProperty("Slot")!.SetValue(c, slot); return c; }
         New().LoadFromAssemblyName(new AssemblyName("Starter"));
         Assert.True(slot.Io.Barrier.Loose.Single().Contains("Starter.dll uses System.Diagnostics.Process.Start"), "noted in a room, and loaded");
         using var up = slot.Io.Redirects.Fence.Raise();

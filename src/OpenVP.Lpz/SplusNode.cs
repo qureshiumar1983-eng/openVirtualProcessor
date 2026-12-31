@@ -41,7 +41,13 @@ internal sealed class LpzLoadContext : AssemblyLoadContext, IProgramAssemblyLoad
         var crestronName = Runtime.Contains(simple) || simple.StartsWith("SimplSharp", StringComparison.OrdinalIgnoreCase) ||
                            simple.StartsWith("Crestron.SimplSharp", StringComparison.OrdinalIgnoreCase);
         var shim = Path.Combine(_shimDir, simple + ".dll");
-        if (crestronName && File.Exists(shim)) return LoadFromAssemblyPath(shim);
+        if (crestronName && File.Exists(shim))
+        {
+            var api = LoadFromAssemblyPath(shim);
+            // Its slot from the first moment: without one, nothing the libraries call is redirected or held.
+            if (simple == "OpenVP.SimplSharp" && Slot != null) api.GetType("OpenVP.SimplSharp.OpenVPBridge", true)!.GetProperty("Slot")!.SetValue(null, Slot);
+            return api;
+        }
         var local = Path.Combine(_programDir, simple + ".dll");
         // Load the program's own assemblies from memory so the files aren't locked (Windows), which would
         // stop a recompiled program from replacing them on the next load.
