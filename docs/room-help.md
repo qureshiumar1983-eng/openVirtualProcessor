@@ -8,6 +8,8 @@ Make it in **Monitor → Report a problem → QR code for the room**: choose the
 
 - **How the room is**: the [room status](room-status.md), and what the room is doing now as far as a person confirmed it in the [room model](room-model.md).
 - **What is wrong?**: the [troubleshooter](troubleshooter.md)'s likely causes, then a [playbook](playbooks.md) with the steps for users.
+- **Rate this room**: [good or not good](room-ratings.md), without a name.
+- **Looking after this room**: the [care tasks](care-tasks.md) you allowed here, while they are due. Ticking one off asks for a name.
 - **Report a problem**: a [report](problem-reports.md) like any other, marked as coming from the QR code.
 
 It shows no signal names, network addresses, program names or people's names. OpenVP replaces what looks like an address or a signal name in its own sentences, but the names you give rooms, devices, inputs and playbook steps are shown as you wrote them, so write them for a guest.
@@ -33,7 +35,9 @@ Over plain http, as on most local networks, others on the same network could rea
 | Looking for a cause | 30 a minute per code |
 | Starting step-by-step help | 10 in 10 minutes; at most 2 open, the oldest makes way |
 | Doing something in the room | 5 in 10 minutes |
-| Reports | 4 an hour and 10 a day, and the room's own limits |
+| Reports, also those of a thumbs down | 4 an hour and 10 a day, and the room's own limits |
+| Ratings | 3 in 10 minutes per phone |
+| Ticking off care tasks | 10 in 10 minutes |
 | Unknown codes | 30 a minute per phone |
 | What is sent | 16 KB |
 

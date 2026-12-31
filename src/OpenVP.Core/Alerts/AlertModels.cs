@@ -15,6 +15,7 @@ public static class AlertKinds
     public const string ProblemReported = "problem.reported";
     public const string WearLimit = "wear.limit";
     public const string Workaround = "workaround";
+    public const string CareOverdue = "care.overdue";
 
     public static readonly (string Id, string Label)[] All =
     [
@@ -39,6 +40,7 @@ public static class AlertKinds
         (ProblemReported, "Somebody reported a problem in a room"),
         (WearLimit, "A device in a room reached its service life"),
         (Workaround, "A room is running with a temporary workaround"),
+        (CareOverdue, "A care task of a room is overdue"),
     ];
 
     public static bool IsKnown(string id) => id == Test || All.Any(k => k.Id == id);

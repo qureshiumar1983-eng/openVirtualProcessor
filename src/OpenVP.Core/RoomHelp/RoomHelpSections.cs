@@ -212,14 +212,20 @@ public sealed class RoomHelpReport(ProblemReportService problems, Func<DateTimeO
     public IReadOnlyDictionary<string, RoomHelpLimit> Actions { get; } = new Dictionary<string, RoomHelpLimit> { ["send"] = new(10, TimeSpan.FromMinutes(1)) };
     public object? Read(RoomHelpVisit visit) => new { choices = RoomHelpTrouble.Choices, max = ProblemReportService.MaxText };
 
+    /// <summary>Whether people who don't sign in made as many reports as they may, with the report or with a thumbs down.</summary>
+    internal static bool TooMany(ProblemReportStore store, int slot, DateTimeOffset now)
+    {
+        var ages = store.List(slot).Where(r => r.Source is ProblemReport.FromHelpPage or ProblemReport.FromRating && r.Time <= now).Select(r => now - r.Time).ToList();
+        return ages.Count(a => a < TimeSpan.FromHours(1)) >= MaxPerHour || ages.Count(a => a < TimeSpan.FromDays(1)) >= MaxPerDay;
+    }
+
     public object Do(RoomHelpVisit visit, string action, JsonElement body)
     {
         var what = RoomHelpService.Text(body, "what");
         what = string.IsNullOrEmpty(what) ? null : RoomHelpTrouble.Symptom(what);
         var text = RoomHelpService.Text(body, "text", ProblemReportService.MaxText);
         var now = _clock();
-        var ages = problems.Store.List(visit.Slot).Where(r => r.Source == ProblemReport.FromHelpPage && r.Time <= now).Select(r => now - r.Time).ToList();
-        if (ages.Count(a => a < TimeSpan.FromHours(1)) >= MaxPerHour || ages.Count(a => a < TimeSpan.FromDays(1)) >= MaxPerDay)
+        if (TooMany(problems.Store, visit.Slot, now))
             throw new RoomHelpRefused(429, "Several problems were already reported from this page. Somebody will look at them. If it can't wait, call the person who looks after the room.");
         ProblemResult r;
         try { r = problems.Report(new ProblemRequest(visit.Slot, what, text, RoomHelpTrouble.Who, ProblemReport.FromHelpPage)); }

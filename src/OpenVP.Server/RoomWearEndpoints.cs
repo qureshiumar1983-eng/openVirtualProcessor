@@ -1,6 +1,8 @@
 using System.Text;
 using System.Text.Json;
 using OpenVP.Core;
+using OpenVP.Core.Playbooks;
+using OpenVP.Core.Ratings;
 using OpenVP.Core.Rooms;
 using OpenVP.Core.Security;
 
@@ -29,27 +31,39 @@ internal static class RoomWearEndpoints
         hours = Meter(d.Hours), movements = Meter(d.Movements), period = Tally(d.Period), total = Tally(d.Total)
     };
 
+    private static object? Ratings(RoomRatingSummary? r, bool daily)
+    {
+        static string? Label(string? what) => PlaybookSymptoms.All.FirstOrDefault(s => s.Id == what).Label;
+        return r == null ? null : new
+        {
+            up = r.Up, down = r.Down, percent = r.Percent, before = r.Before, trend = r.Trend, text = r.Text, what = r.What.Select(w => new { text = Label(w.Key), count = w.Value }), problem = r.Problem,
+            downs = r.Downs.Take(20).Select(d => new { time = d.Time, what = Label(d.What), text = d.Text, report = d.ReportId }),
+            days = daily ? r.Days.Select(d => new { date = d.Date, up = d.Up, down = d.Down }) : null
+        };
+    }
+
     /// <param name="daily">With a row per day (a day with 0 watched hours is a gap).</param>
-    public static object Shape(RoomWear w, bool daily = true) => new
+    /// <param name="ratings">The thumbs up and down of the same days, or null.</param>
+    public static object Shape(RoomWear w, bool daily = true, RoomRatingSummary? ratings = null) => new
     {
         slot = w.Slot, name = w.Name, since = w.Since, from = w.From, to = w.To, watchedHours = Math.Round(w.WatchedHours, 1), gapHours = Math.Round(w.GapHours, 1),
         uptime = w.Uptime is { } u ? new { percent = u.Percent, downHours = Math.Round(u.DownHours, 1), stops = u.Stops, since = u.Since } : null,
-        devices = w.Devices.Select(Device), problem = w.Problem,
+        devices = w.Devices.Select(Device), problem = w.Problem, ratings = Ratings(ratings, daily),
         faults = w.Faults.Take(100).Select(f => new { device = f.Device, name = w.Devices.FirstOrDefault(d => d.Id == f.Device)?.Name ?? f.Device, kind = f.Kind, start = f.Start, startSeen = f.StartSeen, end = f.End, endSeen = f.EndSeen, text = f.Text }),
         days = daily ? w.Days.Select(d => new { date = d.Date, watchedHours = H(d.WatchedSeconds), devices = d.Devices.ToDictionary(p => p.Key, p => Tally(p.Value)) }) : null
     };
 
-    public static void Map(WebApplication app, RouteGroupBuilder slotApi, Processor processor, RoomWearService wear, Action<HttpContext, string, string, int?> note)
+    public static void Map(WebApplication app, RouteGroupBuilder slotApi, Processor processor, RoomWearService wear, Action<HttpContext, string, string, int?> note, RoomRatingService? ratings = null)
     {
         static IResult? Bad(int? days) => days is < 1 or > 400 ? Error(400, "days must be 1 to 400.") : null;
 
         app.MapGet("/api/health/wear", (int? days) => Bad(days) ?? Results.Ok(new
         {
             days = days ?? 90,
-            rooms = processor.Slots.Select(s => s.Number).Where(n => (Principal.Current?.CanSlot(n) ?? true) && wear.Has(n)).Select(n => Shape(wear.Get(n, days ?? 90)))
+            rooms = processor.Slots.Select(s => s.Number).Where(n => (Principal.Current?.CanSlot(n) ?? true) && (wear.Has(n) || ratings?.Has(n) == true)).Select(n => Shape(wear.Get(n, days ?? 90), ratings: ratings?.Get(n, days ?? 90)))
         }));
 
-        slotApi.MapGet("/wear", (int n, int? days) => Bad(days) ?? Results.Ok(Shape(wear.Get(n, days ?? 90))));
+        slotApi.MapGet("/wear", (int n, int? days) => Bad(days) ?? Results.Ok(Shape(wear.Get(n, days ?? 90), ratings: ratings?.Get(n, days ?? 90))));
 
         slotApi.MapGet("/wear/export", (int n, int? days, string? what) =>
         {

@@ -85,7 +85,7 @@ public static class McpInstructions
         setPanel, expectPanel and expectPanelPage, and load it with "panels". Resources: openvp://slots and
         openvp://slot/{n}[/log|/signals|/controls|/exceptions|/panels], openvp://slot/{n}/panel/{ipId}.
 
-        Room health: get_room_health says how each room is (green, amber = nobody knows, red) from its saved room checks, get_health_run why; plain: true says it in everyday words, with the next step; historyDays gives hours, wear and faults per device. commissioning: true lists what a room lacks before handover. Checks are suites
+        Room health: get_room_health says how each room is (green, amber = nobody knows, red) from its saved room checks, get_health_run why; plain: true says it in everyday words, with the next step; historyDays gives hours, wear and faults per device, and how people rated the room. commissioning: true lists what a room lacks before handover. Checks are suites
         kept in a slot (list_room_checks, save_room_check, delete_room_check) that the user can schedule at night; run_room_check runs one now. Follow the
         write_room_check prompt to write one: explore without pressing, "live" block, teardown to off, volume limits, and the user approves before it is saved.
 
@@ -118,6 +118,9 @@ public static class McpInstructions
 
         Problems people reported: list_problem_reports gives what they said, what the room was doing, known faults and the flight recorder capture to read next.
         update_problem_report adds a note, closes or reopens one: close it only when the user says it is dealt with.
+
+        Upkeep: care_tasks lists what has to be done again and again in a room and what is overdue, suggests tasks for its devices, and ticks one off when the user
+        says who did it.
 
         Fixing a known fault with someone in the room: find_playbooks for the symptom, alert or failed test, start_playbook, then playbook_step one step at a
         time. You are the go-between: ask the person each question and pass on what they answer; continue on a step in phase agree presses a real control.

@@ -15,10 +15,12 @@ public sealed class RoomHelpRefused(int status, string message, TimeSpan? retry 
 public readonly record struct RoomHelpLimit(int Max, TimeSpan Per);
 
 /// <summary>Somebody at a help page. They have no name and no permissions; <see cref="Link"/> says all they may do.</summary>
-public sealed class RoomHelpVisit(RoomHelpLink link, RoomHelpLimits limits, RoomHelpLinks links)
+public sealed class RoomHelpVisit(RoomHelpLink link, RoomHelpLimits limits, RoomHelpLinks links, string client = "")
 {
     public RoomHelpLink Link { get; } = link;
     public int Slot => Link.Slot;
+    /// <summary>The phone's address. Only to count what one phone does: never saved or shown.</summary>
+    public string Client { get; } = client;
     /// <summary>False once the code was taken back, also while this call is still being answered.</summary>
     public bool StillOpen => links.Get(Slot)?.Id == Link.Id;
 
@@ -78,7 +80,7 @@ public sealed class RoomHelpService(RoomHelpLinks links, Func<int, string> roomN
             throw limits.Take("unknown|" + client, Unknown) is { } w ? RoomHelpVisit.TooMany(w) : new RoomHelpRefused(410, Gone);
         if ((limits.Take($"phone|{link.Id}|{client}", PerPhone) ?? limits.Take("link|" + link.Id, PerLink)) is { } wait) throw RoomHelpVisit.TooMany(wait);
         Links.Touch(link);
-        return new RoomHelpVisit(link, limits, Links);
+        return new RoomHelpVisit(link, limits, Links, client);
     }
 
     public object Page(RoomHelpVisit visit) => new

@@ -165,6 +165,16 @@ public static class PolicyTable
         View GET /api/slots/{n:int}/wear
         View GET /api/slots/{n:int}/wear/export
         LoadProgram PUT /api/slots/{n:int}/wear/{device} +lock
+        # A thumbs up or down: like a problem report, anyone who sees the room may give one, and it is limited (RoomRatingService).
+        View POST /api/slots/{n:int}/ratings
+        # Care tasks. Nothing here touches the room, so a locked slot doesn't stop them. Ticking one off ends a reminder, as acknowledging does.
+        View GET /api/health/care
+        View GET /api/slots/{n:int}/care
+        Schedule POST /api/slots/{n:int}/care
+        Schedule PUT /api/slots/{n:int}/care/{id}
+        Schedule DELETE /api/slots/{n:int}/care/{id}
+        AlertAck POST /api/slots/{n:int}/care/{id}/done
+        Schedule DELETE /api/slots/{n:int}/care/done/{id}
         # Commissioning. Nothing here touches the room. Deciding and signing also take a person (CommissioningEndpoints).
         View GET /api/health/commissioning
         View GET /api/slots/{n:int}/commissioning

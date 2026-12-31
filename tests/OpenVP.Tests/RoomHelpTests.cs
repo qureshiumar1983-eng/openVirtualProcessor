@@ -154,7 +154,7 @@ public static class RoomHelpTests
         Assert.True(page.R.Headers.GetValues("Referrer-Policy").Single() == "no-referrer" && page.R.Headers.CacheControl!.NoStore, "never leaks the address");
 
         var now = phone.Get(url + "/now");
-        Assert.True(now.Status == 200 && Str(now.Json, "room") == "Board <b>room" && now.Json.GetProperty("sections").EnumerateArray().Select(x => Str(x, "id")).SequenceEqual(["status", "trouble", "report"]), "the room and its parts: " + now.Text);
+        Assert.True(now.Status == 200 && Str(now.Json, "room") == "Board <b>room" && now.Json.GetProperty("sections").EnumerateArray().Select(x => Str(x, "id")).SequenceEqual(["status", "trouble", "rate", "report"]), "the room and its parts: " + now.Text);
         Assert.True(now.Text.Contains("The display is off.") && Str(now.Json.GetProperty("sections")[0].GetProperty("data"), "headline").Contains("wasn't checked"), "in words: " + now.Text);
 
         var d = phone.Post(url + "/trouble/look", new { symptom = "no-picture" });

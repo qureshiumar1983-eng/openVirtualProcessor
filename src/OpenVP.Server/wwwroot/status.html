@@ -24,9 +24,10 @@
   .nx-state { margin-bottom:4px; font-weight:600; } .nx-state.green { color:var(--ok-fg); } .nx-state.amber { color:var(--warn-fg); } .nx-state.red { color:var(--err-fg); }
   .nx-acts { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:8px; } .nx-acts:empty { display:none; }
   .nx { font-size:16px; line-height:1.4; } .nx-acts button { font-size:16px; padding:9px 16px; }
+  .rate { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:8px; font-size:14px; color:var(--muted); } .rate button { font-size:14px; padding:7px 12px; }
   @media (max-width:560px) { #rooms li { grid-template-columns:1fr; } }
   @media print {
-    header, #fail, .nx-acts { display:none !important; }
+    header, #fail, .nx-acts, .rate { display:none !important; }
     body, main { background:#fff !important; color:#000 !important; height:auto !important; overflow:visible !important; }
     #rooms { display:block; } #rooms li { break-inside:avoid; background:#fff; color:#000; border-color:#999; margin-bottom:8px; }
     .word { background:none !important; color:#000 !important; border:1px solid #000; } .at, #asof { color:#333; }
@@ -48,6 +49,14 @@
   <div id="asof" class="muted"></div>
   <ul id="rooms"></ul>
 </main>
+<dialog id="r-dlg" aria-labelledby="r-title"><form method="dialog" onsubmit="return false" class="stack">
+  <h2 id="r-title"></h2>
+  <label>What went wrong?<select id="r-what"><option value="">Something else</option></select></label>
+  <label>In your own words, if you like<textarea id="r-text" maxlength="1000" rows="4"></textarea></label>
+  <div class="muted" style="font-size:12px">What the room is doing now is saved with it. Who you are isn't.</div>
+  <div class="err" id="r-err" role="alert"></div>
+  <div class="row"><button type="button" data-close>Cancel</button><button type="button" class="primary" id="r-ok">Send</button></div>
+</form></dialog>
 <dialog id="cf-dlg" aria-labelledby="cf-title"><form method="dialog" id="cf-form">
   <h2 id="cf-title"></h2><div id="cf-text" style="white-space:pre-wrap"></div>
   <div class="row"><button type="button" data-close>Cancel</button><button value="ok" id="cf-ok" class="primary">OK</button></div>
@@ -72,9 +81,19 @@ async function load() {
   $("#asof").textContent = `As of ${when(d.time)}`;
   // Only draw when something changed, so the keyboard focus stays where it is.
   const key = JSON.stringify([d.rooms, Math.floor(Date.now() / 60000)]); if (key === drawn) return; drawn = key;
-  $("#rooms").innerHTML = d.rooms.map(r => `<li class="${WORD[r.status] ? r.status : ""}"><span class="word">${esc(r.workaround && r.status === "amber" ? "Workaround" : WORD[r.status] || r.status)}</span><div><div class="name">${esc(r.name)}</div>${r.text.map(t => `<div class="text">${esc(t)}</div>`).join("")}<div class="at">${r.checking ? "Being checked now. " : ""}${r.lastChecked ? "Last checked " + esc(when(r.lastChecked)) : "Never checked"}</div>${nextHtml(r)}</div></li>`).join("");
+  $("#rooms").innerHTML = d.rooms.map(r => `<li data-slot="${Number(r.slot)}" class="${WORD[r.status] ? r.status : ""}"><span class="word">${esc(r.workaround && r.status === "amber" ? "Workaround" : WORD[r.status] || r.status)}</span><div><div class="name">${esc(r.name)}</div>${r.text.map(t => `<div class="text">${esc(t)}</div>`).join("")}<div class="at">${r.checking ? "Being checked now. " : ""}${r.lastChecked ? "Last checked " + esc(when(r.lastChecked)) : "Never checked"}</div>${nextHtml(r)}<div class="rate"><span>Rate this room:</span><button type="button" data-up aria-label="Good: ${esc(r.name)}">👍 Good</button><button type="button" data-down aria-label="Not good: ${esc(r.name)}">👎 Not good</button><span role="status"></span></div></div></li>`).join("");
   d.rooms.forEach((r, i) => nextButtons($("#rooms").children[i], r, load));
+  d.rooms.forEach((r, i) => { const li = $("#rooms").children[i]; li.querySelector("[data-up]").onclick = () => rate(r, { up: true }).then(t => tell(r, t), e => tell(r, e.message)); li.querySelector("[data-down]").onclick = () => rateDown(r); if (told[r.slot]) li.querySelector(".rate [role=status]").textContent = told[r.slot]; });
 }
+// ---- a thumbs up or down
+const told = {}; let rated = null;
+const rate = async (r, body) => (await api(`/api/slots/${r.slot}/ratings`, "POST", body)).message;
+function tell(r, text) { told[r.slot] = text; setTimeout(() => { if (told[r.slot] === text) delete told[r.slot]; }, 20000); const i = $(`#rooms [data-slot="${r.slot}"] .rate [role=status]`); if (i) i.textContent = text; }
+async function rateDown(r) {
+  try { if ($("#r-what").options.length < 2) for (const c of (await api(`/api/slots/${r.slot}/problems?max=1`)).choices) $("#r-what").append(new Option(c.label, c.id)); } catch (e) { tell(r, e.message); return; }
+  rated = r; $("#r-title").textContent = `What went wrong in ${r.name}?`; $("#r-what").value = ""; $("#r-text").value = ""; $("#r-err").textContent = ""; $("#r-dlg").showModal();
+}
+$("#r-ok").onclick = async () => { $("#r-ok").disabled = true; try { tell(rated, await rate(rated, { up: false, what: $("#r-what").value, text: $("#r-text").value })); $("#r-dlg").close(); } catch (e) { $("#r-err").textContent = e.message; } $("#r-ok").disabled = false; };
 $("#print").onclick = () => print();
 load();
 document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
