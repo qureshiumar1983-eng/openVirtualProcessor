@@ -157,7 +157,7 @@ public static class McpTests
         Assert.True(locked.IsError && locked.Text.Contains("locked", StringComparison.OrdinalIgnoreCase), "a locked slot refuses presses: " + locked.Text);
         Assert.True(!Call(tech, "read_signals", new() { ["slot"] = 1 }).IsError, "but can still be read");
 
-        Assert.Equal(OpenVP.Core.Security.Perm.View, EndpointPolicy.For("POST", "/mcp/")!.Perm, "policy line");
+        Assert.Equal(OpenVP.Core.Security.Perm.Rooms, EndpointPolicy.For("POST", "/mcp/")!.Perm, "the client role may connect; each tool asks for more");
     }
 
     [Test]

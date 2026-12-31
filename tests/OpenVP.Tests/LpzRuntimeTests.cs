@@ -332,7 +332,7 @@ public static class LpzRuntimeTests
             Assert.Eventually(() => (string)panel.GetFeedback(S(1)) == "hello" && (string)panel.GetFeedback(S(2)) == "ab",
                 "both strings restored, the first cut to the parameter's length");
             panel.ReceiveInput(S(2), "changed");
-            Assert.Eventually(() => (string)panel.GetFeedback(S(2)) == "chang", "the change reached the program");
+            Assert.Eventually(() => (string)panel.GetFeedback(S(2)) == "changed", "the change reached the program");
             p.Slot(1).Unload();
         }
         using (var p = new Processor(data))

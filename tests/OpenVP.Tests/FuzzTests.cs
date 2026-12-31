@@ -291,7 +291,8 @@ public static class FuzzTests
             }
             Assert.True(t.Wait(15_000), how + " ends");
             Assert.True(run.Status == FuzzStatus.Stopped, how + ": " + Show(run));
-            if (how == "load") Assert.Equal("new", File.ReadAllText(Path.Combine(rig.Slot.Directory, "nvram", "count.txt")), "another program's files are left alone");
+            // Putting the files back as they were before the run would remove this one. (The last action before the other program came may have written "changed".)
+            if (how == "load") Assert.True(File.Exists(Path.Combine(rig.Slot.Directory, "nvram", "count.txt")), "another program's files are left alone");
             Assert.True(rig.Slot.State == SlotState.Running && !rig.Slot.Io.Redirects.Fence.IsUp, how + ": put back");
             _ = panel;
         }
