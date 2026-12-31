@@ -22,7 +22,13 @@ public sealed record LikelyCause(string Id, Certainty Certainty, string Text, IR
 /// <param name="Id">Stands for exactly this signal change in the room as it is now. Send it back to agree; it stops working when the room or its model changes.</param>
 /// <param name="Risk">low, or medium when it interrupts something or lets others hear the room.</param>
 /// <param name="WhyNot">Why this caller can't have it done (no permission, or the slot is locked), or null.</param>
-public sealed record OfferedFix(string Id, string Question, string Text, string Risk, string? WhyNot);
+public sealed record OfferedFix(string Id, string Question, string Text, string Risk, string? WhyNot)
+{
+    /// <summary>For using another device or source instead of the broken one (docs/route-around.md): each thing that is switched. Else null.</summary>
+    public IReadOnlyList<string>? Steps { get; init; }
+    /// <summary>What to know before agreeing, or null.</summary>
+    public string? Note { get; init; }
+}
 
 public sealed record DiagnosisChoice(string Id, string Text);
 

@@ -1192,7 +1192,7 @@ async function refreshWithout() {
 $("#wo-active").addEventListener("click", async e => {
   const w = wo?.active.find(x => x.id === e.target.closest(".card")?.dataset.id), act = e.target.dataset.act; if (!w || !act) return;
   if (act === "extend") return woAsk({ url: S(`/workarounds/${encodeURIComponent(w.id)}/extend`), title: "Another end", text: "Counted from now.", hours: 4, ok: "Save" });
-  if (!await ask(`End “${w.title}”? Everything it changed is undone, and the program talks to the device itself again.`, "End it now")) return;
+  if (!await ask(w.source === "route-around" ? `End “${w.title}”? The room stays as it is. To put it back, choose Switch back under Fix a problem instead.` : `End “${w.title}”? Everything it changed is undone, and the program talks to the device itself again.`, "End it now")) return;
   try { await api(S(`/workarounds/${encodeURIComponent(w.id)}/end`), "POST", {}); } catch (err) { say(err.message); }
   refreshWithout();
 });
@@ -1331,7 +1331,7 @@ TABS.power = "t-power"; $("#t-power").onclick = () => showTab("power");
 let timer = null;
 function poll() {
   clearInterval(timer);
-  const run = () => { if (document.hidden) return; ({ sim: refreshSims, com: pollCom, sock: pollSocks, red: refreshReds, watch: refreshWatches, disc: pollDisc, ec: refreshEc, rig: refreshRig, without: refreshWithout, swap: refreshSwaps, power: () => window.refreshPower?.() })[tab](); };
+  const run = () => { if (document.hidden) return; ({ sim: refreshSims, com: pollCom, sock: pollSocks, red: refreshReds, watch: refreshWatches, disc: pollDisc, ec: refreshEc, rig: refreshRig, without: () => { refreshWithout(); window.openvpRoutes?.(); }, swap: refreshSwaps, power: () => window.refreshPower?.() })[tab](); };
   run();
   timer = setInterval(run, tab === "com" ? 600 : tab === "disc" ? 1000 : 1500);
 }
@@ -1347,5 +1347,6 @@ document.addEventListener("visibilitychange", poll);
 <script src="openvp-learn.js"></script>
 <script src="openvp-netcheck.js"></script>
 <script src="openvp-power.js"></script>
+<script src="openvp-routes.js"></script>
 </body>
 </html>

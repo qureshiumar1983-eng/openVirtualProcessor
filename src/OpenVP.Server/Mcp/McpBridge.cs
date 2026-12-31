@@ -62,6 +62,8 @@ public sealed class McpBridge(Processor processor, Authz authz)
     public RoomResetApi? RoomReset { get; set; }
     /// <summary>Running a room without a broken device (OpenVpTools.RunWithout.cs).</summary>
     public RunWithoutApi? RunWithout { get; set; }
+    /// <summary>What to use instead of a broken device (docs/route-around.md).</summary>
+    public OpenVP.Core.Workarounds.RouteAroundService? Routes { get; set; }
     /// <summary>The temporary workaround a slot is running with, or null: a test suite that passes then says so.</summary>
     public Func<int, string?>? WorkingAround { get; set; }
     /// <summary>The rooms for a client's IT team (ClientTools.cs).</summary>

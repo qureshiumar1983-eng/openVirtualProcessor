@@ -1311,6 +1311,10 @@ public static class OpenVpServer
         mcp.NetCheck = new OpenVP.Core.Reach.NetCheckService(processor, rooms, new SystemNetProbe());
         mcp.Troubleshooter.Network = mcp.NetCheck.Hint;
         gitQuiet.Add("net.check"); // only looks
+        // Use something else instead of a broken device (docs/route-around.md).
+        mcp.Routes = mcp.Troubleshooter.Routes = new OpenVP.Core.Workarounds.RouteAroundService(processor, rooms, workarounds, playbooks.Engine);
+        gitQuiet.Add("alternative.back"); // switches the room, not its settings
+        RouteAroundEndpoints.Map(slotApi, mcp.Routes, rooms, activity, (c, a, t, sl) => Note(c, a, t, sl));
         NetCheckEndpoints.Map(slotApi, mcp.NetCheck, (c, a, t, sl) => Note(c, a, t, sl));
         mcp.NextSteps = new NextSteps(processor, roomChecks, rooms, playbooks.Engine, mcp.Troubleshooter);   // docs/next-step.md
         // Heads-up before a meeting (docs/meetings.md): a room's calendar says when it is taken, the room checks whether it is ready.

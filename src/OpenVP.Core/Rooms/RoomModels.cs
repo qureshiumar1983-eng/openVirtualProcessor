@@ -95,7 +95,8 @@ public sealed class RoomModels : IDisposable
         && State(slot).Room.Any(i => i is { Meaning: RoomMeaning.Occupied, Known: true, Value: "occupied" });
 
     /// <summary>The exact signal changes a request comes down to; nothing is carried out.</summary>
-    public RoomPlan Plan(int slot, RoomActionRequest request)
+    /// <param name="evenIfHidden">Also a source a temporary workaround leaves out: for putting back what was selected before it.</param>
+    public RoomPlan Plan(int slot, RoomActionRequest request, bool evenIfHidden = false)
     {
         var e = For(slot);
         var model = Get(slot) ?? new RoomModel();
@@ -103,7 +104,7 @@ public sealed class RoomModels : IDisposable
         foreach (var r in model.AllRoles().Where(r => r.Role.IsCommand))
             foreach (var c in r.Role.Controls()) names.Add(RoomSignals.NameOf(c, true));
         var plan = RoomActions.Plan(e.Slot, model, RoomSignals.Read(e.Slot, e.Memory, names), request);
-        if (plan.Ok && plan.Ref is { } on && (on.EndsWith("/source-command", StringComparison.Ordinal) || on.EndsWith("/input-command", StringComparison.Ordinal))
+        if (!evenIfHidden && plan.Ok && plan.Ref is { } on && (on.EndsWith("/source-command", StringComparison.Ordinal) || on.EndsWith("/input-command", StringComparison.Ordinal))
             && Around?.Invoke(slot) is { } a && Hides(a.HiddenSources, request.Value))
             return plan with { Ok = false, Steps = [], Text = $"{request.Value!.Trim()} isn't available now. {a.Text}" };
         return plan;

@@ -33,6 +33,8 @@ A cause is `certain`, `likely` or `possible`. Possible means something is wrong 
 
 One fix, for the first cause: turn on the room or a display, choose a source or input, unmute, set a silent volume to 25%, lower a projection screen. It is a [plan](room-model.md#actions) of the room model, so there is none when its command isn't confirmed.
 
+For a device that isn't answering, the fix can be to [use something else instead](route-around.md): another display, microphone or source that an integrator confirmed.
+
 - Nothing happens until a person agrees. The agreement is for exactly the change that was shown: if the room, its program or its model changed meanwhile, it is refused and you look again.
 - It needs the permission to set signals, and a locked slot refuses it. Both are checked again just before. It runs through the playbooks' executor, one action at a time per slot, and never by itself.
 - Then OpenVP waits up to 8 seconds (30 for turning something on) for the room to say it changed, and looks again. *Worked* means the room says so; whether there is a picture only the person knows, so the page asks.

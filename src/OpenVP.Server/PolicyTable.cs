@@ -516,6 +516,12 @@ public static class PolicyTable
         IpTable POST /api/slots/{n:int}/network-check +lock
 
         # Swap assistant: it makes redirects and IP ID remaps, so it needs what those need, and an unlocked slot. The candidates come from the last network search.
+        # Something else to use instead of a broken device. Confirming one also takes a person (RoomEndpoints.WhyNotConfirm). Switching to it is /troubleshoot/fix.
+        View GET /api/slots/{n:int}/alternatives
+        LoadProgram POST /api/slots/{n:int}/alternatives +lock
+        LoadProgram PUT /api/slots/{n:int}/alternatives/{id} +lock
+        LoadProgram DELETE /api/slots/{n:int}/alternatives/{id} +lock
+        Signal POST /api/slots/{n:int}/alternatives/switch-back/{id} +lock
         View GET /api/slots/{n:int}/swaps
         View POST /api/slots/{n:int}/swaps/plan
         Simulator GET /api/slots/{n:int}/swaps/candidates

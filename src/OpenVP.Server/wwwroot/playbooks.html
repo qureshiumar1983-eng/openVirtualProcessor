@@ -57,6 +57,7 @@
       <label class="q" for="fix-slot">Which room?</label>
       <select id="fix-slot"></select>
       <div id="around" class="note" role="status" style="font-size:16px" hidden></div>
+      <div id="back" class="stack" hidden></div>
       <label class="opt" id="as-row"><input type="checkbox" id="as-user"> Only the steps for someone in the room</label>
       <div class="q" id="what-q">What is wrong?</div>
       <div id="symptoms" class="big"></div>
@@ -94,6 +95,7 @@
 <script src="openvp-photos.js"></script>
 <script src="openvp-netcheck.js"></script>
 <script src="openvp-selfheal.js"></script>
+<script src="openvp-routes.js"></script>
 <script>
 "use strict";
 openvpAuth.init();
@@ -127,10 +129,11 @@ function drawPick() {
   const known = params.get("alert") || params.get("test");
   $("#symptoms").innerHTML = known ? "" : lib.symptoms.map(s => `<button data-sym="${esc(s.id)}">${esc(s.label)}</button>`).join("");
   $("#symptoms").hidden = !!known; $("#what-q").textContent = known ? "What to try" : "What is wrong?";
-  $("#matches").innerHTML = ""; hideDiag();
+  $("#matches").innerHTML = ""; hideDiag(); drawBack();
   for (const b of $$("[data-sym]")) b.onclick = () => look({ symptom: b.dataset.sym, device: params.get("device") });
   if (known) find(null);
 }
+const drawBack = () => openvpSwitchBack($("#back"), slot(), r => r.outcome === "worked" ? flash(r.text) : fail(r.text));
 async function find(symptom) {
   if (!slot()) return fail("There is no room to choose: no slot has a program.");
   try {
@@ -161,6 +164,7 @@ async function look(q, result) {
   try {
     const d = result ? result.after : await api(`/api/slots/${n}/troubleshoot`, "POST", q);
     if (mine === asked) drawDiag(d, q, result);
+    if (result) drawBack();
   } catch (e) { if (mine === asked) { drawPick(); fail(e.message); } }
 }
 const items = (title, list, open) => list.length ? `<details${open ? " open" : ""}><summary>${title}</summary><ul>${list.map(x => `<li>${esc(x)}</li>`).join("")}</ul></details>` : "";
@@ -174,7 +178,7 @@ function drawDiag(d, q, result) {
   let rest = top ? `<div class="muted">${sure[top.certainty]}</div>` : "";
   rest += `<p class="step" id="d-text" tabindex="-1">${esc(top ? top.text : d.text)}</p>`;
   if (top) rest += items("How OpenVP knows", top.evidence, true);
-  if (d.fix) rest += `<p class="step">${esc(d.fix.question)}</p><div class="muted">${d.fix.whyNot ? "" : "OpenVP can do this for you. "}${esc(RISK[d.fix.risk] || "")}</div>` +
+  if (d.fix) rest += `<p class="step">${esc(d.fix.question)}</p>${d.fix.steps ? `<ol style="margin:0;padding-left:20px">${d.fix.steps.map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}${d.fix.note ? `<div>${esc(d.fix.note)}</div>` : ""}<div class="muted">${d.fix.whyNot ? "" : "OpenVP can do this for you. "}${esc(RISK[d.fix.risk] || "")}</div>` +
     (d.fix.whyNot ? `<div class="note">${esc(d.fix.whyNot)}</div>` : `<div class="big"><button class="primary" id="d-fix">Do it</button></div>`);
   if (top) rest += `<div>${d.fix ? "Or do it yourself: " : ""}${esc(top.advice)}</div>`;
   if (top?.id.endsWith("/offline") && !top.id.startsWith("panel-") && openvpAuth.can("IpTable")) rest += `<div><button id="d-net">Is it the network?</button></div>`;

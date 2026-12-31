@@ -36,12 +36,17 @@ public sealed class Troubleshooter(Processor processor, RoomModels rooms, Playbo
     /// <summary>What a recent network check said about a device (<see cref="Reach.NetCheckService.Hint"/>): slot, kind and target. Looking never starts one.</summary>
     public Func<int, string, string, Reach.NetHint?>? Network { get; set; }
 
+    /// <summary>Other devices and sources to use instead of a broken one (docs/route-around.md). Null: never offered.</summary>
+    public Workarounds.RouteAroundService? Routes { get; set; }
+
     /// <summary>A cause while it is being weighed.</summary>
     /// <param name="Reads">The state item that shows whether <paramref name="Do"/> worked.</param>
     private sealed record Found(int Points, string Id, string Text, List<string> Evidence, string Advice, RoomActionRequest? Do = null, string? Reads = null, bool Medium = false, bool Slow = false,
         string? Playbook = null);
 
     private sealed record Offer(Found Cause, RoomPlan Plan, PlaybookAction Action, OfferedFix Fix);
+    /// <summary>What was offered: a fix of the cause itself, or (with <paramref name="Route"/>) something else to use meanwhile.</summary>
+    private sealed record Offered(OfferedFix Fix, Offer? Own, Workarounds.RouteOffer? Route);
 
     /// <summary>Looks at the room. Throws <see cref="PlaybookSessionException"/> for a symptom, device or choice it doesn't know.</summary>
     /// <param name="by">Who asks, to say whether they may have the fix done.</param>
@@ -58,8 +63,14 @@ public sealed class Troubleshooter(Processor processor, RoomModels rooms, Playbo
         lock (_gate) if (!_fixing.Add(q.Slot)) throw new PlaybookSessionException(PlaybookRefusal.Busy, "Something else is being tried in this room right now. Try again in a moment.");
         try
         {
-            offer = Look(q, by).Offer is { } o && o.Fix.Id == fixId ? o : throw new PlaybookSessionException(PlaybookRefusal.Stale, "The room has changed since this was offered, so nothing was done. Look again.");
-            if (offer.Fix.WhyNot is { } why) throw new PlaybookSessionException(PlaybookRefusal.Forbidden, why);
+            var offered = Look(q, by).Offer is { } o && o.Fix.Id == fixId ? o : throw new PlaybookSessionException(PlaybookRefusal.Stale, "The room has changed since this was offered, so nothing was done. Look again.");
+            if (offered.Fix.WhyNot is { } why) throw new PlaybookSessionException(PlaybookRefusal.Forbidden, why);
+            if (offered.Route is { } route)
+            {
+                var (outcome, said) = await Routes!.ApplyAsync(route, by).ConfigureAwait(false);
+                return new(outcome, said, Diagnose(q, by));
+            }
+            offer = offered.Own!;
             processor.Slot(q.Slot).Log("Notice", $"Fix a problem: {offer.Plan.Text} ({by.Name})");
             var risk = offer.Cause.Medium ? PlaybookRisk.Medium : PlaybookRisk.Low;
             done = await playbooks.RunOnceAsync(new PlaybookActRequest("", "troubleshooter", 1, offer.Cause.Id, q.Slot, offer.Action, risk, by)).ConfigureAwait(false);
@@ -94,7 +105,7 @@ public sealed class Troubleshooter(Processor processor, RoomModels rooms, Playbo
 
     // ------------------------------------------------------------------ looking
 
-    private (Diagnosis Diagnosis, Offer? Offer, IReadOnlyList<Found> Causes) Look(TroubleRequest q, PlaybookActor by)
+    private (Diagnosis Diagnosis, Offered? Offer, IReadOnlyList<Found> Causes) Look(TroubleRequest q, PlaybookActor by)
     {
         static PlaybookSessionException Bad(string why) => new(PlaybookRefusal.Invalid, why);
         if (!processor.IsValidSlot(q.Slot)) throw Bad("Say which slot the room is in.");
@@ -106,7 +117,8 @@ public sealed class Troubleshooter(Processor processor, RoomModels rooms, Playbo
         var model = rooms.Get(q.Slot);
         var state = rooms.State(q.Slot);
         var where = new PlaybookSituation { Slot = q.Slot, Symptoms = [symptom], DeviceId = string.IsNullOrWhiteSpace(q.Device) ? null : q.Device.Trim() };
-        var look = new Round(slot, model ?? new RoomModel(), state, faults, _now(), symptom, model == null ? null : RoomPlaybookNames.About(model, where)?.Id, string.IsNullOrWhiteSpace(q.Want) ? null : q.Want.Trim(), Network);
+        var look = new Round(slot, model ?? new RoomModel(), state, faults, _now(), symptom, model == null ? null : RoomPlaybookNames.About(model, where)?.Id, string.IsNullOrWhiteSpace(q.Want) ? null : q.Want.Trim(), Network)
+            { Used = Routes?.Used(q.Slot, state) ?? new HashSet<string>() };
         look.Run();
 
         var causes = look.Causes.OrderByDescending(c => c.Points).ToList(); // stable: equal ones stay in the order the rules found them
@@ -116,7 +128,11 @@ public sealed class Troubleshooter(Processor processor, RoomModels rooms, Playbo
             notes.Add("OpenVP hasn't been told what is in this room, so it can say very little. Someone has to set up and confirm the room model.");
         else if (state.Unconfirmed > 0) notes.Add("Part of the room model hasn't been confirmed by a person, so it wasn't used.");
 
-        var offer = causes.Count > 0 ? Prepare(q, slot, causes[0], by, notes) : null;
+        Offered? offer = null;
+        if (causes.Count > 0 && Prepare(q, slot, causes[0], by, notes) is { } own) offer = new(own.Fix, own, null);
+        // Which display it is about comes first: the other one may be what they are looking at.
+        else if (causes.Count > 0 && causes[0].Id.EndsWith("/offline", StringComparison.Ordinal) && look.Question?.Id != "device" && Routes?.Offer(q.Slot, causes[0].Id.Split('/')[0], state, by, notes) is { } route)
+            offer = new(route.Fix, null, route);
         var text = causes.Count > 0 ? (Sure(causes[0]) == Certainty.Possible ? $"It could be this: {causes[0].Text}" : causes[0].Text)
             : look.Question != null ? "OpenVP needs to know one thing."
             : "OpenVP can't tell what is wrong. " + (look.Checked.Count > 0 ? "What it can see looks fine." : "It can't see enough of this room.");
@@ -148,6 +164,15 @@ public sealed class Troubleshooter(Processor processor, RoomModels rooms, Playbo
         return new(cause, plan, action, new OfferedFix(id, plan.Text.TrimEnd('.') + "?", plan.Text, cause.Medium ? "medium" : "low", playbooks.WhyNotAct(q.Slot, action.Do, by)));
     }
 
+    /// <summary>Whether a watch or error table is on the connection the room model gives a device.</summary>
+    internal static bool Same(ProgramSlot slot, RoomConnection? c, string kind, string target)
+    {
+        if (c == null || target.Length == 0) return false;
+        if (kind != "com") return c.Socket is { } s && (s.Equals(target, StringComparison.OrdinalIgnoreCase) || s.StartsWith(target + ":", StringComparison.OrdinalIgnoreCase));
+        if (c.ComPort is not { } port) return false;
+        return port.Equals(target, StringComparison.OrdinalIgnoreCase) || (slot.Io.Ports.Find(port) is { } p && p == slot.Io.Ports.Find(target));
+    }
+
     // ------------------------------------------------------------------ the rules
 
     /// <summary>One look at a room. Each rule adds a cause, or says what is fine or not known.</summary>
@@ -156,6 +181,8 @@ public sealed class Troubleshooter(Processor processor, RoomModels rooms, Playbo
         public readonly List<Found> Causes = new();
         public readonly List<string> Checked = new(), Unknown = new();
         public DiagnosisQuestion? Question;
+        /// <summary>Devices that carry what is selected now, such as the receiver of the wireless presentation.</summary>
+        public IReadOnlySet<string> Used { get; init; } = new HashSet<string>();
 
         private readonly HashSet<string> _silent = new(StringComparer.Ordinal);
         private bool _roomOff;
@@ -265,7 +292,7 @@ public sealed class Troubleshooter(Processor processor, RoomModels rooms, Playbo
         };
 
         /// <summary>Whether a device can have to do with it. When the fault is about one display, the other displays don't.</summary>
-        private bool Counts(RoomDeviceState d) => Matter.Contains(d.Kind)
+        private bool Counts(RoomDeviceState d) => (Used.Contains(d.Id) && Is(PlaybookSymptoms.NoPicture, PlaybookSymptoms.CantShare, PlaybookSymptoms.NoSound)) || Matter.Contains(d.Kind)
             && !(Is(PlaybookSymptoms.NoSound) && d.Kind == RoomKinds.Display && !HasSound(d))
             && (about == null || about == d.Id || !(Is(PlaybookSymptoms.DeviceNotAnswering) || (Displays.Contains(d.Kind) && Displays.Contains(KindOf(about)))));
         private static bool HasSound(RoomDeviceState d) => d.Items.Any(i => i.Meaning is RoomMeaning.Mute or RoomMeaning.Volume);
@@ -338,14 +365,7 @@ public sealed class Troubleshooter(Processor processor, RoomModels rooms, Playbo
             }
         }
 
-        /// <summary>Whether a watch or error table is on the connection the room model gives a device.</summary>
-        private bool Same(RoomConnection? c, string kind, string target)
-        {
-            if (c == null || target.Length == 0) return false;
-            if (kind != "com") return c.Socket is { } s && (s.Equals(target, StringComparison.OrdinalIgnoreCase) || s.StartsWith(target + ":", StringComparison.OrdinalIgnoreCase));
-            if (c.ComPort is not { } port) return false;
-            return port.Equals(target, StringComparison.OrdinalIgnoreCase) || (slot.Io.Ports.Find(port) is { } p && p == slot.Io.Ports.Find(target));
-        }
+        private bool Same(RoomConnection? c, string kind, string target) => Troubleshooter.Same(slot, c, kind, target);
 
         // ---- picture
 

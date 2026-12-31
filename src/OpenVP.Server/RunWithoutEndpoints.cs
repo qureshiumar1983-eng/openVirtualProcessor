@@ -17,7 +17,8 @@ public sealed class RunWithoutApi(Processor processor, RunWithoutService service
         (s?.List(slot) ?? []).Select(w => new { id = w.Id, title = w.Title, text = w.Text, until = w.Until, by = w.By, why = w.Why, ending = w.Ending });
 
     /// <param name="full">With what the edit dialog needs.</param>
-    public object View(int slot, bool full = true)
+    /// <param name="switchBack">For the MCP tool: where the room uses something else instead of a broken device, and how to go back.</param>
+    public object View(int slot, bool full = true, IReadOnlyList<RouteBack>? switchBack = null)
     {
         var (modes, error) = Service.Modes(slot);
         var on = Service.Workarounds.List(slot);
@@ -25,7 +26,7 @@ public sealed class RunWithoutApi(Processor processor, RunWithoutService service
         return new
         {
             slot, active = on, modes = modes.Select(m => ModeDto(m, on)), loadError = error, checksHeldBack = on.Count == 0 ? [] : ChecksHeldBack?.Invoke(slot) ?? [],
-            simulators = full ? io.Simulators.All.Select(h => new { id = h.Def.Id, name = h.Def.Name }) : null,
+            switchBack, simulators = full ? io.Simulators.All.Select(h => new { id = h.Def.Id, name = h.Def.Name }) : null,
             profiles = full ? SimProfiles.All.Select(p => new { id = p.Id, name = p.Name }) : null,
         };
     }
