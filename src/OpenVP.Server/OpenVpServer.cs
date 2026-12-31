@@ -1165,6 +1165,12 @@ public static class OpenVpServer
         reloadPhotos = n => photos.For(n).Reload();
         mcp.Photos = photos;
         gitQuiet.UnionWith(["photo.save", "photo.delete"]); // pictures aren't in git
+        // The rooms' how-to guides (docs/room-guide.md).
+        var guides = new OpenVP.Core.Guides.GuideService(processor, rooms, photos, roomStatus.NameOf);
+        photos.AddUses(guides.Uses);
+        reloadPhotos += n => { if (n is { } one) guides.Reload(one); };
+        mcp.Guides = new GuideApi(guides, photos, roomStatus.NameOf);
+        GuideEndpoints.Map(slotApi, processor, mcp.Guides, cfg["ScreenshotBrowser"], (c, a, t, sl) => Note(c, a, t, sl));
         PhotoEndpoints.Map(app, slotApi, photos, (c, a, t, sl) => Note(c, a, t, sl));
         gitQuiet.Add("troubleshoot.fix");
         mcp.Troubleshooter = new OpenVP.Core.Troubleshooting.Troubleshooter(processor, rooms, playbooks.Engine, deviceFaults);
@@ -1178,6 +1184,7 @@ public static class OpenVpServer
         var roomHelp = new OpenVP.Core.RoomHelp.RoomHelpService(roomHelpLinks, roomStatus.NameOf, new()) { Photos = photos };
         roomHelp.Add(new OpenVP.Core.RoomHelp.RoomHelpStatus(roomStatus, rooms));
         roomHelp.Add(new OpenVP.Core.RoomHelp.RoomHelpTrouble(mcp.Troubleshooter, playbooks.Engine, rooms, roomHelpLinks) { Photos = photos });
+        roomHelp.Add(new OpenVP.Core.Guides.RoomHelpGuide(guides, photos));
         roomHelp.Add(new OpenVP.Core.RoomHelp.RoomHelpReport(problems));
         problems.Reported += r => { if (r.Source == OpenVP.Core.Problems.ProblemReport.FromHelpPage) activity.Add("problem.report", $"A problem was reported in slot {r.Slot} with the room's QR code ({r.Id})", r.Slot, Principal.Current?.Ip); };
         gitQuiet.Add("roomhelp"); // the codes are secrets, so they aren't in git

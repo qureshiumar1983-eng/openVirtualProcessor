@@ -77,11 +77,11 @@ public sealed partial class OpenVpTools
     }
 
     /// <summary>Takes a suite's pictures with the caller's own access, as panel_screenshot does.</summary>
-    private Func<PictureRequest, CancellationToken, Task<PictureResult>> Pictures()
+    private Func<PictureRequest, CancellationToken, Task<PictureResult>> Pictures(bool forGuests = false)
     {
         var (url, headers) = BrowserAccess();
         var browser = (http.HttpContext?.RequestServices.GetService(typeof(IConfiguration)) as IConfiguration)?["OpenVP:ScreenshotBrowser"];
-        return (r, _) => SuitePictures.Take(P, browser, url, headers, r, uploadedPages: true);
+        return (r, _) => SuitePictures.Take(P, browser, url, headers, r, uploadedPages: true, forGuests);
     }
 
     /// <summary>Keeps the run as a report and returns where to download it, or null when it couldn't be kept (the log says why).</summary>

@@ -32,6 +32,7 @@
   select, textarea { display:block; width:100%; margin-top:4px; font:inherit; font-size:17px; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:11px; }
   textarea { min-height:96px; resize:vertical; }
   .big { font-size:19px; }
+  details { border-top:1px solid var(--line); } summary { min-height:48px; display:flex; align-items:center; cursor:pointer; font-weight:600; } summary::after { content:"+"; margin-left:auto; color:var(--muted); font-size:22px; } details[open] summary::after { content:"−"; } .lines { white-space:pre-line; }
   figure { margin:0 0 12px; } figure img { display:block; max-width:100%; height:auto; border-radius:10px; border:1px solid var(--line); } figcaption { color:var(--muted); font-size:15px; margin-top:4px; }
 </style>
 </head>
@@ -123,6 +124,17 @@ const parts = {
         show(text, s.step.photo ? photo(s.step.photo) : null, c);
       }
       start();
+    }
+  },
+  guide: {
+    title: "How to use this room",
+    draw(box, d) {
+      const now = JSON.stringify(d); if (box.dataset.was === now) return; box.dataset.was = now;
+      box.replaceChildren(); if (d.note) box.append(el("p", "muted", d.note));
+      for (const p of d.parts) {
+        const x = el("details"), s = el("summary", "", p.title), t = el("p", "lines", p.text); x.append(s, t); box.append(x);
+        if (p.photo) x.append(photo(p.photo));
+      }
     }
   },
   report: {

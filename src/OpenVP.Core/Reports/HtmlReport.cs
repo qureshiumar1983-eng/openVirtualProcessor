@@ -93,10 +93,10 @@ public sealed class HtmlReport
         return this;
     }
 
-    /// <summary>A PNG or JPEG picture with what it shows. Anything else is left out, with a sentence instead.</summary>
+    /// <summary>A PNG, JPEG or WebP picture with what it shows. Anything else is left out, with a sentence instead.</summary>
     public HtmlReport Picture(byte[] image, string caption)
     {
-        var type = image.AsSpan().StartsWith((ReadOnlySpan<byte>)[0x89, 0x50, 0x4E, 0x47]) ? "png" : image.AsSpan().StartsWith((ReadOnlySpan<byte>)[0xFF, 0xD8, 0xFF]) ? "jpeg" : null;
+        var type = image.AsSpan().StartsWith((ReadOnlySpan<byte>)[0x89, 0x50, 0x4E, 0x47]) ? "png" : image.AsSpan().StartsWith((ReadOnlySpan<byte>)[0xFF, 0xD8, 0xFF]) ? "jpeg" : image.Length > 12 && image.AsSpan(8).StartsWith("WEBP"u8) ? "webp" : null;
         if (type == null) return Note($"The picture “{caption}” couldn't be read.");
         if (_bytes + image.Length * 4L / 3 > _max - _signOffRoom) { _leftOut++; return Note($"The picture “{caption}” didn't fit in this file."); }
         Add($"<figure class=\"pic\"><img alt=\"{E(caption)}\" src=\"data:image/{type};base64,{Convert.ToBase64String(image)}\"><figcaption>{E(caption)}</figcaption></figure>\n");

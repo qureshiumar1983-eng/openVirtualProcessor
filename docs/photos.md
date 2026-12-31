@@ -1,6 +1,6 @@
 # Photos
 
-Pictures that [playbook](playbooks.md) steps show: which cable, which socket, which button. In the console: **Monitor → Fix a problem → Photos**, or the photos under a playbook in its editor. On a phone, **Take a photo** opens the camera, also over plain http.
+Pictures that [playbook](playbooks.md) steps and [room guides](room-guide.md) show: which cable, which socket, which button. In the console: **Monitor → Fix a problem → Photos**, or the photos under a playbook in its editor. On a phone, **Take a photo** opens the camera, also over plain http.
 
 A photo has a name (1 to 64 lower-case letters, digits and dashes), and a step asks for it with `"photo": "hdmi-cable"`. It is either for **every room** or for **one room**. A room shows its own photo before a shared one with the same name, so one playbook can show each room's own cable box. The page lists which steps use a photo, and which photos a step asks for that nobody has taken yet.
 
@@ -12,7 +12,7 @@ Not accepted: SVG, GIF, HEIC, moving pictures, a file that isn't complete.
 
 ## Who sees them
 
-Everyone who may see the slot, and for a shared photo everyone who is signed in. Someone with a room's [QR code](room-help.md) gets the photo of the step they are at and no other, whatever name they try.
+Everyone who may see the slot, and for a shared photo everyone who is signed in. Someone with a room's [QR code](room-help.md) gets the photo of the step they are at, those in the guide if it is shown there, and no other, whatever name they try.
 
 ## REST
 
