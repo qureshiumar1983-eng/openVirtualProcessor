@@ -12,14 +12,25 @@ namespace OpenVP.SimplSharp.Interop
     /// redirects (to a simulator, say) apply, exactly as they do for Crestron's own classes. Everything else is returned unchanged.
     /// Not meant to be called by programs.
     /// </summary>
-    public static class SystemCalls
+    public static partial class SystemCalls
     {
         /// <summary>A processor path (<c>/user/...</c>, <c>\NVRAM\...</c>, <c>/html/...</c>) becomes the same file in the slot's folder;
         /// any other path (relative, a host path, a network share) is left alone.</summary>
         public static string MapPath(string path)
         {
-            var slot = OpenVPBridge.Slot;
+            var slot = OpenVPBridge.Slot ?? OpenVPBridge.Kept;
             if (slot == null || string.IsNullOrEmpty(path)) return path;
+            if (OpenVPBridge.Kept != null)
+            {
+                if (path.Contains("://")) return KeptUrl(path);
+                if (OperatingSystem.IsWindows() && path.Replace('/', '\\').StartsWith("\\\\")) throw new UnauthorizedAccessException($"'{path}' is on another computer, which a program under test is kept away from.");
+            }
+            var mapped = MapPath(slot, path);
+            return slot.Processor.Isolated ? OpenVP.Core.Isolation.Containment.Require(slot.Processor.DataDirectory, mapped) : mapped;
+        }
+
+        private static string MapPath(OpenVP.Core.ProgramSlot slot, string path)
+        {
             if (OpenVP.Core.SlotFiles.IsProcessorPath(path)) return OpenVP.Core.SlotFiles.Map(slot.Directory, path);
             if (ProgramFolder(path, slot.Number) is { } rest) return Combine(AppDirectory, rest);
             // A relative path is relative to the program's folder on a processor (its current directory), not to wherever OpenVP runs.
@@ -152,16 +163,17 @@ namespace OpenVP.SimplSharp.Interop
         /// <summary>An http, https, ws or wss address whose host and port have a network redirect is sent there; anything else is unchanged.</summary>
         public static Uri MapUri(Uri uri)
         {
-            if (uri == null || !uri.IsAbsoluteUri || OpenVPBridge.Slot == null) return uri;
-            if (uri.Scheme is not ("http" or "https" or "ws" or "wss")) return uri;
+            if (uri == null || !uri.IsAbsoluteUri || (OpenVPBridge.Slot ?? OpenVPBridge.Kept) == null) return uri;
+            if (uri.Scheme is not ("http" or "https" or "ws" or "wss")) return OpenVPBridge.Kept == null ? uri : KeptOther(uri);
             var go = OpenVPBridge.Redirect(uri.Host, uri.Port, "tcp");
+            if (!go.Redirected) Reached(uri.Host, uri.Port);
             return go.Redirected ? new UriBuilder(uri) { Host = go.Host, Port = go.Port }.Uri : uri;
         }
 
         /// <summary>The string form of <see cref="MapUri"/>: a URL with a redirect is rewritten, and anything that isn't an absolute URL is unchanged.</summary>
         public static string MapUrl(string url)
         {
-            if (string.IsNullOrEmpty(url) || OpenVPBridge.Slot == null || !Uri.TryCreate(url, UriKind.Absolute, out var uri)) return url;
+            if (string.IsNullOrEmpty(url) || (OpenVPBridge.Slot ?? OpenVPBridge.Kept) == null || !Uri.TryCreate(url, UriKind.Absolute, out var uri)) return url;
             var mapped = MapUri(uri);
             return ReferenceEquals(mapped, uri) ? url : mapped.AbsoluteUri;
         }
@@ -169,26 +181,28 @@ namespace OpenVP.SimplSharp.Interop
         /// <summary>A host name or address and port the program connects or sends to.</summary>
         public static void MapHostPort(ref string host, ref int port, object owner, string protocol)
         {
-            if (OpenVPBridge.Slot == null || string.IsNullOrEmpty(host)) return;
+            if ((OpenVPBridge.Slot ?? OpenVPBridge.Kept) == null || string.IsNullOrEmpty(host)) return;
             var go = OpenVPBridge.Redirect(host, port, Protocol(owner, protocol));
-            if (!go.Redirected) return;
+            if (!go.Redirected) { Reached(host, port); return; }
             host = go.Host;
             port = go.Port;
         }
 
         public static void MapAddressPort(ref IPAddress address, ref int port, object owner, string protocol)
         {
-            if (OpenVPBridge.Slot == null || address == null) return;
+            if ((OpenVPBridge.Slot ?? OpenVPBridge.Kept) == null || address == null) return;
             var go = OpenVPBridge.Redirect(Text(address), port, Protocol(owner, protocol));
-            if (!go.Redirected) return;
+            if (!go.Redirected) { Reached(Text(address), port); return; }
             address = Address(go.Host);
             port = go.Port;
         }
 
         public static IPEndPoint MapIPEndPoint(IPEndPoint endPoint, object owner, string protocol)
         {
-            if (OpenVPBridge.Slot == null || endPoint == null) return endPoint;
+            if ((OpenVPBridge.Slot ?? OpenVPBridge.Kept) == null || endPoint == null) return endPoint;
+            if (OpenVPBridge.Kept != null) endPoint = new IPEndPoint(IPAddress.Parse(endPoint.Address.ToString()), endPoint.Port); // a copy: a class of the program's own could answer differently next time
             var go = OpenVPBridge.Redirect(Text(endPoint.Address), endPoint.Port, Protocol(owner, protocol));
+            if (!go.Redirected) Reached(Text(endPoint.Address), endPoint.Port);
             return go.Redirected ? new IPEndPoint(Address(go.Host), go.Port) : endPoint;
         }
 
@@ -197,10 +211,12 @@ namespace OpenVP.SimplSharp.Interop
             switch (endPoint)
             {
                 case IPEndPoint ip: return MapIPEndPoint(ip, owner, protocol);
-                case DnsEndPoint dns when OpenVPBridge.Slot != null:
-                    var go = OpenVPBridge.Redirect(dns.Host, dns.Port, Protocol(owner, protocol));
-                    return go.Redirected ? new DnsEndPoint(go.Host, go.Port, dns.AddressFamily) : endPoint;
-                default: return endPoint;
+                case DnsEndPoint dns when (OpenVPBridge.Slot ?? OpenVPBridge.Kept) != null:
+                    var (host, port) = (dns.Host, dns.Port);
+                    var go = OpenVPBridge.Redirect(host, port, Protocol(owner, protocol));
+                    if (!go.Redirected) Reached(host, port);
+                    return go.Redirected ? new DnsEndPoint(go.Host, go.Port, dns.AddressFamily) : OpenVPBridge.Kept != null ? new DnsEndPoint(host, port, dns.AddressFamily) : endPoint;
+                default: return endPoint == null || OpenVPBridge.Kept == null ? endPoint : throw KeptAway(endPoint.ToString());
             }
         }
 

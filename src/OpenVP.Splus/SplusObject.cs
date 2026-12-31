@@ -820,6 +820,8 @@ namespace Crestron.Logos.SplusObjects
         {
             try
             {
+                // No name server is asked while the program is kept away from the network.
+                if (Owner?.Slot is { } slot && (slot.Processor.Isolated || slot.Io.Redirects.Fence.IsUp) && !System.Net.IPAddress.TryParse(host, out _)) return false;
                 var addr = System.Net.Dns.GetHostAddresses(host).FirstOrDefault(a => a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork);
                 if (addr == null) return false;
                 result = new StringBuilder(addr.ToString());

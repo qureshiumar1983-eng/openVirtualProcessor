@@ -441,7 +441,7 @@ public sealed partial class LpzRuntime
             {
                 var host = Address(Symbol.IpId ?? 0);
                 var bytes = Encoding.Latin1.GetBytes(s);
-                if (Runtime._slot.Io.Redirects.Fence.Refuse(host, Port) is { } fenced) { Log("Warning", fenced); return; }
+                if (Runtime._slot.Io.Redirects.Fence.Refuse(host, Port, "udp") is { } fenced) { Log("Warning", fenced); return; }
                 _rec?.Sent(bytes, 0, bytes.Length);
                 try { var to = Runtime._slot.Io.Reach(host, Port, "udp"); _udp.SendAsync(bytes, bytes.Length, to.Host, to.Port); } catch (Exception e) { Log("Warning", e.Message); }
             }
@@ -490,12 +490,15 @@ public sealed partial class LpzRuntime
     /// sends are only logged.</summary>
     public static Func<ProgramSlot, IPortBridge>? PortBridgeFactory { get; set; }
 
+    /// <summary>The bridge to real ports for a slot: none in a throwaway processor.</summary>
+    public static IPortBridge? HardwareBridge(ProgramSlot slot) => slot.Processor.Isolated ? null : PortBridgeFactory?.Invoke(slot);
+
     private IPortBridge? _portBridge;
 
     /// <summary>What carries this program's IR and COM ports. Replace it before <see cref="Start"/>.</summary>
     public IPortBridge PortBridge
     {
-        get => _portBridge ??= new SlotPortBridge(_slot, PortBridgeFactory?.Invoke(_slot));
+        get => _portBridge ??= new SlotPortBridge(_slot, HardwareBridge(_slot));
         set => _portBridge = value;
     }
 

@@ -52,7 +52,7 @@ internal sealed class CommandLineSlot : IDisposable
         var full = Path.GetFullPath(program);
         foreach (var f in ProgramSource.Companions(full)) File.Copy(f.Source, Path.Combine(dir, Path.GetFileName(f.Name)), true);
         try { _processor.LoadProgram(1, Path.Combine(dir, Path.GetFileName(full))); return true; }
-        catch (Exception e) { o.WriteLine($"Couldn't load {Path.GetFileName(full)}: {Readiness.Explain(e)}"); return false; }
+        catch (Exception e) { o.WriteLine($"Couldn't load {Path.GetFileName(full)}: {_processor.IsolationRefusal ?? Readiness.Explain(e)}"); return false; }
     }
 
     public void Dispose()
