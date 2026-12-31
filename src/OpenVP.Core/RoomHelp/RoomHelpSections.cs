@@ -34,6 +34,9 @@ public sealed class RoomHelpStatus(RoomStatusService status, RoomModels rooms) :
         }
     }
 
+    /// <summary>A known issue for someone who may not know the room.</summary>
+    internal static object Issue(KnownIssues.KnownIssueShown i) => new { title = RoomHelpService.Plain(i.Title), workaround = RoomHelpService.Plain(i.Workaround), expected = i.Expected };
+
     private object Make(int slot)
     {
         var row = status.Build(n => n == slot).Rooms.FirstOrDefault();
@@ -48,6 +51,8 @@ public sealed class RoomHelpStatus(RoomStatusService status, RoomModels rooms) :
                 "problem" => "This room has a problem.",
                 _ => "This room wasn't checked lately, so nobody knows for sure that everything works."
             },
+            // What a person wrote down for strangers, and only that.
+            issues = row?.Issues.Where(i => i.HelpPage).Select(Issue).ToList() ?? [],
             // Why a room wasn't checked is for whoever looks after it.
             lines = word == "problem" ? row!.Text.Select(t => RoomHelpService.Plain(RoomStatusService.Sentence(t))).ToList() : [],
             now = state.Problem != null ? [] : state.Room.Concat(state.Devices.SelectMany(d => d.Items)).Where(i => i is { Known: true, Confirmed: true, Stale: false }).Take(MaxLines).Select(i => RoomHelpService.Plain(i.Text)).ToList()
@@ -243,6 +248,7 @@ public sealed class RoomHelpReport(ProblemReportService problems, Func<DateTimeO
         catch (ArgumentException) { throw RoomHelpRefused.Bad(); }
         catch (InvalidOperationException) { throw new RoomHelpRefused(500, "The report couldn't be saved. Please tell the person who looks after the room."); }
         if (r.Report == null) throw new RoomHelpRefused(429, r.Message, r.RetryAt - now);
+        if (r.Report.Issue != null) return new { message = "Thank you. This problem is known already, and your report was added to it." };
         return new { message = "Thank you. The problem was reported to the people who look after this room." };
     }
 }

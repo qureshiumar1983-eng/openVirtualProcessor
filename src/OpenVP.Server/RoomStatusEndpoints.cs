@@ -34,7 +34,7 @@ internal static class RoomStatusEndpoints
         return new
         {
             time = r.Time, headline = r.Headline, green = r.Green, amber = r.Amber, red = r.Red,
-            rooms = r.Rooms.Select(x => new { slot = x.Slot, name = x.Name, status = x.Status, workaround = x.Workaround, text = x.Text.Select(RoomStatusService.Sentence), lastChecked = x.LastChecked, checking = x.Checking || checks?.Busy(x.Slot) == true, next = Next(x), recheck = Recheck(x.Slot) })
+            rooms = r.Rooms.Select(x => new { slot = x.Slot, name = x.Name, status = x.Status, workaround = x.Workaround, issues = x.Issues.Select(KnownIssueEndpoints.Shown), text = x.Text.Select(RoomStatusService.Sentence), lastChecked = x.LastChecked, checking = x.Checking || checks?.Busy(x.Slot) == true, next = Next(x), recheck = Recheck(x.Slot) })
         };
     }
 

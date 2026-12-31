@@ -23,7 +23,7 @@ public sealed class ClientRooms(RoomStatusService status, RoomModels rooms, Prob
         return new { client = true, time = r.Time, headline = r.Headline, green = r.Green, amber = r.Amber, red = r.Red, rooms = r.Rooms.Select(Row).ToList() };
     }
 
-    private static object Row(RoomStatusRow x) => new { slot = x.Slot, name = x.Name, status = x.Status, workaround = x.Workaround, text = Lines(x), lastChecked = x.LastChecked, checking = x.Checking };
+    private static object Row(RoomStatusRow x) => new { slot = x.Slot, name = x.Name, status = x.Status, workaround = x.Workaround, issues = x.Issues.Select(RoomHelpStatus.Issue).ToList(), text = Lines(x), lastChecked = x.LastChecked, checking = x.Checking };
 
     // Why a check couldn't be done may name who had locked the room or was working on it.
     private static List<string> Lines(RoomStatusRow x) => x.Text.Select(t => RoomHelpService.Plain(RoomStatusService.Sentence(

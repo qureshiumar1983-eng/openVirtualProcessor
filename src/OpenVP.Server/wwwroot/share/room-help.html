@@ -32,6 +32,7 @@
   select, textarea, input { display:block; width:100%; margin-top:4px; font:inherit; font-size:17px; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:11px; }
   textarea { min-height:96px; resize:vertical; }
   .big { font-size:19px; } .lines { white-space:pre-wrap; } .task + .task { border-top:1px solid var(--line); margin-top:14px; padding-top:14px; }
+  .known { border:1px solid var(--unk); border-radius:12px; padding:12px; margin:0 0 10px; } .known p:last-child { margin:0; }
   .pair { display:flex; flex-wrap:wrap; gap:10px; } .pair button { flex:1 1 150px; text-align:center; } .pair svg { width:22px; height:22px; vertical-align:-4px; margin-right:8px; } .turn { transform:rotate(180deg); }
   details { border-top:1px solid var(--line); } summary { min-height:48px; display:flex; align-items:center; cursor:pointer; font-weight:600; } summary::after { content:"+"; margin-left:auto; color:var(--muted); font-size:22px; } details[open] summary::after { content:"−"; }
   figure { margin:0 0 12px; } figure img { display:block; max-width:100%; height:auto; border-radius:10px; border:1px solid var(--line); } figcaption { color:var(--muted); font-size:15px; margin-top:4px; }
@@ -69,6 +70,7 @@ const parts = {
     draw(box, d) {
       const html = JSON.stringify(d); if (box.dataset.was === html) return; box.dataset.was = html;
       box.replaceChildren(el("p", "state " + d.status, d.headline));
+      for (const i of d.issues || []) { const k = el("div", "known"); k.append(el("p", "big", "Known already: " + i.title)); if (i.workaround) k.append(el("p", "", "Meanwhile: " + i.workaround)); k.append(el("p", "muted", i.expected + " You don't have to report it again.")); box.append(k); }
       const list = (a, cls) => { if (a.length) { const u = el("ul", cls); for (const t of a) u.append(el("li", "", t)); box.append(u); } };
       list(d.lines); list(d.now, "muted");
     }

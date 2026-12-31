@@ -124,6 +124,9 @@ public static class McpInstructions
         Problems people reported: list_problem_reports gives what they said, what the room was doing, known faults and the flight recorder capture to read next.
         update_problem_report adds a note, closes or reopens one: close it only when the user says it is dealt with.
 
+        A fault that is known and will take a while: known_issues shows it on the room's pages with the workaround and the expected day, so people stop reporting it,
+        and adds new reports of the same symptom to it. Only when the user asks, in words they agreed to. A person decides whether it is on the QR page.
+
         Upkeep: care_tasks lists what has to be done again and again in a room and what is overdue, suggests tasks for its devices, and ticks one off when the user
         says who did it.
 

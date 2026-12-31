@@ -178,6 +178,15 @@ public static class PolicyTable
         Schedule DELETE /api/slots/{n:int}/care/{id}
         AlertAck POST /api/slots/{n:int}/care/{id}/done
         Schedule DELETE /api/slots/{n:int}/care/done/{id}
+        # Known issues: words on the room's pages, nothing in the room. The QR page also takes a person (KnownIssueEndpoints).
+        View GET /api/known-issues
+        View GET /api/slots/{n:int}/known-issues
+        AlertAck POST /api/slots/{n:int}/known-issues
+        AlertAck PUT /api/slots/{n:int}/known-issues/{id}
+        AlertAck POST /api/slots/{n:int}/known-issues/{id}/close
+        AlertAck POST /api/slots/{n:int}/known-issues/{id}/reopen
+        AlertAck PUT /api/slots/{n:int}/known-issues/{id}/reports/{report}
+        AlertAck DELETE /api/slots/{n:int}/known-issues/{id}/reports/{report}
         # Tickets of rooms that keep failing. Nothing here touches the room. The settings hold an address and keys, and are about every slot.
         View GET /api/tickets
         View GET /api/slots/{n:int}/tickets/{id}

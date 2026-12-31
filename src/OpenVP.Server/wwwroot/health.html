@@ -180,6 +180,7 @@
 <script src="openvp-ops.js"></script>
 <script src="openvp-next.js"></script>
 <script src="openvp-repro.js"></script>
+<script src="openvp-issues.js"></script>
 <script>
 openvpAuth.init();
 const WORD = { green: "OK", amber: "Not known", red: "Problem" }, KIND = { green: "ok", amber: "warn", red: "err" };
@@ -204,7 +205,7 @@ const TEMPLATE = `{
   "teardown": []
 }
 `;
-let next = {}, nextFor = "", rooms = [], days = null, slots = [], drawn = "", ran = "", editing = null, picked = {};
+let issues = {}, next = {}, nextFor = "", rooms = [], days = null, slots = [], drawn = "", ran = "", editing = null, picked = {};
 
 async function load() {
   let d;
@@ -215,11 +216,12 @@ async function load() {
   // What to do about each room, for accounts that may run checks: asked again when a result came in, while a check runs, and once a minute.
   const ask = JSON.stringify([rooms.map(r => [r.slot, r.status, r.busy, r.lastTested, r.program]), now, Math.floor(Date.now() / 60000)]);
   if (openvpAuth.can("Signal") && (ask !== nextFor || rooms.some(r => r.busy))) { try { next = Object.fromEntries((await api("/api/status/rooms")).rooms.map(r => [r.slot, r])); nextFor = ask; } catch (e) { fail(e.message); } }
+  try { issues = Object.fromEntries((await api("/api/known-issues")).rooms.map(r => [r.slot, r])); } catch (e) { fail(e.message); }
   const n = s => rooms.filter(r => r.status === s).length;
   $("#sum").textContent = rooms.length ? `${n("green")} OK · ${n("amber")} not known · ${n("red")} with a problem` : "";
   $("#empty").hidden = rooms.length > 0;
   // Only draw when something changed, so the keyboard focus stays where it is.
-  const key = JSON.stringify([rooms.map(r => ({ ...r, idleMinutes: 0, lastTouch: 0 })), days, next, openvpAuth.me?.perms, Math.floor(Date.now() / 60000)]);
+  const key = JSON.stringify([rooms.map(r => ({ ...r, idleMinutes: 0, lastTouch: 0 })), days, next, issues, openvpAuth.me?.perms, Math.floor(Date.now() / 60000)]);
   if (key !== drawn) { drawn = key; draw(); }
 }
 function act(cell, label, title, fn, perm, cls = "") {
@@ -235,10 +237,12 @@ function draw() {
     el.innerHTML = `<h2>${state(r.status)} <span>${esc(title(r))}</span>${r.program ? `<span class="muted" style="font-weight:400">${esc(r.program)}</span>` : ""}${r.running ? pill("info", `checking: ${r.running.name}`) : r.busy ? pill("info", "checking") : ""}<span style="flex:1"></span><span class="acts"></span></h2>
       <div class="why">${esc(r.reason)}</div>
       <div class="muted" title="${esc(when(r.lastTested))}">${r.lastTested ? "Last checked " + esc(ago(r.lastTested)) : "Never checked"}</div>`;
+    known(el, r);
     const a = el.querySelector(".acts"), on = r.checks.some(c => c.enabled && c.kind === "suite");
     if (r.waiting.length && !r.busy) act(a, "Don't wait", "Leave out the check that waits for the room. Its schedule runs it again next time", () => go(`/api/slots/${r.slot}/checks/cancel`, "Left out"), "Signal");
     if (r.busy) act(a, "Stop", "Stop the check. Its clean-up steps still run", () => go(`/api/slots/${r.slot}/checks/cancel`, "Stopping"), "Signal");
     else if (on) act(a, "Check now", "Run what failed last time, then every check of this room that is turned on. Presses are real", () => checkAll(r), "Signal", "primary");
+    act(a, "Known issue…", "Say what is broken, so that nobody has to report it again", () => issueDialog({ slot: r.slot }, load).catch(e => fail(e.message)), "AlertAck");
     act(a, "Reports…", "Reports of the last runs, to print and sign, also of test suites an assistant ran", () => reports(r));
     if (r.next) el.insertAdjacentHTML("beforeend", `<div class="next">${r.next.waitsFor ? `${pill("info", "waiting")} <span>“${esc(r.next.name)}” waits: ${esc(r.next.waitsFor)} Next try <b>${esc(when(r.next.time))}</b>.</span>` : `<span class="muted">Next check: “${esc(r.next.name)}”, ${esc(when(r.next.time))}</span>`}</div>`);
     if (r.quiet && r.full) el.insertAdjacentHTML("beforeend", `<div class="depths">${[["Quiet", r.quiet], ["Full", r.full]].map(([n, d]) => `<b>${n}</b><span>${state(d.status)}</span><span class="muted">${esc(d.reason)} ${d.lastTested ? `<span title="${esc(when(d.lastTested))}">Last checked ${esc(ago(d.lastTested))}.</span>` : ""}</span>`).join("")}</div>`);
@@ -254,6 +258,22 @@ function draw() {
     box.append(el);
   }
   openvpAuth.apply(box);
+}
+// What is known to be broken now, and under "Earlier and planned" the rest.
+const issuesOpen = new Set();
+function known(el, r) {
+  const all = issues[r.slot]?.issues || [], now = Object.fromEntries((issues[r.slot]?.now || []).map(i => [i.id, i])), rest = document.createElement("details"); if (!all.length) return;
+  rest.innerHTML = "<summary>Planned and earlier known issues</summary>"; rest.open = issuesOpen.has(r.slot); rest.ontoggle = () => rest.open ? issuesOpen.add(r.slot) : issuesOpen.delete(r.slot);
+  for (const i of all) {
+    const d = document.createElement("div"), b = document.createElement("div"), s = i.state === "open";
+    d.innerHTML = s ? issueHtml(now[i.id] || { ...i, expected: "" }) : `<div class="test">${pill(...(ISSUE[i.state] || ["", i.state]))} <b>${esc(i.title)}</b> <span class="muted">${i.state === "planned" ? `from ${esc(when(i.start))}` : i.closedAt ? `closed ${esc(when(i.closedAt))} by ${esc(i.closedBy)}${i.closedNote ? `: ${esc(i.closedNote)}` : ""}` : `until ${esc(when(i.end))}`}</span></div>`;
+    b.className = "acts"; b.style.marginTop = "4px";
+    if (s || i.state === "planned") { b.insertAdjacentHTML("beforeend", `<span class="muted">${[i.reports.length && `${i.reports.length} ${i.reports.length === 1 ? "report" : "reports"} added`, i.end && s && `shown until ${when(i.end)}`, i.autoClose && "closes when every check has passed", i.helpPage && "on the QR page"].filter(Boolean).map(esc).join(" · ")}</span> `);
+      act(b, "Fixed…", "Close it", () => issueClose(i, load), "AlertAck"); act(b, "Change…", "Change the words or the dates", () => issueDialog({ slot: r.slot, issue: i }, load).catch(e => fail(e.message)), "AlertAck"); }
+    else act(b, "Open again", "It isn't fixed after all", () => go(`/api/slots/${r.slot}/known-issues/${encodeURIComponent(i.id)}/reopen`, "Opened again"), "AlertAck");
+    d.append(b); (s ? el : rest).append(d);
+  }
+  if (rest.children.length > 1) el.append(rest);
 }
 function strip(el, r) {
   if (!days) return;

@@ -62,6 +62,7 @@
       <label class="q" for="room">Which room?</label>
       <select id="room"></select>
       <div class="q" id="what-q">What is wrong? <span class="muted" style="font-weight:400">You can leave this out.</span></div>
+      <div id="known" role="status"></div>
       <fieldset id="choices" aria-labelledby="what-q"></fieldset>
       <textarea id="text" maxlength="1000" aria-label="In your own words" placeholder="In your own words"></textarea>
       <button class="primary" id="send">Send the report</button>
@@ -130,6 +131,7 @@
 <script src="qrcode.js"></script>
 <script src="openvp-auth.js"></script>
 <script src="openvp-ops.js"></script>
+<script src="openvp-issues.js"></script>
 <script>
 "use strict";
 openvpAuth.init();
@@ -150,8 +152,13 @@ $("#t-list").onclick = () => showTab("list");
 $("#t-reset").onclick = () => showTab("reset");
 
 // ---------------------------------------------------------------- reporting
+async function drawKnown(n) {
+  $("#known").innerHTML = ""; if (!n) return;
+  try { const k = (await api(`/api/slots/${n}/known-issues`)).now; if (Number($("#room").value) === n && k.length) $("#known").innerHTML = k.map(issueHtml).join("") + "<p>If that is it, you don't have to report it again.</p>"; } catch { }   // the report works without it
+}
 function drawRoom() {
   const r = room(Number($("#room").value));
+  drawKnown(r?.slot);
   $("#send").disabled = !r;
   $("#recorder").textContent = !r ? "There is no room to report about: no slot has a program." : r.canCapture ? "The last minutes of what the room did are saved with the report." : "The flight recorder is off for this room, so only what the room is doing now is saved with the report.";
 }
@@ -179,10 +186,10 @@ function card(r) {
     <div class="muted">${esc(when(r.time))}, ${esc(r.by)}</div>
     ${r.faults.length ? `<div>Already known to be wrong:<ul>${r.faults.map(f => `<li>${f.device ? `<b>${esc(f.device)}</b>: ` : ""}${esc(f.text)} ${esc(f.action || "")}</li>`).join("")}</ul></div>` : ""}
     <details><summary>What the room was doing</summary><div class="words">${esc(r.state)}</div></details>
-    <div class="muted">${captureText(r)}</div>
+    <div class="muted">${captureText(r)}</div>${r.issue ? `<div class="muted">Belongs to a known issue of this room (<a href="health.html">Room health</a>).</div>` : ""}
     ${r.notes.map(n => `<div class="words">${esc(n.text)}\n<span class="muted">${esc(when(n.time))}, ${esc(n.by)}</span></div>`).join("")}
     ${open ? "" : `<div class="muted">Closed ${esc(when(r.closedAt))} by ${esc(r.closedBy)}</div>`}
-    ${may ? `<textarea maxlength="1000" aria-label="Note" placeholder="A note"></textarea><div class="bar"><button data-do="note">Add the note</button><button data-do="${open ? "close" : "reopen"}" class="${open ? "primary" : ""}">${open ? "Close it" : "Open it again"}</button></div>` : ""}</div>`;
+    ${may ? `<textarea maxlength="1000" aria-label="Note" placeholder="A note"></textarea><div class="bar"><button data-do="note">Add the note</button>${open && !r.issue ? `<button data-issue>Known issue…</button>` : ""}<button data-do="${open ? "close" : "reopen"}" class="${open ? "primary" : ""}">${open ? "Close it" : "Open it again"}</button></div>` : ""}</div>`;
 }
 async function loadList() {
   const n = Number($("#f-room").value), status = $("#f-status").value;
@@ -192,6 +199,7 @@ async function loadList() {
     $("#count").textContent = `${d.open} open, ${d.total} in all`;
     $("#list").innerHTML = d.reports.map(card).join("") || `<p class="muted">${status === "open" ? "No open reports." : "No reports."}</p>`;
     for (const b of $$("#list [data-do]")) b.onclick = () => change(b);
+    for (const b of $$("#list [data-issue]")) b.onclick = () => { const r = d.reports.find(x => x.id === b.closest(".rep").dataset.id); issueDialog({ slot: r.slot, title: r.summary, symptom: r.what, report: r.id }, loadList).catch(e => fail(e.message)); };
     $("#button-box").hidden = !n || !openvpAuth.can("LoadProgram");
     if (n) { $("#button-now").textContent = d.button ? `Now: join ${d.button.join} on the panel at IP ID ${d.button.ipId}.` : "No button is set."; $("#b-ip").value = d.button?.ipId ?? ""; $("#b-join").value = d.button?.join ?? ""; $("#b-off").hidden = !d.button; }
   } catch (e) { fail(e.message); }
