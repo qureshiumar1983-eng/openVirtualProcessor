@@ -65,6 +65,14 @@ public sealed class SlotIo : IDisposable
         return local && Slot.Processor.Slots.Any(s => s.Io.Diversions.IsStandIn(protocol, port.Value) || s.Io.Simulators.All.Any(h => h.ListenPort == port && h.Def.Kind.Equals(protocol, StringComparison.OrdinalIgnoreCase)));
     }
 
+    /// <summary>What answers this connection instead of the device it is for (<c>host:port</c>), or null. A device that moved (<see cref="RedirectEntry.Moved"/>) still answers itself.</summary>
+    internal string? StandIn(SocketRecord s)
+    {
+        if (s.RedirectedTo is not { } to) return null;
+        var colon = s.Remote.LastIndexOf(':');
+        return colon > 0 && int.TryParse(s.Remote[(colon + 1)..], out var port) && Redirects.Saved(s.Remote[..colon].Trim(), port, s.Protocol) is { Entry.Moved: true } r && $"{r.Host}:{r.Port}" == to ? null : to;
+    }
+
     /// <summary>Start the simulators that are enabled (at startup).</summary>
     public void Start() => Simulators.StartAll();
 

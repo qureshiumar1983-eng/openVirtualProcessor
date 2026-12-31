@@ -314,7 +314,7 @@ public sealed class DeviceWatches
         {
             // Not every kind of socket follows redirects, so go by where the newest one really went.
             var key = SocketKey(d.Target);
-            if (_io.Sockets.All.LastOrDefault(r => r.Protocol == d.Kind && IsDevice(r) && string.Equals(r.Remote.Trim(), key, StringComparison.OrdinalIgnoreCase))?.RedirectedTo is { } to)
+            if (_io.Sockets.All.LastOrDefault(r => r.Protocol == d.Kind && IsDevice(r) && string.Equals(r.Remote.Trim(), key, StringComparison.OrdinalIgnoreCase)) is { } newest && _io.StandIn(newest) is { } to)
                 by = $"{to} (a network redirect)";
         }
         var (ms, wall) = Now();

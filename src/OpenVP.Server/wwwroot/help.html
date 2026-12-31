@@ -445,6 +445,16 @@
     <dt>What it can't do</dt><dd>Devices on UDP and encrypted connections can't be replaced. A program that never connects again by itself has to be restarted.</dd>
   </dl>
 
+  <h3 id="device-swap">Swap a device</h3>
+  <p class="muted">For a device that was replaced or has another address. The program isn't changed.</p>
+  <dl>
+    <dt><span class="b">Swap…</span></dt><dd>Choose the new device from the last network search (<b>Search the network</b> starts one) or type its address. For a touch panel it is the IP ID the new panel uses; panels that are connected with an IP ID the program doesn't have are listed. <b>Show what will change</b> comes first, then <b>Swap</b>.</dd>
+    <dt>What it does</dt><dd>The program's connections to the old address go to the new one, also those to other ports of the same device. The new maker and model go into the room model, and the device can be watched.</dd>
+    <dt>Did it work?</dt><dd>The card on top says whether the program connected and whether an answer came back, and what to do if not.</dd>
+    <dt>The program may have to change</dt><dd>OpenVP only changes where the program connects. A device with other commands, on a COM port, or behind an encrypted connection needs a change in the program or in the device's settings.</dd>
+    <dt><span class="b">Undo</span></dt><dd>Puts everything back as it was. It isn't offered when somebody changed the redirect or the IP ID remap by hand since.</dd>
+  </dl>
+
   <h3 id="discover">Discover</h3>
   <p class="muted">Looks for devices on this computer's own subnets, only when you click.</p>
   <dl>

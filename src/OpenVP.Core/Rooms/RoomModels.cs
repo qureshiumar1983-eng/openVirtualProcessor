@@ -151,6 +151,23 @@ public sealed class RoomModels : IDisposable
         return Change(slot, null, old => old == null ? p : Merge(old, p), None);
     }
 
+    /// <summary>
+    /// Another unit of a device is in the room: change its maker and model only. The device stays confirmed when <paramref name="by"/>, a person, says so and it was
+    /// before; null makes it a suggestion again, as every other change does. What its signals mean isn't touched. Null when the slot has no such device.
+    /// </summary>
+    public RoomModel? Relabel(int slot, string deviceId, string? maker, string? model, string? by)
+    {
+        if (Get(slot)?.DeviceList.Any(d => d.Id == deviceId) != true) return null;
+        return Change(slot, null, old => (old ?? throw new ArgumentException("This slot has no room model.")) with
+        {
+            Devices = old.DeviceList.Select(d => d.Id != deviceId ? d : d with
+            {
+                Maker = maker, Model = model,
+                Origin = !d.Origin.Confirmed ? d.Origin : by == null ? d.Origin with { Confirmed = false, ConfirmedBy = null, ConfirmedAt = null } : d.Origin with { ConfirmedBy = by, ConfirmedAt = _now() }
+            }).ToList()
+        }, None);
+    }
+
     /// <summary>Remove the slot's model. Returns false if it had none.</summary>
     public bool Delete(int slot)
     {

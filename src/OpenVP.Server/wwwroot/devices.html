@@ -106,6 +106,7 @@
     <button id="t-ec" role="tab" title="What devices' error replies mean, in plain words, and what to do about them">Error codes</button>
     <button id="t-rig" role="tab" title="Set up a whole test setup from one file, and put the slot back afterwards">Test rig</button>
     <button id="t-without" role="tab" title="Keep the room usable while a device is broken">Run without it</button>
+    <button id="t-swap" role="tab" title="A device was replaced or has another address: point the program at it">Swap a device</button>
   </div>
 
   <!-- ============================================================ simulators -->
@@ -194,6 +195,18 @@
     <div id="wo-active" role="status" aria-live="polite"></div>
     <div id="wo-modes"></div>
     <div id="wo-empty" class="muted card" hidden>Nothing is prepared for this slot yet.</div>
+  </section>
+
+  <!-- ============================================================ swap a device -->
+  <section id="pane-swap" class="pane">
+    <style>#sw-devs .card, #sw-list .card { display:flex; flex-direction:column; gap:6px; overflow-wrap:anywhere; } #sw-devs, #sw-list { display:flex; flex-direction:column; gap:8px; } #pane-swap > * { flex:none; } #pane-swap ul, #sw-dlg ul { margin:0; padding-left:20px; }
+      #sw-cands label { flex-direction:row; align-items:baseline; gap:8px; color:var(--text); font-size:13px; padding:4px 0; border-bottom:1px solid var(--line); } #sw-cands input { width:auto; } #sw-cands { max-height:34vh; overflow:auto; }</style>
+    <span class="muted">A device was replaced, or its address changed? Choose it here and say where the new one is. The program isn't changed, and every swap can be undone. <a href="help.html#device-swap" target="openvp-help">Help</a></span>
+    <div id="sw-err" class="note" role="status" hidden></div>
+    <div id="sw-list" role="status" aria-live="polite"></div>
+    <b>Devices of this slot</b>
+    <div id="sw-devs"></div>
+    <div id="sw-empty" class="muted card" hidden>OpenVP doesn't know of any device in this slot yet. Start the program and let it connect to its devices.</div>
   </section>
 
   <!-- ============================================================ test rig -->
@@ -371,6 +384,20 @@
   <label class="inline"><input type="checkbox" id="w-on"> On</label>
   <div id="w-dlg-err" class="err"></div>
   <div class="row"><button value="cancel" type="button" id="w-cancel">Cancel</button><button class="primary" type="submit">Save</button></div>
+</form></dialog>
+
+<!-- swap a device -->
+<dialog id="sw-dlg"><form method="dialog" id="sw-form">
+  <b id="sw-title"></b>
+  <div id="sw-found"><div class="bar"><b>Which one is the new device?</b><span class="sp"></span><button type="button" id="sw-search" class="small" data-perm="IpTable">Search the network</button></div>
+    <div id="sw-state" class="muted" role="status"></div><div id="sw-cands"></div></div>
+  <label><span id="sw-to-t"></span><input id="sw-to" class="mono" maxlength="200" required autocomplete="off"></label>
+  <label>New maker (optional)<input id="sw-maker" maxlength="60" autocomplete="off"></label>
+  <label>New model (optional)<input id="sw-model" maxlength="60" autocomplete="off"></label>
+  <label class="inline" id="sw-watch-l"><input type="checkbox" id="sw-watch"> Tell me when it stops answering</label>
+  <div id="sw-plan" role="status"></div>
+  <div id="sw-dlg-err" class="err" role="alert"></div>
+  <div class="row"><button type="button" id="sw-cancel">Cancel</button><button type="button" id="sw-look">Show what will change</button><button class="primary" type="submit" id="sw-go" disabled>Swap</button></div>
 </form></dialog>
 
 <!-- run without it -->
@@ -1210,11 +1237,82 @@ $("#wo-form").onsubmit = async e => {
   catch (err) { $("#wo-dlg-err").textContent = err.message; }
 };
 
+// ---- swap a device ----
+TABS.swap = "t-swap"; $("#t-swap").onclick = () => showTab("swap");
+let sw = null, swDev = null, swTimer = null, swTurn = 0;
+const SW_PILL = { answering: "ok", connected: "info", waiting: "info", silent: "warn", "no-connection": "err", "hung-up": "err", "not-followed": "err", changed: "warn", stopped: "warn" };
+const SW_WORD = { answering: "Answering", connected: "Connected", waiting: "Waiting", silent: "No answer yet", "no-connection": "Can't connect", "hung-up": "Hung up", "not-followed": "Program change needed", changed: "Changed since", stopped: "Program not running", undone: "Undone" };
+const swList = l => l.length ? `<ul>${l.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
+const swWhere = d => d.kind === "ipid" ? `IP ID ${d.target}` : `${d.kind.toUpperCase()} ${d.target}`;
+async function refreshSwaps() {
+  const n = slot; let d;
+  try { d = await api(S("/swaps")); } catch (e) { if (n === slot) { $("#sw-err").textContent = e.message; $("#sw-err").hidden = false; } return; }
+  if (n !== slot) return;
+  sw = d; $("#sw-err").textContent = d.loadError || ""; $("#sw-err").hidden = !d.loadError; $("#sw-empty").hidden = d.devices.length > 0;
+  const card = v => { const w = v.swap, c = v.check; return `<div class="card" data-id="${esc(w.id)}"><div class="bar"><b>${esc(w.name)}</b> <span class="pill ${SW_PILL[c.state] || ""}">${esc(SW_WORD[c.state] || c.state)}</span><span class="sp"></span>
+    <button class="small" data-act="undo" data-perm="Simulator" ${v.whyNotUndo ? "hidden" : ""}>Undo</button></div><div>${esc(swWhere(w))} is now at <span class="mono">${esc(w.kind === "ipid" ? "IP ID " + w.to : w.to)}</span>. ${esc(c.text)} ${c.advice ? esc(c.advice) : ""}</div>${w.undoneAt || !v.whyNotUndo ? "" : `<div class="muted">${esc(v.whyNotUndo)}</div>`}
+    <small class="muted">${esc(w.by)}, ${esc(new Date(w.at).toLocaleString())}${w.answeredAt ? `. First answered ${esc(new Date(w.answeredAt).toLocaleString())}` : ""}${w.undoneAt ? `. Undone by ${esc(w.undoneBy)}, ${esc(new Date(w.undoneAt).toLocaleString())}` : ""}</small></div>`; };
+  const on = d.swaps.filter(v => !v.swap.undoneAt), old = d.swaps.filter(v => v.swap.undoneAt);
+  const open = !!$("#sw-list details")?.open;
+  setRows("#sw-list", (on.length ? "<b>Swapped</b>" : "") + on.map(card).join("") + (old.length ? `<details${open ? " open" : ""}><summary>Undone (${old.length})</summary>${old.map(card).join("")}</details>` : ""));
+  setRows("#sw-devs", d.devices.map((x, i) => `<div class="card" data-i="${i}"><div class="bar"><b>${esc(x.name)}</b> <span class="pill">${esc(x.state)}</span><span class="sp"></span><button data-act="swap" data-perm="Simulator" ${x.whyNot ? "hidden" : ""}>Swap…</button></div>
+    <div class="muted"><span class="mono">${esc(swWhere(x))}</span>${x.goesTo ? `, now at <span class="mono">${esc(x.goesTo)}</span>` : ""}${x.maker || x.model ? ` · ${esc([x.maker, x.model].filter(Boolean).join(" "))}` : ""}</div>${x.whyNot ? `<div>${esc(x.whyNot)}</div>` : ""}</div>`).join(""));
+  openvpAuth.apply($("#pane-swap"));
+}
+$("#sw-list").addEventListener("click", async e => {
+  const v = sw?.swaps.find(x => x.swap.id === e.target.closest(".card")?.dataset.id); if (!v || e.target.dataset.act !== "undo") return;
+  if (!await ask(`Undo the swap of “${v.swap.name}”? The program goes to ${v.swap.kind === "ipid" ? "IP ID " : ""}${v.swap.redirects[0]?.before?.to || v.swap.publicBefore || v.swap.target} again.`, "Undo")) return;
+  try { await api(S(`/swaps/${encodeURIComponent(v.swap.id)}/undo`), "POST", {}); } catch (err) { say(err.message); }
+  refreshSwaps();
+});
+$("#sw-devs").addEventListener("click", e => { const d = sw?.devices[Number(e.target.closest(".card")?.dataset.i)]; if (d && e.target.dataset.act === "swap") swOpen(d); });
+const swBody = () => ({ kind: swDev.kind, target: swDev.target, name: swDev.name, to: $("#sw-to").value, maker: $("#sw-maker").value, model: $("#sw-model").value, watch: !$("#sw-watch-l").hidden && $("#sw-watch").checked });
+function swStale() { swTurn++; $("#sw-go").disabled = true; $("#sw-plan").innerHTML = ""; $("#sw-dlg-err").textContent = ""; }
+function swOpen(d) {
+  swDev = d; const id = d.kind === "ipid";
+  $("#sw-title").textContent = `Swap “${d.name}”`; $("#sw-to-t").textContent = id ? "IP ID the new panel uses" : "Address of the new device"; $("#sw-to").placeholder = id ? "0A" : "192.168.1.60";
+  $("#sw-to").value = $("#sw-maker").value = $("#sw-model").value = ""; $("#sw-watch-l").hidden = d.watched || id; $("#sw-watch").checked = d.answered; $("#sw-search").hidden = id;
+  $("#sw-cands")._html = null; $("#sw-cands").innerHTML = ""; $("#sw-state").textContent = ""; swStale(); $("#sw-dlg").showModal(); swFind();
+}
+async function swFind() {
+  clearTimeout(swTimer);
+  const d = swDev; let r;
+  try { r = await api(S(`/swaps/candidates?kind=${encodeURIComponent(d.kind)}&target=${encodeURIComponent(d.target)}`)); } catch (e) { $("#sw-state").textContent = e.message; return; }
+  if (d !== swDev || !$("#sw-dlg").open) return;
+  const picked = $("#sw-to").value;
+  $("#sw-search").disabled = r.searching;
+  $("#sw-state").textContent = d.kind === "ipid" ? (r.candidates.length ? "" : "No unknown panel is connected. Set the new panel to this OpenVP, or type its IP ID.")
+    : r.searching ? "Searching…" : !r.searched ? "Search the network, or type the address." : r.candidates.length ? "The likeliest first. Compare the MAC address with the label on the device." : "No other device was found. Type the address.";
+  setRows("#sw-cands", r.candidates.map(c => `<label><input type="radio" name="sw-c" value="${esc(c.to)}" ${c.to === picked ? "checked" : ""}><span><b class="mono">${esc(c.to)}</b> ${esc([c.name, c.model].filter(Boolean).join(" · "))}${c.mac ? ` <span class="mono muted">${esc(c.mac)}</span>` : ""}${c.why.length ? `<br><small class="muted">${esc(c.why.join(" "))}</small>` : ""}</span></label>`).join(""));
+  if (r.searching || d.kind === "ipid") swTimer = setTimeout(swFind, 1500);
+}
+$("#sw-cands").addEventListener("change", e => { $("#sw-to").value = e.target.value; swStale(); });
+for (const i of ["#sw-to", "#sw-maker", "#sw-model", "#sw-watch"]) $(i).addEventListener("input", swStale);
+$("#sw-search").onclick = async () => { try { await api("/api/discovery", "POST"); } catch (e) { $("#sw-dlg-err").textContent = e.message; } swFind(); };
+$("#sw-cancel").onclick = () => $("#sw-dlg").close();
+$("#sw-dlg").addEventListener("close", () => { clearTimeout(swTimer); swTurn++; });
+$("#sw-look").onclick = async () => {
+  if (!$("#sw-form").reportValidity()) return;
+  swStale(); const mine = swTurn;
+  try {
+    const p = await api(S("/swaps/plan"), "POST", swBody()); if (mine !== swTurn) return;
+    $("#sw-plan").innerHTML = `<b>What will change</b>${swList(p.steps)}${p.programChange.length ? `<div class="note" style="margin:6px 0"><b>The program may have to change too</b>${swList(p.programChange)}</div>` : ""}<details><summary>Good to know</summary>${swList(p.notes)}</details>`;
+    $("#sw-go").disabled = !p.possible;
+  } catch (e) { if (mine === swTurn) $("#sw-dlg-err").textContent = e.message; }
+};
+$("#sw-form").onsubmit = async e => {
+  e.preventDefault();
+  if ($("#sw-go").disabled) return $("#sw-look").click();
+  $("#sw-go").disabled = true;
+  try { const v = await api(S("/swaps"), "POST", swBody()); $("#sw-dlg").close(); if (v.notes.length) say(v.notes.join(" ")); refreshSwaps(); $("#sw-list").scrollIntoView({ block: "nearest" }); }
+  catch (err) { $("#sw-dlg-err").textContent = err.message; }
+};
+
 // ---- polling ----
 let timer = null;
 function poll() {
   clearInterval(timer);
-  const run = () => { if (document.hidden) return; ({ sim: refreshSims, com: pollCom, sock: pollSocks, red: refreshReds, watch: refreshWatches, disc: pollDisc, ec: refreshEc, rig: refreshRig, without: refreshWithout })[tab](); };
+  const run = () => { if (document.hidden) return; ({ sim: refreshSims, com: pollCom, sock: pollSocks, red: refreshReds, watch: refreshWatches, disc: pollDisc, ec: refreshEc, rig: refreshRig, without: refreshWithout, swap: refreshSwaps })[tab](); };
   run();
   timer = setInterval(run, tab === "com" ? 600 : tab === "disc" ? 1000 : 1500);
 }

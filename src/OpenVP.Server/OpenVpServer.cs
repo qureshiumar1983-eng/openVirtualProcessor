@@ -898,6 +898,7 @@ public static class OpenVpServer
             finally { uploadLocks[n - 1].Release(); }
         });
 
+        var discovery = new NetworkDiscovery();
         // Room checks (docs/room-checks.md). A suite's restart step takes the slot's upload lock itself, so nothing may hold that lock around a check.
         RoomResetService? roomReset = null; // made below; no check may start while it restarts the room
         var roomChecks = new RoomCheckService(processor, slotLocks, recordings, alerts?.Engine,
@@ -914,6 +915,10 @@ public static class OpenVpServer
         var runWithout = new RunWithoutApi(processor, new OpenVP.Core.Workarounds.RunWithoutService(processor, workarounds));
         mcp.RunWithout = runWithout;
         RunWithoutEndpoints.Map(slotApi, runWithout, (c, a, t, sl) => Note(c, a, t, sl));
+        // The swap assistant (docs/device-swap.md).
+        mcp.Swaps = new SwapApi(new OpenVP.Core.Swaps.DeviceSwaps(processor, rooms, slotLocks,
+            n => roomChecks.Running(n) is { } r ? $"The room check “{r.Name}” is running in slot {n}. Wait until it is done." : roomReset?.Busy(n)), discovery);
+        SwapEndpoints.Map(slotApi, mcp.Swaps, (c, a, t, sl) => Note(c, a, t, sl));
         roomChecks.Finished += run => RoomCheckApi.Log(activity, run);
         roomChecks.DeviceFaults = deviceFaults.Lasting;
         roomChecks.RoomInUse = n => rooms.InUse(n) ? "The room's own signal says that it is in use." : null;
@@ -2254,7 +2259,6 @@ public static class OpenVpServer
             catch (Exception e) { Console.WriteLine($"mDNS is off: {e.Message}"); }
         });
 
-        var discovery = new NetworkDiscovery();
         DeviceEndpoints.MapGlobal(app, discovery, () => new
         {
             maxConnections = consoleGate.MaxTotal,
