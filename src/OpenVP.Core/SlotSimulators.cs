@@ -434,18 +434,24 @@ public sealed class SlotSimulators : IDisposable
 
     // ---- COM hooks (called by PortChannel / PortHub) ----
 
+    /// <summary>A temporary simulator on this COM port; it then answers alone. Null when there is none.</summary>
+    internal Func<string, SimHost?>? StandIn { get; set; }
+
     internal void OnComTx(PortChannel ch, string text)
     {
+        if (StandIn?.Invoke(ch.Key) is { } now) { now.ComTx(text); return; }
         foreach (var h in All) if (h.MatchesCom(ch.Key)) h.ComTx(text);
     }
 
     internal void OnComOpened(PortChannel ch)
     {
+        StandIn?.Invoke(ch.Key)?.ComOpened();
         foreach (var h in All) if (h.MatchesCom(ch.Key)) h.ComOpened();
     }
 
     internal void OnComClosed(PortChannel ch)
     {
+        StandIn?.Invoke(ch.Key)?.ComClosed();
         foreach (var h in All) if (h.MatchesCom(ch.Key)) h.ComClosed();
     }
 

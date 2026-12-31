@@ -52,6 +52,9 @@ public sealed class RoomModels : IDisposable
     /// <summary>A slot's model was found not to fit its newly started program. Raised on a pool thread.</summary>
     public event Action<RoomCheck>? Drifted;
 
+    /// <summary>The temporary workaround a slot is running with, or null (<see cref="Workarounds.WorkaroundService.Around"/>).</summary>
+    public Func<int, RoomAround?>? Around { get; set; }
+
     private Entry For(int slot) => _slots[Processor.Slot(slot).Number - 1];
     private static string FileOf(Entry e) => Path.Combine(e.Slot.Io.Folder, "room.json");
 
@@ -68,7 +71,23 @@ public sealed class RoomModels : IDisposable
     {
         var e = For(slot);
         var model = Get(slot) ?? new RoomModel();
-        return RoomStateReader.Read(e.Slot, model, RoomSignals.Read(e.Slot, e.Memory, RoomStateReader.SignalNames(model)), includeUnconfirmed);
+        var state = RoomStateReader.Read(e.Slot, model, RoomSignals.Read(e.Slot, e.Memory, RoomStateReader.SignalNames(model)), includeUnconfirmed);
+        return Around?.Invoke(slot) is { } a ? state with { Text = state.Text + "\n" + a.Text, Workaround = a.Text, HiddenSources = a.HiddenSources } : state;
+    }
+
+    /// <summary>What can be asked for now: without the sources a temporary workaround leaves out.</summary>
+    public IReadOnlyList<RoomAction> Actions(int slot)
+    {
+        if (Get(slot) is not { } m) return [];
+        var all = RoomActions.Available(m);
+        return Around?.Invoke(slot) is not { HiddenSources: { Count: > 0 } hidden } ? all
+            : all.Select(a => a.Action != "select" ? a : a with { Values = a.Values.Where(v => !Hides(hidden, v)).ToList() }).Where(a => a.Action != "select" || a.Values.Count > 0).ToList();
+    }
+
+    private static bool Hides(IReadOnlyList<string> hidden, string? name)
+    {
+        static string Key(string s) => new(s.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray());
+        return name != null && Key(name) is { Length: > 0 } k && hidden.Any(h => Key(h) == k);
     }
 
     /// <summary>The exact signal changes a request comes down to; nothing is carried out.</summary>
@@ -79,7 +98,11 @@ public sealed class RoomModels : IDisposable
         var names = RoomStateReader.SignalNames(model);
         foreach (var r in model.AllRoles().Where(r => r.Role.IsCommand))
             foreach (var c in r.Role.Controls()) names.Add(RoomSignals.NameOf(c, true));
-        return RoomActions.Plan(e.Slot, model, RoomSignals.Read(e.Slot, e.Memory, names), request);
+        var plan = RoomActions.Plan(e.Slot, model, RoomSignals.Read(e.Slot, e.Memory, names), request);
+        if (plan.Ok && plan.Ref is { } on && (on.EndsWith("/source-command", StringComparison.Ordinal) || on.EndsWith("/input-command", StringComparison.Ordinal))
+            && Around?.Invoke(slot) is { } a && Hides(a.HiddenSources, request.Value))
+            return plan with { Ok = false, Steps = [], Text = $"{request.Value!.Trim()} isn't available now. {a.Text}" };
+        return plan;
     }
 
     /// <summary>Compare the model with the loaded program. Null when the slot has no model.</summary>

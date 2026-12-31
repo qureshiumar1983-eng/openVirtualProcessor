@@ -219,6 +219,8 @@ public sealed class SocketRecord
     public DateTimeOffset Opened { get; }
     public DateTimeOffset? Closed { get; private set; }
     public string? Note { get; set; }
+    /// <summary>Hangs up, so that the program sees the other end close and connects again. Null when this kind of socket can't.</summary>
+    public Action? HangUp { get; set; }
     public long BytesIn => Interlocked.Read(ref _in);
     public long BytesOut => Interlocked.Read(ref _out);
     public TrafficBuffer Traffic { get; }

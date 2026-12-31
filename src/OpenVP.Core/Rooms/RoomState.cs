@@ -18,7 +18,17 @@ public sealed record RoomDeviceState(string Id, string Name, string Kind, bool C
 /// <param name="Problem">Why nothing can be read (no program, not running, no model), or null.</param>
 /// <param name="Unconfirmed">Feedback roles left out because nobody confirmed them (0 when they were asked for).</param>
 public sealed record RoomState(int Slot, string? Program, string Name, string Type, bool Running, string Text, IReadOnlyList<RoomStateItem> Room,
-    IReadOnlyList<RoomDeviceState> Devices, string? Problem, int Unconfirmed);
+    IReadOnlyList<RoomDeviceState> Devices, string? Problem, int Unconfirmed)
+{
+    /// <summary>A temporary workaround the room is running with, in sentences, or null. It is also in <see cref="Text"/>.</summary>
+    public string? Workaround { get; init; }
+    /// <summary>Sources nobody should be offered meanwhile, or null.</summary>
+    public IReadOnlyList<string>? HiddenSources { get; init; }
+}
+
+/// <summary>What a temporary workaround changes for people in the room.</summary>
+/// <param name="Text">In sentences: what the room is running without, until when, and what to do meanwhile.</param>
+public sealed record RoomAround(string Text, IReadOnlyList<string> HiddenSources);
 
 /// <summary>
 /// Says what a room is doing now, from its model and the live signals. It never guesses: a missing signal, one that was never set, two states

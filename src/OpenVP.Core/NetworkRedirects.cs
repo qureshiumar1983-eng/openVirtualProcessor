@@ -44,6 +44,9 @@ public sealed class NetworkRedirects
     /// <summary>Turns <c>sim:ID</c> into a local endpoint (host, port); null if that simulator isn't listening.</summary>
     public Func<string, (string Host, int Port)?>? SimResolver { get; set; }
 
+    /// <summary>A temporary redirect for this host, port and protocol, which goes before the saved ones; null when there is none.</summary>
+    internal Func<string, int, string, RedirectResult?>? Temporary { get; set; }
+
     public IReadOnlyList<RedirectEntry> List { get { lock (_gate) return _entries.Select(Copy).ToList(); } }
 
     private static RedirectEntry Copy(RedirectEntry e) => new() { Id = e.Id, From = e.From, To = e.To, Proto = e.Proto, Enabled = e.Enabled, Note = e.Note };
@@ -122,6 +125,7 @@ public sealed class NetworkRedirects
     public RedirectResult Resolve(string host, int port, string proto = "tcp")
     {
         host = (host ?? "").Trim();
+        if (Temporary?.Invoke(host, port, proto) is { } now) return now;
         List<RedirectEntry> candidates;
         lock (_gate) candidates = _entries.Where(e => e.Enabled).Select(Copy).ToList();
         foreach (var e in candidates

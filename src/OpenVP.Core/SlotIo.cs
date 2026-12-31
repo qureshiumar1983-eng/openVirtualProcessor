@@ -20,6 +20,9 @@ public sealed class SlotIo : IDisposable
         Simulators = new SlotSimulators(this, Path.Combine(Folder, "simulators.json"), clock);
         Redirects = new NetworkRedirects(Path.Combine(Folder, "redirects.json"));
         Redirects.SimResolver = Simulators.Endpoint;
+        Diversions = new Workarounds.DeviceDiversions(this);
+        Redirects.Temporary = Diversions.Resolve;
+        Simulators.StandIn = Diversions.Com;
         Remap = new IpIdRemap(Path.Combine(Folder, "ipremap.json"));
         Sockets.Devices = DeviceWatches = new DeviceWatches(this, Path.Combine(Folder, "watches.json"));
         Sockets.ErrorTables = ErrorTables = new ErrorCodes.SlotErrorTables(Path.Combine(Folder, "errortables.json"));
@@ -32,6 +35,8 @@ public sealed class SlotIo : IDisposable
     public SocketTable Sockets { get; }
     public SlotSimulators Simulators { get; }
     public NetworkRedirects Redirects { get; }
+    /// <summary>What answers in a device's place for now (<see cref="Workarounds.WorkaroundService"/>). Not saved with the slot.</summary>
+    public Workarounds.DeviceDiversions Diversions { get; }
     public IpIdRemap Remap { get; }
     /// <summary>The devices watched for not answering.</summary>
     public DeviceWatches DeviceWatches { get; }
@@ -47,7 +52,7 @@ public sealed class SlotIo : IDisposable
         if (port is null or 0) return false;
         var local = host.Equals("localhost", StringComparison.OrdinalIgnoreCase)
             || (IPAddress.TryParse(host, out var ip) && IPAddress.IsLoopback(ip.IsIPv4MappedToIPv6 ? ip.MapToIPv4() : ip));
-        return local && Slot.Processor.Slots.Any(s => s.Io.Simulators.All.Any(h => h.ListenPort == port && h.Def.Kind.Equals(protocol, StringComparison.OrdinalIgnoreCase)));
+        return local && Slot.Processor.Slots.Any(s => s.Io.Diversions.IsStandIn(protocol, port.Value) || s.Io.Simulators.All.Any(h => h.ListenPort == port && h.Def.Kind.Equals(protocol, StringComparison.OrdinalIgnoreCase)));
     }
 
     /// <summary>Start the simulators that are enabled (at startup).</summary>
@@ -73,5 +78,5 @@ public sealed class SlotIo : IDisposable
         ErrorTables.Load();
     }
 
-    public void Dispose() => Simulators.Dispose();
+    public void Dispose() { Diversions.Dispose(); Simulators.Dispose(); }
 }

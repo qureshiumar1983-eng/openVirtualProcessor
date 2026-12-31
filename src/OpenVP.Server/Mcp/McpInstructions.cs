@@ -107,6 +107,9 @@ public static class McpInstructions
         Starting a room fresh: reset_room turns everything off, restarts the program, waits for panels and devices and gives a verdict. It interrupts whoever is
         in the room, so start one only when the user asks, and pass on its warnings before you use evenIfInUse.
 
+        Running a room without a broken device: run_without lists the modes an integrator approved for it, and what is on now. Switch one on only when the user asks,
+        and tell them until when it lasts. While one is on, a passing check is amber, not green, and the device still needs repair. You can't approve a mode.
+
         Problems people reported: list_problem_reports gives what they said, what the room was doing, known faults and the flight recorder capture to read next.
         update_problem_report adds a note, closes or reopens one: close it only when the user says it is dealt with.
 

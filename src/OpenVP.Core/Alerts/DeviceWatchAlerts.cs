@@ -9,6 +9,8 @@ public sealed class DeviceWatchAlerts(AlertEngine engine)
 {
     // What was last told to the engine, per alert key: raise again only when it changed, not every second.
     private readonly Dictionary<string, (string Name, AlertSeverity Severity, string? Reason)> _raised = new();
+    // Raised, and then something else began to answer in the device's place. That is no reason to say that the device is back.
+    private readonly HashSet<string> _standIn = new();
 
     /// <summary>The alert of one watch: the same key is the same alert.</summary>
     public static string KeyFor(int slot, string watchId) => $"{AlertKinds.DeviceSilent}:{slot}:{watchId}";
@@ -22,6 +24,12 @@ public sealed class DeviceWatchAlerts(AlertEngine engine)
             foreach (var (watch, state, reason) in slot.Io.DeviceWatches.Check())
             {
                 var key = KeyFor(slot.Number, watch.Id);
+                if (_raised.ContainsKey(key))
+                {
+                    var covered = slot.Io.Diversions.Covers(watch.Kind, watch.Target);
+                    if (covered) _standIn.Add(key);
+                    if (covered || (state == DeviceWatchState.NoData && _standIn.Contains(key))) { (seen ??= new())[key] = (watch.Name, DeviceWatchState.NotAnswering); continue; }
+                }
                 (seen ??= new())[key] = (watch.Name, state);
                 if (state != DeviceWatchState.NotAnswering) continue;
                 var now = (watch.Name, watch.Severity, reason);
@@ -37,6 +45,7 @@ public sealed class DeviceWatchAlerts(AlertEngine engine)
             var found = seen != null && seen.TryGetValue(key, out var s) ? s : ((string Name, DeviceWatchState State)?)null;
             if (found?.State == DeviceWatchState.NotAnswering) continue;
             _raised.Remove(key);
+            _standIn.Remove(key);
             engine.Resolve(key, found?.State switch
             {
                 null => $"{told.Name} is no longer watched.",

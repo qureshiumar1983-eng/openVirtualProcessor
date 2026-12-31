@@ -391,6 +391,7 @@ namespace Crestron.Logos.SplusLibrary
                 c.ConnectAsync(toHost, toPort).ContinueWith(t =>
                 {
                     if (t.IsFaulted) { rec?.Close("connect failed"); socket.SocketStatus = 4; socket.Raise(socket.OnSocketStatus); return; }
+                    if (rec != null) rec.HangUp = () => { try { c.Client.Shutdown(System.Net.Sockets.SocketShutdown.Both); } catch (Exception) { /* it was closed meanwhile */ } };
                     rec?.Connected(c.Client.LocalEndPoint?.ToString());
                     socket.SocketStatus = 2;
                     socket.Raise(socket.OnSocketConnect);

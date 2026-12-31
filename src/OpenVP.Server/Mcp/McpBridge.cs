@@ -36,6 +36,8 @@ public sealed class McpBridge(Processor processor, Authz authz)
     public OpenVP.Core.Rooms.RoomWearService? Wear { get; set; }
     /// <summary>Starting a room fresh (OpenVpTools.RoomReset.cs).</summary>
     public RoomResetApi? RoomReset { get; set; }
+    /// <summary>Running a room without a broken device (OpenVpTools.RunWithout.cs).</summary>
+    public RunWithoutApi? RunWithout { get; set; }
     /// <summary>What to do about each room that isn't OK (get_room_health with plain, and the pages).</summary>
     public OpenVP.Core.Ops.NextSteps? NextSteps { get; set; }
 

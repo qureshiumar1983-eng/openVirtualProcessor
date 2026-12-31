@@ -349,6 +349,15 @@ public static class PolicyTable
         View POST /api/slots/{n:int}/room-reset/stop
         LoadProgram PUT /api/slots/{n:int}/room-reset/settings +lock
 
+        # Run without it: switching an approved mode on or off is for whoever operates the room; what the modes do is for whoever may set simulators and redirects.
+        View GET /api/slots/{n:int}/run-without
+        Simulator POST /api/slots/{n:int}/run-without
+        Simulator PUT /api/slots/{n:int}/run-without/{id}
+        Simulator DELETE /api/slots/{n:int}/run-without/{id}
+        Operate POST /api/slots/{n:int}/run-without/{id}/start +lock
+        Operate POST /api/slots/{n:int}/workarounds/{id}/end +lock
+        Operate POST /api/slots/{n:int}/workarounds/{id}/extend +lock
+
         # NVRAM and User files; restoring from the trash.
         Files DELETE /api/slots/{n:int}/files +lock
         Files POST /api/slots/{n:int}/files +lock

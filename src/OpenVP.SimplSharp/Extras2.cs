@@ -452,6 +452,8 @@ namespace Crestron.SimplSharp.CrestronSockets
                 _ssl = new SslStream(_tcp.GetStream(), false, (_, _, _, _) => true);
                 var certs = _clientCert != null ? new System.Security.Cryptography.X509Certificates.X509CertificateCollection { _clientCert } : null;
                 _ssl.AuthenticateAsClient(AddressClientConnectedTo, certs, System.Security.Authentication.SslProtocols.None, false);
+                var c = _tcp;
+                if (_rec != null) _rec.HangUp = () => { try { c.Client.Shutdown(System.Net.Sockets.SocketShutdown.Both); } catch (Exception) { /* it was closed meanwhile */ } };
                 _rec?.Connected(OpenVPBridge.Ep(_tcp.Client.LocalEndPoint));
                 Status(SocketStatus.SOCKET_STATUS_CONNECTED);
                 return SocketErrorCodes.SOCKET_OK;

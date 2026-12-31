@@ -54,6 +54,7 @@
     <div id="pick" class="big">
       <label class="q" for="fix-slot">Which room?</label>
       <select id="fix-slot"></select>
+      <div id="around" class="note" role="status" style="font-size:16px" hidden></div>
       <label class="opt" id="as-row"><input type="checkbox" id="as-user"> Only the steps for someone in the room</label>
       <div class="q" id="what-q">What is wrong?</div>
       <div id="symptoms" class="big"></div>
@@ -109,6 +110,8 @@ function remember(changes) {
 const situation = symptom => ({ symptoms: symptom ? [symptom] : [], deviceId: params.get("device"), alertKind: params.get("alert"), failedTest: params.get("test") });
 
 function drawPick() {
+  const now = slots.find(s => s.number === slot())?.workarounds || [];
+  $("#around").hidden = !now.length; $("#around").textContent = now.map(w => w.text).join(" ");
   const known = params.get("alert") || params.get("test");
   $("#symptoms").innerHTML = known ? "" : lib.symptoms.map(s => `<button data-sym="${esc(s.id)}">${esc(s.label)}</button>`).join("");
   $("#symptoms").hidden = !!known; $("#what-q").textContent = known ? "What to try" : "What is wrong?";

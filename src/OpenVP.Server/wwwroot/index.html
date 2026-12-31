@@ -287,6 +287,7 @@
   .av.dbg { border-color:var(--warn); background:var(--warn-bg); color:var(--warn-fg); }
   #kg-banner { margin:12px 16px 0; padding:8px 10px; border:1px solid var(--warn-line); background:var(--warn-box); border-radius:6px; display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; }
   #kg-banner[hidden] { display:none; }
+  #wa-banner { margin:12px 16px 0; padding:8px 10px; border:1px solid var(--warn-line); background:var(--warn-box); border-radius:6px; overflow-wrap:anywhere; }
   #kg-text { flex:1 1 300px; font-size:13px; overflow-wrap:anywhere; }
   #lock-banner { margin:6px 0; padding:6px 8px; border:1px solid var(--warn-line); background:var(--warn-box); border-radius:6px; }
   #pres-sel { display:inline-flex; gap:4px; align-items:center; flex-wrap:wrap; }
@@ -525,6 +526,7 @@
     <div id="lock-banner" hidden role="status"></div>
   </div>
 </section>
+<div id="wa-banner" role="status" hidden></div>
 <div id="kg-banner" role="status" hidden>
   <span id="kg-text"></span>
   <a id="kg-versions">Versions</a>
@@ -895,7 +897,7 @@ async function refreshSlots() {
       curRoom = s.roomId;
       document.title = `OpenVP · slot ${s.number}${s.name ? " " + s.name : ""}`;
       $("#sel-name").textContent = s.name ? "· " + s.name : "";
-      fillSettings(s); renderLockPresence(s); refreshKnownGood(s);
+      fillSettings(s); renderLockPresence(s); renderWorkarounds(s); refreshKnownGood(s);
       document.querySelectorAll(".room-tag").forEach(e => e.textContent = typeof s.roomId === "string" ? ` · room ${s.roomId}` : "");
       const hasRoom = typeof s.roomId === "string";
       document.querySelectorAll(".roomcol").forEach(e => e.style.display = hasRoom ? "" : "none");
@@ -1026,6 +1028,11 @@ function renderLockPresence(s) {
   const p = s.presence || [];
   $("#pres-sel").innerHTML = p.length ? "Open now: " + p.map(x => `<span class="av ${x.kind === "debugging" ? "dbg" : ""}" title="${esc(x.name + (x.kind === "debugging" ? " has the debugger open" : " is viewing"))}">${esc(x.initials)}</span> ${esc(x.name)}`).join(", ") : "";
 }
+// The selected slot runs with a temporary workaround (docs/run-without-it.md). Unchanged: a screen reader doesn't read it again.
+function renderWorkarounds(s) {
+  const b = $("#wa-banner"), l = s.workarounds || [], html = l.map(w => `<div><b>Slot ${s.number}:</b> ${esc(w.text)}</div>`).join("") + `<a href="devices.html?slot=${s.number}#without">Look at it or end it</a>`;
+  b.hidden = !l.length; if (b._html !== html) { b._html = html; b.innerHTML = html; }
+}
 function crashLabel(c) { return c.mode === "restart" ? "restart on crash" : c.mode === "limited" ? `restart up to ${c.maxRestarts} in ${c.windowMinutes} min` : ""; }
 function renderBoard() {
   const bySlot = {};
@@ -1039,7 +1046,7 @@ function renderBoard() {
     const online = s.devices.filter(d => d.online).length;
     const eps = m ? `${m.eventsPerSecond.toFixed(1)} ev/s` : "– ev/s";
     const pol = crashLabel(s.crash);
-    const flags = lockBadge(s) + (problems.length ? `<span class="bbadge" title="${esc(problems.join("\n"))}">${problems.length > 1 ? problems.length + " problems" : "problem"}</span>` : "")
+    const flags = lockBadge(s) + ((s.workarounds || []).length ? `<span class="bbadge osc" title="${esc(s.workarounds.map(w => w.text).join("\n"))}">workaround</span>` : "") + (problems.length ? `<span class="bbadge" title="${esc(problems.join("\n"))}">${problems.length > 1 ? problems.length + " problems" : "problem"}</span>` : "")
       + (s.alerts > 0 ? `<span class="bbadge osc" title="${esc((s.alertText || "A signal is racing or oscillating") + "\nOpen the debugger's Alerts panel for the list.")}">⚠ ${s.alerts > 1 ? s.alerts + " oscillating" : "oscillating"}</span>` : "")
       + (s.exceptions > 0 ? `<span class="bbadge" title="${esc("The program threw " + s.exceptions + " unhandled exception" + (s.exceptions > 1 ? "s" : "") + ". See Exceptions under the log.")}">${s.exceptions} exception${s.exceptions > 1 ? "s" : ""}</span>` : "")
       + (s.recording === "recording" ? `<span class="bbadge rec" title="This slot is recording its inputs and feedback">● recording</span>` : "")
