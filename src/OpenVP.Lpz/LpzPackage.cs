@@ -60,6 +60,8 @@ public sealed class LpzPackage
     public List<SplusModule> SplusModules { get; } = new();
     public List<string> Files { get; } = new();
     public BinProgram Logic { get; private set; } = new();
+    /// <summary>The entry that holds <see cref="Logic"/>.</summary>
+    public string LogicFile { get; private set; } = string.Empty;
     public string? SourceArchive { get; private set; }
     /// <summary>The program's source (.smw text): archived inside the package, or given by <see cref="UseSource"/>.
     /// Used to name the symbols behind compiled types OpenVP doesn't know (see <see cref="SourceSymbols"/>).</summary>
@@ -110,6 +112,7 @@ public sealed class LpzPackage
             ?? zip.Entries.FirstOrDefault(e => e.Name.EndsWith(".bin", StringComparison.OrdinalIgnoreCase))
             ?? throw new InvalidDataException("No logic (.bin) file in the package.");
         pkg.Logic = BinProgram.Parse(ReadAll(bin));
+        pkg.LogicFile = bin.FullName;
         var friendly = pkg.Boot.GetValueOrDefault("FriendlyName")?.Trim();
         pkg.HeaderProgramIdTag = string.IsNullOrEmpty(friendly) ? null : friendly;
 

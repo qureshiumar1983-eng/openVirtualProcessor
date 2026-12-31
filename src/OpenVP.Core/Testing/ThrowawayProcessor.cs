@@ -68,8 +68,9 @@ public sealed class ThrowawayBench : IDisposable
     /// A new processor with this program running in it, in the slot number of the bench. <paramref name="files"/> is the program first, then its companions, as
     /// <see cref="ProgramVersions.ReadFiles"/> gives them. Dispose it with <see cref="ThrowawayProcessor.DisposeAsync"/>.
     /// </summary>
+    /// <param name="before">Called with the new processor before the program is loaded, to watch it from its first change on.</param>
     /// <exception cref="ThrowawayException">The program can't be tried.</exception>
-    public async Task<ThrowawayProcessor> LoadAsync(IReadOnlyList<(string Name, byte[] Data)> files, CancellationToken cancel = default)
+    public async Task<ThrowawayProcessor> LoadAsync(IReadOnlyList<(string Name, byte[] Data)> files, CancellationToken cancel = default, Action<ThrowawayProcessor>? before = null)
     {
         if (files.Count == 0) throw new ArgumentException("No files.");
         cancel.ThrowIfCancellationRequested();
@@ -82,6 +83,7 @@ public sealed class ThrowawayBench : IDisposable
             Directory.CreateDirectory(uploads);
             foreach (var (name, data) in files) File.WriteAllBytes(Path.Combine(uploads, Path.GetFileName(name)), data);
             made = new ThrowawayProcessor(dir, SlotNumber, _options, _recordings);
+            before?.Invoke(made);
             await made.Start(Path.Combine(uploads, Path.GetFileName(files[0].Name)), cancel).ConfigureAwait(false);
             return made;
         }

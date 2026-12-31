@@ -2,7 +2,7 @@
 
 A test suite is a JSON file (`*.openvp-test.json`) that lives with the program's source. It says what to press and what the program should do in answer. The same file runs three ways:
 
-- from the command line, headless, for CI: `openvp test Room.openvp-test.json`
+- from the command line, headless, for CI: `openvp test Room.openvp-test.json` (and `openvp mutate` finds out [what a suite misses](mutation-testing.md))
 - from an AI assistant over MCP: `run_test_suite` (and `validate_test_suite` to check it first)
 - from your own code: `OpenVP.Core.Testing.TestSuiteRunner.RunAsync(suite, slot)`
 

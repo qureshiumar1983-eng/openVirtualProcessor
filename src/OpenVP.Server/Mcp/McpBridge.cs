@@ -44,6 +44,10 @@ public sealed class McpBridge(Processor processor, Authz authz)
     public OpenVP.Core.Ops.NextSteps? NextSteps { get; set; }
     /// <summary>Which version broke a test (OpenVpTools.Bisect.cs).</summary>
     public BisectApi? Bisect { get; set; }
+    /// <summary>Two versions with the same inputs (OpenVpTools.SideBySide.cs).</summary>
+    public SideBySideApi? SideBySide { get; set; }
+    /// <summary>What a test suite misses (OpenVpTools.Mutation.cs).</summary>
+    public MutationApi? Mutation { get; set; }
 
     /// <summary>The slots' known-good program versions (OpenVpTools.KnownGood.cs).</summary>
     public OpenVP.Core.Ops.KnownGoodService? KnownGood { get; set; }
