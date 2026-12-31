@@ -120,6 +120,8 @@ public static class HubServer
             await sessions.RunAsync(site, ws, end.Token);
         });
 
+        app.Lifetime.ApplicationStopping.Register(router.Runs.Dispose);
+
         MapOAuth(app, store, oauth, audit, throttle, Base, Ip);
         MapAdmin(app, store, sessions, router, fleet, oauth, audit, throttle, adminKey, Bearer, Ip);
         map?.Invoke(app);
@@ -318,6 +320,16 @@ public static class HubServer
         api.MapDelete("/people/{id}", (HttpContext c, string id) => { if (store.RemovePerson(id) is not { } p) return Gone("person"); oauth.SignOut(id); Log(c, "person.remove", $"Removed {p.Name}"); return Results.NoContent(); });
 
         api.MapGet("/fleet", (string? search, string? status, string? only, int? limit) => Results.Json(router.Fleet(null, new FleetQuery(search, status, only, limit ?? 200)), HubLink.Json));
+        // One call at many sites (docs/fleet-runs.md), as "Hub admin". The sites decide what that may do there.
+        api.MapGet("/fleet/runs", () => Results.Json(router.Runs.List(null), HubLink.Json));
+        api.MapPost("/fleet/runs", (HttpContext c, JsonElement b) =>
+        {
+            int? Whole(string k) => b.ValueKind != JsonValueKind.Object || !b.TryGetProperty(k, out var v) || v.ValueKind == JsonValueKind.Null ? null : v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var i) ? i : throw new ArgumentException($"{k} must be a whole number.");
+            if (Strings(b, "sites").List is { Count: 0 }) throw new ArgumentException("Choose at least one site.");
+            return Results.Json(router.Runs.Start(FleetRuns.Admin, ip(c), new FleetRunRequest(Str(b, "what"), Strings(b, "sites").List, Str(b, "check"), Str(b, "suite"), Whole("atOnce"), Whole("timeoutSeconds"))), HubLink.Json, statusCode: 202);
+        });
+        api.MapGet("/fleet/runs/{id}", (string id, int? limit) => router.Runs.Get(null, id, limit ?? 200) is { } r ? Results.Json(r, HubLink.Json) : Gone("run"));
+        api.MapPost("/fleet/runs/{id}/cancel", (HttpContext c, string id) => router.Runs.Cancel(null, id, FleetRuns.Admin.Name, ip(c)) is { } r ? Results.Json(r, HubLink.Json) : Gone("run"));
         api.MapGet("/audit", (int? n) => audit.Query(new AuditFilter { Limit = Math.Clamp(n ?? 200, 1, 1000) }));
     }
 }

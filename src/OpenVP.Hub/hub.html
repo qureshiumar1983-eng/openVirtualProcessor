@@ -21,7 +21,9 @@
   .led { display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--dim); margin-right:.4rem; } .led.on { background:var(--ok); }
   .st { white-space:nowrap; font-weight:600; } .st.red { color:var(--err); } .st.green { color:var(--ok); } .st.amber { color:light-dark(#8a5300,#f5b849); } .st.unknown { color:var(--dim); }
   #fsum button { padding:.15rem .6rem; } #fsum button[aria-pressed=true] { border-color:var(--accent); outline:1px solid var(--accent); }
-  @media (max-width:700px) { #fleet tr { display:block; border-top:1px solid var(--line); padding:.5rem 0; } #fleet td { display:block; border:0; padding:.1rem 0; } #frooms thead { display:none; } #fleet td:nth-child(4):not(:empty)::before { content:"Last checked: "; color:var(--dim); } }
+  #runs button[aria-pressed=true] { border-color:var(--accent); outline:1px solid var(--accent); } dialog textarea { display:block; width:100%; margin-top:.2rem; font:13px ui-monospace,Menlo,Consolas,monospace; padding:.35rem .7rem; border-radius:6px; border:1px solid var(--line); background:var(--bg); color:inherit; }
+  @media (max-width:700px) { #rrows tr, #rdrift tr { display:block; border-top:1px solid var(--line); padding:.5rem 0; } #rrows td, #rdrift td { display:block; border:0; padding:.1rem 0; } #rrooms thead, #rdiff thead { display:none; } #rdrift td:nth-child(4)::before { content:"Most have: "; color:var(--dim); }
+    #fleet tr { display:block; border-top:1px solid var(--line); padding:.5rem 0; } #fleet td { display:block; border:0; padding:.1rem 0; } #frooms thead { display:none; } #fleet td:nth-child(4):not(:empty)::before { content:"Last checked: "; color:var(--dim); } }
   dialog { border:1px solid var(--line); border-radius:8px; background:var(--card); color:inherit; width:min(34rem,94vw); } dialog::backdrop { background:#0007; }
   dialog label { display:block; margin:.7rem 0; } dialog label > input:not([type=checkbox]), dialog select { display:block; width:100%; margin-top:.2rem; }
   .row { display:flex; gap:.5rem; justify-content:flex-end; margin-top:1rem; } .pick { max-height:14rem; overflow:auto; border:1px solid var(--line); border-radius:6px; padding:.3rem .7rem; } .pick label { margin:.2rem 0; }
@@ -41,6 +43,11 @@
       <div class="scroll"><table id="frooms"><thead><tr><th>Status</th><th>Room</th><th>Why</th><th>Last checked</th><th>Program and version</th></tr></thead><tbody id="fleet"></tbody></table></div>
       <p class="dim" id="nofleet" hidden></p>
       <div id="fmodels" hidden><h2 style="margin-top:1rem">Device models failing most</h2><div class="scroll"><table><thead><tr><th>Model</th><th>Not answering now</th><th>Stopped answering, 30 days</th><th>Where</th></tr></thead><tbody id="models"></tbody></table></div></div></section>
+    <section class="card"><div class="head"><h2>Run at many sites</h2><span class="dim">health now, a room check or a test suite</span><span class="sp"></span><button id="rcancel" hidden>Cancel run</button><button class="primary" id="newrun">New run</button></div>
+      <div class="head" id="runs" role="group" aria-label="Runs"></div>
+      <div id="rview" hidden><p id="rsum" role="status"></p>
+        <div class="scroll" id="rrooms"><table><thead><tr><th>Result</th><th>Room</th><th>Why</th><th>Last checked</th></tr></thead><tbody id="rrows"></tbody></table></div><p class="dim" id="rmore" hidden></p>
+        <div id="rdiff" hidden><h2 style="margin-top:1rem">What isn't the same everywhere</h2><div class="scroll"><table><thead><tr><th>What</th><th>Room</th><th>Here</th><th>Most have</th></tr></thead><tbody id="rdrift"></tbody></table></div></div></div></section>
     <section class="card"><div class="head"><h2>Sites</h2><input id="find" type="search" placeholder="Find a site" aria-label="Find a site"><span class="sp"></span><button class="primary" id="addsite">Add site</button></div>
       <div class="scroll"><table><thead><tr><th>Site</th><th>State</th><th>Programs</th><th>The site allows</th><th></th></tr></thead><tbody id="sites"></tbody></table></div><p class="dim" id="nosites" hidden>No sites yet. Add one to get a code for it.</p></section>
     <section class="card"><div class="head"><h2>People</h2><span class="sp"></span><button class="primary" id="addperson">Add person</button></div>
@@ -63,13 +70,13 @@ async function api(path, method = "GET", body) {
   return d;
 }
 const when = t => t ? new Date(t).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "never";
-function signOut() { key = null; try { sessionStorage.removeItem("hubkey"); } catch { } clearInterval(timer); $("app").hidden = true; $("login").hidden = false; $("out").hidden = true; $("sum").textContent = ""; }
+function signOut() { key = null; try { sessionStorage.removeItem("hubkey"); } catch { } clearInterval(timer); clearTimeout(rtimer); $("app").hidden = true; $("login").hidden = false; $("out").hidden = true; $("sum").textContent = ""; }
 async function load() {
   const s = await api("/sites");   // alone first, so a wrong key counts as one try
   const [p, a] = await Promise.all([api("/people"), api("/audit?n=100")]);
   sites = s; people = p; draw();
   $("audit").innerHTML = a.map(e => `<tr><td>${esc(when(e.time))}</td><td>${esc(e.user || "")}</td><td>${esc(e.text)}</td><td>${esc(e.slot ?? "")}</td><td>${esc(e.detail || "")}</td></tr>`).join("");
-  await loadFleet();
+  await loadFleet(); await loadRuns();
   $("fail").hidden = true;
 }
 let ffilter = "", fseq = 0, ftimer = 0;
@@ -97,6 +104,54 @@ async function loadFleet() {
 const fleetError = e => { if (key) { $("fail").textContent = "Couldn't refresh: " + e.message; $("fail").hidden = false; } };
 $("ffind").oninput = () => { clearTimeout(ftimer); ftimer = setTimeout(() => loadFleet().catch(fleetError), 250); };
 $("fsum").onclick = e => { const b = e.target.closest("[data-only]"); if (b) { ffilter = b.dataset.only; loadFleet().catch(fleetError); } };
+// ---- one run at many sites
+let runId = null, rtimer = 0, rseq = 0;
+const runName = r => r.what === "health" ? "Health read" : r.name;
+const outcomes = { offline: "Offline", refused: "Refused", skipped: "Not run", timeout: "Time was up", cancelled: "Cancelled", noAnswer: "No answer" };
+const rwords = { red: "Failed", unknown: "Unknown", amber: "Not tested", green: "Good" };
+async function loadRuns() {
+  clearTimeout(rtimer);
+  const n = ++rseq, list = await api("/fleet/runs");
+  if (!list.some(r => r.id === runId)) runId = list[0]?.id ?? null;
+  const r = runId && await api(`/fleet/runs/${encodeURIComponent(runId)}?limit=500`);
+  if (n !== rseq) return;
+  const focus = document.activeElement?.dataset?.run;
+  $("runs").innerHTML = list.map(x => `<button type="button" data-run="${esc(x.id)}" aria-pressed="${x.id === runId}">${esc(runName(x))} <span class="dim">${esc(when(x.started))}, ${esc(x.by)}</span></button>`).join("");
+  if (focus) $("runs").querySelector(`[data-run="${CSS.escape(focus)}"]`)?.focus();
+  $("rview").hidden = !r; $("rcancel").hidden = r?.state !== "running";
+  if (!r) return;
+  const s = r.summary, all = r.sitesDone >= r.sites;
+  const text = `${r.state === "running" ? `Running: ${r.sitesDone} of ${r.sites} sites done.` : r.state === "cancelled" ? "Cancelled." : "Done."} ${s.green} good, ${s.red} failed, ${s.unknown} unknown, ${s.amber} not tested.`;
+  if ($("rsum").textContent !== text) $("rsum").textContent = text;
+  $("rrooms").hidden = !r.rows.length;
+  $("rrows").innerHTML = r.rows.map(x => `<tr><td class="st ${esc(x.status)}">${esc(rwords[x.status])}${outcomes[x.outcome] ? `<br><span class="dim">${esc(outcomes[x.outcome])}</span>` : ""}</td><td><b>${esc(x.room || x.program || (x.slot ? "Slot " + x.slot : x.siteName))}</b>${x.slot ? `<br><span class="dim">${esc(x.siteName)} · slot ${esc(x.slot)}</span>` : ""}</td>
+    <td>${esc(x.reason)}</td><td>${esc(x.lastChecked && !isNaN(new Date(x.lastChecked)) ? when(x.lastChecked) : "")}</td></tr>`).join("");
+  $("rmore").hidden = s.rooms <= r.rows.length; $("rmore").textContent = `The worst ${r.rows.length} of ${s.rooms}.`;
+  $("rdiff").hidden = !r.differences;
+  $("rdrift").innerHTML = (r.drift || []).map(d => `<tr><td><b>${esc(d.what)}</b></td><td>${esc(d.room || (d.slot ? "Slot " + d.slot : d.siteName))}${d.slot ? `<br><span class="dim">${esc(d.siteName)} · slot ${esc(d.slot)}</span>` : ""}</td><td>${esc(d.value)}</td><td>${d.usual ? `${esc(d.usual)} <span class="dim">(${esc(d.same)} of ${esc(d.of)})</span>` : `<span class="dim">no value is the most common in ${esc(d.of)}</span>`}</td></tr>`).join("");
+  if (r.state === "running" || !all) rtimer = setTimeout(() => { if (key) loadRuns().catch(fleetError); }, 2000);
+}
+$("runs").onclick = e => { const b = e.target.closest("[data-run]"); if (b) { runId = b.dataset.run; loadRuns().catch(fleetError); } };
+$("rcancel").onclick = () => api(`/fleet/runs/${encodeURIComponent(runId)}/cancel`, "POST").then(loadRuns).catch(fleetError);
+$("newrun").onclick = () => {
+  const box = (v, name, sub) => `<label><input type="checkbox" value="${esc(v)}"> ${esc(name)}${sub ? ` <span class="dim">${esc(sub)}</span>` : ""}</label>`;
+  ask("Run at many sites", `<label>What<select id="r-what"><option value="health">Read the rooms' health now (tests nothing)</option><option value="check">Run a room check</option><option value="suite">Run a test suite</option></select></label>
+    <label id="r-checkl">Name of the room check<input id="r-check" maxlength="100" placeholder="Every night"></label>
+    <label id="r-suitel">The suite's JSON<textarea id="r-suite" rows="6" spellcheck="false"></textarea></label>
+    <p id="r-real">This is real in every room you choose: displays, relays and sound react. Each site still decides what the hub may do there, and a locked room or one in use isn't tested. A check or suite that does things needs a "live" block.</p>
+    <label id="r-alll"><input type="checkbox" id="r-all" checked> All sites</label>
+    <div id="r-pick"><p style="margin:.3rem 0"><button type="button" id="r-every">Choose all</button> <button type="button" id="r-none">None</button></p><div class="pick" id="r-rooms">${sites.map(s => { const p = (s.programs || []).filter(p => p.program); return s.online && p.length ? p.map(p => box(s.id + ":" + p.slot, p.name || p.program, s.name + " · slot " + p.slot)).join("") : box(s.id, s.name, s.online ? "nothing loaded" : "offline"); }).join("") || "No sites yet."}</div></div>
+    <label>Sites at once<input id="r-once" type="number" min="1" max="20" value="5" required></label>
+    <label>Time limit for each site, in seconds<input id="r-time" type="number" min="1" max="1800" value="60" required></label>`, "Start", async () => {
+    const what = $("r-what").value, health = what === "health";
+    const r = await api("/fleet/runs", "POST", { what, sites: health && $("r-all").checked ? null : [...document.querySelectorAll("#r-rooms input:checked")].map(i => i.value), check: what === "check" ? $("r-check").value : null, suite: what === "suite" ? $("r-suite").value : null, atOnce: +$("r-once").value, timeoutSeconds: +$("r-time").value });
+    runId = r.id;
+  });
+  const show = () => { const w = $("r-what").value, h = w === "health"; $("r-checkl").hidden = w !== "check"; $("r-check").required = w === "check"; $("r-suitel").hidden = w !== "suite"; $("r-real").hidden = h; $("r-alll").hidden = !h; $("r-pick").hidden = h && $("r-all").checked; };
+  $("r-what").onchange = () => { $("r-time").value = $("r-what").value === "health" ? 60 : 600; show(); }; $("r-all").onchange = show; show();
+  const all = v => () => document.querySelectorAll("#r-rooms input").forEach(i => i.checked = v);
+  $("r-every").onclick = all(true); $("r-none").onclick = all(false);
+};
 function draw() {
   const q = $("find").value.trim().toLowerCase(), focus = document.activeElement?.dataset?.f;
   $("sum").textContent = `${sites.filter(s => s.online).length} of ${sites.length} sites online`;
