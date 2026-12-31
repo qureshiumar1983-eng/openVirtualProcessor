@@ -138,9 +138,8 @@ let data = null, busy = false;
 const room = n => data.rooms.find(r => r.slot === n);
 
 function showTab(t) {
-  for (const x of ["report", "reset", "list"]) { $("#t-" + x).classList.toggle("active", x === t); $("#t-" + x).setAttribute("aria-pressed", x === t); $("#pane-" + x).classList.toggle("on", x === t); }
-  history.replaceState(null, "", location.pathname + location.search + (t === "list" ? "#reports" : t === "reset" ? "#reset" : ""));  for (const x of ["report", "list", "qr"]) { $("#t-" + x).classList.toggle("active", x === t); $("#t-" + x).setAttribute("aria-pressed", x === t); $("#pane-" + x).classList.toggle("on", x === t); }
-  history.replaceState(null, "", location.pathname + location.search + (t === "list" ? "#reports" : t === "qr" ? "#qr" : ""));
+  for (const x of ["report", "reset", "list", "qr"]) { $("#t-" + x).classList.toggle("active", x === t); $("#t-" + x).setAttribute("aria-pressed", x === t); $("#pane-" + x).classList.toggle("on", x === t); }
+  history.replaceState(null, "", location.pathname + location.search + (t === "list" ? "#reports" : t === "reset" ? "#reset" : t === "qr" ? "#qr" : ""));
   if (t === "list" && data) loadList();
   if (t === "reset" && data) loadReset(true);
   if (t === "qr" && data) loadQr();
@@ -287,15 +286,15 @@ $("#q-print").onclick = () => { document.body.classList.add("sticker"); window.a
 // ---------------------------------------------------------------- start
 document.addEventListener("openvp-me", () => { if (data && $("#pane-list").classList.contains("on")) loadList(); if (data) loadReset(true); });
 (async () => {
-  showTab(location.hash === "#reports" ? "list" : location.hash === "#reset" ? "reset" : "report");  const first = location.hash === "#reports" ? "list" : location.hash === "#qr" ? "qr" : "report";
+  const first = location.hash === "#reports" ? "list" : location.hash === "#reset" ? "reset" : location.hash === "#qr" ? "qr" : "report";
   showTab(first);
   try {
     data = await api("/api/problems?max=1");
     const options = data.rooms.map(r => `<option value="${r.slot}">${esc(r.name)}${r.name === "Slot " + r.slot ? "" : ` (slot ${r.slot})`}</option>`).join("");
-    $("#room").innerHTML = $("#x-room").innerHTML = options; $("#f-room").innerHTML = `    $("#room").innerHTML = options; $("#q-room").innerHTML = options; $("#f-room").innerHTML = `<option value="">All rooms</option>` + options;
-    const want = Number(params.get("slot")); if (room(want)) { $("#room").value = $("#x-room").value = want; $("#f-room").value = want; }    const want = Number(params.get("slot")); if (room(want)) { $("#room").value = want; $("#f-room").value = want; $("#q-room").value = want; }
+    $("#room").innerHTML = $("#x-room").innerHTML = $("#q-room").innerHTML = options; $("#f-room").innerHTML = `<option value="">All rooms</option>` + options;
+    const want = Number(params.get("slot")); if (room(want)) { $("#room").value = $("#x-room").value = $("#q-room").value = want; $("#f-room").value = want; }
     $("#choices").innerHTML = data.choices.map(c => `<label><input type="radio" name="what" value="${esc(c.id)}">${esc(c.label)}</label>`).join("") + `<label><input type="radio" name="what" value="" checked>Something else</label>`;
-    drawRoom(); if (location.hash === "#reports") loadList(); if (location.hash === "#reset") loadReset(true);    drawRoom(); if (first === "list") loadList(); if (first === "qr") loadQr();
+    drawRoom(); if (first === "list") loadList(); if (first === "reset") loadReset(true); if (first === "qr") loadQr();
   } catch (e) { fail(e.message); }
 })();
 </script>
