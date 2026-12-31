@@ -98,6 +98,8 @@ public sealed class Authz
                 }
                 if (r.Check is TokenCheck.Revoked or TokenCheck.Expired)
                     Denied($"token:{r.Token!.Id}:{ip}", "token.denied", $"A {(r.Check == TokenCheck.Revoked ? "revoked" : "expired")} token was used: “{r.Token.Name}”", "token " + r.Token.Name, ip);
+                // On this computer no login may be needed: a client's token that has ended mustn't turn into that.
+                if (r.Token is { Scope: Scope.Client }) return Principal.Anonymous(ip);
             }
         }
         var sess = Sessions.Validate(ctx.Request.Cookies[SessionCookie]);
@@ -177,6 +179,13 @@ public sealed class Authz
         }
 
         var policy = EndpointPolicy.For(ctx.Request.Method, ep) ?? EndpointPolicy.For("*", ep) ?? Policy.Needs(Perm.Admin); // no line: Admin only
+        if (p.RoomsOnly && policy.Kind is ("panel" or "metrics" or "cws"))
+        {
+            // Open to others without a sign-in, perhaps, but never to an account that is only for looking at rooms.
+            Denied($"deny:{p.LockId}:{policy.Kind}", "permission.denied", $"{p.Display} tried {ctx.Request.Method} {path}", p.ActivityUser ?? p.Name, p.Ip);
+            await Refuse(ctx, StatusCodes.Status403Forbidden, "Your account isn't allowed to do that (it only shows how the rooms are).");
+            return;
+        }
         if (policy.Kind == "cws")
         {
             // A program's own web API. Public only when the slot says so (then any site may call it, like any open web API); otherwise a page on another site must not drive it.
@@ -202,7 +211,7 @@ public sealed class Authz
         if (!p.Has(need))
         {
             Denied($"deny:{p.LockId}:{desc}", "permission.denied", $"{p.Display} tried {desc} (needs {need})", p.ActivityUser ?? p.Name, p.Ip, null, $"{(p.Role != null ? Permissions.RoleName(p.Role.Value) : p.Scope != null ? Permissions.ScopeName(p.Scope.Value) : "")}");
-            await Refuse(ctx, StatusCodes.Status403Forbidden, $"Your account isn't allowed to do that ({NeedText(need)}).", new { needs = need.ToString() });
+            await Refuse(ctx, StatusCodes.Status403Forbidden, $"Your account isn't allowed to do that ({(p.RoomsOnly ? "it only shows how the rooms are" : NeedText(need))}).", new { needs = need.ToString() });
             return;
         }
         if (policy.AllSlots && !p.AllSlots)

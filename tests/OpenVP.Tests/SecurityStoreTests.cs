@@ -134,7 +134,7 @@ public static class SecurityStoreTests
     public static void Token_scopes_and_roles_map_to_the_permissions_the_docs_promise()
     {
         var ro = Permissions.ForScope(Scope.ReadOnly); var op = Permissions.ForScope(Scope.Operator); var pr = Permissions.ForScope(Scope.Programmer);
-        Assert.True(ro.Count == 1 && ro.Contains(Perm.View), "read-only is View");
+        Assert.True(ro.Count == 2 && ro.Contains(Perm.View) && ro.Contains(Perm.Rooms), "read-only is View, and Rooms, which is a part of it");
         Assert.True(op.Contains(Perm.Operate) && op.Contains(Perm.Signal) && !op.Contains(Perm.LoadProgram) && !op.Contains(Perm.Share), "operator: start/stop/restart and signals");
         Assert.True(pr.Contains(Perm.LoadProgram) && pr.Contains(Perm.Debug) && pr.Contains(Perm.Files) && !pr.Contains(Perm.Admin), "programmer: programs, debugger, files, not admin");
         Assert.True(Enum.GetValues<Perm>().All(p => Permissions.ForScope(Scope.Admin).Contains(p)), "admin has everything");

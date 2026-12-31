@@ -48,12 +48,14 @@ internal static class RoomStatusEndpoints
         };
     }
 
-    public static void Map(WebApplication app, Processor processor, RoomStatusService service, Func<HttpContext, string> who, Action<HttpContext, string, string, int?> note, RoomCheckApi? checks = null, Func<NextSteps?>? next = null)
+    public static void Map(WebApplication app, Processor processor, RoomStatusService service, Func<HttpContext, string> who, Action<HttpContext, string, string, int?> note, RoomCheckApi? checks = null, Func<NextSteps?>? next = null, Func<OpenVP.Core.RoomHelp.ClientRooms?>? client = null)
     {
         // The message is about every room, so an account that may only use some slots can't read or change it.
         IResult? Refuse() => processor.Slots.All(s => Principal.Current?.CanSlot(s.Number) ?? true) ? null : Error(403, "The room status message is about every room, and your account may only use some slots.");
 
-        app.MapGet("/api/status/rooms", () => Status(service, Principal.Current, null, checks, next?.Invoke()));
+        app.MapGet("/api/status/rooms", () => Principal.Current is { RoomsOnly: true } me
+            ? client?.Invoke() is { } c ? Results.Ok(c.List(me.CanSlot)) : Error(503, "OpenVP is still starting. Try again in a moment.")
+            : Results.Ok(Status(service, Principal.Current, null, checks, next?.Invoke())));
 
         app.MapGet("/api/status/settings", () => Refuse() ?? Results.Ok(Settings(service, processor)));
 

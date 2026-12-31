@@ -132,6 +132,8 @@
       if (!i) return;
       this.info = i; this.me = i.me;
       if (i.auth && !i.authenticated) { needLogin(); return; }
+      // A client's IT team has one page; every other would only show refusals.
+      if (i.authenticated && !this.can("View") && this.can("Rooms") && !/\/status\.html$/.test(location.pathname)) { location.replace("/status.html"); return; }
       drawChip(i); this.apply();
       document.dispatchEvent(new CustomEvent("openvp-me", { detail: i }));
     },

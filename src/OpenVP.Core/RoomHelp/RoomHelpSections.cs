@@ -198,7 +198,7 @@ public sealed class RoomHelpTrouble : IRoomHelpSection, IRoomHelpPictures
     private static object Shown(Diagnosis d) => new
     {
         known = d.Known, text = RoomHelpService.Plain(d.Text),
-        causes = d.Causes.Take(3).Select(c => new { text = RoomHelpService.Plain(c.Text), advice = c.Advice.StartsWith("For a technician:", StringComparison.Ordinal) ? "A technician has to look at it." : RoomHelpService.Plain(c.Advice), maybe = c.Certainty == Certainty.Possible }).ToList(),
+        causes = d.Causes.Take(3).Select(c => new { text = RoomHelpService.Plain(c.Text), advice = RoomHelpService.Advice(c.Advice), maybe = c.Certainty == Certainty.Possible }).ToList(),
         question = d.Question == null ? null : new { id = d.Question.Id, text = d.Question.Text, choices = d.Question.Choices.Select(c => new { id = c.Id, text = c.Text }).ToList() },
         help = d.Playbooks.Select(p => new { id = p.Id, title = p.Title }).ToList()
     };

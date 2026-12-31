@@ -42,26 +42,57 @@ public enum Perm
     Admin,
     /// <summary>Open a remote-EISC link to one of this processor's EISCs (the other OpenVP's outbound WebSocket). Nothing else: it reads and sets no other signal.</summary>
     Eisc,
+    /// <summary>How the rooms are, in plain words: names, health, state, faults, reports and what to do. Every role and scope that has <see cref="View"/> has it too; a client's IT team has only this.</summary>
+    Rooms,
 }
 
-public enum Role { Viewer, Technician, Programmer, Admin }
+/// <summary>A user's role. <see cref="Client"/> is for a client's IT team: only <see cref="Perm.Rooms"/> (docs/client-access.md). Its number says nothing about its rank: see <see cref="Permissions.Rank"/>.</summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(RoleJson))]
+public enum Role { Viewer, Technician, Programmer, Admin, Client }
 
 /// <summary>What an API token may do. <see cref="Operator"/> is narrower than a Technician: it has no IP table, sharing or alert acknowledgement.
-/// <see cref="EiscLink"/> is for the other end of a remote EISC link: it can open the link WebSocket and do nothing else.</summary>
-public enum Scope { ReadOnly, Operator, Programmer, Admin, EiscLink }
+/// <see cref="EiscLink"/> is for the other end of a remote EISC link: it can open the link WebSocket and do nothing else.
+/// <see cref="Client"/> is the same as the role: how the rooms are, and nothing else.</summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(ScopeJson))]
+public enum Scope { ReadOnly, Operator, Programmer, Admin, EiscLink, Client }
+
+/// <summary>
+/// How a role or scope is written in the files under data/security. The first ones are numbers. Later ones are written by name: an older OpenVP takes a number it
+/// doesn't know for an Admin, but refuses a file with a name in it.
+/// </summary>
+public abstract class NewerByName<T>(T lastNumber) : System.Text.Json.Serialization.JsonConverter<T> where T : struct, Enum
+{
+    public override T Read(ref System.Text.Json.Utf8JsonReader r, Type type, System.Text.Json.JsonSerializerOptions o)
+    {
+        if (r.TokenType == System.Text.Json.JsonTokenType.Number && r.TryGetInt32(out var n)) return (T)Enum.ToObject(typeof(T), n);
+        if (r.TokenType == System.Text.Json.JsonTokenType.String && Enum.TryParse<T>(r.GetString(), true, out var v) && Enum.IsDefined(v)) return v;
+        throw new System.Text.Json.JsonException($"This isn't a {typeof(T).Name.ToLowerInvariant()}.");
+    }
+
+    public override void Write(System.Text.Json.Utf8JsonWriter w, T v, System.Text.Json.JsonSerializerOptions o)
+    {
+        if (Convert.ToInt32(v) <= Convert.ToInt32(lastNumber)) w.WriteNumberValue(Convert.ToInt32(v)); else w.WriteStringValue(v.ToString().ToLowerInvariant());
+    }
+}
+public sealed class RoleJson() : NewerByName<Role>(Role.Admin);
+public sealed class ScopeJson() : NewerByName<Scope>(Scope.EiscLink);
 
 public static class Permissions
 {
-    private static readonly Perm[] ViewerSet = [Perm.View];
-    private static readonly Perm[] OperatorSet = [Perm.View, Perm.Signal, Perm.Operate];
+    private static readonly Perm[] ClientSet = [Perm.Rooms];
+    private static readonly Perm[] ViewerSet = [Perm.Rooms, Perm.View];
+    private static readonly Perm[] OperatorSet = [.. ViewerSet, Perm.Signal, Perm.Operate];
     private static readonly Perm[] TechnicianSet = [.. OperatorSet, Perm.IpTable, Perm.Share, Perm.AlertAck, Perm.LockSlot];
     private static readonly Perm[] ProgrammerSet = [.. TechnicianSet, Perm.LoadProgram, Perm.Debug, Perm.Files, Perm.Recording, Perm.Snapshot, Perm.Simulator, Perm.Integration, Perm.Console, Perm.Schedule];
     private static readonly Perm[] AdminSet = Enum.GetValues<Perm>();
     private static readonly Perm[] EiscSet = [Perm.Eisc];
 
-    public static IReadOnlyCollection<Perm> ForRole(Role r) => r switch { Role.Viewer => ViewerSet, Role.Technician => TechnicianSet, Role.Programmer => ProgrammerSet, _ => AdminSet };
+    public static IReadOnlyCollection<Perm> ForRole(Role r) => r switch { Role.Viewer => ViewerSet, Role.Technician => TechnicianSet, Role.Programmer => ProgrammerSet, Role.Admin => AdminSet, Role.Client => ClientSet, _ => [] };
 
-    public static IReadOnlyCollection<Perm> ForScope(Scope s) => s switch { Scope.ReadOnly => ViewerSet, Scope.Operator => OperatorSet, Scope.Programmer => ProgrammerSet, Scope.EiscLink => EiscSet, _ => AdminSet };
+    /// <summary>How much a role may do, to choose the highest of several.</summary>
+    public static int Rank(Role r) => ForRole(r).Count;
+
+    public static IReadOnlyCollection<Perm> ForScope(Scope s) => s switch { Scope.ReadOnly => ViewerSet, Scope.Operator => OperatorSet, Scope.Programmer => ProgrammerSet, Scope.EiscLink => EiscSet, Scope.Admin => AdminSet, Scope.Client => ClientSet, _ => [] };
 
     public static bool TryParseRole(string? s, out Role r) => Enum.TryParse(s?.Trim(), true, out r) && Enum.IsDefined(r);
     public static bool TryParseScope(string? s, out Scope r)
@@ -70,7 +101,7 @@ public static class Permissions
         return Enum.TryParse(t, true, out r) && Enum.IsDefined(r);
     }
 
-    public static string ScopeName(Scope s) => s switch { Scope.ReadOnly => "read-only", Scope.Operator => "operator", Scope.Programmer => "programmer", Scope.EiscLink => "eisc-link", _ => "admin" };
+    public static string ScopeName(Scope s) => s switch { Scope.ReadOnly => "read-only", Scope.Operator => "operator", Scope.Programmer => "programmer", Scope.EiscLink => "eisc-link", Scope.Client => "client", _ => "admin" };
     public static string RoleName(Role r) => r.ToString().ToLowerInvariant();
 }
 
@@ -99,6 +130,8 @@ public sealed class Principal
 
     public bool Has(Perm p) => Perms.Contains(p);
     public bool IsAdmin => Perms.Contains(Perm.Admin);
+    /// <summary>May only see how the rooms are (<see cref="Perm.Rooms"/>): a client's IT team.</summary>
+    public bool RoomsOnly => Has(Perm.Rooms) && !Has(Perm.View);
     public bool AllSlots => Slots == null;
     public bool CanSlot(int n) => Slots == null || Slots.Contains(n);
     public bool Authenticated => Kind != PrincipalKind.Anonymous;

@@ -48,6 +48,8 @@ public sealed class McpBridge(Processor processor, Authz authz)
     public RunWithoutApi? RunWithout { get; set; }
     /// <summary>The temporary workaround a slot is running with, or null: a test suite that passes then says so.</summary>
     public Func<int, string?>? WorkingAround { get; set; }
+    /// <summary>The rooms for a client's IT team (ClientTools.cs).</summary>
+    public OpenVP.Core.RoomHelp.ClientRooms? ClientRooms { get; set; }
     /// <summary>What to do about each room that isn't OK (get_room_health with plain, and the pages).</summary>
     public OpenVP.Core.Ops.NextSteps? NextSteps { get; set; }
     /// <summary>Which version broke a test (OpenVpTools.Bisect.cs).</summary>
@@ -129,7 +131,7 @@ public sealed class McpBridge(Processor processor, Authz authz)
     /// <summary>
     /// The caller may do this, or an <see cref="McpException"/> that the client shows as the tool's error. Same rules as the REST
     /// endpoint with the same job (see PolicyTable): the permission, a slot the account may use, and a slot lock if the endpoint honours one.
-    /// Then, when <see cref="RequireTestSlot"/> is on, the test-slot rule: anything that changes a slot (any permission but View, or
+    /// Then, when <see cref="RequireTestSlot"/> is on, the test-slot rule: anything that changes a slot (any permission but View and Rooms, or
     /// <paramref name="locks"/>) needs the slot marked "Allow AI testing (MCP)". <paramref name="changes"/> overrides that guess for a tool
     /// that needs a permission other than View but changes nothing (false), or reads with View but still changes something (true).
     /// </summary>
@@ -154,7 +156,7 @@ public sealed class McpBridge(Processor processor, Authz authz)
                 Authz.Denied($"lock:{p.LockId}:mcp:{n}", "lock.denied", $"{p.Display} tried an MCP tool but slot {n} is locked by {l.By}", p.ActivityUser ?? p.Name, p.Ip, n);
                 throw new McpException(SlotLocks.Message(l));
             }
-            if ((changes ?? (locks || perm != Perm.View)) && !AllowsTesting(Processor.Slot(n)))
+            if ((changes ?? (locks || perm is not (Perm.View or Perm.Rooms))) && !AllowsTesting(Processor.Slot(n)))
             {
                 Authz.Denied($"mcptest:{p.LockId}:{n}", "permission.denied", $"{p.Display} tried an MCP tool on slot {n}, which isn't marked for AI testing", p.ActivityUser ?? p.Name, p.Ip, n);
                 throw new McpException(NotATestSlot(n));

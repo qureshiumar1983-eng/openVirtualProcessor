@@ -139,6 +139,10 @@ public sealed class RoomHelpService(RoomHelpLinks links, Func<int, string> roomN
         s = Signal.Replace(Address.Replace(AtIpId.Replace(s, ""), "device"), "device");
         return s.Length <= 300 ? s : s[..299] + "…";
     }
+
+    /// <summary>What to do, for a stranger: what is meant for a technician becomes that a technician has to look.</summary>
+    public static string Advice(string s) =>
+        s.IndexOf("For a technician:", StringComparison.Ordinal) is >= 0 and var at ? $"{Plain(s[..at])}A technician has to look at it." : Plain(s);
 }
 
 /// <summary>Counts calls in spans of time. Bounded: with too many callers at once, new ones have to wait. Safe to use from several threads.</summary>
