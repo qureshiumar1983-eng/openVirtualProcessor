@@ -124,7 +124,7 @@ public static class SideBySideTests
         new SmartGraphicsStore(data).Install(1, 3, new MemoryStream(Encoding.UTF8.GetBytes(Pages)), "Room.openvp-sg.json");
         using var side = new SideBySide(p, VersionBisectTests.Quick(data));
         SideBySideRun Go(List<(string, byte[])> a, List<(string, byte[])> b, string steps) => Run(side, new SideBySideRequest(1, "Presses", new SideProgram("old", "1", a), new SideProgram("new", "2", b), Suite(steps)));
-        var before = VersionBisectTests.Leftovers();
+        var before = VersionBisectTests.Leftovers(data);
         var same = Go(Compiled("PWR ON\r"), Compiled("PWR ON\r"), Joins);
         Assert.True(same is { State: SideBySideRun.Same, Result.Total: 0, A.Passed: true, B.Passed: true } && same.Result.Compared > 4, "a version against itself: " + JsonSerializer.Serialize(same));
         Assert.True(same.Result.Notes.Any(n => n.Contains(".sig")), "unnamed signals are said to be left out");
@@ -133,7 +133,7 @@ public static class SideBySideTests
         Assert.True(port is { State: SideBySideRun.Different, First: { Kind: RunCapture.Port, A: "PWR ON\\r", B: "PWR OFF\\r" } } && port.Result!.Total == 1, "the command: " + port.Headline);
         var pages = Go(Compiled("PWR ON\r"), Compiled("PWR ON\r", pagesSwapped: true), Joins);
         Assert.True(pages.Result!.Counts.GetValueOrDefault(RunCapture.Page) > 0 && pages.Result.Counts.GetValueOrDefault(RunCapture.Panel) > 0, "another page shows: " + JsonSerializer.Serialize(pages));
-        Assert.True(VersionBisectTests.Leftovers() <= before, "nothing is left in the temp folder");
+        Assert.True(VersionBisectTests.Leftovers(data) <= before, "nothing is left in the temp folder");
 
         var broken = Go(Compiled("PWR ON\r"), [("room.lpz", [1, 2, 3])], Joins);
         Assert.True(broken.State == SideBySideRun.None && broken.Headline.StartsWith("new couldn't be tried", StringComparison.Ordinal), "one that doesn't load: " + broken.Headline);

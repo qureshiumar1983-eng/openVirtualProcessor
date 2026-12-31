@@ -74,6 +74,7 @@ public static class OpenVpServer
         if (extraUrls.Count > 0) builder.WebHost.UseUrls(baseUrls + ";" + string.Join(";", extraUrls));
 
         var processor = new Processor(dataDir, cfg.GetValue("Slots", 10), cfg.GetValue("SlotSpinMicroseconds", 0));
+        _ = Task.Run(() => OpenVP.Core.Testing.ThrowawayFolder.Sweep(dataDir)); // copies of slots that a crash left behind
         processor.AddLoader(new SimplSharpLoader());
         processor.AddLoader(new SimplLoader(Path.Combine(processor.DataDirectory, "symbols.json")));
         processor.AddLoader(new LpzLoader(Path.Combine(processor.DataDirectory, "primitives.json")));

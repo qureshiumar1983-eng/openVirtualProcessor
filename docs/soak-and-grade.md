@@ -6,7 +6,7 @@ Two long automatic tests. The [soak test](#soak-test) looks for what goes wrong 
 
 Runs a program for days of its own time in minutes of yours, with its panels used as people use them, and says whether something keeps growing, piles up or goes wrong.
 
-It runs in the same slots as [random testing](random-testing.md#which-slots), with the same safeguards: marked **Allow AI testing (MCP)**, unlocked, every device a simulator, every connection to another computer refused, and the program restarted and its files put back at the end. A lock, a touch, another program or a real device ends it.
+It runs in the same slots as [random testing](random-testing.md#which-slots), with the same safeguards: marked **Allow AI testing (MCP)**, unlocked, every device a simulator, every other connection refused ([what the barrier is](version-bisect.md#what-the-barrier-is)), and the program restarted and its files put back at the end. A lock, a touch, another program or a real device ends it.
 
 ### What happens
 

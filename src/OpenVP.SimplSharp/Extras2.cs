@@ -239,7 +239,7 @@ namespace Crestron.SimplSharp.Reflection
         public static TypeCode GetTypeCode(CType t) => Type.GetTypeCode(t?.T);
         public ConstructorInfo GetConstructor(CType[] types) => T.GetConstructor(types.Select(x => x.T).ToArray()) is { } c ? new ConstructorInfo(c) : null;
         public ConstructorInfo[] GetConstructors() => T.GetConstructors().Select(c => new ConstructorInfo(c)).ToArray();
-        public object InvokeMember(string name, BindingFlags f, object binder, object target, object[] args) => T.InvokeMember(name, F(f), null, target, args);
+        public object InvokeMember(string name, BindingFlags f, object binder, object target, object[] args) => OpenVP.SimplSharp.Interop.SystemCalls.Checked(T).InvokeMember(name, F(f), null, target, args);
         private static MethodInfo Wrap(SR.MethodInfo m) => m == null ? null : new MethodInfo(m);
     }
 
@@ -265,7 +265,7 @@ namespace Crestron.SimplSharp.Reflection
         internal readonly SR.MethodBase B;
         internal MethodBase(SR.MethodBase b) : base(b) { B = b; }
         public ParameterInfo[] GetParameters() => B.GetParameters().Select(p => new ParameterInfo(p)).ToArray();
-        public object Invoke(object target, object[] args) => B.Invoke(target, args);
+        public object Invoke(object target, object[] args) => OpenVP.SimplSharp.Interop.SystemCalls.Checked(B).Invoke(target, args);
         public bool IsStatic => B.IsStatic;
         public bool IsPublic => B.IsPublic;
         public bool IsConstructor => B.IsConstructor;
@@ -285,7 +285,7 @@ namespace Crestron.SimplSharp.Reflection
     {
         internal readonly SR.ConstructorInfo C;
         internal ConstructorInfo(SR.ConstructorInfo c) : base(c) { C = c; }
-        public object Invoke(object[] args) => C.Invoke(args);
+        public object Invoke(object[] args) => OpenVP.SimplSharp.Interop.SystemCalls.Checked(C).Invoke(args);
     }
 
     public class PropertyInfo : MemberInfo
@@ -295,8 +295,8 @@ namespace Crestron.SimplSharp.Reflection
         public CType PropertyType => P.PropertyType;
         public bool CanRead => P.CanRead;
         public bool CanWrite => P.CanWrite;
-        public object GetValue(object target, object[] index) => P.GetValue(target, index);
-        public void SetValue(object target, object value, object[] index) => P.SetValue(target, value, index);
+        public object GetValue(object target, object[] index) { OpenVP.SimplSharp.Interop.SystemCalls.GuardRead(P); return P.GetValue(target, index); }
+        public void SetValue(object target, object value, object[] index) => OpenVP.SimplSharp.Interop.SystemCalls.Checked(P).SetValue(target, value, index);
         public MethodInfo GetGetMethod() => P.GetGetMethod() is { } m ? new MethodInfo(m) : null;
         public MethodInfo GetGetMethod(bool nonPublic) => P.GetGetMethod(nonPublic) is { } m ? new MethodInfo(m) : null;
         public MethodInfo GetSetMethod() => P.GetSetMethod() is { } m ? new MethodInfo(m) : null;
@@ -308,8 +308,8 @@ namespace Crestron.SimplSharp.Reflection
         internal readonly SR.FieldInfo F;
         internal FieldInfo(SR.FieldInfo f) : base(f) { F = f; }
         public CType FieldType => F.FieldType;
-        public object GetValue(object target) => F.GetValue(target);
-        public void SetValue(object target, object value) => F.SetValue(target, value);
+        public object GetValue(object target) { OpenVP.SimplSharp.Interop.SystemCalls.GuardRead(F); return F.GetValue(target); }
+        public void SetValue(object target, object value) => OpenVP.SimplSharp.Interop.SystemCalls.Checked(F).SetValue(target, value);
         public bool IsStatic => F.IsStatic;
         public bool IsLiteral => F.IsLiteral;
         public bool IsSpecialName => F.IsSpecialName;
@@ -351,7 +351,8 @@ namespace Crestron.SimplSharp.Reflection
         public static Assembly GetExecutingAssembly() => new Assembly(SR.Assembly.GetCallingAssembly());
         public static Assembly LoadFrom(string path)
         {
-            if (OpenVPBridge.Isolated) return new Assembly(OpenVP.SimplSharp.Interop.SystemCalls.LoadIsolated(path));
+            if (OpenVPBridge.Kept != null) return new Assembly(OpenVP.SimplSharp.Interop.SystemCalls.LoadIsolated(path));
+            OpenVPBridge.Slot?.Io.Barrier.AddLoose($"{System.IO.Path.GetFileName(path)} was loaded by the program with Crestron's Assembly.LoadFrom");
             var ctx = System.Runtime.Loader.AssemblyLoadContext.GetLoadContext(SR.Assembly.GetCallingAssembly()) ?? System.Runtime.Loader.AssemblyLoadContext.Default;
             return new Assembly(ctx.LoadFromAssemblyPath(CrestronIO.Paths.Map(path)));
         }
@@ -361,22 +362,22 @@ namespace Crestron.SimplSharp.Reflection
         public AssemblyName GetName() => new AssemblyName(A.GetName());
         public CType[] GetTypes() => A.GetTypes().Select(t => (CType)t).ToArray();
         public CType GetType(string name) => A.GetType(name);
-        public object CreateInstance(string typeName) => A.CreateInstance(typeName);
+        public object CreateInstance(string typeName) => OpenVP.SimplSharp.Interop.SystemCalls.CreateInstance(A, typeName);
         public string[] GetManifestResourceNames() => A.GetManifestResourceNames();
         public CrestronIO.Stream GetManifestResourceStream(string name) => A.GetManifestResourceStream(name) is { } s ? new CrestronIO.WrappedStream(s) : null;
     }
 
     public static class Activator
     {
-        public static object CreateInstance(CType type) => System.Activator.CreateInstance(type.T);
-        public static object CreateInstance(CType type, params object[] args) => System.Activator.CreateInstance(type.T, args);
-        public static T CreateInstance<T>() => System.Activator.CreateInstance<T>();
+        public static object CreateInstance(CType type) => System.Activator.CreateInstance(OpenVP.SimplSharp.Interop.SystemCalls.Checked(type.T));
+        public static object CreateInstance(CType type, params object[] args) => System.Activator.CreateInstance(OpenVP.SimplSharp.Interop.SystemCalls.Checked(type.T), args);
+        public static T CreateInstance<T>() => OpenVP.SimplSharp.Interop.SystemCalls.CreateInstance<T>();
     }
 
     public static class CDelegate
     {
-        public static Delegate CreateDelegate(CType type, object target, MethodInfo method) => Delegate.CreateDelegate(type.T, target, method.Mi);
-        public static Delegate CreateDelegate(CType type, MethodInfo method) => Delegate.CreateDelegate(type.T, method.Mi);
+        public static Delegate CreateDelegate(CType type, object target, MethodInfo method) => Delegate.CreateDelegate(type.T, target, OpenVP.SimplSharp.Interop.SystemCalls.Checked(method.Mi));
+        public static Delegate CreateDelegate(CType type, MethodInfo method) => Delegate.CreateDelegate(type.T, OpenVP.SimplSharp.Interop.SystemCalls.Checked(method.Mi));
     }
 }
 
@@ -585,7 +586,7 @@ namespace Crestron.SimplSharp.CrestronWebSocketClient
                 _ws = new System.Net.WebSockets.ClientWebSocket();
                 if (!VerifyServerCertificate) _ws.Options.RemoteCertificateValidationCallback = (_, _, _, _) => true;
                 var target = Target();
-                if (OpenVPBridge.Isolated) target = OpenVP.SimplSharp.Interop.SystemCalls.MapUri(target);
+                if (OpenVPBridge.Kept != null) { target = OpenVP.SimplSharp.Interop.SystemCalls.MapUri(target); _ws.Options.Proxy = null; }
                 OpenVPBridge.Fenced(target.Host, target.Port);
                 _ws.ConnectAsync(target, CancellationToken.None).GetAwaiter().GetResult();
                 return WEBSOCKET_RESULT_CODES.WEBSOCKET_CLIENT_SUCCESS;

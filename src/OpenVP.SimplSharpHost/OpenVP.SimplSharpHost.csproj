@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <InternalsVisibleTo Include="OpenVP.Tests" />
+    <InternalsVisibleTo Include="OpenVP.Lpz" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../OpenVP.Core/OpenVP.Core.csproj" />

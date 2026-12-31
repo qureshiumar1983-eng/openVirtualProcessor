@@ -77,11 +77,11 @@ namespace Crestron.SimplSharp
     {
         public static IPHostEntry GetHostEntry(string host)
         {
-            var e = System.Net.Dns.GetHostEntry(host);
+            var e = System.Net.Dns.GetHostEntry(OpenVP.SimplSharp.Interop.SystemCalls.MapName(host));
             return new IPHostEntry { HostName = e.HostName, Aliases = e.Aliases, AddressList = e.AddressList.Select(a => new IPAddress(a)).ToArray() };
         }
         public static IPHostEntry GetHostEntry(IPAddress address) => GetHostEntry(address.ToString());
-        public static IPAddress[] GetHostAddresses(string host) => System.Net.Dns.GetHostAddresses(host).Select(a => new IPAddress(a)).ToArray();
+        public static IPAddress[] GetHostAddresses(string host) => System.Net.Dns.GetHostAddresses(OpenVP.SimplSharp.Interop.SystemCalls.MapName(host)).Select(a => new IPAddress(a)).ToArray();
         public static string GetHostName() => System.Net.Dns.GetHostName();
     }
 
@@ -325,6 +325,7 @@ namespace Crestron.SimplSharp.CrestronSockets
         public SocketErrorCodes SendData(byte[] data, int length)
         {
             if (_udp == null || _remote == null) return SocketErrorCodes.SOCKET_NOT_CONNECTED;
+            if (OpenVPBridge.Kept is { } kept && kept.Io.Redirects.Resolve(_remote.Address.ToString(), _remote.Port, "udp").Redirected) return SocketErrorCodes.SOCKET_NOT_CONNECTED;
             _udp.Send(data, length, _remote);
             _rec?.Sent(data, 0, length);
             return SocketErrorCodes.SOCKET_OK;

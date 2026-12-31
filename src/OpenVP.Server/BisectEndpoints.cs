@@ -15,6 +15,7 @@ public static class ServerThrowaway
     /// <param name="dataDirectory">The real data folder, for the symbol and primitive maps the loaders read.</param>
     public static ThrowawayOptions Options(string dataDirectory) => new()
     {
+        DataDirectory = dataDirectory,
         AddLoaders = p =>
         {
             p.AddLoader(new SimplSharpLoader());

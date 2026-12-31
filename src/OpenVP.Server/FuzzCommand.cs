@@ -8,7 +8,7 @@ namespace OpenVP.Server;
 
 /// <summary>
 /// <c>openvp fuzz Room.cpz [--rule "never A &amp;&amp; B"] [--seed 7]</c>: random testing from the command line, for CI. The program runs in a processor of its own
-/// with nothing listening, and can reach nothing but this computer from its first moment.
+/// with nothing listening, and is kept to its simulators from its first moment.
 /// </summary>
 public static class FuzzCommand
 {

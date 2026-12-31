@@ -8,10 +8,11 @@ It presses anything, so it only runs where nothing real can react. The slot must
 
 - be marked **Allow AI testing (MCP)** in its settings, whoever starts the test;
 - not be locked, by anyone, and not be held in the debugger;
-- have a running program whose connections all end on this computer: a [simulator](../README.md#device-simulators), or an address [redirected](../README.md#network-redirects) to one. Linked slots, remote EISCs, connected devices and CIP panels, serial device servers, MQTT, OSC, Art-Net and webhooks also stand in the way. A COM port that goes nowhere doesn't.
-- not go back to its known-good version by itself.
+- have a running program whose connections all end at one of the slot's own simulators: a [simulator](../README.md#device-simulators), or an address [redirected](../README.md#network-redirects) to one. Linked slots, remote EISCs, connected devices and CIP panels, serial device servers (also one on this computer), MQTT, OSC, Art-Net and webhooks also stand in the way. A COM port that goes nowhere doesn't.
+- not go back to its known-good version by itself;
+- have no code that OpenVP can't keep in, such as a SIMPL# program or library that starts other programs or uses native code. The message names the call.
 
-What stands in the way is listed in plain words. While the test runs, every connection to another computer is refused before it is made. A SIMPL# program that opens sockets through a native library gets around that; OpenVP can't see it.
+What stands in the way is listed in plain words. While the test runs, the program reaches the slot's simulators and the servers it opened itself; every other connection is refused before it is made, also to another slot's program or to OpenVP's own pages on this computer. This is a barrier inside OpenVP's process, not an operating-system sandbox: see [what the barrier is](version-bisect.md#what-the-barrier-is).
 
 The test stops when the slot is locked, unmarked or loaded with something else, when a person touches a panel, or when something real connects.
 
@@ -43,7 +44,7 @@ The suite does each step in real time. It is run once when it is made, and the r
 - **Console**: the Scripts tab of a slot, *Random test*.
 - **REST**: `GET /api/slots/{n}/fuzz` (ready or why not, and the runs), `POST /api/slots/{n}/fuzz` with any of `seed`, `actions` (200), `rules`, `controls`, `exclude`, `kinds`, `startAt`, `maxSeconds` (300), `shrink` and `limits`; `GET …/fuzz/{id}`, `GET …/fuzz/{id}/suite`, `POST …/fuzz/stop`. Starting needs Operate, Signal and Simulator. The last 20 runs of a slot are kept.
 - **MCP**: `random_test`.
-- **Command line**: `openvp fuzz Room.cpz --rule "never A && B" --simulators simulators.json --redirects redirects.json --suite found.openvp-test.json`. It uses a processor of its own that reaches nothing but this computer from the start, so devices without a simulator are only noted. Exit code 0: nothing broke, 1: something did, 2: it couldn't run, 3: stopped.
+- **Command line**: `openvp fuzz Room.cpz --rule "never A && B" --simulators simulators.json --redirects redirects.json --suite found.openvp-test.json`. It uses a processor of its own that is kept to its simulators from the start, so devices without a simulator are only noted. Exit code 0: nothing broke, 1: something did, 2: it couldn't run, 3: stopped.
 
 ## For other features
 

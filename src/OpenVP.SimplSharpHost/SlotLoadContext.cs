@@ -46,6 +46,7 @@ internal sealed class SlotLoadContext : AssemblyLoadContext, IProgramAssemblyLoa
         if (File.Exists(programPath)) return LoadWithSymbols(programPath);
 
         if (LooksLikeCrestron(simple)) Unresolved.Add(simple);
+        SystemCallRewriter.NoteHostLibrary(Slot, simple);
         return null; // framework assemblies come from the default context
     }
 
@@ -100,11 +101,17 @@ internal sealed class SlotLoadContext : AssemblyLoadContext, IProgramAssemblyLoa
             lock (Rewritten) Rewritten.Add((what, calls));
             OnRewritten?.Invoke(what, calls);
         }
-        var child = new ChildContext(this);
+        return LoadChild(this, dll, pdb);
+    }
+
+    /// <summary>Loads an assembly a program supplies into a context of its own that takes everything else from <paramref name="slot"/>.</summary>
+    internal static Assembly LoadChild(AssemblyLoadContext slot, byte[] dll, byte[]? pdb)
+    {
+        var child = new ChildContext(slot);
         return pdb != null ? child.LoadFromStream(new MemoryStream(dll), new MemoryStream(pdb)) : child.LoadFromStream(new MemoryStream(dll));
     }
 
-    private static string? NameOf(byte[] dll)
+    internal static string? NameOf(byte[] dll)
     {
         try
         {
@@ -115,7 +122,7 @@ internal sealed class SlotLoadContext : AssemblyLoadContext, IProgramAssemblyLoa
         catch (Exception e) when (e is BadImageFormatException or InvalidOperationException) { return null; }
     }
 
-    private sealed class ChildContext(SlotLoadContext slot) : AssemblyLoadContext($"{slot.Name}-loaded", isCollectible: true)
+    private sealed class ChildContext(AssemblyLoadContext slot) : AssemblyLoadContext($"{slot.Name}-loaded", isCollectible: true)
     {
         protected override Assembly? Load(AssemblyName name)
         {
