@@ -114,7 +114,7 @@ public static class TestPictureTests
         r.Now += TestPictures.Fresh + TimeSpan.FromSeconds(1);
         Assert.True(!t.Open(1), "not heard of any more");
         foreach (var bad in new[] { null, "", "short", "AAAAAAAA", "../../etc", new string('a', 33), "aaaaaaaa\n" }) Assert.Throws<ArgumentException>(() => t.Here(1, bad, null, true));
-        for (var i = 0; i < 50; i++) t.Here(1, "screen" + i.ToString("00"), i == 0 ? Pc : Laptop, true);
+        for (var i = 0; i < 50; i++) { r.Now += TimeSpan.FromMilliseconds(1); t.Here(1, "screen" + i.ToString("00"), i == 0 ? Pc : Laptop, true); }
         Assert.True(t.Plan(1).Plan != null, "bounded: the first one made way");
 
         using var un = new Room(confirm: false);
@@ -147,7 +147,7 @@ public static class TestPictureTests
             r.R.TrySetSignal("Disp_Pwr", true); r.R.Set.Clear();
             Assert.Equal("path-fault", Go(r, false, "yes", "none", "yes", "yes").Step!.Id, "page not signed in: asks instead, and nothing is pressed");
             Assert.Equal(0, r.R.Set.Count, "nothing pressed");
-            r.Locks.Lock(1, "live event", null);
+            r.Locks.Lock(1, Principal.ForRole(OpenVP.Core.Security.Role.Admin, "Pat", "10.0.0.2"), "live event", null);
             var v = Go(r, true, "bars", "yes");
             Assert.True(r.R.Set.Count == 0 && v.History.Any(h => h.StepId == "tp-show" && h.Outcome == "refused"), "a locked slot: by hand");
         }
