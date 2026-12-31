@@ -240,7 +240,8 @@ public static class RemoteEiscTests
     {
         using var s = new Session("same", "same");
         Assert.Eventually(() => s.RunA.IsCompleted && s.RunB.IsCompleted, "both ends end", 10000);
-        Assert.True(s.SA.EndReason?.Contains("same OpenVP") == true, "the reason is a link to itself: " + s.SA.EndReason);
+        // Whichever end notices first says why and closes; the other may only see the link close.
+        Assert.True(s.SA.EndReason?.Contains("same OpenVP") == true || s.SB.EndReason?.Contains("same OpenVP") == true, $"the reason is a link to itself: {s.SA.EndReason} / {s.SB.EndReason}");
         Assert.True(!s.SA.HelloReceived.Result, "never counted as connected");
     }
 
