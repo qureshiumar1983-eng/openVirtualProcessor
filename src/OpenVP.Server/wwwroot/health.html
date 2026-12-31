@@ -32,6 +32,7 @@
   .bars i:hover, .bars i.at { background-color:var(--chip); }
   .tip { font-size:11px; color:var(--muted); min-height:1.4em; max-width:260px; overflow-wrap:anywhere; }
   .com-i { padding:8px 0; border-top:1px solid var(--line); overflow-wrap:anywhere; } .com-i ul { margin:4px 0; padding-left:20px; } .com-i details { font-size:13px; } .com-i .acts { margin-top:4px; } .com-i .acts:empty { display:none; }
+  .rates { display:flex; flex-wrap:wrap; gap:4px 14px; align-items:center; margin:4px 0 8px; overflow-wrap:anywhere; } .rates .bars i { flex-direction:column; justify-content:flex-end; } .rates .bars i b.bad { background:var(--err); border-radius:0; }
   .key { font-size:12px; } .key i { display:inline-block; width:14px; height:11px; border:1px solid var(--line); vertical-align:-1px; }
   .life { height:5px; width:110px; max-width:100%; border-radius:3px; background:var(--chip); overflow:hidden; margin:3px 0; } .life b { display:block; height:100%; background:var(--accent); }
   #ed-suite { min-height:260px; white-space:pre; overflow:auto; tab-size:2; }
@@ -354,6 +355,7 @@ function drawWear(list) {
     el.innerHTML = `<h2><span>${esc(w.name)}</span>${w.name === `Slot ${w.slot}` ? "" : `<span class="muted" style="font-weight:400">slot ${w.slot}</span>`}<span style="flex:1"></span><span class="acts"></span></h2>
       <div class="cov">${up && up.percent != null ? `The program ran <b>${esc(up.percent)}%</b> of the time${up.stops ? `, and stopped ${plural(up.stops, "time", "times")}` : ""}. ` : ""}${w.since ? `Watched for <b>${hrs(w.watchedHours)} h</b> since ${esc(when(w.from))}; <b>${hrs(w.gapHours)} h</b> are a gap.` : "Nothing has been counted yet."}</div>${w.problem ? `<div class="note">${esc(w.problem)}</div>` : ""}`;
     const a = el.querySelector(".acts"), days = $("#w-days").value;
+    if (w.ratings && (w.ratings.percent != null || w.ratings.before != null || w.ratings.problem)) rates(el, a, w);
     if (w.faults.length) act(a, `Faults (${w.faults.length}${w.faults.length === 100 ? "+" : ""})…`, "What went wrong, and when", () => faults(w));
     if (w.since) { act(a, "CSV by day", "Download the counts of every day", () => csv(w.slot, "days", days)); act(a, "CSV of devices", "Download the counters as they are now", () => csv(w.slot, "devices", days)); }
     const t = document.createElement("table"); t.className = "cards";
@@ -373,9 +375,27 @@ function drawWear(list) {
       if (h || m) act(tr.cells[7], "Set…", "Set the counters and the service life", () => setWear(w, d), "LoadProgram");
       t.tBodies[0].append(tr);
     }
-    const s = document.createElement("div"); s.className = "scroll-x"; s.append(t); el.append(s); box.append(el);
+    const s = document.createElement("div"); s.className = "scroll-x"; s.append(t); if (w.devices.length) el.append(s); box.append(el);
   }
   openvpAuth.apply(box);
+}
+// Thumbs up and down, a bar per day: as high as the busiest day, the thumbs down in red at the bottom.
+function rates(el, acts, w) {
+  const r = w.ratings, d = document.createElement("div"), n = Number($("#w-days").value), top = Math.max(1, ...r.days.map(x => x.up + x.down)); d.className = "rates";
+  const kind = { better: "ok", worse: "err", same: "" }[r.trend];
+  d.innerHTML = `<span><b>Ratings</b> ${r.trend ? pill(kind, r.trend === "same" ? "no change" : r.trend) : ""} ${esc(r.text)}${r.what.length ? ` <span class="muted">${r.what.map(x => `${esc(x.text)}: ${num(x.count)}`).join(" · ")}</span>` : ""}</span>${r.problem ? `<span class="note">${esc(r.problem)}</span>` : ""}`;
+  if (r.days.length) {
+    const b = document.createElement("div"), by = Object.fromEntries(r.days.map(x => [x.date, x])), end = new Date(r.days[r.days.length - 1].date + "T00:00:00Z"), show = Math.min(n, 90); b.className = "bars"; b.setAttribute("role", "img");
+    b.setAttribute("aria-label", `Ratings by day up to ${r.days[r.days.length - 1].date}: ${r.up} good, ${r.down} not good`);
+    for (let i = show - 1; i >= 0; i--) { const date = new Date(end - i * 864e5).toISOString().slice(0, 10), x = by[date], c = document.createElement("i"); c.title = x ? `${date}: ${x.up} good, ${x.down} not good` : `${date}: no rating`; if (x) c.innerHTML = `<b style="height:${x.up / top * 100}%"></b><b class="bad" style="height:${x.down / top * 100}%"></b>`; b.append(c); }
+    d.append(b);
+  }
+  el.append(d);
+  if (r.downs.length) act(acts, `Not good (${num(r.down)})…`, "What people said was wrong", () => {
+    $("#res-title").textContent = `Thumbs down for ${w.name}`; $("#res-back").hidden = true;
+    $("#res-body").innerHTML = r.downs.map(x => `<div class="test"><b>${esc(x.what || "Something else")}</b> <span class="muted">${esc(when(x.time))}</span>${x.text ? `<div>“${esc(x.text)}”</div>` : ""}<div>${x.report ? `<a href="problem.html?slot=${w.slot}">Report ${esc(x.report)}</a>` : `<span class="muted">No report of its own: there were several just before.</span>`}</div></div>`).join("");
+    $("#res-dlg").showModal();
+  });
 }
 // Hours on for each day, 24 h high; a day nobody watched is hatched, which isn't the same as a day it was off.
 function bars(cell, w, d) {

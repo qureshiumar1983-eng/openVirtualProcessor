@@ -32,6 +32,7 @@
   select, textarea { display:block; width:100%; margin-top:4px; font:inherit; font-size:17px; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:11px; }
   textarea { min-height:96px; resize:vertical; }
   .big { font-size:19px; }
+  .pair { display:flex; flex-wrap:wrap; gap:10px; } .pair button { flex:1 1 150px; text-align:center; } .pair svg { width:22px; height:22px; vertical-align:-4px; margin-right:8px; } .turn { transform:rotate(180deg); }
 </style>
 </head>
 <body>
@@ -119,6 +120,29 @@ const parts = {
         show(text, c);
       }
       start();
+    }
+  },
+  rate: {
+    title: "Rate this room",
+    draw(box, d, first) {
+      if (!first) return;
+      const out = el("div"); out.setAttribute("role", "status");
+      const thumb = down => { const ns = "http://www.w3.org/2000/svg", s = document.createElementNS(ns, "svg"), p = document.createElementNS(ns, "path"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); if (down) s.setAttribute("class", "turn");
+        p.setAttribute("d", "M2 10h4v11H2zM8 21V10l5-8c1.5 0 2.5 1 2.2 2.6L14.5 9H20a2 2 0 0 1 2 2.4l-1.6 8A2 2 0 0 1 18.4 21z"); p.setAttribute("fill", "currentColor"); s.append(p); return s; };
+      const send = async (up, body, form) => {
+        for (const b of box.querySelectorAll("button")) b.disabled = true; out.replaceChildren();
+        try { const r = await call(up ? "rate/up" : "rate/down", body); const p = el("p", "big", r.message); p.tabIndex = -1; form.replaceWith(p); p.focus(); }
+        catch (e) { say(out, e); }
+        for (const b of box.querySelectorAll("button")) b.disabled = false;
+      };
+      const pair = el("div", "pair"), good = button("Good", "", () => send(true, {}, pair)), bad = button("Not good", "", () => {
+        const f = el("div"), what = el("select"), text = el("textarea"), l1 = el("label", "", "What went wrong?"), l2 = el("label", "", "In your own words, if you like"), c = el("div", "col");
+        what.append(new Option("Something else", "")); for (const x of d.choices) what.append(new Option(x.text, x.id));
+        text.maxLength = d.max; l1.append(what); l2.append(text);
+        c.append(button("Send", "main", () => send(false, { what: what.value, text: text.value }, f)), button("Back", "link", () => { f.replaceWith(pair); out.replaceChildren(); bad.focus(); }));
+        f.append(l1, l2, el("p", "muted", "What the room is doing now is saved with it. Who you are isn't."), c); pair.replaceWith(f); what.focus();
+      });
+      good.prepend(thumb(false)); bad.prepend(thumb(true)); pair.append(good, bad); box.append(pair, out);
     }
   },
   report: {

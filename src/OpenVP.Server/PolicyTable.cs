@@ -163,6 +163,8 @@ public static class PolicyTable
         View GET /api/slots/{n:int}/wear
         View GET /api/slots/{n:int}/wear/export
         LoadProgram PUT /api/slots/{n:int}/wear/{device} +lock
+        # A thumbs up or down: like a problem report, anyone who sees the room may give one, and it is limited (RoomRatingService).
+        View POST /api/slots/{n:int}/ratings
         # Commissioning. Nothing here touches the room. Deciding and signing also take a person (CommissioningEndpoints).
         View GET /api/health/commissioning
         View GET /api/slots/{n:int}/commissioning

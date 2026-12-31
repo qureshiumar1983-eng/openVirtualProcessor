@@ -1075,7 +1075,19 @@ public static class OpenVpServer
         var wear = new OpenVP.Core.Rooms.RoomWearService(processor, rooms, alerts?.Engine, deviceFaults, alerts == null ? null : (from, to) => alerts.Uptime.Report(from, to, 1), roomStatus.NameOf, recordings.Busy, zone: scheduler.Zone);
         wear.Noted += (n, text) => activity.Add("wear.limit", $"Slot {n}: {text}", n, Actors.Auto);
         mcp.Wear = wear;
-        RoomWearEndpoints.Map(app, slotApi, processor, wear, (c, a, t, sl) => Note(c, a, t, sl));
+        // Thumbs up or down (docs/room-ratings.md); shown with the history.
+        var ratings = new OpenVP.Core.Ratings.RoomRatingService(processor.DataDirectory, processor.Slots.Count, problems, scheduler.Zone);
+        problems.Reported += r =>
+        {
+            if (r.Source != OpenVP.Core.Problems.ProblemReport.FromRating) return;
+            var caller = Principal.Current;
+            Principal.Current = null; // a rating is anonymous, so neither the feed nor the audit log says whose it was
+            try { activity.Add("problem.report", $"Somebody gave the room in slot {r.Slot} a thumbs down ({r.Id})", r.Slot, Actors.Unknown); }
+            finally { Principal.Current = caller; }
+        };
+        mcp.Ratings = ratings;
+        RoomWearEndpoints.Map(app, slotApi, processor, wear, (c, a, t, sl) => Note(c, a, t, sl), ratings);
+        RatingEndpoints.Map(slotApi, ratings);
         // Start a room fresh (docs/room-reset.md).
         roomReset = new RoomResetService(processor, rooms, roomChecks, slotLocks, recordings,
             n => Task.Run(async () => { await uploadLocks[n - 1].WaitAsync(); try { RestartSlot(n); } finally { uploadLocks[n - 1].Release(); } }), roomStatus.NameOf);
@@ -1126,7 +1138,7 @@ public static class OpenVpServer
                         case "alerts": alerts?.Config.Reload(); break;
                         case "schedules": scheduler.Reload(); break;
                         case "error tables": errorTables.Reload(); break;
-                        case "history": wear.Reload(); commissioning.Reload(); break;
+                        case "history": wear.Reload(); ratings.Reload(); commissioning.Reload(); break;
                         case "targets": pushTargets.Reload(); break;
                         case "backups": backups.Reload(); break;
                         case "versions": versions.ReloadSettings(); break;
@@ -1171,6 +1183,7 @@ public static class OpenVpServer
         roomHelp.Add(new OpenVP.Core.RoomHelp.RoomHelpStatus(roomStatus, rooms));
         roomHelp.Add(new OpenVP.Core.RoomHelp.RoomHelpTrouble(mcp.Troubleshooter, playbooks.Engine, rooms, roomHelpLinks));
         roomHelp.Add(new OpenVP.Core.RoomHelp.RoomHelpReport(problems));
+        roomHelp.Add(new OpenVP.Core.Ratings.RoomHelpRating(ratings));
         problems.Reported += r => { if (r.Source == OpenVP.Core.Problems.ProblemReport.FromHelpPage) activity.Add("problem.report", $"A problem was reported in slot {r.Slot} with the room's QR code ({r.Id})", r.Slot, Principal.Current?.Ip); };
         gitQuiet.Add("roomhelp"); // the codes are secrets, so they aren't in git
         RoomHelpEndpoints.Map(app, slotApi, roomHelp, gate, (c, a, t, sl) => Note(c, a, t, sl));
