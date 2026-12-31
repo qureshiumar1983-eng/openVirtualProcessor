@@ -25,12 +25,18 @@ public sealed partial class OpenVpTools
     }
 
     [McpServerTool(Name = "get_room_health", Title = "How the rooms are", ReadOnly = true, Idempotent = true)]
-    [Description("How the rooms are according to their saved room checks: green (every check passed recently), amber (couldn't be tested, or out of date: nobody knows) or red (something failed), each with the reason in one sentence, when it was last tested, which check is running now, and how long no panel has been touched (idleMinutes). Start here for \"are my rooms OK?\". Use get_health_run for the tests of one result. With plain: true, what the Room status page and the morning message say: room names and what is wrong in everyday words, for someone who doesn't know the program; if you may run checks also next: what to do, the playbook to start (start_playbook with its facts), and how a failedFirst check went (recheck). With historyDays, instead of the checks: how much of the time each room's program ran, and for each device its hours on, times turned on, movements, sources, service life and faults, from the feedback a person confirmed. gapHours is time nobody watched: it is in no count, so say so and don't estimate it.")]
+    [Description("How the rooms are according to their saved room checks: green (every check passed recently), amber (couldn't be tested, or out of date: nobody knows) or red (something failed), each with the reason in one sentence, when it was last tested, which check is running now, and how long no panel has been touched (idleMinutes). Start here for \"are my rooms OK?\". Use get_health_run for the tests of one result. With plain: true, what the Room status page and the morning message say: room names and what is wrong in everyday words, for someone who doesn't know the program; if you may run checks also next: what to do, the playbook to start (start_playbook with its facts), and how a failedFirst check went (recheck). With historyDays, instead of the checks: how much of the time each room's program ran, and for each device its hours on, times turned on, movements, sources, service life and faults, from the feedback a person confirmed. gapHours is time nobody watched: it is in no count, so say so and don't estimate it. With commissioning: true, instead: the list a room must complete before it is handed over, what is proven, still open, waived or only for a person to say, and whether a sign-off is out of date; only a person can confirm, waive or sign, in the console.")]
     public object GetRoomHealth([Description("Only this slot, 1-based. Default: every slot that has a program or a check.")] int? slot = null,
         [Description("In everyday words, without the checks behind it. Default false.")] bool plain = false,
-        [Description("History and wear over this many days (1 to 400) instead of the room checks.")] int? historyDays = null)
+        [Description("History and wear over this many days (1 to 400) instead of the room checks.")] int? historyDays = null,
+        [Description("The commissioning list instead of the room checks. Default false.")] bool commissioning = false)
     {
         var p = bridge.Require(Perm.View, slot);
+        if (commissioning)
+        {
+            var gate = bridge.Commissioning ?? throw new McpException("Commissioning isn't available.");
+            return new { rooms = (slot is { } one ? [one] : P.Slots.Select(x => x.Number).Where(x => p.CanSlot(x) && gate.Has(x))).Select(gate.View).ToList() };
+        }
         if (historyDays is { } days)
         {
             if (days is < 1 or > 400) throw new McpException("historyDays is 1 to 400.");
