@@ -72,7 +72,7 @@ async function act(b, i) {
     location.href = `playbooks.html?slot=${i.slot}&session=${encodeURIComponent(s.id)}&aloud=desk`; return;
   }
   if (b.dataset.do === "take") {
-    const to = i.assignee ? await askText("Who looks after it?", "Name. Leave it empty to give it back", i.assignee) : openvpAuth.me?.name || await askText("Who looks after it?", "Name");
+    const to = i.assignee ? await askText("Who looks after it?", "Name. Leave it empty to give it back", i.assignee) : (openvpAuth.me?.kind === "user" ? openvpAuth.me.name : await askText("Who looks after it?", "Name"));
     if (to == null) return; await api(at(i) + "/assign", "POST", { to });
   } else if (b.dataset.do === "note") {
     const text = await askText("Add a note", "Everyone who may see this room can read it"); if (!text?.trim()) return; await api(at(i) + "/note", "POST", { text });
