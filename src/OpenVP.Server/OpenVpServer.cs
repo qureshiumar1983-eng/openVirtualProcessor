@@ -1096,6 +1096,7 @@ public static class OpenVpServer
         gitQuiet.Add("debug"); // stepping changes no settings
         gitQuiet.UnionWith(["problem.report", "problem.note", "problem.close", "problem.reopen"]); // reports aren't in git (the panel button's setting is)
         gitQuiet.Add("version.bisect"); // only looks
+        gitQuiet.Add("version.sidebyside"); // the same
         gitQuiet.Add("room.reset"); // changes no settings (its settings have an action of their own)
         gitQuiet.UnionWith(["wear.set", "wear.limit"]); // kept with the history, which isn't in git
         gitQuiet.UnionWith(["playbook", "playbook.act"]); // working through a playbook changes no settings (saving one does)
@@ -1139,6 +1140,14 @@ public static class OpenVpServer
         OpsEndpoints.Map(app, slotApi, ops);
         DeployEndpoints.Map(app, ops);
         mcp.Ops = ops;
+        // Two versions with the same inputs (docs/side-by-side.md).
+        var throwaway = new ThrowawayInputs(ops, roomChecks.Store, recordings.Store);
+        string? Bisecting() => processor.Slots.Any(x => bisect.Get(x.Number) is { Finished: null }) ? "A search through the versions is running on this OpenVP. Try again when it is done." : null;
+        var sideBySide = new OpenVP.Core.Testing.SideBySide(processor, ServerThrowaway.Options(processor.DataDirectory), recordings.Store);
+        sideBySide.Jobs.Finished += r => activity.Add("version.sidebyside", $"{r.A.Label} (A) and {r.B.Label} (B) side by side with “{r.Name}”: {r.Headline}", r.Slot, r.Who);
+        sideBySide.Jobs.Busy = Bisecting;
+        mcp.SideBySide = new SideBySideApi(sideBySide, throwaway);
+        SideBySideEndpoints.Map(slotApi, mcp.SideBySide, Who, (c, a, t, sl) => Note(c, a, t, sl));
         app.Lifetime.ApplicationStarted.Register(deploys.Start);
         mcp.Alerts = alerts;
 
@@ -2126,7 +2135,7 @@ public static class OpenVpServer
         }, (c, a, t, sl) => Note(c, a, t, sl));
 
         app.Lifetime.ApplicationStarted.Register(() => { try { integrations.Start(); } catch (Exception e) { Console.WriteLine("Integrations not started: " + e.Message); } });
-        app.Lifetime.ApplicationStopping.Register(() => { wear.Dispose(); hubLink.Dispose(); triggers.Dispose(); presses.Dispose(); scripts.Dispose(); deploys.Dispose(); problems.Dispose(); playbooks.Dispose(); roomStatus.Dispose(); bisect.Dispose(); roomReset.Dispose(); scheduler.Dispose(); crash.Dispose(); knownGood.Dispose(); roomChecks.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); logpoints.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); rooms.Dispose(); processor.Dispose(); logs?.Dispose(); });
+        app.Lifetime.ApplicationStopping.Register(() => { wear.Dispose(); hubLink.Dispose(); triggers.Dispose(); presses.Dispose(); scripts.Dispose(); deploys.Dispose(); problems.Dispose(); playbooks.Dispose(); roomStatus.Dispose(); bisect.Dispose(); sideBySide.Dispose(); roomReset.Dispose(); scheduler.Dispose(); crash.Dispose(); knownGood.Dispose(); roomChecks.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); logpoints.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); rooms.Dispose(); processor.Dispose(); logs?.Dispose(); });
         // If the process ends some other way (not a clean stop), still take cloudflared down with it.
         AppDomain.CurrentDomain.ProcessExit += (_, _) => tunnel?.Stop();
         return app;

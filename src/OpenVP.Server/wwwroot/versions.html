@@ -30,6 +30,7 @@
       <button id="keep-save" class="small">Save</button>
       <span class="sp"></span>
       <button id="bi-open" data-perm="LoadProgram" title="A test or recording that used to pass fails now: find the version it started in, without touching the slot">Find what broke…</button>
+      <button id="sb-open" data-perm="LoadProgram" title="Give two versions the same test or recording, without touching the slot, and see what they do differently">Run side by side…</button>
       <button id="cmp-open" title="Compare two versions, or a version with the program loaded now">Compare…</button>
     </div>
     <div id="kg" class="muted" role="status"></div>
@@ -40,6 +41,12 @@
     <h2><span id="bi-h"></span> <span class="sp" style="flex:1"></span><button class="small" id="bi-stop" data-perm="LoadProgram">Stop</button><button class="small" id="bi-close">Close</button></h2>
     <div id="bi-out" role="status" aria-live="polite"></div>
     <div class="scroll-x"><table id="bi-tbl" class="cards"><thead><tr><th>First loaded</th><th>Version</th><th>Result</th><th>Why</th></tr></thead><tbody></tbody></table></div>
+  </div>
+  <div class="card" id="sb-card" hidden>
+    <h2><span>Side by side</span> <span class="sp" style="flex:1"></span><button class="small" id="sb-stop" data-perm="LoadProgram">Stop</button><button class="small" id="sb-close">Close</button></h2>
+    <div id="sb-out" role="status" aria-live="polite"></div>
+    <div class="scroll-x"><table id="sb-tbl" class="cards"><thead><tr><th class="num">At</th><th>What</th><th>A</th><th>B</th><th>After</th></tr></thead><tbody></tbody></table></div>
+    <div id="sb-more"></div>
   </div>
   <div class="card" id="report-card" hidden>
     <h2>Comparison <span class="sp" style="flex:1"></span><button class="small" id="report-copy">Copy as text</button><button class="small" id="report-close">Close</button></h2>
@@ -67,6 +74,20 @@
   <div class="err" id="bi-err"></div>
   <div class="row"><button type="button" data-close>Cancel</button><button type="button" class="primary" id="bi-go">Start</button></div>
 </form></dialog>
+<dialog id="sb-dlg" aria-labelledby="sb-title"><form method="dialog" onsubmit="return false" class="stack">
+  <h2 id="sb-title">Run side by side</h2>
+  <p class="muted" style="margin:0">Runs both versions at the same time in copies of their own, gives them the same presses, and lists what they do differently. The room goes on undisturbed, but its devices can't be reached from there: only this slot's simulators answer.</p>
+  <label>A<select id="sb-a"></select></label>
+  <label>B<select id="sb-b"></select></label>
+  <label>What they are given<select id="sb-what"></select></label>
+  <label id="sb-file-l" hidden>Test suite file<input type="file" id="sb-file" accept=".json"></label>
+  <label id="sb-fast-l" class="inline" hidden><input type="checkbox" id="sb-fast"> Shorten the recording's long pauses</label>
+  <label>Earlier or later by at most this many ms is the same<input id="sb-tol" type="number" min="0" max="10000" value="500"></label>
+  <label>Analog values this close are the same<input id="sb-ana" type="number" min="0" max="65535" value="0"></label>
+  <label>Leave out (names with * and ?, separated by commas)<input id="sb-ign" placeholder="clock_*, port:*" autocapitalize="off" spellcheck="false"></label>
+  <div class="err" id="sb-err" role="alert"></div>
+  <div class="row"><button type="button" data-close>Cancel</button><button type="button" class="primary" id="sb-go">Start</button></div>
+</form></dialog>
 <dialog id="cf-dlg" aria-labelledby="cf-title"><form method="dialog" id="cf-form">
   <h2 id="cf-title"></h2><div id="cf-text" style="white-space:pre-wrap"></div>
   <div class="row"><button type="button" data-close>Cancel</button><button value="ok" id="cf-ok" class="primary">OK</button></div>
@@ -92,7 +113,7 @@ async function init() {
   load();
 }
 async function load() {
-  $("#slotn").textContent = slot; $("#report-card").hidden = true; biLoad();
+  $("#slotn").textContent = slot; $("#report-card").hidden = true; biLoad(); sbLoad();
   const s = slots.find(x => x.number === slot); $("#prog").textContent = s?.program ? `${s.program} (${s.state})` : "empty";
   let kg = null;
   try { [data, kg] = await Promise.all([api(S("/versions")), api(S("/known-good"))]); } catch (e) { fail(e.message); return; }
@@ -184,13 +205,57 @@ async function biLoad() {
     try { const d = await api(S("/versions/diff"), "POST", { a: r.lastPass, b: r.firstFail }); if (n !== slot) return; lastText = d.text; $("#report").innerHTML = diffHtml(d); $("#report-card").hidden = false; if (was && was.id === r.id) $("#bi-card").scrollIntoView({ behavior: "smooth" }); } catch (e) { fail(e.message); }
   }
 }
+// Side by side
+let sbT = 0, sbRun = null, sbHidden = null;
+async function sbLoad() {
+  clearTimeout(sbT); const n = slot;
+  let r; try { r = (await api(S("/versions/side-by-side"))).run; } catch (e) { if (n === slot && sbRun && !sbRun.finished) sbT = setTimeout(sbLoad, 5000); return; }
+  if (n !== slot) return;
+  sbRun = r; $("#sb-card").hidden = !r || r.id === sbHidden; if ($("#sb-card").hidden) return;
+  const running = !r.finished, c = r.result, d = c?.differences || [], P = { running: ["", "running"], same: ["ok", "the same"], different: ["warn", "different"], none: ["warn", "no answer"], stopped: ["warn", "stopped"] };
+  const side = (l, s) => `<div><b>${l}</b>: ${esc(s.label)}${s.passed == null ? "" : " " + pill(s.passed ? "ok" : "err", s.passed ? "passed" : "failed")}${s.failure ? ` <span class="muted">${esc(s.failure)}</span>` : ""}</div>`;
+  $("#sb-stop").hidden = !running; $("#sb-close").hidden = running;
+  $("#sb-out").innerHTML = `<p style="overflow-wrap:anywhere">${pill(...(P[r.state] || ["", r.state]))} <b>${esc(r.headline)}</b></p>${side("A", r.a)}${side("B", r.b)}`
+    + (c?.notes || []).map(x => `<div class="note">${esc(x)}</div>`).join("") + `<p class="muted">Given “${esc(r.name)}”. Started by ${esc(r.who)}, ${esc(when(r.started))}.${c ? ` ${num(c.compared)} changes compared.` : ""}</p>`;
+  $("#sb-tbl").hidden = !d.length;
+  const none = `<span class="muted">—</span>`, K = { signal: "signal", port: "sent to a port", panel: "to a panel", page: "panel page" };
+  $("#sb-tbl tbody").innerHTML = d.map(x => `<tr><td class="num" data-l="At">${(x.atMs / 1000).toFixed(2)} s</td><td class="wrap" data-l="What"><b>${esc(x.name)}</b><br><span class="muted">${esc(K[x.kind] || x.kind)}${x.symbol ? " · " + esc(x.symbol) : ""}</span></td>
+    <td class="wrap mono" data-l="A">${x.a == null ? none : esc(x.a)}</td><td class="wrap mono" data-l="B">${x.b == null ? none : esc(x.b)}${x.deltaMs != null ? ` <span class="muted">${esc(`${Math.abs(x.deltaMs)} ms ${x.deltaMs < 0 ? "earlier" : "later"}`)}</span>` : ""}</td><td class="wrap muted" data-l="After">${esc(x.after || "")}</td></tr>`).join("");
+  const only = (l, k, names) => k ? `<p class="muted" style="overflow-wrap:anywhere">Signals that only ${l} has, not compared (${num(k)}): ${esc(names.join(", "))}${k > names.length ? "…" : ""}</p>` : "";
+  $("#sb-more").innerHTML = !c ? "" : (c.total > d.length ? `<p class="muted">The first ${num(d.length)} of ${num(c.total)} are listed.</p>` : "") + only("A", c.signalsOnlyInA, c.onlyInA) + only("B", c.signalsOnlyInB, c.onlyInB);
+  if (running) sbT = setTimeout(sbLoad, 1500);
+}
+function sbKind() { const w = $("#sb-what").value; $("#sb-file-l").hidden = w !== "file"; $("#sb-fast-l").hidden = !w.startsWith("r:"); }
+$("#sb-what").onchange = sbKind;
+$("#sb-open").onclick = async () => {
+  if (!await biChoices()) return;
+  const vs = data.versions.filter(v => v.available), opts = `<option value="loaded">The program loaded now</option>` + vs.map(v => `<option value="${esc(v.id)}">${esc(v.name)} · ${esc(when(v.loadedAt))} · ${esc(v.id.slice(0, 7))}${v.knownGood ? " · known good" : ""}</option>`).join("");
+  $("#sb-a").innerHTML = opts; $("#sb-b").innerHTML = opts; $("#sb-b").value = "loaded"; $("#sb-a").value = (vs.find(v => !v.current) || vs[0])?.id ?? "loaded";
+  $("#sb-err").textContent = ""; sbKind(); $("#sb-dlg").showModal();
+};
+$("#sb-go").onclick = async () => {
+  const w = $("#sb-what").value; $("#sb-err").textContent = "";
+  const body = { a: $("#sb-a").value, b: $("#sb-b").value, toleranceMs: Number($("#sb-tol").value), analogTolerance: Number($("#sb-ana").value), ignore: $("#sb-ign").value.split(",").map(x => x.trim()).filter(Boolean) };
+  try {
+    if (w === "file") { const f = $("#sb-file").files[0]; if (!f) throw new Error("Choose the test suite file."); body.suite = await f.text(); }
+    else if (w.startsWith("r:")) { body.recordingId = w.slice(2); body.fast = $("#sb-fast").checked; } else body.checkId = w.slice(2);
+    await api(S("/versions/side-by-side"), "POST", body);
+    $("#sb-dlg").close(); await sbLoad(); $("#sb-card").scrollIntoView({ behavior: "smooth" });
+  } catch (e) { $("#sb-err").textContent = e.message; }
+};
+$("#sb-stop").onclick = async () => { try { await api(S("/versions/side-by-side"), "DELETE"); } catch (e) { fail(e.message); } sbLoad(); };
+$("#sb-close").onclick = () => { sbHidden = sbRun?.id; $("#sb-card").hidden = true; };
 function biKind() { const w = $("#bi-what").value; $("#bi-file-l").hidden = w !== "file"; $("#bi-fast-l").hidden = !w.startsWith("r:"); }
 $("#bi-what").onchange = biKind;
-$("#bi-open").onclick = async () => {
+async function biChoices() {
   let checks, recs;
-  try { [checks, recs] = await Promise.all([api(S("/checks")), api(S("/recordings"))]); } catch (e) { fail(e.message); return; }
+  try { [checks, recs] = await Promise.all([api(S("/checks")), api(S("/recordings"))]); } catch (e) { fail(e.message); return false; }
   const group = (label, items) => items.length ? `<optgroup label="${label}">${items.join("")}</optgroup>` : "";
-  $("#bi-what").innerHTML = group("Room checks", checks.checks.map(c => `<option value="c:${esc(c.id)}">${esc(c.name)}</option>`)) + group("Recordings", recs.map(r => `<option value="r:${esc(r.id)}">${esc(r.name)}</option>`)) + `<option value="file">A test suite file…</option>`;
+  $("#bi-what").innerHTML = $("#sb-what").innerHTML = group("Room checks", checks.checks.map(c => `<option value="c:${esc(c.id)}">${esc(c.name)}</option>`)) + group("Recordings", recs.map(r => `<option value="r:${esc(r.id)}">${esc(r.name)}</option>`)) + `<option value="file">A test suite file…</option>`;
+  return true;
+}
+$("#bi-open").onclick = async () => {
+  if (!await biChoices()) return;
   const vs = data.versions.filter(v => v.available).sort((a, b) => new Date(a.firstLoaded) - new Date(b.firstLoaded));
   const opts = vs.map(v => `<option value="${esc(v.id)}">${esc(v.name)} · ${esc(when(v.firstLoaded))} · ${esc(v.id.slice(0, 7))}${v.knownGood ? " · known good" : ""}${v.current ? " · loaded now" : ""}</option>`);
   $("#bi-from").innerHTML = opts.join(""); $("#bi-to").innerHTML = [...opts].reverse().join("");

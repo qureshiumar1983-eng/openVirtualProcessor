@@ -131,15 +131,15 @@ public static class VersionBisectTests
     private static string Sample(string file) => Path.Combine(Paths.RepoRoot, "samples", "SimplWindows", file);
 
     /// <summary>The SIMPL Windows sample, edited; every number is another version. Broken: the toggle's lamp has another name.</summary>
-    private static string Smw(int number, bool broken) => File.ReadAllText(Sample("SampleProgram.smw"), Encoding.Latin1).Replace("Hello from SIMPL", "Hello " + number).Replace(broken ? "Nm=toggle_fb" : "\0", "Nm=toggle_lamp");
+    internal static string Smw(int number, bool broken) => File.ReadAllText(Sample("SampleProgram.smw"), Encoding.Latin1).Replace("Hello from SIMPL", "Hello " + number).Replace(broken ? "Nm=toggle_fb" : "\0", "Nm=toggle_lamp");
 
-    private static List<(string, byte[])> Files(string smw) => [("SampleProgram.smw", Encoding.Latin1.GetBytes(smw)), ("SampleProgram.openvp.json", File.ReadAllBytes(Sample("SampleProgram.openvp.json")))];
+    internal static List<(string, byte[])> Files(string smw) => [("SampleProgram.smw", Encoding.Latin1.GetBytes(smw)), ("SampleProgram.openvp.json", File.ReadAllBytes(Sample("SampleProgram.openvp.json")))];
 
     private const string Suite = """{"name":"Toggle works","live":{"requireIdleMinutes":30},"tests":[{"name":"Toggle","steps":[{"press":"toggle_press"},{"expect":"toggle_fb","value":true,"timeoutMs":1000}]}]}""";
 
-    private static ThrowawayOptions Quick(string data) => ServerThrowaway.Options(data) with { Settle = TimeSpan.FromMilliseconds(100), LoadTimeout = TimeSpan.FromSeconds(20) };
+    internal static ThrowawayOptions Quick(string data) => ServerThrowaway.Options(data) with { Settle = TimeSpan.FromMilliseconds(100), LoadTimeout = TimeSpan.FromSeconds(20) };
 
-    private static int Leftovers() => Directory.GetDirectories(Path.GetTempPath(), "openvp-throwaway*").Length;
+    internal static int Leftovers() => Directory.GetDirectories(Path.GetTempPath(), "openvp-throwaway*").Length;
 
     [Test]
     public static void The_version_that_broke_the_suite_is_named_and_the_slot_isnt_touched()
