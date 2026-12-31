@@ -31,6 +31,8 @@ Someone can choose to get *fewer* steps (`"as": "user"`, or **Only the steps for
 
 They name no maker or model. What they ask of the person in the room is safe for anyone: look, listen, press a button, push in a signal cable within reach. Never open or climb on anything or touch mains wiring; keep to that when you write your own. They restart a program only for a technician, and none of them does anything by itself.
 
+`no-picture`, `no-sound` and `laptop-wont-share` put what the person sees or hears next to what the room reports, to tell the room, the laptop and the cable apart. For a technician the first and last use a [test picture](test-picture.md).
+
 Save a playbook with the same id to replace a built-in one (delete yours to get it back), or save it with `"enabled": false` to turn it off.
 
 ## The file
@@ -80,14 +82,15 @@ The first step in the list is where it starts. Leaving out `next`, `onPass`, `on
 
 | Kind | Properties | What it does |
 |---|---|---|
-| `say` | `audience`, `photo`, `next`, `ifNotAudience` | An instruction |
-| `ask` | `answers` (2 to 12), `audience`, `photo`, `ifNotAudience`, `timeoutSeconds` with `onTimeout` | A question; each answer leads to its own step |
+| `say` | `audience`, `photo`, `testPicture`, `next`, `ifNotAudience` | An instruction |
+| `ask` | `answers` (2 to 12), `audience`, `photo`, `testPicture`, `ifNotAudience`, `timeoutSeconds` with `onTimeout` | A question; each answer leads to its own step |
 | `check` | `condition`, `withinSeconds` (0 to 600; 0 looks once), `onPass`, `onFail`, `onUnavailable` | OpenVP waits until the condition is true |
 | `act` | `do`, `control`, `value`, `holdMs`, `risk`, `approvedFor`, `onPass`, `onFail`, `onUnavailable` | OpenVP does something in the room |
 | `end` | `result`: `fixed`, `not-fixed` or `escalate` | The end |
 
 - **`audience`** is `user` (default), `technician` or `programmer`. A technician also sees what is for users, a programmer everything. Someone a step isn't for goes to `ifNotAudience`; without it the session ends there and escalates.
 - **`photo`** is the id of a photo, never a file name or address.
+- **`testPicture`**: `true` shows the address of the [test picture](test-picture.md) page with the step.
 - **`onUnavailable`** is for what couldn't be tried: this room has no such signal or control, the caller isn't approved, the slot is locked, or the person said no. Without it, `onFail` is used.
 - An `end` with `escalate` is where the summary matters: what was asked, checked and done, with the answers.
 
@@ -95,9 +98,9 @@ A playbook is refused, with every problem listed, when a step leads nowhere, can
 
 ### Actions
 
-`do` is `press` (a button, held for `holdMs`, 200 by default), `set` (a control to a `value`) or `restart` (the room's program). Controls are ids, labels or signal names, as elsewhere in OpenVP.
+`do` is `press` (a button, held for `holdMs`, 200 by default), `set` (a control to a `value`), `show` (select the source that has the [test picture](test-picture.md); no `control`) or `restart` (the room's program). Controls are ids, labels or signal names, as elsewhere in OpenVP.
 
-Every action must say its `risk` (`low`, `medium`, `high`) and who it is `approvedFor`: one or more of `user`, `technician` and `automatic`. What is approved for a user is also approved for a technician. `automatic` (nobody present) is never implied. A restart is at least `medium`, and `high` can only be approved for a technician.
+Every action must say its `risk` (`low`, `medium`, `high`) and who it is `approvedFor`: one or more of `user`, `technician` and `automatic`. What is approved for a user is also approved for a technician. `automatic` (nobody present) is never implied. A restart and `show` are at least `medium`, and `high` can only be approved for a technician.
 
 Before each action OpenVP checks again that:
 
@@ -109,10 +112,11 @@ A person is asked before an action runs. Whatever happens, also a refusal, is in
 
 ### Named signals
 
-A name that starts with `@` isn't a signal of the program but a name that is looked up for the room, so one playbook works in every room. OpenVP answers two itself:
+A name that starts with `@` isn't a signal of the program but a name that is looked up for the room, so one playbook works in every room. OpenVP answers three itself:
 
 - `@program.running`: the slot's program is running
 - `@device.online`: the device the fault is about is connected (for a panel or device in the IP table, given by its IP ID)
+- `@test-picture.open`: the [test picture](test-picture.md) is open and visible on a computer for this room
 
 The others come from the slot's [room model](room-model.md), and only from what a person confirmed in it:
 
@@ -120,6 +124,8 @@ The others come from the slot's [room model](room-model.md), and only from what 
 |---|---|
 | `@room.on`, `@room.power-on` | the room's power feedback and command |
 | `@audio.muted`, `@audio.mute-off` | the room's own mute feedback and command (not a device's) |
+| `@audio.low` | the room's own volume feedback is at 5% or less |
+| `@test-picture.selected` | the source or input feedback says the source with the test picture is selected |
 | `@display.on`, `@display.online`, `@display.power-on` | the display's or projector's power, online and power command |
 | `@mic.muted`, `@mic.mute-off` | the microphone's mute feedback and command |
 | `@device.online` | the online feedback of the device the fault is about, given by its id or name in the room model |
@@ -143,6 +149,7 @@ Send and get JSON. Words are written as in the file (`not-fixed`, `built-in`).
 | `GET /api/slots/{n}/playbooks/sessions?active=true` | View | The slot's sessions |
 | `POST /api/slots/{n}/playbooks/sessions` | View | Starts one: `playbookId`, `situation` (as for match), `as` |
 | `GET /api/slots/{n}/playbooks/sessions/{sid}` | View | Where it is; ask about once a second while `phase` is `check` or `act` |
+| `POST /api/slots/{n}/test-picture` | View | The test picture page says that it is open: `screen`, `source`, `visible`. Returns the `sources` to choose from |
 | `POST …/{sid}/continue`, `/answer`, `/decline`, `/stop` | View | Send the `seq` of the step you see (and `answer`). 409 when it is out of date |
 
 View is enough to read along; each action then needs Signal (a restart: Operate) on that slot, and a locked slot refuses it.

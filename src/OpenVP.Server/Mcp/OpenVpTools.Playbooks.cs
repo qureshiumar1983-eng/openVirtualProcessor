@@ -87,7 +87,7 @@ public sealed partial class OpenVpTools
     }
 
     [McpServerTool(Name = "start_playbook", Title = "Start working through a playbook")]
-    [Description("Opens a guided session of a playbook for a slot's room and returns its first step. Nothing is pressed by starting. The answer has sessionId (id), seq, phase and step: phase read = an instruction for the person; answer = a question with its answers; agree = OpenVP offers to do something in the room; check or act = OpenVP is busy, call get_playbook_session; over = finished, with result and summary. Which steps you get (user, technician, programmer) comes from your permissions. Go on with playbook_step.")]
+    [Description("Opens a guided session of a playbook for a slot's room and returns its first step. Nothing is pressed by starting. The answer has sessionId (id), seq, phase and step: phase read = an instruction for the person; answer = a question with its answers; agree = OpenVP offers to do something in the room; check or act = OpenVP is busy, call get_playbook_session; over = finished, with result and summary. When step.testPicture is true, give the person the address of this OpenVP's /testpicture.html?slot=N to open on the computer that is connected to the display. Which steps you get (user, technician, programmer) comes from your permissions. Go on with playbook_step.")]
     public object StartPlaybook(
         [Description("Slot number, 1-based.")] int slot,
         [Description("The playbook's id from find_playbooks.")] string id,
@@ -102,7 +102,7 @@ public sealed partial class OpenVpTools
     }
 
     [McpServerTool(Name = "playbook_step", Title = "Take a playbook step")]
-    [Description("Takes the step a playbook session is at and returns the next one. Put every instruction and question to the person in the room and wait for what they say: never invent an answer or say something was done that wasn't. action: continue (the instruction was followed; in phase agree: go ahead, which presses a REAL control or restarts the program, so ask first and tell them the risk), answer (with the id of the answer they gave), decline (they don't want the action), stop (end the session). seq must be the one you were given; if it is out of date nothing happens and you should look with get_playbook_session.")]
+    [Description("Takes the step a playbook session is at and returns the next one. Put every instruction and question to the person in the room and wait for what they say: never invent an answer or say something was done that wasn't. action: continue (the instruction was followed; in phase agree: go ahead, which presses a REAL control, switches the source or restarts the program, so ask first and tell them the risk), answer (with the id of the answer they gave), decline (they don't want the action), stop (end the session). seq must be the one you were given; if it is out of date nothing happens and you should look with get_playbook_session.")]
     public object PlaybookStep(
         [Description("Slot number, 1-based.")] int slot,
         [Description("The session's id from start_playbook.")] string sessionId,

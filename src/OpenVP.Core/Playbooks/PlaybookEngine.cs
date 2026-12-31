@@ -292,7 +292,7 @@ public sealed class PlaybookEngine : IDisposable
     }
 
     /// <summary>What stops someone from doing something in a slot now, whichever playbook or fix it belongs to: the permission, the slot, or its lock. Null when nothing does.</summary>
-    /// <param name="action">A <see cref="PlaybookAction"/> kind: press, set or restart.</param>
+    /// <param name="action">A <see cref="PlaybookAction"/> kind: press, set, show or restart.</param>
     public string? WhyNotAct(int slot, string action, PlaybookActor by)
     {
         if (by.ReadOnly) return NothingFromHere;
@@ -487,7 +487,7 @@ public sealed class PlaybookEngine : IDisposable
         {
             var left = s.Deadline is { } d ? (int?)Math.Max(0, (int)Math.Ceiling((d - _clock()).TotalSeconds)) : null;
             step = new(x.Id, x.Kind, x.Text, x switch { SayStep y => y.Photo, AskStep y => y.Photo, _ => null },
-                x is AskStep q ? q.Answers.Select(a => new PlaybookAnswerView(a.Id, a.Text)).ToList() : [], x is ActStep act ? Playbook.Name(act.Risk) : null, left, (x as ActStep)?.Action.Do);
+                x is AskStep q ? q.Answers.Select(a => new PlaybookAnswerView(a.Id, a.Text)).ToList() : [], x is ActStep act ? Playbook.Name(act.Risk) : null, left, (x as ActStep)?.Action.Do, x is SayStep { TestPicture: true } or AskStep { TestPicture: true });
         }
         return new(s.Id, s.Playbook.Id, s.Playbook.Title, s.Playbook.Version, s.Where, s.By.Caller, s.By.Name, s.Started, s.Ended, s.Phase, s.Seq, step, s.Result, s.Message, s.Summary, s.History.ToList());
     }

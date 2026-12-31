@@ -8,12 +8,20 @@ namespace OpenVP.Core.Playbooks;
 /// and the playbook asks the person instead. "The display" is the display or projector the fault is about, else the only one; the same goes for the microphone.
 /// The room's sound is the room's own mute.
 /// </summary>
-public sealed class RoomPlaybookNames(RoomModels rooms) : IPlaybookNames
+public sealed class RoomPlaybookNames(RoomModels rooms, TestPictures? pictures = null) : IPlaybookNames
 {
     private static readonly string[] Displays = [RoomKinds.Display, RoomKinds.Projector], Mics = [RoomKinds.Microphone];
 
     public PlaybookNameState? State(PlaybookSituation where, string name)
     {
+        switch (name)
+        {
+            case PlaybookNames.TestPictureOpen: return pictures == null ? null : new(pictures.Open(where.Slot));
+            case PlaybookNames.TestPictureSelected: return pictures == null ? null : new(pictures.Selected(where.Slot));
+            case PlaybookNames.AudioLow:
+                return rooms.Get(where.Slot) == null || rooms.State(where.Slot).Room.FirstOrDefault(i => i.Meaning == RoomMeaning.Volume) is not { } level ? null
+                    : new(level is { Known: true, Percent: { } p } ? p <= 5 : null);
+        }
         var (kinds, meaning, yes) = name switch
         {
             PlaybookNames.RoomOn => ((string[]?)null, RoomMeaning.Power, "on"),

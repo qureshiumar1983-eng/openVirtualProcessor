@@ -241,6 +241,8 @@ public static class PolicyTable
         View POST /api/slots/{n:int}/playbooks/sessions/{sid}/answer
         View POST /api/slots/{n:int}/playbooks/sessions/{sid}/decline
         View POST /api/slots/{n:int}/playbooks/sessions/{sid}/stop
+        # The test picture page saying that it is open: nothing in the room changes; switching to it is a playbook action.
+        View POST /api/slots/{n:int}/test-picture
         # Symptom troubleshooter. Looking changes nothing; the offered fix presses or sets one confirmed control.
         View POST /api/slots/{n:int}/troubleshoot
         Signal POST /api/slots/{n:int}/troubleshoot/fix +lock

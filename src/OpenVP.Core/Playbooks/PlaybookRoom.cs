@@ -55,7 +55,8 @@ public static class PlaybookNames
     public const string DeviceOnline = "device.online";
 
     public const string RoomOn = "room.on", RoomPowerOn = "room.power-on", DisplayOnline = "display.online", DisplayOn = "display.on", DisplayPowerOn = "display.power-on",
-        AudioMuted = "audio.muted", AudioMuteOff = "audio.mute-off", MicMuted = "mic.muted", MicMuteOff = "mic.mute-off";
+        AudioMuted = "audio.muted", AudioMuteOff = "audio.mute-off", MicMuted = "mic.muted", MicMuteOff = "mic.mute-off",
+        AudioLow = "audio.low", TestPictureOpen = "test-picture.open", TestPictureSelected = "test-picture.selected";
 
     public static readonly (string Name, string Meaning)[] All =
     [
@@ -70,6 +71,9 @@ public static class PlaybookNames
         (AudioMuteOff, "The button that unmutes the room's sound"),
         (MicMuted, "High while the room's microphones are muted"),
         (MicMuteOff, "The button that unmutes the room's microphones"),
+        (AudioLow, "The room's volume is at 5% or less"),
+        (TestPictureOpen, "The test picture page is open and visible on a computer for this room (OpenVP knows this itself)"),
+        (TestPictureSelected, "The room reports the source with the test picture as the selected one"),
     ];
 }
 
