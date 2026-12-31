@@ -55,7 +55,7 @@ public sealed class McpBridge(Processor processor, Authz authz)
     public RigApi? Rigs { get; set; }
     /// <summary>Random testing (OpenVpTools.Fuzz.cs).</summary>
     public OpenVP.Core.Fuzzing.FuzzService? Fuzz { get; set; }
-    /// <summary>Soak tests (OpenVpTools.Stability.cs).</summary>
+    /// <summary>Soak tests and the stability grade (OpenVpTools.Stability.cs).</summary>
     public StabilityApi? Stability { get; set; }
     /// <summary>What is wrong in a room, by symptom (OpenVpTools.Troubleshoot.cs), and the feed its fixes are noted in.</summary>
     public OpenVP.Core.Troubleshooting.Troubleshooter? Troubleshooter { get; set; }

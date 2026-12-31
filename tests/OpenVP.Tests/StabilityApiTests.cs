@@ -5,7 +5,7 @@ using OpenVP.Server;
 
 namespace OpenVP.Tests;
 
-/// <summary>Soak tests over REST, MCP and the command line: who may, where, and what comes back.</summary>
+/// <summary>Soak tests and the stability grade over REST, MCP and the command line: who may, where, and what comes back.</summary>
 public static class StabilityApiTests
 {
     private static readonly string Smw = Path.Combine(Paths.RepoRoot, "samples", "SimplWindows", "SampleProgram.smw");
@@ -51,6 +51,41 @@ public static class StabilityApiTests
     }
 
     [Test]
+    public static void A_grade_over_rest_mcp_and_the_command_line()
+    {
+        using var s = new OpsTestServer();
+        s.LoadSample(1);
+        Mark(s);
+        foreach (var bad in new object[] { new { phaseSeconds = 1 }, new { speed = 3 }, new { controls = 5 } }) Assert.Equal(400, s.Post(Api("grade"), bad).Status, JsonSerializer.Serialize(bad));
+        var go = s.Post(Api("grade"), new { phaseSeconds = 10 });
+        Assert.Equal(202, go.Status, go.Text);
+        var r = Wait(s, "grade", Id(go.Json));
+        Assert.True(r.GetProperty("run").GetProperty("grade").GetString() is "A" or "B" && r.GetProperty("rules").GetArrayLength() == 9 && r.GetProperty("cases").GetArrayLength() >= 1, r.ToString());
+        Assert.True(s.Get("/api/activity").Text.Contains("Started grading the program in slot 1") && s.Get("/api/activity").Text.Contains("Stability grading in slot 1 passed"), "in the activity feed");
+        var c = McpStateTests.ConnectClient(s);
+        try
+        {
+            var m = McpStateTests.CallTool(c, "stability_test", new() { ["slot"] = 1, ["test"] = "grade" });
+            Assert.True(!m.IsError && m.Json.GetProperty("runs")[0].GetProperty("grade").GetString() is "A" or "B", m.Text);
+        }
+        finally { c.DisposeAsync().AsTask().GetAwaiter().GetResult(); }
+
+        var dir = Paths.TempData();
+        try
+        {
+            var (program, report) = (Path.Combine(dir, "ports.smw"), Path.Combine(dir, "grade.json"));
+            File.WriteAllText(program, ExpectPortRxTests.Program);
+            (int Code, string Text) Run(params string[] args) { var o = new StringWriter(); return (StabilityCommand.Grade(args, o), o.ToString()); }
+            var b = Run(program, "--report", report);
+            Assert.True(b.Code == 0 && b.Text.Contains("Grade B") && b.Text.Contains("Nothing answers on CP4 COM/COM-01"), b.Text);
+            Assert.Equal("B", JsonDocument.Parse(File.ReadAllText(report)).RootElement.GetProperty("run").GetProperty("grade").GetString(), "the report");
+            Assert.Equal(1, Run(program, "--least", "A").Code, "not good enough");
+            Assert.True(Run(program, "--least", "Z").Code == 2 && Run().Code == 2 && Run("--help").Code == 0, "mistakes");
+        }
+        finally { try { Directory.Delete(dir, true); } catch { } }
+    }
+
+    [Test]
     public static void Rights_slots_and_locks_are_kept()
     {
         using var s = new OpsTestServer();
@@ -73,7 +108,7 @@ public static class StabilityApiTests
         Assert.True(s.P.Slot(1).State == SlotState.Running, "the program runs again");
     }
 
-    private static readonly string[] Kinds = ["soak"];
+    private static readonly string[] Kinds = ["soak", "grade"];
 
     [Test]
     public static void Mcp_starts_follows_and_stops_one()

@@ -6,9 +6,10 @@ using OpenVP.Core.Stability;
 namespace OpenVP.Server;
 
 /// <summary>The long automatic tests (docs/soak-and-grade.md) for the REST API and MCP: the shapes both answer with, and reading the options.</summary>
-public sealed class StabilityApi(SlotTestService<SoakRun> soak)
+public sealed class StabilityApi(SlotTestService<SoakRun> soak, SlotTestService<GradeRun> grade)
 {
     public SlotTestService<SoakRun> Soak => soak;
+    public SlotTestService<GradeRun> Grade => grade;
 
     /// <summary>What starting one takes: it presses, restarts the program, and makes simulators fail. As a random test.</summary>
     public static IReadOnlyList<Perm> Needs => FuzzApi.Needs;
@@ -16,7 +17,7 @@ public sealed class StabilityApi(SlotTestService<SoakRun> soak)
     public static object Brief(SlotTestRun r) => new
     {
         id = r.Id, slot = r.Slot, program = r.Program, status = r.Status, message = r.Message, started = r.Started, ended = r.Ended, who = r.Who,
-        name = (r as SoakRun)?.Scenario.Name
+        name = (r as SoakRun)?.Scenario.Name, grade = (r as GradeRun)?.Grade
     };
 
     public static object Full(SlotTestRun run) => run switch
@@ -26,6 +27,7 @@ public sealed class StabilityApi(SlotTestService<SoakRun> soak)
             run = Brief(r), programSha256 = r.ProgramSha256, scenario = JsonSerializer.SerializeToElement(r.Scenario, SoakScenario.Json), fingerprint = r.Fingerprint, controls = r.ControlCount,
             actionsDone = r.ActionsDone, hoursDone = Math.Round(r.HoursDone, 2), checks = r.Checks, faults = r.Faults, slowEvents = r.SlowEvents, samples = r.Samples, longestPauseMs = r.LongestPauseMs, notes = r.Notes
         },
+        GradeRun r => new { run = Brief(r), programSha256 = r.ProgramSha256, options = r.Options, rules = r.Rules, cases = r.Cases, notes = r.Notes },
         _ => Brief(run)
     };
 
@@ -41,9 +43,20 @@ public sealed class StabilityApi(SlotTestService<SoakRun> soak)
     /// <exception cref="ArgumentException">The scenario is wrong.</exception>
     public SoakRun StartSoak(int slot, string? scenario, string who) => soak.Start(slot, new SoakRun { Scenario = SoakScenario.Parse(scenario).Validated() }, who);
 
+    /// <summary>Starts grading a program, with options as JSON text or none.</summary>
+    /// <exception cref="ArgumentException">An option is wrong.</exception>
+    public GradeRun StartGrade(int slot, string? options, string who) => grade.Start(slot, new GradeRun { Options = GradeOptions.Parse(options).Validated() }, who);
+
+    /// <summary>The program check people see before they load a program, as sentences: what in it OpenVP can't run.</summary>
+    public static Func<string, IReadOnlyList<string>> Unsupported(ReadinessChecker checker) => path =>
+    {
+        var v = checker.Check(path).Verdict;
+        return [.. v.Reason is { Length: > 0 } r ? [r] : Array.Empty<string>(), .. v.Problems.Select(p => $"{p.Kind} {p.Name} isn't supported. {p.Detail}".Trim())];
+    };
+
     public static string Started(SlotTestRun r) => r switch
     {
-        SoakRun s => $"Started a soak test in slot {r.Slot} ({SoakVerdict.N(s.Scenario.Days)} days, {s.Scenario.Panels} panels, seed {s.Scenario.Seed})", _ => ""
+        SoakRun s => $"Started a soak test in slot {r.Slot} ({SoakVerdict.N(s.Scenario.Days)} days, {s.Scenario.Panels} panels, seed {s.Scenario.Seed})", _ => $"Started grading the program in slot {r.Slot}"
     };
 }
 
@@ -54,6 +67,7 @@ internal static class StabilityEndpoints
     public static void Map(RouteGroupBuilder slotApi, StabilityApi api, Func<HttpContext, string> who, Action<HttpContext, string, string, int?> note)
     {
         MapOne(slotApi, "soak", "soak test", api.Soak, api.StartSoak, who, note);
+        MapOne(slotApi, "grade", "stability grading", api.Grade, api.StartGrade, who, note);
     }
 
     private static void MapOne<T>(RouteGroupBuilder slotApi, string path, string title, SlotTestService<T> tests, Func<int, string?, string, T> start, Func<HttpContext, string> who, Action<HttpContext, string, string, int?> note) where T : SlotTestRun

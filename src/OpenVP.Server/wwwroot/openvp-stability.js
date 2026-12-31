@@ -1,4 +1,4 @@
-// Soak tests, in the Scripts tab (docs/soak-and-grade.md). Uses the console's own helpers: $, esc, api, toast, openvpAuth and sel, the selected slot.
+// Soak tests and the stability grade, in the Scripts tab (docs/soak-and-grade.md). Uses the console's own helpers: $, esc, api, toast, openvpAuth and sel, the selected slot.
 "use strict";
 {
   const WORD = { running: "Running", passed: "Passed", failed: "Failed", stopped: "Stopped", error: "Couldn't run" };
@@ -17,7 +17,7 @@
     const x = s => (s.hours / end * W).toFixed(1), y = s => (H - s[key] / top * H).toFixed(1);
     return `<figure data-key="${key}"><figcaption>${title} <b>${esc(num(pts[pts.length - 1][key]))}</b></figcaption><div class="st-plot">`
       + `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${title}: from ${esc(num(pts[0][key]))} to ${esc(num(pts[pts.length - 1][key]))}"><line x1="0" x2="${W}" y1="${H}" y2="${H}"/><line x1="0" x2="${W}" y1="${H / 2}" y2="${H / 2}"/><polyline points="${pts.map(s => `${x(s)},${y(s)}`).join(" ")}"/></svg>`
-      + `<i hidden></i><span class="st-tip" hidden></span></div><div class="st-ax"><span>0</span><span>${esc(num(end / 24))} days</span></div></figure>`;
+      + `<i hidden></i><span class="st-tip" hidden></span></div><div class="st-ax"><span>0</span><span>${esc(num(end / 24))} day${num(end / 24) === "1" ? "" : "s"}</span></div></figure>`;
   }
   const table = samples => `<details><summary>The numbers</summary><div class="scroll-x" tabindex="0"><table><thead><tr><th>Hours</th><th>Actions</th>${CHARTS.map(c => `<th>${c[1]}</th>`).join("")}</tr></thead><tbody>${samples.map(s => `<tr><td>${esc(num(s.hours))}</td><td>${esc(num(s.actions))}</td>${CHARTS.map(c => `<td>${esc(num(s[c[0]]))}</td>`).join("")}</tr>`).join("")}</tbody></table></div></details>`;
   function hover(e) {
@@ -99,6 +99,17 @@
     window.resetScripts = () => { before?.(); choose(); };
     return det;
   }
+
+  // ---- stability grade, above the soak test: it is the one to run before a program goes to a room
+  section({
+    key: "grade", title: "Stability grade", ask: "Grade the program in this slot?",
+    about: "Before a program goes to a room: checks the program and its panel wiring, then makes each simulated device fail in turn and looks whether panels keep working and the program recovers. Takes a few minutes.",
+    form: "", options: () => ({}),
+    draw: r => (r.run.grade ? `<p class="st-grade">Grade <b>${esc(r.run.grade)}</b> <span class="muted">The lowest letter among the rules that weren't held, or A.</span></p>` : "")
+      + (r.rules.length ? `<div class="scroll-x" tabindex="0"><table class="st-checks"><thead><tr><th>Rule</th><th>At best, if not held</th><th>Why</th><th></th></tr></thead><tbody>${r.rules.map(x => `<tr><td>${esc(x.rule)}</td><td>${esc(x.costs)}</td><td>${x.reasons.map(esc).join("<br>")}</td><td>${mark(x.ok)}</td></tr>`).join("")}</tbody></table></div>` : "")
+      + (r.cases.length ? `<details><summary>The evidence</summary><div class="scroll-x" tabindex="0"><table><thead><tr><th>What was failed</th><th>Actions</th><th>Longest wait at a panel</th><th>Working again after</th><th>What went wrong</th></tr></thead><tbody>${r.cases.map(c => `<tr><td>${esc(c.name)}</td><td>${esc(c.actions)}</td><td>${esc(num(c.slowestAnswerMs))} ms</td><td>${c.device ? c.recoveredAfterSeconds == null ? "not in time" : esc(num(c.recoveredAfterSeconds)) + " s" : ""}</td><td>${[...c.faults.map(f => f.message + (f.count > 1 ? ` (${f.count} times)` : "")), ...c.different].map(esc).join("<br>")}</td></tr>`).join("")}</tbody></table></div></details>` : "")
+      + `<p class="muted">Program file ${esc((r.programSha256 ?? "").slice(0, 12))}</p>`
+  });
 
   // ---- soak test
   const FIELDS = [["days", "Days", 3, 0.01, 60, "Days of the program's time"], ["panels", "Panels", 3, 1, 100, "How many people press at once"], ["actionsPerHour", "Actions an hour", 60, 0, 3600, "What each of them does in an hour of the working day"], ["maxMinutes", "At most, minutes", 30, 1, 600, "Real time. After that it judges what it has"]];

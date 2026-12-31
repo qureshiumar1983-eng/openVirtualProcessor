@@ -234,11 +234,15 @@ public static class PolicyTable
         Operate POST /api/slots/{n:int}/fuzz +lock
         Operate POST /api/slots/{n:int}/fuzz/stop
 
-        # Soak tests: the same slots and permissions (StabilityEndpoints).
+        # Soak tests and the stability grade: the same slots and permissions (StabilityEndpoints).
         View GET /api/slots/{n:int}/soak
         View GET /api/slots/{n:int}/soak/{id}
         Operate POST /api/slots/{n:int}/soak +lock
         Operate POST /api/slots/{n:int}/soak/stop
+        View GET /api/slots/{n:int}/grade
+        View GET /api/slots/{n:int}/grade/{id}
+        Operate POST /api/slots/{n:int}/grade +lock
+        Operate POST /api/slots/{n:int}/grade/stop
 
         # Set or pulse signals (a panel, the debugger force, the REST API).
         Signal POST /api/slots/{n:int}/signals +lock

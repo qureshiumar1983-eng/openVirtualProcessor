@@ -5,7 +5,8 @@ using OpenVP.Core.Stability;
 
 namespace OpenVP.Server;
 
-/// <summary><c>openvp soak Room.cpz</c>: a soak test from the command line, for CI. It has the process to itself, so its memory figures are the program's.</summary>
+/// <summary><c>openvp soak Room.cpz</c> and <c>openvp grade Room.cpz</c>: a soak test and a stability grade from the command line, for CI.
+/// The soak test has the process to itself, so its memory figures are the program's.</summary>
 public static class StabilityCommand
 {
     public const string SoakUsage = """
@@ -57,6 +58,58 @@ public static class StabilityCommand
             foreach (var f in run.Faults) o.WriteLine($"  fault after {f.AtMs / 3_600_000.0:0.0} h, {f.Count} times: {f.Message}{(f.After == null ? "" : $" After: {f.After}")}");
             o.WriteLine($"  Repeat: --seed {s.Seed}, and startAt {s.StartAt:yyyy-MM-dd'T'HH:mm:ss} in the scenario");
         }, o);
+    }
+
+    public const string GradeUsage = """
+        Usage: openvp grade <program> [options]
+
+          --simulators <file>  The devices to fail: a slot's devices/simulators.json.
+          --redirects <file>   Which addresses go to them: a slot's devices/redirects.json.
+          --least <letter>     The lowest grade that is good enough (default B).
+          --options <file>     Times and controls (JSON, see docs/soak-and-grade.md).
+          --timeout <min>      Give up after this many minutes (default 30).
+          --report <file>      Write the grade with its evidence here, as JSON.
+          --verbose            Print the program's log as it runs.
+
+        Exit code: 0 good enough, 1 not, 2 it couldn't run, 3 stopped before there was a grade.
+        """;
+
+    public static int Grade(string[] args, TextWriter? output = null)
+    {
+        var o = output ?? Console.Out;
+        string? file = null;
+        var least = "B";
+        int? timeout = null;
+        var a = new Arguments();
+        GradeOptions options;
+        try
+        {
+            if (!a.Read(args, (name, value) =>
+            {
+                switch (name)
+                {
+                    case "--options": file = value(); return true;
+                    case "--least": least = value().ToUpperInvariant() is ("A" or "B" or "C" or "D" or "F") and var l ? l : throw new ArgumentException("--least is A, B, C, D or F."); return true;
+                    case "--timeout": timeout = Number(name, value()); return true;
+                    default: return false;
+                }
+            })) { o.WriteLine(GradeUsage); return 0; }
+            options = GradeOptions.Parse(file == null ? null : File.ReadAllText(file));
+            options = (options with { MaxMinutes = timeout ?? options.MaxMinutes }).Validated();
+        }
+        catch (Exception e) when (e is ArgumentException or IOException or UnauthorizedAccessException) { o.WriteLine(e.Message); o.WriteLine(GradeUsage); return 2; }
+
+        var run = new GradeRun { Options = options };
+        var code = Go(a, run, "Stability grade...", (slot, r, safety, cancel) => GradeRunner.Run(slot, r, safety, cancel, StabilityApi.Unsupported(new ReadinessChecker(slot.Processor.DataDirectory))), r =>
+        {
+            foreach (var x in r.Rules)
+            {
+                o.WriteLine($"  {(x.Ok switch { true => "held    ", false => "NOT HELD", _ => "-       " })} {x.Rule}{(x.Ok == false ? $" ({x.Costs} at best)" : "")}");
+                foreach (var why in x.Reasons) o.WriteLine($"             {why}");
+            }
+            foreach (var c in r.Cases) o.WriteLine($"  {c.Name}: {c.Actions} actions, longest wait {c.SlowestAnswerMs} ms, {c.Faults.Sum(f => f.Count)} faults{(c.Device == null ? "" : c.RecoveredAfterSeconds is { } s ? $", working again after {SoakVerdict.N(s)} s" : ", not working again")}");
+        }, o);
+        return run.Grade == null || code == 2 ? code : string.CompareOrdinal(run.Grade, least) <= 0 ? 0 : 1;
     }
 
     private static int Number(string name, string v) => int.TryParse(v, out var x) ? x : throw new ArgumentException($"{name} is a whole number.");

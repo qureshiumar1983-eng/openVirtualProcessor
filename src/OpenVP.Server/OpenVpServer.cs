@@ -1221,7 +1221,13 @@ public static class OpenVpServer
         var soak = new OpenVP.Core.Stability.SlotTestService<OpenVP.Core.Stability.SoakRun>(processor, testSafety, "soak", "soak test", OpenVP.Core.Stability.SoakRunner.Run);
         soak.Finished += r => activity.Add("soak", $"Soak test in slot {r.Slot} {r.Status}: {r.Message}", r.Slot, r.Who);
         gitQuiet.Add("soak");
-        var stability = new StabilityApi(soak);
+        // The stability grade: each simulated device failed in turn, judged by rules that are shown with it.
+        var unsupported = StabilityApi.Unsupported(checker);
+        var grade = new OpenVP.Core.Stability.SlotTestService<OpenVP.Core.Stability.GradeRun>(processor, testSafety, "grade", "stability grading",
+            (slot, run, safety, cancel) => OpenVP.Core.Stability.GradeRunner.Run(slot, run, safety, cancel, unsupported));
+        grade.Finished += r => activity.Add("grade", $"Stability grading in slot {r.Slot} {r.Status}: {r.Message}", r.Slot, r.Who);
+        gitQuiet.Add("grade");
+        var stability = new StabilityApi(soak, grade);
         mcp.Stability = stability;
         StabilityEndpoints.Map(slotApi, stability, Who, (c, a, t, sl) => Note(c, a, t, sl));
 
@@ -2147,7 +2153,7 @@ public static class OpenVpServer
         }, (c, a, t, sl) => Note(c, a, t, sl));
 
         app.Lifetime.ApplicationStarted.Register(() => { try { integrations.Start(); } catch (Exception e) { Console.WriteLine("Integrations not started: " + e.Message); } });
-        app.Lifetime.ApplicationStopping.Register(() => { wear.Dispose(); hubLink.Dispose(); triggers.Dispose(); presses.Dispose(); fuzz.Dispose(); soak.Dispose(); scripts.Dispose(); deploys.Dispose(); problems.Dispose(); playbooks.Dispose(); roomStatus.Dispose(); bisect.Dispose(); roomReset.Dispose(); scheduler.Dispose(); crash.Dispose(); knownGood.Dispose(); roomChecks.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); logpoints.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); rooms.Dispose(); processor.Dispose(); logs?.Dispose(); });
+        app.Lifetime.ApplicationStopping.Register(() => { wear.Dispose(); hubLink.Dispose(); triggers.Dispose(); presses.Dispose(); fuzz.Dispose(); soak.Dispose(); grade.Dispose(); scripts.Dispose(); deploys.Dispose(); problems.Dispose(); playbooks.Dispose(); roomStatus.Dispose(); bisect.Dispose(); roomReset.Dispose(); scheduler.Dispose(); crash.Dispose(); knownGood.Dispose(); roomChecks.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); logpoints.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); rooms.Dispose(); processor.Dispose(); logs?.Dispose(); });
         // If the process ends some other way (not a clean stop), still take cloudflared down with it.
         AppDomain.CurrentDomain.ProcessExit += (_, _) => tunnel?.Stop();
         return app;

@@ -14,6 +14,8 @@ internal sealed class RoomProgram(ProgramSlot slot, string bugs) : IProgramRunti
     private readonly List<ClockTimer> _timers = new();
     private readonly CancellationTokenSource _over = new();
     private PortChannel? _port;
+    private int _network;
+    private System.Net.Sockets.TcpClient? _tcp;
     private JoinDevice? _panel;
     private string _rx = "";
     private int _missed;
@@ -24,10 +26,11 @@ internal sealed class RoomProgram(ProgramSlot slot, string bugs) : IProgramRunti
     {
         _panel = slot.RegisterDevice(3, "Tsw1070", "");
         if (bugs.Contains("no display")) return;
+        if (bugs.Contains("port ")) { _network = int.Parse(bugs[(bugs.IndexOf("port ") + 5)..].Split(' ')[0]); Every(5000, Poll); return; }
         _port = slot.Io.Ports.Open("COM-01", "COM port 1", t => slot.Dispatcher.Post(() => Received(t), "display reply"));
         Every(5000, Poll);
     }
-    public void Stop() { _over.Cancel(); lock (_timers) foreach (var t in _timers) t.Dispose(); slot.Io.Ports.Close("COM-01"); }
+    public void Stop() { _over.Cancel(); lock (_timers) foreach (var t in _timers) t.Dispose(); _tcp?.Dispose(); slot.Io.Ports.Close("COM-01"); }
     public void Dispose() => Stop();
     public IReadOnlyList<SignalInfo> GetSignals() { lock (_v) return _v.Select(p => new SignalInfo(p.Key, p.Value is bool ? SigKind.Digital : SigKind.Analog, p.Value)).ToList(); }
     public bool TrySetSignal(string name, object value)
@@ -61,9 +64,30 @@ internal sealed class RoomProgram(ProgramSlot slot, string bugs) : IProgramRunti
         _missed++;
         _chain++;
         Set("busy", true);
-        _port!.FromProgram("PWR?\r");
+        if (_network > 0) Ask(); else _port!.FromProgram("PWR?\r");
         if (_missed > 1 && bugs.Contains("waits for the display")) slot.Clock.Sleep(4000);
         if (_missed > 1 && bugs.Contains("sticks")) { Set("power", false); _missed = 1000; }
+    }
+
+    /// <summary>The display on the network: connects when there is no connection, and asks.</summary>
+    private void Ask()
+    {
+        if (_tcp is not { Connected: true })
+        {
+            if (_tcp != null && bugs.Contains("never reconnects")) return;
+            var rec = slot.Io.Sockets.Open("TCPClient", "client", "tcp", "", $"127.0.0.1:{_network}");
+            var c = _tcp = new System.Net.Sockets.TcpClient();
+            try { c.Connect("127.0.0.1", _network); rec.Connected(); }
+            catch (System.Net.Sockets.SocketException) { rec.Close("connect failed"); return; }
+            _ = Task.Run(() =>
+            {
+                var b = new byte[1000];
+                try { while (c.GetStream().Read(b) is > 0 and var n) { var t = System.Text.Encoding.Latin1.GetString(b, 0, n); slot.Dispatcher.Post(() => Received(t), "display reply"); } }
+                catch (Exception) { /* hung up */ }
+                rec.Close(); c.Dispose();
+            });
+        }
+        try { _tcp.GetStream().Write("PWR?\r"u8); } catch (Exception e) when (e is IOException or InvalidOperationException) { _tcp.Dispose(); }
     }
 
     private void Received(string text)

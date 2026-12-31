@@ -55,7 +55,7 @@ public static class SoakRunner
             lock (slow) run.SlowEvents = slow.Values.OrderByDescending(e => e.Ms).Take(SlowShown).ToList();
             var worst = run.SlowEvents.FirstOrDefault();
             run.Checks = SoakVerdict.Judge(run.Samples, s.Limits, run.Faults, worst == null ? null : (worst.Name, worst.Ms, worst.Times), drive.Slowest);
-            var time = $"{SoakVerdict.N(run.HoursDone / 24)}{(run.HoursDone / 24 < s.Days * 0.999 ? $" of {SoakVerdict.N(s.Days)}" : "")} days and {run.ActionsDone} actions";
+            var time = $"{SoakVerdict.N(run.HoursDone / 24)}{(run.HoursDone / 24 < s.Days * 0.999 ? $" of {SoakVerdict.N(s.Days)}" : "")} day{(SoakVerdict.N(run.HoursDone / 24) == "1" && run.HoursDone / 24 >= s.Days * 0.999 ? "" : "s")} and {run.ActionsDone} actions";
             var bad = run.Checks.Where(c => c.Ok == false).ToList();
             var unsure = run.Checks.Where(c => c.Ok == null && c.Id != "handles").ToList();
             (status, message) = bad.Count > 0 ? (FuzzStatus.Failed, $"Over the limit after {time}: {string.Join(", ", bad.Select(c => c.Name.ToLowerInvariant()))}.")

@@ -72,12 +72,14 @@ public sealed record SoakScenario
 
     /// <summary>Reads a scenario file. Nothing in it: the usual one.</summary>
     /// <exception cref="ArgumentException">It can't be read; the message says where.</exception>
-    public static SoakScenario Parse(string? text)
+    public static SoakScenario Parse(string? text) => Read<SoakScenario>(text, "scenario");
+
+    internal static T Read<T>(string? text, string what) where T : new()
     {
         if (string.IsNullOrWhiteSpace(text)) return new();
-        if (text.Length > MaxLength) throw new ArgumentException("The scenario is too long.");
-        try { return JsonSerializer.Deserialize<SoakScenario>(text, Json) ?? new(); }
-        catch (JsonException e) { throw new ArgumentException($"The scenario can't be read{(e.Path is { Length: > 2 } p ? $" at {p[2..]}" : "")}{(e.LineNumber is { } l ? $" (line {l + 1})" : "")}. {(e.Message.Contains("could not be mapped") ? "There's no such setting." : "Is it valid JSON, and the value of the right kind?")}"); }
+        if (text.Length > MaxLength) throw new ArgumentException($"The {what} is too long.");
+        try { return JsonSerializer.Deserialize<T>(text, Json) ?? new(); }
+        catch (JsonException e) { throw new ArgumentException($"The {what} can't be read{(e.Path is { Length: > 2 } p ? $" at {p[2..]}" : "")}{(e.LineNumber is { } l ? $" (line {l + 1})" : "")}. {(e.Message.Contains("could not be mapped") ? "There's no such setting." : "Is it valid JSON, and the value of the right kind?")}"); }
     }
 
     /// <exception cref="ArgumentException">A value is out of range.</exception>
