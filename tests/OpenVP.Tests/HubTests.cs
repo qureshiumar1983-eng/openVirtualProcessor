@@ -104,15 +104,33 @@ public static class HubTests
     }
 
     [Test]
+    public static void Hub_page_starts_and_cancels_a_fleet_run()
+    {
+        using var h = new TestHub(); using var a = new TestSite(); a.Join(h, "Torys");
+        a.Answer = async (c, ct) => { if (c.Tool == "get_room_health") { await Task.Delay(-1, ct); } return "{}"; };
+        Assert.Equal(401, h.Admin(HttpMethod.Post, "/fleet/runs", new { }, h.S.Store.AddPerson("P", "programmer", null).Token).Status, "admin key only");
+        Assert.Equal(400, h.Admin(HttpMethod.Post, "/fleet/runs", new { sites = Array.Empty<string>() }).Status, "no site chosen isn't everywhere");
+        Assert.Equal(400, h.Admin(HttpMethod.Post, "/fleet/runs", new { what = "check", check = "x" }).Status, "a check needs its sites");
+        var r = h.Admin(HttpMethod.Post, "/fleet/runs", new { what = "health", sites = new[] { "torys" } });
+        Assert.Equal(202, r.Status, "started"); var id = r.Json.GetProperty("id").GetString();
+        Assert.Eventually(() => a.Calls.Count == 1, "the site is asked", 5000);
+        Assert.True(a.Calls[0] is { User: "Hub admin", Scope: Scope.ReadOnly }, "as the admin, reading only");
+        Assert.Equal(1, h.Admin(HttpMethod.Get, "/fleet/runs").Json.GetArrayLength(), "listed");
+        Assert.Equal(200, h.Admin(HttpMethod.Post, $"/fleet/runs/{id}/cancel").Status, "cancel");
+        Assert.Eventually(() => h.Admin(HttpMethod.Get, $"/fleet/runs/{id}").Json.GetProperty("state").GetString() == "cancelled", "ended", 5000);
+        Assert.Equal(404, h.Admin(HttpMethod.Get, "/fleet/runs/nope").Status, "unknown");
+    }
+
+    [Test]
     public static void Hub_tools_need_a_site_and_fit_the_person()
     {
         using var h = new TestHub();
         var tools = h.S.Router.Tools(h.Person("Op", "operator"));
-        Assert.Equal("list_sites,get_fleet_health,read_log,press_button", string.Join(",", tools.Select(t => (string)t["name"]!)), "tools, without the CIP probe");
-        var schema = tools[2]["inputSchema"]!;
+        Assert.Equal("list_sites,get_fleet_health,fleet_run,read_log,press_button", string.Join(",", tools.Select(t => (string)t["name"]!)), "tools, without the CIP probe");
+        var schema = tools[3]["inputSchema"]!;
         Assert.True((string)schema["required"]![0]! == "site" && (string)schema["required"]![1]! == "slot" && schema["properties"]!["site"] != null, "site is required: " + schema);
         var reader = h.Person("Reader", "read-only");
-        Assert.Equal("list_sites,get_fleet_health,read_log", string.Join(",", h.S.Router.Tools(reader).Select(t => (string)t["name"]!)), "a reader isn't offered presses");
+        Assert.Equal("list_sites,get_fleet_health,fleet_run,read_log", string.Join(",", h.S.Router.Tools(reader).Select(t => (string)t["name"]!)), "a reader isn't offered presses");
         using var s = new TestSite(); s.Join(h, "Site", "programmer");
         Assert.True(Err(h.Call(reader, "press_button", """{"site":"site","slot":1}""")) && s.Calls.Count == 0, "and can't call them anyway");
         Assert.True(Err(h.Call(h.Person("P"), "start_cip_probe", """{"site":"site","slot":1}""")) && s.Calls.Count == 0, "nobody can call a probe tool");

@@ -16,11 +16,11 @@ Each OpenVP serves its own MCP at `/mcp`. With 100 processors in 100 buildings t
 Goals:
 
 1. No port forwarding, fixed address or VPN at a site: only an outbound connection on 443.
-2. The site is named on **every** call. There is no "connect to site X" that stays selected, because a forgotten selection presses buttons in the wrong building.
+2. The site is named on **every** call (`fleet_run` takes a list of them). There is no "connect to site X" that stays selected, because a forgotten selection presses buttons in the wrong building.
 3. A site decides what the hub may do there. The hub can only narrow that, never widen it.
 4. A new site can only read until someone at that site allows more.
 
-Not in this version: relaying MCP prompts and resources, touch panels or the web console through the hub, running several hubs as one, and tools that act on many sites in one call.
+Not in this version: relaying MCP prompts and resources, touch panels or the web console through the hub, and running several hubs as one.
 
 ## Setting it up
 
@@ -58,6 +58,7 @@ On the hub: **People**, **Add person**: a name, their access, and which sites. Y
 
 - `list_sites`: every site this person may use, with online or last seen, the OpenVP version, the access they have there, and the programs in its slots.
 - `get_fleet_health`: every room at every site this person may use, worst first ([Fleet health board](fleet-health.md)).
+- `fleet_run`: a fresh health read, a room check or a test suite at many sites in one call ([Fleet runs](fleet-runs.md)).
 - Every OpenVP tool, with a required `site` added: `read_log(site: "torys-6th-floor", slot: 1)`. `site` is the id or the exact name from `list_sites`. A near miss is an error, never a guess.
 - Each answer starts with the site it came from.
 
@@ -80,7 +81,7 @@ A call must pass all of these. The first two are checked by the hub and the rest
 
 `programmer` lets a person load programs, which is running code on that machine. Give it with care.
 
-Every call is in the hub's audit log (who, site, tool, slot, result; not the arguments). Changes are also in the site's activity feed and audit log with the person's name.
+Every call is in the hub's audit log (who, site, tool, slot, result; not the arguments). The reads of a [fleet run](fleet-runs.md) are one line per site. Changes are also in the site's activity feed and audit log with the person's name.
 
 ## How it works
 

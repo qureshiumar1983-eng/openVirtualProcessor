@@ -28,7 +28,8 @@ public sealed partial class OpenVpTools
         [Description("Only tests with one of these tags, comma-separated.")] string? tags = null,
         [Description("Leave out tests with one of these tags, comma-separated.")] string? excludeTags = null,
         [Description("Load the suite's \"program\" file into the slot first (needs the LoadProgram permission, and the client on the OpenVP computer). Default false: test what's loaded.")] bool loadProgram = false,
-        [Description("Give up after this many seconds (default 300, at most 1800).")] int timeoutSeconds = 300)
+        [Description("Give up after this many seconds (default 300, at most 1800).")] int timeoutSeconds = 300,
+        CancellationToken cancel = default)
     {
         var s0 = ReadSuite(suite, path);
         var n = slot ?? s0.Slot ?? 1;
@@ -70,7 +71,7 @@ public sealed partial class OpenVpTools
             Recordings = bridge.Recordings, BaseDirectory = s0.BaseDirectory, AllowFiles = local,
             CollectEvidence = true, TakePicture = Pictures(), DeviceFaults = bridge.DeviceFaults == null ? null : bridge.DeviceFaults.Lasting,
             TeardownPermissionsChecked = true, Restart = bridge.Restart, Timeout = TimeSpan.FromSeconds(Math.Clamp(timeoutSeconds, 1, 1800))
-        });
+        }, cancel);   // the caller gave up: stop pressing, and run the teardown
         bridge.Note?.Invoke("test", $"Ran the test suite \"{s0.Name}\" in slot {n} (MCP): {result.Outcome}, {result.PassedCount} passed, {result.Failed} failed, {result.Errors} errors"
             + $"{(result.AbortedCount > 0 ? $", {result.AbortedCount} aborted" : "")}{(result.FlakyCount > 0 ? $", {result.FlakyCount} flaky" : "")}{(result.TeardownFailures is { Count: > 0 } left ? $", {left.Count} clean-up steps failed" : "")}", n);
         return new { passed = result.Passed, outcome = result.Outcome, summary = TestReports.Text(result), report = KeepReport(result, s), result };
