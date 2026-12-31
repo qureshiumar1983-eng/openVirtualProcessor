@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using OpenVP.Core.Alerts;
 using OpenVP.Core.Ops;
 using OpenVP.Core.Rooms;
+using OpenVP.Core.Setup;
 
 namespace OpenVP.Core.Hub;
 
@@ -10,7 +11,7 @@ namespace OpenVP.Core.Hub;
 /// The site's end of the fleet board: sums up every slot's room checks, program and devices for the hub. It only reads what OpenVP already knows; it tests nothing and
 /// sends nothing to a room. Called on the hub link's own task, never on a slot's thread.
 /// </summary>
-public sealed class FleetReporter(Processor processor, RoomCheckService checks, RoomModels? rooms = null, AlertEngine? alerts = null, Func<DateTimeOffset>? clock = null)
+public sealed class FleetReporter(Processor processor, RoomCheckService checks, RoomModels? rooms = null, AlertEngine? alerts = null, Func<DateTimeOffset>? clock = null, SetupAudit? setup = null)
 {
     private static readonly TimeSpan Back = TimeSpan.FromDays(30);
     private readonly ConcurrentDictionary<int, (string Path, int Generation, string? Id)> _ids = new();
@@ -26,9 +27,9 @@ public sealed class FleetReporter(Processor processor, RoomCheckService checks, 
             if (slots != null && !slots.Contains(h.Slot)) continue;
             var slot = processor.Slot(h.Slot);
             var model = rooms?.Get(h.Slot);
-            list.Add(new FleetRoom(h.Slot, First(model?.Name, slot.Name), slot.Runtime?.ProgramName, ProgramId(slot), slot.State.ToString(), h.Status, Reason(slot, h), h.LastTested, Devices(slot, model, failures)));
+            list.Add(new FleetRoom(h.Slot, First(model?.Name, slot.Name), slot.Runtime?.ProgramName, ProgramId(slot), slot.State.ToString(), h.Status, Reason(slot, h), h.LastTested, Devices(slot, model, failures), slot.Runtime == null ? null : setup?.Lacks(h.Slot)));
         }
-        return new FleetReport(FleetReport.Version, list).Clean();
+        return new FleetReport(FleetReport.Version, list, setup?.Lacks(null)).Clean();
     }
 
     private static string? First(params string?[] names) => names.FirstOrDefault(n => !string.IsNullOrWhiteSpace(n));

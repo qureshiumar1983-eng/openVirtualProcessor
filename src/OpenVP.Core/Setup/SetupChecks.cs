@@ -1,5 +1,7 @@
 using OpenVP.Core.Alerts;
 using OpenVP.Core.Ops;
+using OpenVP.Core.Rooms;
+using OpenVP.Core.Security;
 
 namespace OpenVP.Core.Setup;
 
@@ -22,6 +24,7 @@ public sealed record SetupResult(string Id, SetupState State, string Text, IRead
 public static class SetupChecks
 {
     public const string NightlyCheckId = "nightly-check", RecentGreenId = "recent-green", BackupsId = "backups", AlertRoutesId = "alert-routes", DeviceWatchesId = "device-watches", KnownGoodId = "known-good";
+    public const string RoomModelId = "room-model", CrashPolicyId = "crash-policy", FlightRecorderId = "flight-recorder", DiskSpaceId = "disk-space", CertificateId = "certificate";
 
     /// <summary>A last backup older than this isn't "backups are on": they run every day.</summary>
     public static readonly TimeSpan BackupMaxAge = TimeSpan.FromHours(48);
@@ -98,4 +101,43 @@ public static class SetupChecks
         : s.LoadedVersion == null ? new(KnownGoodId, SetupState.Unknown, $"A version is marked known-good, but OpenVP can't tell whether it is the one that is loaded: {s.LoadedUnknown}.", ["Whether the loaded version is the known-good one"])
         : s.LoadedVersion != s.Mark.VersionId ? Bad(KnownGoodId, "Another version than the one that is loaded is marked known-good.")
         : Good(KnownGoodId, s.Mark.How == KnownGoodMark.ByCheck ? $"The loaded version is the known-good one: “{s.Mark.CheckName}” passed with it." : $"The loaded version is the known-good one, marked by {s.Mark.Who}.");
+
+    // ------------------------------------------------------------------ not on the commissioning list
+
+    /// <summary>A certificate with fewer days left than this needs somebody; Let's Encrypt ones renew themselves 30 days ahead, so one that is this late didn't.</summary>
+    public const int CertificateDays = 21;
+
+    /// <summary>There is a room model, and a person has confirmed something in it.</summary>
+    public static SetupResult RoomModel(RoomModel? model)
+    {
+        if (model == null || model.Empty) return Bad(RoomModelId, "The room has no room model.");
+        var all = model.AllRoles().Select(r => r.Role.Origin.Confirmed).Concat(model.DeviceList.Select(d => d.Origin.Confirmed)).ToList();
+        var open = all.Count(c => !c);
+        return open == all.Count ? Bad(RoomModelId, "There is a room model, but nobody has confirmed anything in it.")
+            : open > 0 ? Bad(RoomModelId, $"{open} of the {all.Count} things in the room model haven't been confirmed.") : Good(RoomModelId, "The room model is confirmed.");
+    }
+
+    /// <summary>A program that crashes is started again.</summary>
+    public static SetupResult CrashPolicy(CrashPolicy p) => p.Mode == Core.CrashPolicy.Stop ? Bad(CrashPolicyId, "When the program crashes, it stays stopped.")
+        : Good(CrashPolicyId, p.Mode == Core.CrashPolicy.Limited ? $"When the program crashes, it is started again, up to {p.MaxRestarts} times in {p.WindowMinutes} minutes." : "When the program crashes, it is started again.");
+
+    /// <summary>The flight recorder is on.</summary>
+    public static SetupResult FlightRecorder(FlightSettings s) => s.Enabled ? Good(FlightRecorderId, "The flight recorder is on.") : Bad(FlightRecorderId, "The flight recorder is off.");
+
+    /// <summary>There is room on the drive with the data folder: more than the alert's limit, or than 1 GB when that alert is off.</summary>
+    public static SetupResult DiskSpace(long freeMb, int alertMb)
+    {
+        var limit = alertMb > 0 ? alertMb : 1000;
+        return freeMb < limit ? Bad(DiskSpaceId, $"Only {freeMb.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture)} MB are free on the drive with OpenVP's data.") : Good(DiskSpaceId, "There is enough free space.");
+    }
+
+    /// <summary>The https certificate is good for some weeks. Null when https is off: then there is nothing to run out.</summary>
+    public static SetupResult? Certificate(HttpsSettings s, DateTimeOffset now)
+    {
+        if (!s.Enabled) return null;
+        if (s.NotAfter is not { } end) return Bad(CertificateId, "HTTPS is on, but there is no certificate.");
+        var day = end.UtcDateTime.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        return end <= now ? Bad(CertificateId, $"The certificate ran out on {day}.")
+            : (end - now).TotalDays < CertificateDays ? Bad(CertificateId, $"The certificate runs out on {day}.{(s.Source == "acme" ? " It should have been renewed by itself by now." : "")}") : Good(CertificateId, $"The certificate is good until {day}.");
+    }
 }

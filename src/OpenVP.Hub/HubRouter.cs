@@ -78,11 +78,11 @@ public sealed class HubRouter
 
     private static readonly JsonObject FleetTool = (JsonObject)JsonNode.Parse("""
         {"name":"get_fleet_health","title":"Fleet health",
-         "description":"The health of every room at every site you may use, worst first: status (red = something is wrong, unknown = the site is offline or doesn't report, amber = nobody has tested the room lately, green = its checks passed), the reason, when it was last checked, the site's OpenVP version, whether it runs another version of a program than other rooms do (drift), and devices that aren't answering. Also counts for the whole fleet and the device models failing most; those are for all your sites, whatever you filter. This is what each site last reported; asking tests nothing.",
+         "description":"The health of every room at every site you may use, worst first: status (red = something is wrong, unknown = the site is offline or doesn't report, amber = nobody has tested the room lately, green = its checks passed), the reason, when it was last checked, the site's OpenVP version, whether it runs another version of a program than other rooms do (drift), and devices that aren't answering. Also counts for the whole fleet and the device models failing most; those are for all your sites, whatever you filter; so is setup: what isn't set up (backups, alerts that reach somebody, a nightly check and so on), worst first, with why it matters and where. Say how many rooms setupUnknown leaves out. This is what each site last reported; asking tests nothing.",
          "inputSchema":{"type":"object","properties":{
             "search":{"type":"string","description":"Only rooms where every word is in the site, room, program, reason, version or a device that isn't answering."},
             "status":{"type":"string","enum":["red","unknown","amber","green"],"description":"Only rooms with this status."},
-            "only":{"type":"string","enum":["drift","devices","oldversion"],"description":"Only rooms with another program version, with a device that isn't answering, or at a site with an older OpenVP."},
+            "only":{"type":"string","enum":["drift","devices","oldversion","setup"],"description":"Only rooms with another program version, with a device that isn't answering, at a site with an older OpenVP, or that lack something in their setup (lacks)."},
             "limit":{"type":"integer","description":"At most this many rooms (50; up to 500). 'matching' says how many there are."}}},
          "annotations":{"readOnlyHint":true,"idempotentHint":true}}
         """)!;

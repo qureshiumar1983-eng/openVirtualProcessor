@@ -1140,6 +1140,15 @@ public static class OpenVpServer
             AlertConfig = alerts == null ? null : () => alerts.Config.Current, AlertHistory = alerts == null ? null : () => alerts.Engine.History(AlertEngine.MaxHistory), Name = roomStatus.NameOf
         }, scheduler.Zone);
         mcp.Commissioning = commissioning;
+        // The setup audit (docs/setup-audit.md): what each room lacks, from the same checks as the gate.
+        var setupAudit = new OpenVP.Core.Setup.SetupAudit(processor, new(roomChecks)
+        {
+            Version = typeof(OpenVpServer).Assembly.GetName().Version?.ToString(3) ?? "", Rooms = rooms, KnownGood = knownGood, Flight = flight, Schedules = () => scheduler.List().Select(v => v.Def), Backups = () => backups.Settings,
+            AlertConfig = alerts == null ? null : () => alerts.Config.Current, AlertHistory = alerts == null ? null : () => alerts.Engine.History(AlertEngine.MaxHistory),
+            Https = () => secSettings.Get().Https, FreeDiskMb = () => MonitorLoop.FreeMb(processor.DataDirectory), Name = roomStatus.NameOf
+        });
+        mcp.Setup = setupAudit;
+        app.MapGet("/api/health/setup", () => Results.Ok(setupAudit.Get(n => Principal.Current?.CanSlot(n) ?? true)));
         CommissioningEndpoints.Map(app, slotApi, processor, commissioning, (c, a, t, sl) => Note(c, a, t, sl));
         // A failed check played again, away from the room (docs/reproduce.md).
         var repro = new OpenVP.Core.Repro.ReproService(processor, versions, roomChecks.Repros, flight, ServerThrowaway.Options(processor.DataDirectory));
@@ -1360,7 +1369,7 @@ public static class OpenVpServer
             (call, ct) => mcpEnabled ? hubCalls.RunAsync(call, ct) : throw new InvalidOperationException("MCP is switched off at this site (OpenVP:McpEnabled)."),
             () => processor.Slots.Select(s => new HubProgram(s.Number, s.Settings.Name, s.Runtime?.ProgramName, s.State.ToString())).ToList(),
             (a, t) => activity.Add(a, t, null, Actors.Auto),
-            new FleetReporter(processor, roomChecks, rooms, alerts?.Engine).Build);   // docs/fleet-health.md
+            new FleetReporter(processor, roomChecks, rooms, alerts?.Engine, setup: setupAudit).Build);   // docs/fleet-health.md
         HubLinkEndpoints.Map(app, hubLink, processor, (c, a, t) => Note(c, a, t));
         app.Lifetime.ApplicationStarted.Register(hubLink.Start);
         var plugins = new PluginHost(processor, processor.DataDirectory, () => labs.IsOn(LabsCatalog.Plugins), (a, t) => activity.Add(a, t, null, Actors.Auto));

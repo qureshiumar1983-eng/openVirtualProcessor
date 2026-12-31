@@ -23,7 +23,7 @@
   #fsum button { padding:.15rem .6rem; } #fsum button[aria-pressed=true] { border-color:var(--accent); outline:1px solid var(--accent); }
   #runs button[aria-pressed=true] { border-color:var(--accent); outline:1px solid var(--accent); } dialog textarea { display:block; width:100%; margin-top:.2rem; font:13px ui-monospace,Menlo,Consolas,monospace; padding:.35rem .7rem; border-radius:6px; border:1px solid var(--line); background:var(--bg); color:inherit; }
   @media (max-width:700px) { #rrows tr, #rdrift tr { display:block; border-top:1px solid var(--line); padding:.5rem 0; } #rrows td, #rdrift td { display:block; border:0; padding:.1rem 0; } #rrooms thead, #rdiff thead { display:none; } #rdrift td:nth-child(4)::before { content:"Most have: "; color:var(--dim); }
-    #fleet tr { display:block; border-top:1px solid var(--line); padding:.5rem 0; } #fleet td { display:block; border:0; padding:.1rem 0; } #frooms thead { display:none; } #fleet td:nth-child(4):not(:empty)::before { content:"Last checked: "; color:var(--dim); } }
+    #fleet tr { display:block; border-top:1px solid var(--line); padding:.5rem 0; } #fleet td { display:block; border:0; padding:.1rem 0; } #frooms thead, #setupt thead { display:none; } #setup tr { display:block; border-top:1px solid var(--line); padding:.5rem 0; } #setup td { display:block; border:0; padding:.1rem 0; } #fleet td:nth-child(4):not(:empty)::before { content:"Last checked: "; color:var(--dim); } }
   dialog { border:1px solid var(--line); border-radius:8px; background:var(--card); color:inherit; width:min(34rem,94vw); } dialog::backdrop { background:#0007; }
   dialog label { display:block; margin:.7rem 0; } dialog label > input:not([type=checkbox]), dialog select { display:block; width:100%; margin-top:.2rem; }
   .row { display:flex; gap:.5rem; justify-content:flex-end; margin-top:1rem; } .pick { max-height:14rem; overflow:auto; border:1px solid var(--line); border-radius:6px; padding:.3rem .7rem; } .pick label { margin:.2rem 0; }
@@ -42,7 +42,8 @@
       <div class="head" id="fsum" role="group" aria-label="Show only"></div>
       <div class="scroll"><table id="frooms"><thead><tr><th>Status</th><th>Room</th><th>Why</th><th>Last checked</th><th>Program and version</th></tr></thead><tbody id="fleet"></tbody></table></div>
       <p class="dim" id="nofleet" hidden></p>
-      <div id="fmodels" hidden><h2 style="margin-top:1rem">Device models failing most</h2><div class="scroll"><table><thead><tr><th>Model</th><th>Not answering now</th><th>Stopped answering, 30 days</th><th>Where</th></tr></thead><tbody id="models"></tbody></table></div></div></section>
+      <div id="fmodels" hidden><h2 style="margin-top:1rem">Device models failing most</h2><div class="scroll"><table><thead><tr><th>Model</th><th>Not answering now</th><th>Stopped answering, 30 days</th><th>Where</th></tr></thead><tbody id="models"></tbody></table></div></div>
+      <div id="fsetup" hidden><h2 style="margin-top:1rem">What isn't set up</h2><p class="dim" id="setupnote" hidden></p><div class="scroll"><table id="setupt"><thead><tr><th>How much it matters</th><th>What</th><th>Where</th></tr></thead><tbody id="setup"></tbody></table></div></div></section>
     <section class="card"><div class="head"><h2>Run at many sites</h2><span class="dim">health now, a room check or a test suite</span><span class="sp"></span><button id="rcancel" hidden>Cancel run</button><button class="primary" id="newrun">New run</button></div>
       <div class="head" id="runs" role="group" aria-label="Runs"></div>
       <div id="rview" hidden><p id="rsum" role="status"></p>
@@ -88,7 +89,7 @@ async function loadFleet() {
   const b = await api("/fleet?" + q);
   if (n !== fseq) return;   // a newer search is on its way
   const s = b.summary, focus = document.activeElement?.dataset?.only;
-  $("fsum").innerHTML = [["", "All", s.rooms], ["red", words.red, s.red], ["unknown", words.unknown, s.unknown], ["amber", words.amber, s.amber], ["green", words.green, s.green], ["drift", "Program differs", s.drift], ["devices", "Devices not answering", s.devicesNotAnswering], ["oldversion", "Sites with an older OpenVP", s.oldVersion]]
+  $("fsum").innerHTML = [["", "All", s.rooms], ["red", words.red, s.red], ["unknown", words.unknown, s.unknown], ["amber", words.amber, s.amber], ["green", words.green, s.green], ["drift", "Program differs", s.drift], ["devices", "Devices not answering", s.devicesNotAnswering], ["oldversion", "Sites with an older OpenVP", s.oldVersion], ["setup", "Setup incomplete", s.lacking]]
     .map(([k, t, c]) => `<button type="button" data-only="${k}" aria-pressed="${k === ffilter}">${t} <b>${esc(c)}</b></button>`).join("");
   if (focus != null) $("fsum").querySelector(`[data-only="${CSS.escape(focus)}"]`)?.focus();
   $("fcount").textContent = b.matching > b.rows.length ? `the worst ${b.rows.length} of ${b.matching}` : "";
@@ -98,6 +99,12 @@ async function loadFleet() {
     <td>${esc(r.reason)}${r.before ? `<br><span class="dim">Before that: ${esc(r.before.replace(/^\w+/, w => words[w] || w))}</span>` : ""}${(r.notAnswering || []).some(d => d.model) ? `<br><span class="dim">${esc(r.notAnswering.filter(d => d.model).map(d => `${d.name}: ${d.maker || ""} ${d.model}`).join(", "))}</span>` : ""}</td>
     <td>${esc(r.lastChecked ? when(r.lastChecked) : r.slot ? "never" : "")}</td>
     <td>${esc(r.program || "")}${r.programId ? ` <code class="dim" title="The same code means the same program file">${esc(r.programId.slice(0, 7))}</code>` : ""}${r.drift ? `<br>${esc(r.drift)}` : ""}${r.version ? `<br><span class="dim">OpenVP ${esc(r.version)}${r.oldVersion ? ", older than the newest here" : ""}</span>` : ""}</td></tr>`).join("");
+  $("fsetup").hidden = !b.setup.length && !b.setupUnknown;
+  $("setupnote").hidden = !b.setupUnknown; $("setupnote").textContent = `Not known for ${b.setupUnknown} ${b.setupUnknown === 1 ? "room" : "rooms"}: the site is offline, or its OpenVP is too old to say.`;
+  const open = [...document.querySelectorAll("#setup details[open]")].map(d => d.dataset.id);
+  $("setup").innerHTML = b.setup.map(g => `<tr><td class="st ${g.severity === "high" ? "red" : g.severity === "medium" ? "amber" : "unknown"}">${esc({ high: "A lot", medium: "Some", low: "A little" }[g.severity] || g.severity)}</td><td><b>${esc(g.title)}</b><br><span class="dim">${esc(g.why)}</span></td>
+    <td><details data-id="${esc(g.id)}"${open.includes(g.id) ? " open" : ""}><summary>${esc(g.count)} ${g.sites ? g.count === 1 ? "site" : "sites" : g.count === 1 ? "room" : "rooms"}</summary>${g.where.map(esc).join("<br>")}${g.count > g.where.length ? `<br><span class="dim">and ${esc(g.count - g.where.length)} more</span>` : ""}</details></td></tr>`).join("");
+  $("setupt").hidden = !b.setup.length;
   $("fmodels").hidden = !b.models.length;
   $("models").innerHTML = b.models.map(m => `<tr><td><b>${esc(m.model)}</b></td><td>${esc(m.notAnswering)} of ${esc(m.total)}${m.unknown ? ` <span class="dim">(${esc(m.unknown)} unknown)</span>` : ""}</td><td>${esc(m.failures)}</td><td>${esc(m.rooms.join(", "))}</td></tr>`).join("");
 }

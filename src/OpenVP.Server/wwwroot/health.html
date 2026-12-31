@@ -54,7 +54,7 @@
 </header>
 <main>
   <div id="fail" class="note" role="alert" hidden></div>
-  <div class="tabs" role="tablist" aria-label="Room health"><button type="button" role="tab" id="tab-now" aria-controls="pane-now" aria-selected="true" class="active">Checks</button><button type="button" role="tab" id="tab-wear" aria-controls="pane-wear" aria-selected="false">History and wear</button><button type="button" role="tab" id="tab-com" aria-controls="pane-com" aria-selected="false" tabindex="-1">Commissioning</button><button type="button" role="tab" id="tab-care" aria-controls="pane-care" aria-selected="false" tabindex="-1">Care</button><button type="button" role="tab" id="tab-early" aria-controls="pane-early" aria-selected="false" tabindex="-1">Early warnings</button></div>
+  <div class="tabs" role="tablist" aria-label="Room health"><button type="button" role="tab" id="tab-now" aria-controls="pane-now" aria-selected="true" class="active">Checks</button><button type="button" role="tab" id="tab-wear" aria-controls="pane-wear" aria-selected="false">History and wear</button><button type="button" role="tab" id="tab-com" aria-controls="pane-com" aria-selected="false" tabindex="-1">Commissioning</button><button type="button" role="tab" id="tab-care" aria-controls="pane-care" aria-selected="false" tabindex="-1">Care</button><button type="button" role="tab" id="tab-early" aria-controls="pane-early" aria-selected="false" tabindex="-1">Early warnings</button><button type="button" role="tab" id="tab-setup" aria-controls="pane-setup" aria-selected="false" tabindex="-1">Setup</button></div>
   <div id="pane-now" class="stack" role="tabpanel" aria-labelledby="tab-now">
   <div class="bar">
     <span class="muted" style="flex:1 1 320px">Does every room still work? A <b>quiet</b> check only looks, so it can run every night. A <b>full</b> check presses a few things and looks at the answer. Put them on a <a href="schedules.html">schedule</a> to know every morning. <b>Green</b>: it passed recently. <b>Amber</b>: nobody knows, because it couldn't be tested or not lately. <b>Red</b>: something failed.</span>
@@ -82,6 +82,10 @@
   <div id="pane-early" class="stack" role="tabpanel" aria-labelledby="tab-early" hidden>
     <div class="muted">What often comes before a failure: a device that answers slower, drops out more often or leaves more unanswered, a program that falls behind or logs more errors, OpenVP using more memory. Each is compared with the same time of day over the last 28 days, and needs 7 days to learn. When it is clearly worse for three hours, an <b>early.warning</b> <a href="alerts.html">alert</a> goes out.</div>
     <div id="early" class="stack"></div>
+  </div>
+  <div id="pane-setup" class="stack" role="tabpanel" aria-labelledby="tab-setup" hidden>
+    <div class="muted">What isn't set up yet, the most important first, and why it matters. It only looks at what is there; nothing is tested or changed until you say so.</div>
+    <div id="setup" class="stack"></div>
   </div>
 </main>
 
@@ -469,10 +473,10 @@ const hrs = h => h >= 100 ? num(Math.round(h)) : String(Math.round(h * 10) / 10)
 const plural = (n, one, many) => `${num(n)} ${n === 1 ? one : many}`;
 let wearOf = null;
 const wearOn = () => !$("#pane-wear").hidden;
-const PANES = ["now", "wear", "com", "care", "early"];
+const PANES = ["now", "wear", "com", "care", "early", "setup"];
 function tab(name) {
   for (const t of PANES) { const on = t === name; $("#pane-" + t).hidden = !on; $("#tab-" + t).classList.toggle("active", on); $("#tab-" + t).setAttribute("aria-selected", on); $("#tab-" + t).tabIndex = on ? 0 : -1; }
-  if (name === "wear") loadWear(); if (name === "com") loadCom(); if (name === "care") loadCare(); if (name === "early") loadEarly();
+  if (name === "wear") loadWear(); if (name === "com") loadCom(); if (name === "care") loadCare(); if (name === "early") loadEarly(); if (name === "setup") loadSetup();
 }
 async function loadWear() {
   const days = $("#w-days").value;
@@ -723,10 +727,49 @@ function drawEarly(d) {
   openvpAuth.apply(box);
 }
 
+// ---- setup audit
+let setupDrawn = "";
+const setupOn = () => !$("#pane-setup").hidden, SEV = { high: ["err", "Important"], medium: ["warn", "Worth doing"], low: ["", "Nice to have"] };
+// One click, because none of these does anything in the room now. Each is the settings page's own call, with its permission.
+const FIX = {
+  "flight-recorder-on": { label: "Turn it on…", perm: "Debug", ask: n => `OpenVP keeps the last minutes of ${n} in memory and saves them when something goes wrong: signals, log and what goes to devices. That can hold passwords that the program sends to a device.`, go: r => api(`/api/slots/${r.slot}/flight/settings`, "PUT", { enabled: true }) },
+  "crash-restart": { label: "Restart it by itself…", perm: "LoadProgram", ask: n => `When the program of ${n} crashes, OpenVP starts it again, up to 3 times in 10 minutes. After that it stays stopped. Nothing happens now.`, go: r => api(`/api/slots/${r.slot}/settings`, "PUT", { crash: { mode: "limited", maxRestarts: 3, windowMinutes: 10 } }) },
+  "backup-on": { label: "Turn it on…", perm: "Admin", ask: () => "OpenVP makes a backup of everything once a day, at the time and in the folder on the Backups page.", go: () => api("/api/backups/settings", "PUT", { enabled: true }) },
+  "backup-now": { label: "Back up now…", perm: "Admin", ask: () => "Makes a backup now, in the folder on the Backups page. The rooms aren't disturbed.", go: () => api("/api/backups/run", "POST") }
+};
+async function loadSetup() {
+  try { const d = await api("/api/health/setup"), key = JSON.stringify([{ ...d, time: 0 }, openvpAuth.me?.perms, rooms.map(r => r.offers)]); if (key !== setupDrawn) { setupDrawn = key; drawSetup(d); } } catch (e) { fail(e.message); }
+}
+function drawSetup(d) {
+  const box = $("#setup"), by = new Map(); box.innerHTML = "";
+  for (const [r, gaps] of [[null, d.whole], ...d.rooms.map(r => [r, r.gaps])]) for (const g of gaps) { if (!by.has(g.id)) by.set(g.id, []); by.get(g.id).push([r, g]); }
+  const order = Object.keys(SEV), nameOf = r => r.name === `Slot ${r.slot}` ? r.name : `${r.name} (slot ${r.slot})`;
+  for (const list of [...by.values()].sort((a, b) => order.indexOf(a[0][1].severity) - order.indexOf(b[0][1].severity))) {
+    const g = list[0][1], el = document.createElement("section"); el.className = "card"; el.setAttribute("aria-label", g.title);
+    el.innerHTML = `<h2>${pill(...(SEV[g.severity] || ["", g.severity]))} <span>${esc(g.title)}</span>${list[0][0] ? `<span class="muted" style="font-weight:400">${plural(list.length, "room", "rooms")}</span>` : ""}</h2><div class="muted">${esc(g.why)}</div>`;
+    for (const [r, x] of list) {
+      const row = document.createElement("div"), f = FIX[x.fix], more = x.missing.filter(m => m !== x.text); row.className = "com-i";
+      row.innerHTML = `${r ? `<b>${esc(nameOf(r))}</b> ` : ""}${x.state === "unknown" ? pill("", "can't tell") + " " : ""}${esc(x.text)}${more.length > 1 ? `<details><summary>${plural(more.length, "thing", "things")}</summary><ul>${more.map(m => `<li>${esc(m)}</li>`).join("")}</ul></details>` : ""}<div class="acts"></div>`;
+      const a = row.querySelector(".acts"), offer = x.fix === "nightly-check" && rooms.find(o => o.slot === r.slot), quiet = offer && offer.offers.find(o => o.depth === "quiet");
+      if (f) act(a, f.label, x.title, async () => {
+        if (!await confirmBox(x.title, f.ask(r ? nameOf(r) : ""), f.label.replace("…", ""))) return;
+        try { await f.go(r); flash("Done"); } catch (e) { fail(e.message); } loadSetup();
+      }, f.perm);
+      if (quiet) act(a, "Look every night…", `Run a check that only looks, ${quiet.when}`, () => accept(offer, quiet).then(loadSetup), "Schedule");
+      if (x.page === "health.html") act(a, "Go to the checks", "The first tab", () => tab("now")); else a.insertAdjacentHTML("beforeend", `<a href="${esc(x.page)}">Set it up</a>`);
+      el.append(row);
+    }
+    box.append(el);
+  }
+  const good = d.rooms.filter(r => !r.gaps.length), end = document.createElement("div"); end.className = "card muted";
+  end.innerHTML = `${d.rooms.length ? "" : "No slot has a program yet, so only OpenVP itself was looked at. "}${good.length ? `Nothing is missing for ${good.map(r => `<b>${esc(nameOf(r))}</b>`).join(", ")}. ` : ""}${d.whole.length ? "" : "Backups, disk space and the certificate are in order. "}This is OpenVP ${esc(d.version)}. It doesn't look on the internet for a newer one; an <a href="hub.html">OpenVP Hub</a> compares your sites.`;
+  box.append(end); openvpAuth.apply(box);
+}
+
 for (const t of PANES) $("#tab-" + t).onclick = () => tab(t);
 document.querySelector(".tabs").onkeydown = e => { const k = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (k) { const n = PANES[(PANES.findIndex(t => !$("#pane-" + t).hidden) + k + PANES.length) % PANES.length]; tab(n); $("#tab-" + n).focus(); } };
-document.addEventListener("openvp-me", () => { load(); if (wearOn()) loadWear(); if (comOn()) loadCom(); if (careOn()) loadCare(); if (earlyOn()) loadEarly(); });
-(async () => { await load(); setInterval(load, 4000); setInterval(() => { if (comOn()) loadCom(); }, 5000); if (location.hash === "#new") edit(); if (location.hash === "#wear") tab("wear"); if (location.hash === "#commissioning") tab("com"); if (location.hash === "#care") tab("care"); if (location.hash === "#early") tab("early"); setInterval(() => { if (earlyOn()) loadEarly(); }, 60000); setInterval(() => { if (careOn()) loadCare(); }, 10000); })();
+document.addEventListener("openvp-me", () => { load(); if (wearOn()) loadWear(); if (comOn()) loadCom(); if (careOn()) loadCare(); if (earlyOn()) loadEarly(); if (setupOn()) loadSetup(); });
+(async () => { await load(); setInterval(load, 4000); setInterval(() => { if (comOn()) loadCom(); }, 5000); if (location.hash === "#new") edit(); if (location.hash === "#wear") tab("wear"); if (location.hash === "#commissioning") tab("com"); if (location.hash === "#care") tab("care"); if (location.hash === "#early") tab("early"); if (location.hash === "#setup") tab("setup"); setInterval(() => { if (setupOn()) loadSetup(); }, 15000); setInterval(() => { if (earlyOn()) loadEarly(); }, 60000); setInterval(() => { if (careOn()) loadCare(); }, 10000); })();
 </script>
 </body>
 </html>

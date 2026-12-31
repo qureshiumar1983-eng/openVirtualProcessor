@@ -190,6 +190,8 @@ public static class PolicyTable
         View GET /api/slots/{n:int}/trends
         Schedule POST /api/slots/{n:int}/trends/accept
         Schedule POST /api/health/trends/accept +all
+        # Setup audit: only looks. Its one-click fixes are the endpoints of the settings themselves.
+        View GET /api/health/setup
         # Commissioning. Nothing here touches the room. Deciding and signing also take a person (CommissioningEndpoints).
         View GET /api/health/commissioning
         View GET /api/slots/{n:int}/commissioning
