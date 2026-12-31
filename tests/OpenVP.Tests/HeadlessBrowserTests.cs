@@ -10,7 +10,8 @@ public static class HeadlessBrowserTests
     {
         var a = HeadlessBrowser.Arguments(new("http://127.0.0.1:1/", 800, 600, 0, new Dictionary<string, string>()), "/tmp/x");
         foreach (var f in new[] { "--disable-background-networking", "--disable-component-update", "--disable-sync", "--no-first-run", "--no-default-browser-check", "--disable-default-apps", "--disable-domain-reliability" }) Assert.True(a.Contains(f), f);
-        Assert.True(a.Any(x => x.StartsWith("--host-resolver-rules=") && x.Contains("*.gvt1.com ~NOTFOUND")), "and what is left of it goes nowhere");
         Assert.Equal(a.Count, a.Select(x => x.Split('=')[0]).Distinct().Count(), "a switch given twice counts only once");
+        var dir = Paths.TempData(); HeadlessBrowser.Quiet(dir);
+        Assert.True(File.ReadAllText(Path.Combine(dir, "Default", "Preferences")) is var p && p.Contains("blocked_dictionaries") && p.Contains("\"en-US\""), "no spelling dictionary is fetched for a page with a text field");
     }
 }
