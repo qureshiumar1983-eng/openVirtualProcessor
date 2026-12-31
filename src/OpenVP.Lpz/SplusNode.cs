@@ -70,10 +70,12 @@ internal sealed class SplusNode : LpzRuntime.Node
     {
         public void Drive(int sig, object value, string source) => rt.Drive(sig, value, source);
         public object Value(int sig) => rt.Value(sig);
+        public string NameOf(int sig) => rt.NameOf(sig);
         public ProgramSlot Slot => rt.Slot;
     }
 
     public string DllName => _host.DllName;
+    public SplusModuleHost Host => _host;
     public IEnumerable<SplusFunction> Functions => _host.Functions;
     public override SigKind? InputKind(int pin) => _host.InputKind(pin);
     public override SigKind? OutputKind(int pin) => _host.OutputKind(pin);

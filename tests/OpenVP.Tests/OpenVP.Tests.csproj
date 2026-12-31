@@ -2,6 +2,7 @@
   <!-- Dependency-free test runner (dotnet run). Builds offline; no test framework packages needed. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <!-- The server, so tests can check the tunnel port's lock-down against a real Kestrel (see TunnelTests). -->

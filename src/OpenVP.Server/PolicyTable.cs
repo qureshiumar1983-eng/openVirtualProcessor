@@ -498,6 +498,12 @@ public static class PolicyTable
         Debug DELETE /api/slots/{n:int}/logpoints
         Debug DELETE /api/slots/{n:int}/logpoints/{id}
 
+        # Looking into a running program. A program's variables can hold more than its signals show, so reading them needs Debug too.
+        Debug GET /api/slots/{n:int}/objects
+        Debug GET /api/slots/{n:int}/set-by
+        Debug POST /api/slots/{n:int}/set-by
+        Debug DELETE /api/slots/{n:int}/set-by
+
         # Flight recorder. A viewer sees whether it is on and the list; a capture itself can hold passwords from serial traffic, so reading one needs Debug.
         View GET /api/slots/{n:int}/flight
         Debug PUT /api/slots/{n:int}/flight/settings

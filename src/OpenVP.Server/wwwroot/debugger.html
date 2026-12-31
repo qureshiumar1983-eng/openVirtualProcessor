@@ -311,6 +311,10 @@
   /* plain-language intros and empty states */
   .dintro { margin:0 0 8px; color:var(--muted); font-size:12px; max-width:110ch; }
   .dintro b { color:var(--text); }
+  @media (max-width:600px) { .dockbar #dtabs { flex-wrap:wrap; min-width:0; } }
+  .srow { display:flex; flex-wrap:wrap; gap:2px 12px; align-items:baseline; padding-top:1px; padding-bottom:1px; font-size:12px; }
+  .srow .sname { background:none; border:0; padding:0; color:var(--text); text-align:left; overflow-wrap:anywhere; } .srow button.sname { cursor:pointer; }
+  .srow .sval { overflow-wrap:anywhere; min-width:0; } .srow .stype { font-size:11px; }
   #wavewrap { position:relative; }
   #wavehint { position:absolute; left:50%; top:50%; transform:translate(-50%,-40%); width:min(560px, calc(100% - 24px)); padding:12px 14px; background:var(--menu); border:1px solid var(--line); border-radius:8px; color:var(--muted); font-size:12.5px; }
   #wavehint b { color:var(--text); }
@@ -363,6 +367,7 @@
       <hr>
       <button type="button" role="menuitem" data-act="dock:watches"><b><span class="ck" data-ck="dock:watches"></span>Watches</b><small>Get told when a condition such as Room_On=1 &amp;&amp; Proj_Power=0 becomes true</small></button>
       <button type="button" role="menuitem" data-act="dock:logpoints"><b><span class="ck" data-ck="dock:logpoints"></span>Logpoints</b><small>Write your own lines in the log while the program runs, without recompiling</small></button>
+      <button type="button" role="menuitem" data-act="dock:source"><b><span class="ck" data-ck="dock:source"></span>Source</b><small>The variables of a running SIMPL# program or SIMPL+ module, and which line set a signal</small></button>
       <button type="button" role="menuitem" data-act="dock:alerts"><b><span class="ck" data-ck="dock:alerts"></span>Alerts</b><small>Signals that race or flicker on and off too fast</small></button>
       <button type="button" role="menuitem" data-act="dock:dead"><b><span class="ck" data-ck="dock:dead"></span>Never changed</b><small>Signals that never moved while you used the room: possibly unused logic</small></button>
       <button type="button" role="menuitem" data-act="dock:traces"><b><span class="ck" data-ck="dock:traces"></span>Traces</b><small>Save, export, import and compare traces</small></button>
@@ -426,6 +431,7 @@
   <div class="group" id="dockbtns">
     <button data-dock="watches" title="Watches: expressions such as Room_On=1 &amp;&amp; Proj_Power=0 that are reported when they become true, even with this window closed (W)">Watches<span class="abadge" id="wbadge" hidden></span></button>
     <button data-dock="logpoints" title="Logpoints: write a log line with live values when a signal changes, a condition becomes true, a logic symbol fires or a SIMPL+ handler runs">Logpoints<span class="abadge" id="lpbadge" style="background:var(--accent)" hidden></span></button>
+    <button data-dock="source" title="Source: the values a running SIMPL# program or SIMPL+ module holds, and which line of it set a signal">Source</button>
     <button data-dock="alerts" title="Signals that race or oscillate, and the thresholds that decide it">Alerts<span class="abadge" id="abadge" hidden></span></button>
     <button data-dock="dead" title="Signals that haven't changed since the program started or since a reset: unused logic">Never changed</button>
     <button data-dock="traces" title="Save, export, import and compare traces">Traces</button>
@@ -517,7 +523,7 @@
 <section id="dock" hidden>
   <div id="dsplit" title="Drag to resize"></div>
   <div class="dockbar">
-    <span class="seg" id="dtabs"><button data-t="watches">Watches</button><button data-t="logpoints">Logpoints</button><button data-t="alerts">Alerts</button><button data-t="dead">Never changed</button><button data-t="traces">Traces</button></span>
+    <span class="seg" id="dtabs"><button data-t="watches">Watches</button><button data-t="logpoints">Logpoints</button><button data-t="source">Source</button><button data-t="alerts">Alerts</button><button data-t="dead">Never changed</button><button data-t="traces">Traces</button></span>
     <span class="grow"></span>
     <button id="dockclose" class="minibtn" title="Close this panel">×</button>
   </div>
@@ -550,6 +556,22 @@
     <div class="dmsg" id="lp-msg" role="status"></div>
     <table class="dt" id="lp-table" hidden><thead><tr><th>When</th><th>Line, and the last one written</th><th class="num">Hits</th><th>Switches off</th><th>On</th><th></th></tr></thead><tbody></tbody></table>
     <div class="muted" id="lp-empty" style="padding:6px 0">No logpoints yet. You can also right-click a signal and choose Log when it changes.</div>
+  </div>
+  <div class="dpane" id="dp-source" hidden>
+    <p class="dintro"><b>Source</b> looks into a running SIMPL# program or compiled SIMPL+ module without stopping it. It can't stop at a line: a true line breakpoint takes a .NET debugger attached to OpenVP (see <a href="help.html#dbg-source">Help</a>).</p>
+    <h4 class="dh">Which line set it?</h4>
+    <div class="dform">
+      <input id="sb-sig" class="mono" placeholder="signal name, such as IPID03.in.d5" aria-label="Signal" autocomplete="off" spellcheck="false">
+      <label title="It switches itself off after this time">for <input type="number" id="sb-min" value="10" min="1" max="240" style="width:4.5em"> min</label>
+      <button id="sb-add" title="From now on, note the file and line each time this signal is set">Start looking</button><button id="sb-clear" hidden>Remove all</button>
+    </div>
+    <div class="dmsg" id="sb-msg" role="status"></div>
+    <table class="dt" id="sb-table" hidden><thead><tr><th>Signal</th><th>Set by, the last time first</th><th></th></tr></thead><tbody></tbody></table>
+    <div class="muted" id="sb-cost" style="padding:4px 0"></div>
+    <h4 class="dh">Variables</h4>
+    <div class="dform"><button id="src-read">Read again</button><label title="Read what is open every 3 seconds"><input type="checkbox" id="src-auto"> keep reading</label><span class="muted">Fields only: the program's code is never run. Names that look like passwords or keys are hidden.</span></div>
+    <div class="dmsg" id="src-msg" role="status"></div>
+    <div id="src-tree"></div>
   </div>
   <div class="dpane" id="dp-alerts" hidden>
     <p class="dintro"><b>Alerts</b> catch signals that change far too often: a <i>race</i> (logic that fights itself and flips many times from one press) or <i>oscillation</i> (a signal flickering on and off). Tick the box to start looking; the numbers set how much is too much.</p>
@@ -669,6 +691,7 @@
 <script src="openvp-auth.js"></script>
 <script src="debugger-wave.js"></script>
 <script src="debugger-logpoints.js"></script>
+<script src="debugger-source.js"></script>
 <script>
 openvpAuth.init();
 const $ = s => document.querySelector(s);
@@ -1995,6 +2018,7 @@ function showMenu(x, y, s) {
   items.push(["-"], [starred.has(s.name) ? "★ Unstar" : "☆ Star this signal", () => toggleStar(s)], [notes.has(s.name) ? "Edit note…" : "Add note…", () => editNote(s)],
              ["Why is it this value?", () => why(s.name)],
              ["Log when it changes…", () => logpointFor(s.name)],
+             ["Which line sets it?", () => setByFor(s.name)],
              [excluded.has(s.name) ? "⊘ Include in trace again" : "⊘ Exclude from trace", () => toggleExclude(s.name)]);
   items.push(["-"], [s.brk ? "Don't break on this signal" : "Break on this signal ⏸", () => setBreak(s, !s.brk)],
              [s.watch ? "Uncheck for trace" : "Check for trace", () => { setWatch(s, !s.watch); repaintSig(s); watchChanged(); }]);
@@ -2140,7 +2164,7 @@ function switchSlot(n) {
   $("#splusl").href = `splus.html?slot=${n}`;
   loadGroups();
   clearTrace(); applyFilter(); loadSlots(); loadSignals(true); connect();
-  LP.list = []; paintLogpoints();
+  LP.list = []; paintLogpoints(); resetSource();
   pollDebug(); if (dock.open) refreshDock();
   if (wave) wave.setSignals([]);
 }
@@ -2281,7 +2305,7 @@ $("#cond-in").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); ad
 
 // ---- the dock
 const dock = { open: false, tab: store.get("dock", "watches") };
-const DOCKS = ["watches", "logpoints", "alerts", "dead", "traces"];
+const DOCKS = ["watches", "logpoints", "source", "alerts", "dead", "traces"];
 function paintDock() {
   $("#dock").hidden = !dock.open;
   for (const b of document.querySelectorAll("#dockbtns button")) b.classList.toggle("on", dock.open && b.dataset.dock === dock.tab);
@@ -2296,6 +2320,7 @@ function openDock(t) {
 function refreshDock() {
   if (dock.tab === "watches") loadWatches();
   else if (dock.tab === "logpoints") { LP.shown = ""; loadLogpoints(); }
+  else if (dock.tab === "source") loadSource();
   else if (dock.tab === "alerts") loadMonitor(true);
   else if (dock.tab === "dead") loadDead();
   else if (dock.tab === "traces") loadTraces();
@@ -2588,6 +2613,7 @@ async function pollDebug() {
   pollTick++;
   await Promise.all([loadWatches(), loadMonitor(false), loadLogpoints()]);
   if (dock.open && dock.tab === "dead" && pollTick % 2 === 0) loadDead();
+  pollSource(pollTick);
 }
 setInterval(pollDebug, 1500);
 
@@ -2665,7 +2691,7 @@ function menuAction(act) {
 function syncMenuState() {
   const on = {
     wave: !$("#wavewrap").hidden, tree: viewMode === "tree", tips: tipsOn, stream: streaming, step: step.enabled,
-    "dock:logpoints": dock.open && dock.tab === "logpoints",
+    "dock:logpoints": dock.open && dock.tab === "logpoints", "dock:source": dock.open && dock.tab === "source",
     "dock:watches": dock.open && dock.tab === "watches", "dock:alerts": dock.open && dock.tab === "alerts",
     "dock:dead": dock.open && dock.tab === "dead", "dock:traces": dock.open && dock.tab === "traces"
   };

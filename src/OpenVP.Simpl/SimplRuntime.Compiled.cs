@@ -341,6 +341,7 @@ public sealed partial class SimplRuntime
         {
             public void Drive(int sig, object value, string source) => rt.Drive(sig, value, source);
             public object Value(int sig) => rt.Value(sig);
+            public string NameOf(int sig) => rt._file.SignalName(sig);
             public ProgramSlot Slot => rt._slot;
         }
 

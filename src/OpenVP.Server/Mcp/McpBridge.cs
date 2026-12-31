@@ -20,6 +20,8 @@ public sealed class McpBridge(Processor processor, Authz authz)
     public PressApi? Presses { get; set; }
     /// <summary>Log lines attached to running programs (OpenVpTools.Logpoints.cs).</summary>
     public Logpoints? Logpoints { get; set; }
+    /// <summary>Which line of a program set a signal (OpenVpTools.Source.cs).</summary>
+    public OpenVP.Core.Inspection.SetByTracker? SetBy { get; set; }
     /// <summary>Reported problems (OpenVpTools.Problems.cs).</summary>
     public ProblemApi? Problems { get; set; }
     /// <summary>The log on disk (query_log, summarize_log); null when it is switched off.</summary>

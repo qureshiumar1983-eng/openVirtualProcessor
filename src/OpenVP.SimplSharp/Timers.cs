@@ -41,6 +41,9 @@ namespace Crestron.SimplSharp
 
         public bool Disposed { get; private set; }
 
+        internal OpenVP.Core.Inspection.ShownValue Shown() => new OpenVP.Core.Inspection.ShownValue(
+            Disposed ? "timer, disposed" : _repeat > 0 ? $"timer, repeats every {_repeat} ms" : "timer, once", new (string, object)[] { ("callback", _callback) });
+
         public void Reset() => Reset(_repeat < 0 ? 0 : _repeat, _repeat);
 
         public void Reset(long dueTime) => Reset(dueTime, Timeout.Infinite);
