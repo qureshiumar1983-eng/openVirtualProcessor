@@ -31,7 +31,11 @@ public static class WebhookSigner
 }
 
 /// <summary>What one HTTP delivery came to, after any retries.</summary>
-public sealed record HttpDeliveryResult(bool Ok, int? Status, int Attempts, double Ms, string? Error);
+public sealed record HttpDeliveryResult(bool Ok, int? Status, int Attempts, double Ms, string? Error)
+{
+    /// <summary>The beginning of a good answer, when it was asked for.</summary>
+    public string? Body { get; init; }
+}
 
 /// <summary>
 /// The one place a signed JSON POST with retries is made, for outgoing webhooks and for the alert channels (generic webhook,
@@ -42,8 +46,9 @@ public sealed record HttpDeliveryResult(bool Ok, int? Status, int Attempts, doub
 public static class WebhookHttp
 {
     public static async Task<HttpDeliveryResult> PostAsync(HttpClient http, string url, byte[] body, IReadOnlyDictionary<string, string>? headers, string? secret,
-        string eventName, long deliveryId, TimeSpan[] pauses, TimeSpan timeout, CancellationToken ct)
+        string eventName, long deliveryId, TimeSpan[] pauses, TimeSpan timeout, CancellationToken ct, HttpMethod? method = null, int readBytes = 0)
     {
+        string? answer = null;
         var sw = Stopwatch.StartNew();
         var attempts = 0; int? status = null; string? error = null; var ok = false;
         for (var i = 0; ; i++)
@@ -52,7 +57,7 @@ public static class WebhookHttp
             var retryable = true;
             try
             {
-                using var req = new HttpRequestMessage(HttpMethod.Post, url) { Content = new ByteArrayContent(body) };
+                using var req = new HttpRequestMessage(method ?? HttpMethod.Post, url) { Content = new ByteArrayContent(body) };
                 req.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/json") { CharSet = "utf-8" };
                 if (headers != null) foreach (var (k, v) in headers) req.Headers.TryAddWithoutValidation(k, v);
                 req.Headers.TryAddWithoutValidation("X-OpenVP-Event", eventName);
@@ -64,7 +69,12 @@ public static class WebhookHttp
                 attempt.CancelAfter(timeout);
                 using var resp = await http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, attempt.Token);
                 status = (int)resp.StatusCode;
-                if (resp.IsSuccessStatusCode) { ok = true; error = null; break; }
+                if (resp.IsSuccessStatusCode)
+                {
+                    ok = true; error = null;
+                    if (readBytes > 0) answer = await ReadAsync(resp, readBytes, attempt.Token);
+                    break;
+                }
                 error = $"The server answered {(int)resp.StatusCode} {resp.ReasonPhrase}";
                 retryable = status >= 500 || status is 408 or 429;
             }
@@ -74,7 +84,19 @@ public static class WebhookHttp
             if (!retryable || i >= pauses.Length || ct.IsCancellationRequested) break;
             try { await Task.Delay(pauses[i], ct); } catch (OperationCanceledException) { break; }
         }
-        return new HttpDeliveryResult(ok, status, attempts, Math.Round(sw.Elapsed.TotalMilliseconds, 1), error);
+        return new HttpDeliveryResult(ok, status, attempts, Math.Round(sw.Elapsed.TotalMilliseconds, 1), error) { Body = answer };
+    }
+
+    /// <summary>An answer that can't be read is no reason to send again: the server already said yes.</summary>
+    private static async Task<string?> ReadAsync(HttpResponseMessage resp, int max, CancellationToken ct)
+    {
+        try
+        {
+            await using var s = await resp.Content.ReadAsStreamAsync(ct);
+            var buffer = new byte[max];
+            return Encoding.UTF8.GetString(buffer, 0, await s.ReadAtLeastAsync(buffer, max, throwOnEndOfStream: false, ct));
+        }
+        catch (Exception e) when (e is OperationCanceledException or IOException or HttpRequestException) { return null; }
     }
 }
 

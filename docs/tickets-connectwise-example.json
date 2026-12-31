@@ -1,0 +1,26 @@
+{
+  "_about": "UNTESTED EXAMPLE. Nobody has tried this with a real ConnectWise PSA. It only shows how a body of that shape can be written. Compare every address, field and value with ConnectWise's own documentation, replace what is in capitals, and try it on a test board first. The resolve request only adds a note: it doesn't close the ticket.",
+  "idField": "id",
+  "requests": {
+    "open": {
+      "method": "POST",
+      "path": "/service/tickets",
+      "body": {
+        "summary": "{{title}}",
+        "board": { "name": "YOUR SERVICE BOARD" },
+        "company": { "identifier": "YOUR COMPANY ID" },
+        "initialDescription": "{{text}}"
+      }
+    },
+    "update": {
+      "method": "POST",
+      "path": "/service/tickets/{{externalId}}/notes",
+      "body": { "text": "{{text}}", "detailDescriptionFlag": false, "internalAnalysisFlag": true, "resolutionFlag": false }
+    },
+    "resolve": {
+      "method": "POST",
+      "path": "/service/tickets/{{externalId}}/notes",
+      "body": { "text": "{{text}}", "detailDescriptionFlag": false, "internalAnalysisFlag": false, "resolutionFlag": true }
+    }
+  }
+}

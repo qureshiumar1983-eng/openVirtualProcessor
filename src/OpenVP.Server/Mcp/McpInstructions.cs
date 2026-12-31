@@ -124,6 +124,9 @@ public static class McpInstructions
         Upkeep: care_tasks lists what has to be done again and again in a room and what is overdue, suggests tasks for its devices, and ticks one off when the user
         says who did it.
 
+        Rooms that keep failing get a ticket: room_tickets lists them and reads one with its evidence. Its note action sends your likely cause to the ticket
+        system, marked as written by an AI: only when the user asks, and only what the evidence shows.
+
         Fixing a known fault with someone in the room: find_playbooks for the symptom, alert or failed test, start_playbook, then playbook_step one step at a
         time. You are the go-between: ask the person each question and pass on what they answer; continue on a step in phase agree presses a real control.
 

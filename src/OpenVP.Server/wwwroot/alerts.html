@@ -109,7 +109,7 @@
 <main>
   <div id="fail" class="note" role="alert" hidden></div>
   <div class="tabs" role="tablist">
-    <button id="t-alerts" class="active" role="tab" title="What is wrong now, and everything that was sent">Alerts<span class="count" id="c-alerts" hidden></span></button><button id="t-channels" role="tab" title="Where alerts go: email, Teams, Slack, ntfy, a webhook or the desktop">Channels</button><button id="t-rules" role="tab" title="Which events and slots go to which channels, and when to keep quiet">Rules</button><button id="t-thresholds" role="tab" title="Alert when CPU, memory, a slot's load or the number of offline devices stays too high">Thresholds</button><button id="t-report" role="tab" title="A daily or weekly health report">Reports</button>
+    <button id="t-alerts" class="active" role="tab" title="What is wrong now, and everything that was sent">Alerts<span class="count" id="c-alerts" hidden></span></button><button id="t-channels" role="tab" title="Where alerts go: email, Teams, Slack, ntfy, a webhook or the desktop">Channels</button><button id="t-rules" role="tab" title="Which events and slots go to which channels, and when to keep quiet">Rules</button><button id="t-thresholds" role="tab" title="Alert when CPU, memory, a slot's load or the number of offline devices stays too high">Thresholds</button><button id="t-report" role="tab" title="A daily or weekly health report">Reports</button><button id="t-tickets" role="tab" title="Rooms that keep failing their checks">Tickets<span class="count warn" id="c-tickets" hidden></span></button>
   </div>
 
   <!-- ============================================================ alerts -->
@@ -221,6 +221,40 @@
       <div id="ms-out" class="testout" style="white-space:pre-wrap" role="status"></div>
     </div>
   </section>
+
+  <!-- ============================================================ tickets -->
+  <section id="pane-tickets" class="pane">
+    <div class="card">
+      <h2>Tickets <span class="sp" style="flex:1"></span><label class="inline muted"><input type="checkbox" id="tk-all"> also resolved ones</label></h2>
+      <div class="muted" id="tk-about"></div>
+      <div id="tk-problem" class="note" hidden></div>
+      <div id="tk-list" class="alerts-list" style="margin-top:8px"></div>
+    </div>
+    <div class="card" data-perm="Admin" data-perm-hide>
+      <h2>Settings</h2>
+      <form id="tk-form" class="form" autocomplete="off">
+        <label class="inline" style="grid-column:1/-1"><input type="checkbox" id="tk-on"> Open a ticket when a room keeps failing its checks</label>
+        <label>After this many failures in a row<input id="tk-after" type="number" min="1" max="20" required></label>
+        <label>Slots (numbers, separated by commas; empty means all)<input id="tk-slots" placeholder="1, 2" maxlength="100"></label>
+        <div class="muted" style="grid-column:1/-1">An open ticket is also an alert: a rule for <b>A room keeps failing its checks and has a ticket</b> sends it to email, Teams, Slack or another channel. To open it in a ticket system too, fill in the rest. What is saved isn't shown again; leave a box empty to keep it.</div>
+        <label style="grid-column:1/-1">Ticket system's address (https://…)<input id="tk-url" type="password" autocomplete="off" maxlength="2000"></label>
+        <label>Signing secret (optional)<input id="tk-secret" type="password" autocomplete="new-password" maxlength="500"></label>
+        <label>Send an update at most once every (minutes)<input id="tk-every" type="number" min="0" max="10080" required></label>
+        <label>Header to add or change (optional)<input id="tk-hname" placeholder="Authorization" maxlength="60"></label>
+        <label>Its value (empty removes the header)<input id="tk-hvalue" type="password" autocomplete="new-password" maxlength="4000"></label>
+        <div class="muted" id="tk-headers" style="grid-column:1/-1"></div>
+        <label class="inline" id="tk-forget-l" style="grid-column:1/-1"><input type="checkbox" id="tk-forget"> Remove the saved address and signing secret</label>
+        <details style="grid-column:1/-1"><summary>Another format than OpenVP's own</summary>
+          <div class="muted" style="margin:4px 0">Requests for <code>open</code>, <code>update</code> and <code>resolve</code> as JSON; empty sends the standard body. docs/tickets.md has the names you can use, and an untested example in the shape of ConnectWise tickets.</div>
+          <label>Requests<textarea id="tk-req" class="mono" rows="10" spellcheck="false" style="width:100%"></textarea></label>
+          <label>Where the answer has the new ticket's number<input id="tk-id" maxlength="100"></label>
+        </details>
+        <div class="bar" style="grid-column:1/-1"><button class="primary">Save</button><button type="button" id="tk-view" title="What is sent for each event, with an invented ticket. Uses the saved settings.">Preview</button><button type="button" id="tk-test" title="Really sends one ticket. Uses the saved settings.">Send a test…</button></div>
+      </form>
+      <div id="tk-err" class="err" role="alert"></div>
+      <div id="tk-out" class="testout" style="white-space:pre-wrap" role="status"></div>
+    </div>
+  </section>
 </main>
 
 <!-- channel -->
@@ -311,7 +345,7 @@
 openvpAuth.init();
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const TABS = ["alerts", "channels", "rules", "thresholds", "report"];
+const TABS = ["alerts", "channels", "rules", "thresholds", "report", "tickets"];
 let tab = TABS.includes((location.hash || "").slice(1)) ? location.hash.slice(1) : "alerts";
 let cfg = null, data = null, slotList = [], editing = null, failT = 0, savedT = 0;
 const KIND_WORD = { email: "Email", teams: "Microsoft Teams", slack: "Slack", ntfy: "ntfy", webhook: "Webhook", desktop: "Desktop" };
@@ -702,16 +736,89 @@ $("#ms-send").onclick = async () => {
   $("#ms-send").disabled = false; refresh();
 };
 
+// ---------------------------------------------------------------- tickets
+let tk = null, tks = null;
+async function loadTickets() {
+  try { tk = await api("/api/tickets"); } catch (e) { $("#tk-about").textContent = e.message; return; }
+  const c = $("#c-tickets"); c.hidden = !tk.open; c.textContent = tk.open;
+  $("#tk-about").textContent = tk.enabled ? `A room that fails a check ${tk.afterFailures === 1 ? "once" : tk.afterFailures + " times in a row"} gets a ticket. It is resolved when the check passes again.` : "Tickets are turned off. When they are on, a room that keeps failing its checks gets a ticket with the evidence.";
+  $("#tk-problem").hidden = !tk.problem; $("#tk-problem").textContent = tk.problem || "";
+  if ($("#tk-list").contains(document.activeElement)) return;
+  const list = tk.tickets.filter(t => t.status === "open" || $("#tk-all").checked);
+  const send = { open: "waiting to be opened in the ticket system", update: "a change is waiting to be sent", resolve: "the end is waiting to be sent" };
+  $("#tk-list").innerHTML = list.map(t => `<div class="alert ${t.status === "open" ? "warning" : ""}">
+      <div class="t">${esc(t.room)} <span class="pill ${t.status === "open" ? "warn" : "ok"}">${esc(t.status)}</span>${t.externalId ? ` <span class="pill">number ${esc(t.externalId)}</span>` : ""}</div>
+      <div class="m">${esc(t.status === "open" ? t.reason : t.resolution)}</div>
+      ${t.status === "open" && t.nextStep ? `<div>${esc(t.nextStep)}</div>` : ""}
+      ${t.likelyCause ? `<div class="note"><b>${esc(t.likelyCause.label)}:</b> <span style="white-space:pre-wrap">${esc(t.likelyCause.text)}</span></div>` : ""}
+      <div class="muted">slot ${t.slot} · failed ${t.failures === 1 ? "once" : t.failures + " times"}, last ${esc(when(t.lastFailed))} · opened ${esc(when(t.opened))} · ${esc(t.id)}</div>
+      ${t.error ? `<div class="err">Not sent: ${esc(t.error)}${t.gaveUp ? " OpenVP doesn't try again by itself until something changes." : ""}</div>` : t.waiting ? `<div class="muted">${esc(send[t.waiting])}</div>` : ""}
+      <div class="bar">${t.report ? `<a href="${esc(t.report)}" target="openvp-report">Report</a>` : ""}${t.playbook && t.status === "open" ? `<a href="playbooks.html?slot=${t.slot}&alert=check.failed" target="openvp-playbooks">${esc(t.playbook.title)}</a>` : ""}${t.error && t.waiting && openvpAuth.can("AlertAck") ? `<button class="small" data-tk="${esc(t.id)}" data-slot="${t.slot}">Send again</button>` : ""}</div></div>`).join("") || `<div class="muted">${tk.enabled ? "No room has a ticket." : ""}</div>`;
+}
+$("#tk-all").onchange = loadTickets;
+$("#tk-list").addEventListener("click", async e => {
+  const b = e.target.closest("[data-tk]"); if (!b) return;
+  try { await api(`/api/slots/${b.dataset.slot}/tickets/${b.dataset.tk}/send`, "POST"); b.blur(); flash("Trying again"); setTimeout(loadTickets, 800); } catch (er) { fail(er.message); }
+});
+async function loadTicketSettings() {
+  try { tks = await api("/api/tickets/settings"); } catch (e) { $("#tk-form").hidden = true; $("#tk-err").textContent = e.message; return; }
+  paintTicketSettings();
+}
+function paintTicketSettings() {
+  $("#tk-on").checked = tks.enabled; $("#tk-after").value = tks.afterFailures; $("#tk-slots").value = tks.slots.join(", "); $("#tk-every").value = tks.updateMinutes; $("#tk-id").value = tks.idField;
+  $("#tk-url").value = $("#tk-secret").value = $("#tk-hname").value = $("#tk-hvalue").value = ""; $("#tk-forget").checked = false;
+  $("#tk-url").placeholder = tks.hasAddress ? "saved: " + tks.addressHint : "none"; $("#tk-secret").placeholder = tks.hasSecret ? "saved" : "none";
+  $("#tk-forget-l").hidden = !tks.hasAddress && !tks.hasSecret;
+  $("#tk-headers").textContent = tks.headers.length ? "Saved headers: " + tks.headers.join(", ") : "";
+  const own = Object.fromEntries(Object.entries(tks.requests)); $("#tk-req").value = Object.keys(own).length ? JSON.stringify(own, null, 2) : "";
+  $("#tk-view").disabled = false; $("#tk-test").disabled = !tks.hasAddress;
+}
+$("#tk-form").onsubmit = async e => {
+  e.preventDefault();
+  try {
+    let own = {}, id = $("#tk-id").value.trim() || "id";
+    if ($("#tk-req").value.trim()) {
+      try { own = JSON.parse($("#tk-req").value); } catch (x) { throw new Error("The requests aren't valid JSON: " + x.message); }
+      if (own?.requests) { id = own.idField || id; own = own.requests; } // a whole example file was pasted
+      if (!own || typeof own !== "object" || Array.isArray(own)) throw new Error("The requests must be an object with open, update or resolve.");
+    }
+    const slots = $("#tk-slots").value.split(",").map(s => s.trim()).filter(Boolean);
+    if (slots.some(s => !/^\d+$/.test(s))) throw new Error("Write the slots as numbers, separated by commas.");
+    const b = { enabled: $("#tk-on").checked, afterFailures: +$("#tk-after").value, slots: slots.map(Number), updateMinutes: +$("#tk-every").value, idField: id, requests: { open: null, update: null, resolve: null, ...own } };
+    if ($("#tk-forget").checked) b.address = b.secret = "";
+    if ($("#tk-url").value.trim()) b.address = $("#tk-url").value.trim();
+    if ($("#tk-secret").value) b.secret = $("#tk-secret").value;
+    if ($("#tk-hname").value.trim()) b.headers = { [$("#tk-hname").value.trim()]: $("#tk-hvalue").value };
+    else if ($("#tk-hvalue").value) throw new Error("Name the header the value is for.");
+    tks = await api("/api/tickets/settings", "PUT", b);
+    $("#tk-err").textContent = ""; paintTicketSettings(); flash(); loadTickets();
+  } catch (er) { $("#tk-err").textContent = er.message; }
+};
+$("#tk-view").onclick = async () => {
+  const out = $("#tk-out"); out.className = "testout mono";
+  try { out.textContent = (await api("/api/tickets/preview")).requests.map(r => `${r.event}: ${r.method} …${r.path}\n${JSON.stringify(JSON.parse(r.body), null, 2)}`).join("\n\n"); } catch (er) { out.className = "testout err"; out.textContent = er.message; }
+};
+$("#tk-test").onclick = async () => {
+  if (!(await confirmBox("Send a test ticket?", "This really sends one, so a test ticket may appear in your ticket system. You have to close it there yourself.", "Send"))) return;
+  const out = $("#tk-out"); out.className = "testout muted"; out.textContent = "Sending…"; $("#tk-test").disabled = true;
+  try {
+    const r = await api("/api/tickets/test", "POST");
+    out.className = "testout " + (r.ok ? "" : "err");
+    out.textContent = r.ok ? `It was accepted. ${r.externalId ? "The new ticket's number is " + r.externalId + "." : "The answer had no ticket number where OpenVP looks for it, so changes can only be sent to an address without one."}` : `It wasn't accepted: ${r.error}`;
+  } catch (er) { out.className = "testout err"; out.textContent = er.message; }
+  $("#tk-test").disabled = false;
+};
+
 // ---------------------------------------------------------------- start
 function paintAll() { paintChannels(); paintRules(); paintThresholds(); paintReport(); paintMorning(); paintAlerts(); }
 (async () => {
-  paintNotify();
+  paintNotify(); loadTickets(); setInterval(() => { if (!document.hidden) loadTickets(); }, 10000);
   try {
     cfg = await api("/api/alerts/config");
     try { slotList = await api("/api/slots"); } catch { }
     $("#h-kind").innerHTML = `<option value="">All kinds</option>` + cfg.kinds.map(k => `<option value="${esc(k.id)}">${esc(k.label)}</option>`).join("") + `<option value="test">Test messages</option><option value="report">Reports</option>`;
     await refresh(); paintAll(); showTab(tab);
-    if (openvpAuth.can("Admin")) loadMorning();
+    if (openvpAuth.can("Admin")) { loadMorning(); loadTicketSettings(); }
   } catch (e) { if (!/access key/.test(e.message)) fail(e.message.includes("Not Found") || e.message.includes("404") ? "Alerts are switched off on this server (OpenVP:Alerts=false)." : e.message); }
   setInterval(() => { if (!document.hidden) refresh().then(paintChannels); }, 3000);
 })();

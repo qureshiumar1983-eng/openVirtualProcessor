@@ -933,6 +933,14 @@
     <dt>Defaults</dt><dd>The repeat time, how many seconds a panel or device must stay offline before it raises an alert, the free disk space (in the data folder) below which it alerts, and the address of this console, used for the "Open console" link in messages.</dd>
   </dl>
 
+  <h3 id="alerts-tickets">Tickets tab</h3>
+  <dl>
+    <dt>What it is</dt><dd>When a room fails the same check several times in a row, OpenVP opens a ticket with what is wrong, the report of the check and what to do. It adds to it while the room goes on failing, and resolves it when the check passes. A room has at most one open ticket. Off until an Admin turns it on.</dd>
+    <dt>Where it goes</dt><dd>As an alert of the kind <b>A room keeps failing its checks and has a ticket</b> (<code>ticket.open</code>), to the channels your rules choose, and to your ticket system if you enter its address. What doesn't arrive is tried again; <span class="b">Send again</span> tries at once.</dd>
+    <dt><span class="b">Preview</span>, <span class="b">Send a test</span></dt><dd>Preview shows the requests without sending anything. A test really sends one, so a test ticket may appear in your ticket system.</dd>
+    <dt>Likely cause</dt><dd>An AI assistant can write one over MCP. It is always marked as written by an AI and not checked by a person.</dd>
+  </dl>
+
   <h3 id="alerts-thresholds">Thresholds tab</h3>
   <dl>
     <dt><span class="b">Add threshold…</span></dt><dd>Pick what to measure: CPU %, memory, how busy a slot is, events waiting, the longest event running right now, events per second or devices offline. Set a warning level, a critical level or both, and how many seconds the number must stay there before it counts. It ends when the number has stayed below for 5 seconds. For per-slot measures, "each slot" watches every slot on its own.</dd>
