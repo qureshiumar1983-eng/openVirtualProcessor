@@ -32,7 +32,7 @@ public sealed partial class OpenVpTools
         catch (ArgumentException e) { throw new McpException(e.Message); }
     }
 
-    [McpServerTool(Name = "update_problem_report", Title = "Note, close or reopen a reported problem")]
+    [McpServerTool(Name = "update_problem_report", Title = "Note, close or reopen a reported problem", Destructive = true)]
     [Description("Adds a note to a reported problem, closes it or opens it again. Close one only when the user says it is dealt with, with a note that says what was done. It changes nothing in the room.")]
     public object UpdateProblemReport(
         [Description("Slot number, 1-based.")] int slot,
@@ -41,6 +41,7 @@ public sealed partial class OpenVpTools
         [Description("The note, up to 1000 characters. Needed for note, optional for the others.")] string? note = null)
     {
         var p = bridge.Require(Perm.AlertAck, slot);
+        action = Act(action, "note", "close", "reopen");
         try
         {
             if (Problems.Change(slot, id?.Trim(), action, note, p.Display + " (MCP)") is not { } r) throw new McpException(ProblemEndpoints.NoReport);

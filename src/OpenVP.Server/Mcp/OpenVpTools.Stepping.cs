@@ -20,7 +20,7 @@ public sealed partial class OpenVpTools
     /// <summary>May this caller stop the slot now? The same rules as <see cref="McpBridge.Require"/>, without recording a refusal.</summary>
     private bool MayHold(Principal p, ProgramSlot s) => p.Has(Perm.Debug) && p.CanSlot(s.Number) && bridge.Authz.Locks.Blocking(s.Number, p) == null && bridge.AllowsTesting(s);
 
-    [McpServerTool(Name = "debug_control", Title = "Pause, step and resume a program")]
+    [McpServerTool(Name = "debug_control", Title = "Pause, step and resume a program", Destructive = true)]
     [Description("Freezes a slot's program at a signal change and steps through it, like the debugger window. Actions: status (is it stopped, where, by whom); pause (stop at the next signal change; a program where nothing changes keeps running until something does); step (let the paused change through and stop at the next one, 'steps' times); back (look at the values as they were 'steps' pauses earlier; the program stays where it is); resume (let it run and remove your breakpoints). " +
         "While it is stopped the real room is stopped: panels, timers and device control all wait. So it always resumes by itself when you make no debug_control, set_breakpoints or read_history_at call for autoResumeSeconds. Resume as soon as you have what you need. The new value of the paused signal is already set; the logic it drives runs when you step.")]
     public async Task<object> DebugControl(
@@ -31,7 +31,7 @@ public sealed partial class OpenVpTools
         [Description("How long to wait for the program to stop, in ms, for status, pause and each step (default 1000, at most 30000).")] int waitMs = 1000,
         [Description("For back: only signals whose name contains every word of this. Without it, the signals that have changed since.")] string? search = null)
     {
-        var a = (action ?? "status").Trim().ToLowerInvariant();
+        var a = Act(action, "status", "pause", "step", "back", "resume");
         CheckResumeSeconds(autoResumeSeconds);
         var wait = Math.Clamp(waitMs, 0, MaxDebugWaitMs);
         if (a == "back")
@@ -47,7 +47,6 @@ public sealed partial class OpenVpTools
             if (MayHold(me, P.Slot(slot))) st.RenewHold(me.LockId, autoResumeSeconds);
             return StepReport(slot, me);
         }
-        if (a is not ("pause" or "step" or "resume")) throw new McpException("action must be status, pause, step, back or resume.");
 
         var p = bridge.Require(Perm.Debug, slot, locks: true);
         var s = P.Slot(slot);
@@ -82,7 +81,7 @@ public sealed partial class OpenVpTools
         return StepReport(slot, p, from);
     }
 
-    [McpServerTool(Name = "set_breakpoints", Title = "Set breakpoints")]
+    [McpServerTool(Name = "set_breakpoints", Title = "Set breakpoints", Destructive = true)]
     [Description("Stops the program in a slot when chosen signals change or a condition comes true, then returns at once: make it happen (press_button, set_value), call debug_control status to see where it stopped, and debug_control step or resume. Each call replaces your earlier breakpoints; debug_control resume removes them. " +
         "Breakpoints live only as long as your hold: when you make no debug_control, set_breakpoints or read_history_at call for autoResumeSeconds, they are removed and the program runs, so a later press by a person can't freeze the room. The breakpoints a person set in the debugger window are put aside meanwhile and come back.")]
     public object SetBreakpoints(
@@ -105,7 +104,7 @@ public sealed partial class OpenVpTools
         return StepReport(slot, p, unknown: unknown);
     }
 
-    [McpServerTool(Name = "debug_watches", Title = "List, add or remove watches")]
+    [McpServerTool(Name = "debug_watches", Title = "List, add or remove watches", Destructive = true)]
     [Description("Watches report when an expression comes true, also when nobody is looking: a warning in the slot's log and an entry in 'hits' here. They never stop the program (use set_breakpoints for that) and are saved with the slot, next to the ones people made in the debugger window. Actions: list (default), add, remove. Remove the ones you added when you are done.")]
     public object DebugWatches(
         [Description("Slot number, 1-based.")] int slot,
@@ -114,8 +113,7 @@ public sealed partial class OpenVpTools
         [Description("For add: a name to show in the log.")] string? name = null,
         [Description("For remove: the watch's id from the list.")] string? id = null)
     {
-        var a = (action ?? "list").Trim().ToLowerInvariant();
-        if (a is not ("list" or "add" or "remove")) throw new McpException("action must be list, add or remove.");
+        var a = Act(action, "list", "add", "remove");
         if (a == "list") bridge.Require(Perm.View, slot); else bridge.Require(Perm.Debug, slot, locks: true);
         var m = P.Slot(slot).Monitor;
         string? added = null;

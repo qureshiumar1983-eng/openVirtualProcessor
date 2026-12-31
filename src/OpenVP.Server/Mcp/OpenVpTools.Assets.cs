@@ -21,12 +21,12 @@ public sealed partial class OpenVpTools
     {
         var assets = bridge.Assets ?? throw new McpException("Asset records aren't available.");
         string Name(int n) => bridge.RoomStatus?.NameOf(n) ?? $"Slot {n}";
+        action = Act(action, "list", "save", "delete");
         if (action == "list")
         {
             var p = bridge.Require(Perm.View, slot);
             return new { rooms = (slot is { } one ? [one] : P.Slots.Select(s => s.Number).Where(n => p.CanSlot(n) && assets.Has(n))).Select(n => AssetEndpoints.Room(assets, n, Name(n), 20)).ToList() };
         }
-        if (action is not ("save" or "delete")) throw new McpException("The action is list, save or delete.");
         if (slot is not { } at) throw new McpException("Say which slot.");
         var by = bridge.Require(Perm.Schedule, at).Display;
         id = string.IsNullOrWhiteSpace(id) ? null : id.Trim();

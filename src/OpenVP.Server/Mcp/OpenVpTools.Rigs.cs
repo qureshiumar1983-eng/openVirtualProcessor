@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
 using OpenVP.Core.Rigs;
@@ -28,7 +29,7 @@ public sealed partial class OpenVpTools
         [Description("For export: also the NVRAM and User files, the panel inputs and the simulators' values (default false). Files can hold passwords.")] bool includeState = false)
     {
         var api = bridge.Rigs ?? throw new McpException("Test rigs aren't available.");
-        var act = (action ?? "status").Trim().ToLowerInvariant().Replace('-', '_');
+        var act = Act(action, "status", "plan", "build", "take_down", "export");
         try
         {
             switch (act)
@@ -61,7 +62,7 @@ public sealed partial class OpenVpTools
                     bridge.Note?.Invoke("rig.down", $"Took down the test rig “{down.Name}” in slot {slot}; what was there before is back (MCP)", slot);
                     return new { up = false, down };
                 }
-                default: throw new McpException("action must be status, plan, build, take_down or export.");
+                default: throw new UnreachableException();
             }
         }
         catch (RigException e) { throw new McpException(string.Join("\n", e.Problems)); }

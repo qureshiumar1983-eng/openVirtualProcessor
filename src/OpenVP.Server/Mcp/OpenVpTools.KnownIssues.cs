@@ -30,12 +30,12 @@ public sealed partial class OpenVpTools
         [Description("close: also close the reports that were added to it.")] bool closeReports = false)
     {
         var issues = bridge.KnownIssues ?? throw new McpException("Known issues aren't available.");
+        action = Act(action, "list", "save", "close", "reopen");
         if (action == "list")
         {
             var p = bridge.Require(Perm.View, slot);
             return new { rooms = (slot is { } one ? [one] : P.Slots.Select(s => s.Number).Where(n => p.CanSlot(n) && issues.List(n).Count > 0)).Select(n => KnownIssueEndpoints.Room(issues, n, bridge.RoomStatus?.NameOf(n) ?? $"Slot {n}")).ToList() };
         }
-        if (action is not ("save" or "close" or "reopen")) throw new McpException("The action is list, save, close or reopen.");
         if (slot is not { } at) throw new McpException("Say which slot.");
         var by = bridge.Require(Perm.AlertAck, at).Display + " (MCP)";
         id = string.IsNullOrWhiteSpace(id) ? null : id.Trim();

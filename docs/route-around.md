@@ -58,7 +58,7 @@ If a step fails halfway, OpenVP stops there and says which part was done; **Swit
 | `POST /api/slots/{n}/troubleshoot/fix` | Signal, slot not locked | Switches to it, as for any other fix; `fix.steps` and `fix.note` say what it does |
 | `POST /api/slots/{n}/alternatives/switch-back/{id}` | Signal, slot not locked | `plan` from `switchBack`. 409 when the room changed since |
 
-Over MCP: `troubleshoot_room` and `apply_room_fix` for the offer, and `run_without` with `action` `switch-back` to go back. Both need the "Allow AI testing (MCP)" rule. Whether the person really agreed OpenVP can't check; the tools tell the assistant to ask first. An assistant can't confirm an alternative.
+Over MCP: `troubleshoot_room` and `apply_room_fix` for the offer, and `run_without` with `action` `switch_back` to go back. Both need the "Allow AI testing (MCP)" rule. Whether the person really agreed OpenVP can't check; the tools tell the assistant to ask first. An assistant can't confirm an alternative.
 
 ## Limits
 

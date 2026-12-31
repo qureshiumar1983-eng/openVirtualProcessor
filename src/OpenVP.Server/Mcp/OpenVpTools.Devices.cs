@@ -118,7 +118,7 @@ public sealed partial class OpenVpTools
         };
     }
 
-    [McpServerTool(Name = "send_port_rx", Title = "Send text to the program as if a device sent it")]
+    [McpServerTool(Name = "send_port_rx", Title = "Send text to the program as if a device sent it", Destructive = true)]
     [Description("Gives the program text on one of its COM ports as if the device on that port had sent it (like the COM terminal's 'Send as RX'): use it to fake a device's reply or an unsolicited message. Escapes \\r, \\n, \\t, \\\\ and \\xNN work (unless raw). Waits for the program to react and reports every signal that changed (in order), log lines and exceptions, plus 'mark'. Only COM ports: a socket's peer is the device or a simulator.")]
     public async Task<object> SendPortRx(
         [Description("Slot number, 1-based.")] int slot,
@@ -302,7 +302,7 @@ public sealed partial class OpenVpTools
         catch (Exception e) when (e is ArgumentException or JsonException or InvalidOperationException) { throw new McpException(e.Message); }
     }
 
-    [McpServerTool(Name = "update_simulator", Title = "Change a device simulator's rules")]
+    [McpServerTool(Name = "update_simulator", Title = "Change a device simulator's rules", Destructive = true)]
     [Description("Changes a simulator: its rules (a JSON array that replaces all of them), name, starting state, connect messages or timed messages. Fields you leave out stay as they are. Its live state is kept unless resetState. Use attach_simulator to change what it is attached to.")]
     public object UpdateSimulator(
         [Description("Slot number, 1-based.")] int slot,
@@ -321,7 +321,7 @@ public sealed partial class OpenVpTools
         return Change(io, existing, body, resetState, $"Changed the simulator “{{0}}” of slot {slot} (MCP)");
     }
 
-    [McpServerTool(Name = "attach_simulator", Title = "Attach a simulator to a COM port or listener")]
+    [McpServerTool(Name = "attach_simulator", Title = "Attach a simulator to a COM port or listener", Destructive = true)]
     [Description("Attaches a simulator to one of the program's COM ports (com), or makes it listen on a local TCP or UDP port (listen) that the program connects to directly or through add_redirect. Also switches it on if it was detached. Returns the simulator with comActive (the program has the port open) or listenPort.")]
     public object AttachSimulator(
         [Description("Slot number, 1-based.")] int slot,
@@ -340,7 +340,7 @@ public sealed partial class OpenVpTools
         return Change(io, existing, body, false, $"Attached the simulator “{{0}}” of slot {slot} to {(string.IsNullOrWhiteSpace(com) ? listen + " port " + port : com)} (MCP)");
     }
 
-    [McpServerTool(Name = "detach_simulator", Title = "Detach a simulator")]
+    [McpServerTool(Name = "detach_simulator", Title = "Detach a simulator", Destructive = true)]
     [Description("Detaches a simulator: it stops answering its COM port or listening, but is kept with its rules and state (attach_simulator switches it on again). Use delete_simulator to remove it.")]
     public object DetachSimulator([Description("Slot number, 1-based.")] int slot, [Description("The simulator's id or name.")] string simulator)
     {
@@ -370,7 +370,7 @@ public sealed partial class OpenVpTools
         return SimResult(io, Sim(io, simulator), activity: true);
     }
 
-    [McpServerTool(Name = "set_simulator_state", Title = "Set a simulator's state")]
+    [McpServerTool(Name = "set_simulator_state", Title = "Set a simulator's state", Destructive = true)]
     [Description("Sets one or more of a simulator's live state values, as if the device changed on its own (say the projector was switched off at the wall); later replies use the new values. Give key and value, or values as a JSON object.")]
     public object SetSimulatorState(
         [Description("Slot number, 1-based.")] int slot,
@@ -403,7 +403,7 @@ public sealed partial class OpenVpTools
         return SimResult(io, h);
     }
 
-    [McpServerTool(Name = "reset_simulator", Title = "Reset a simulator's state")]
+    [McpServerTool(Name = "reset_simulator", Title = "Reset a simulator's state", Destructive = true)]
     [Description("Puts a simulator's live state back to its starting values (use between test runs).")]
     public object ResetSimulator([Description("Slot number, 1-based.")] int slot, [Description("The simulator's id or name.")] string simulator)
     {
@@ -495,7 +495,7 @@ public sealed partial class OpenVpTools
         };
     }
 
-    [McpServerTool(Name = "add_redirect", Title = "Add a network redirect")]
+    [McpServerTool(Name = "add_redirect", Title = "Add a network redirect", Destructive = true)]
     [Description("Adds a network redirect: when the program connects to 'from' (host:port, or host for any port, * for any host), it connects to 'to' instead: a simulator (sim:<id or name>, or just the simulator's id or name) or another host:port. Applies to connections the program opens from now on (restart the slot with control_slot to make it reconnect). Saved with the slot.")]
     public object AddRedirect(
         [Description("Slot number, 1-based.")] int slot,

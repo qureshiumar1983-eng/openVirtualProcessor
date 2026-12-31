@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
 using OpenVP.Core.Ops;
@@ -32,7 +33,7 @@ public sealed partial class OpenVpTools
         [Description("plan, start, pause, resume or cancel.")] string action,
         [Description("For pause, resume and cancel: the deploy's id.")] string? id = null,
         [Description("For plan and start: the slot here whose program is deployed.")] int? slot = null,
-        [Description("The version id of that slot's program, or loaded (default) for the one in it now.")] string? version = null,
+        [Description("The version id of that slot's program, or loaded (default) for the one in it now.")] string? versionId = null,
         [Description("The rooms in order, the first one first, as targetId:slot, e.g. [\"1a2b3c4d:1\", \"5e6f7a8b:1\"]. Target ids are in get_deploys.")] string[]? rooms = null,
         [Description("Start of the quiet time, HH:MM in this server's time zone. A room is only begun in it. Leave out both for any time.")] string? quietFrom = null,
         [Description("End of the quiet time, HH:MM.")] string? quietTo = null,
@@ -45,14 +46,14 @@ public sealed partial class OpenVpTools
         who += " (MCP)";
         try
         {
-            switch ((action ?? "").Trim().ToLowerInvariant())
+            switch (Act(action, "plan", "start", "pause", "resume", "cancel"))
             {
                 case "plan":
                 case "start":
                     if (slot is not { } from) throw new McpException("Say which slot's program to deploy (slot).");
                     bridge.Require(Perm.LoadProgram, from, changes: false); // it is only read here
                     var list = (rooms ?? []).Select(r => r.Split(':') is [var t, var n] && int.TryParse(n, out var k) ? (t.Trim(), k) : throw new McpException($"Give each room as targetId:slot, not \"{r}\".")).ToList();
-                    var req = new DeployRequest(DeployEndpoints.Program(ops, from, version), list, string.IsNullOrWhiteSpace(quietFrom) ? null : quietFrom.Trim(), string.IsNullOrWhiteSpace(quietTo) ? null : quietTo.Trim(), idleMinutes, pauseAfterFirst,
+                    var req = new DeployRequest(DeployEndpoints.Program(ops, from, versionId), list, string.IsNullOrWhiteSpace(quietFrom) ? null : quietFrom.Trim(), string.IsNullOrWhiteSpace(quietTo) ? null : quietTo.Trim(), idleMinutes, pauseAfterFirst,
                         ByAssistant: true, TestSlotsOnly: bridge.RequireTestSlot || p.ViaHub);
                     if (action!.Trim().Equals("plan", StringComparison.OrdinalIgnoreCase)) return DeployEndpoints.Dto(await ops.Deploys.PlanAsync(req, cancel));
                     var (d, plan) = await ops.Deploys.StartAsync(req, who, cancel);
@@ -65,7 +66,7 @@ public sealed partial class OpenVpTools
                     // Under the test-slot rule an assistant doesn't set a deploy going again that a person started for other slots.
                     if (!cur.ByAssistant && (bridge.RequireTestSlot || p.ViaHub)) throw new McpException("A person started this deploy. Ask the user to resume it on the Push page of the console.");
                     return DeployEndpoints.Dto(ops.Deploys.Resume(cur.Id, null, who));
-                default: throw new McpException("action is plan, start, pause, resume or cancel.");
+                default: throw new UnreachableException();
             }
         }
         catch (Exception e) when (e is ArgumentException or KeyNotFoundException or InvalidOperationException or IOException or UnauthorizedAccessException) { throw new McpException(e.Message); }

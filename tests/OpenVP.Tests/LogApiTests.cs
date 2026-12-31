@@ -128,9 +128,9 @@ public static class LogApiTests
         using var c = Connect(s, Token(s, "reader", "read-only"));
         var tools = c.Client.ListToolsAsync().GetAwaiter().GetResult().ToDictionary(t => t.Name);
         foreach (var t in new[] { "query_log", "summarize_log" }) Assert.True(tools[t].ProtocolTool.Annotations?.ReadOnlyHint == true, t + " is marked read-only, so the hub offers it to readers");
-        var q = Tool(c, "query_log", new() { ["text"] = "RETRY", ["slot"] = 1, ["limit"] = 2, ["from"] = "1h" });
+        var q = Tool(c, "query_log", new() { ["text"] = "RETRY", ["slot"] = 1, ["max"] = 2, ["from"] = "1h" });
         Assert.True(q.Json.GetProperty("entries").GetArrayLength() == 2 && q.Json.GetProperty("more").GetBoolean(), "a page: " + q.Text);
-        var next = Tool(c, "query_log", new() { ["text"] = "RETRY", ["slot"] = 1, ["limit"] = 10, ["from"] = "1h", ["cursor"] = q.Json.GetProperty("nextCursor").GetString() });
+        var next = Tool(c, "query_log", new() { ["text"] = "RETRY", ["slot"] = 1, ["max"] = 10, ["from"] = "1h", ["cursor"] = q.Json.GetProperty("nextCursor").GetString() });
         Assert.True(next.Json.GetProperty("entries").GetArrayLength() == 3 && !next.Json.GetProperty("more").GetBoolean(), "the rest: " + next.Text);
         Assert.Equal("0", string.Join(",", SlotsIn(Tool(c, "query_log", new() { ["text"] = "needle", ["slot"] = 0 }).Json)), "OpenVP's own lines for an account with no slot limit");
         Assert.Equal(5L, Tool(c, "summarize_log", new() { ["text"] = "needle" }).Json.GetProperty("groups")[0].GetProperty("count").GetInt64(), "the most frequent first");

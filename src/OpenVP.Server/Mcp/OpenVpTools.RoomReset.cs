@@ -19,8 +19,7 @@ public sealed partial class OpenVpTools
         CancellationToken cancel = default)
     {
         var api = bridge.RoomReset ?? throw new McpException("Resetting rooms isn't available.");
-        var act = (action ?? "").Trim().ToLowerInvariant();
-        if (act is not ("status" or "start" or "stop")) throw new McpException("The action is status, start or stop.");
+        var act = Act(action, "status", "start", "stop");
         var p = act == "status" ? bridge.Require(Perm.View, slot) : bridge.Require(Perm.Operate, slot, locks: act == "start");
         if (act == "start")
         {

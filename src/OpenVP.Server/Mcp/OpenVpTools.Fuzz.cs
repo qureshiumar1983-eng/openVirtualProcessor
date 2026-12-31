@@ -25,7 +25,7 @@ public sealed partial class OpenVpTools
         [Description("start: only these controls, comma-separated (names, with * and ?). Default: what the panels can send.")] string? controls = null,
         [Description("start: never these controls, comma-separated.")] string? exclude = null,
         [Description("start: only these kinds, comma-separated: press, level, text, reply, badReply, fault, link, wait.")] string? kinds = null,
-        [Description("start: give up after this many seconds (5 to 3600).")] int maxSeconds = 300,
+        [Description("start: give up after this many seconds (5 to 3600).")] int timeoutSeconds = 300,
         [Description("start: how long to wait for the end (0 to 240); it goes on after that.")] int waitSeconds = 50,
         [Description("status, suite: the run.")] string? runId = null,
         CancellationToken cancel = default)
@@ -33,7 +33,7 @@ public sealed partial class OpenVpTools
         var fuzz = bridge.Fuzz ?? throw new McpException("Random testing isn't available.");
         FuzzRun Find() => (string.IsNullOrWhiteSpace(runId) ? fuzz.List(slot).FirstOrDefault() : fuzz.Get(slot, runId.Trim())) ?? throw new McpException($"Slot {slot} has no such random test.");
         static List<string>? Names(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
-        switch ((action ?? "").Trim().ToLowerInvariant())
+        switch (Act(action, "status", "start", "stop", "suite"))
         {
             case "status":
                 bridge.Require(Perm.View, slot);
@@ -47,7 +47,6 @@ public sealed partial class OpenVpTools
                 bridge.Note?.Invoke("fuzz", $"Stopped the random test in slot {slot} (MCP)", slot);
                 return new { stopping = true };
             case "start": break;
-            default: throw new McpException("action is status, start, stop or suite.");
         }
         Principal p = null!;
         foreach (var need in FuzzApi.Needs) p = bridge.Require(need, slot, locks: true);
@@ -57,7 +56,7 @@ public sealed partial class OpenVpTools
             run = fuzz.Start(slot, new FuzzOptions
             {
                 Rules = rules?.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), Actions = actions, Seed = seed, StartAt = startAt,
-                Controls = Names(controls), Exclude = Names(exclude), Kinds = Names(kinds), MaxSeconds = maxSeconds
+                Controls = Names(controls), Exclude = Names(exclude), Kinds = Names(kinds), MaxSeconds = timeoutSeconds
             }, (p.ActivityUser ?? bridge.Who(http.HttpContext)) + " (MCP)");
         }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException) { throw new McpException(e.Message); }

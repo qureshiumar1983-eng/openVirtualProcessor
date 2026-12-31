@@ -20,7 +20,7 @@ public sealed partial class OpenVpTools
         CancellationToken cancel = default)
     {
         var api = bridge.Guides ?? throw new McpException("Guides aren't available.");
-        var what = (action ?? "").Trim().ToLowerInvariant();
+        var what = Act(action, "get", "make", "edit");
         var p = what == "get" ? bridge.Require(Perm.View, slot) : bridge.Require(Perm.LoadProgram, slot, locks: true);
         try
         {
@@ -37,7 +37,6 @@ public sealed partial class OpenVpTools
                     api.Guides.Edit(slot, revision.Value, api.Edits(slot, JsonSerializer.Deserialize<JsonElement>(parts)), p.Display + " (MCP)", false);
                     bridge.Note?.Invoke("guide.edit", $"Changed the guide of slot {slot} (MCP)", slot);
                     break;
-                default: throw new McpException("action is get, make or edit.");
             }
         }
         catch (JsonException e) { throw new McpException($"The parts aren't valid JSON: {e.Message}"); }

@@ -13,7 +13,7 @@ namespace OpenVP.Server.Mcp;
 /// </summary>
 public sealed partial class OpenVpTools
 {
-    [McpServerTool(Name = "press_panel_button", Title = "Press a button on the real panel")]
+    [McpServerTool(Name = "press_panel_button", Title = "Press a button on the real panel", Destructive = true)]
     [Description("Presses a button on the panel project loaded for a slot (a .vtz, .c3p or .openvp-sg.json), found by the label the designer gave it, as a finger would: down, hold, release, then wait for the program. Reports the button's state before and after, 'panelChanges' (what a person would see change on the panel: feedback on/off, levels, text, pages and subpages shown or hidden), every signal that changed, log lines and exceptions. If the button's page isn't showing or the button is hidden, it is still pressed but 'warning' says a person couldn't press it right now (pass strict=true to refuse instead). Find labels and ids with list_panel_controls; check the page with get_panel_page.")]
     public async Task<object> PressPanelButton(
         [Description("Slot number, 1-based.")] int slot,
@@ -45,7 +45,7 @@ public sealed partial class OpenVpTools
         return Report(slot, proj, c, item, $"pressed {key} for {hold} ms", warning, r, before, after, changes);
     }
 
-    [McpServerTool(Name = "set_panel_control", Title = "Set a slider or text entry on the real panel")]
+    [McpServerTool(Name = "set_panel_control", Title = "Set a slider or text entry on the real panel", Destructive = true)]
     [Description("Sets a slider (level 0-65535, or a percentage like 50%) or a text entry (its text) on the panel project loaded for a slot, found by the label the designer gave it, as a person sliding or typing would. Reports the same as press_panel_button: the control's state before and after, 'panelChanges', every signal that changed, log lines and exceptions, and a warning if a person couldn't reach it now. Find labels with list_panel_controls.")]
     public async Task<object> SetPanelControl(
         [Description("Slot number, 1-based.")] int slot,

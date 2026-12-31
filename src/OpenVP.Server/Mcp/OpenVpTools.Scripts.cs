@@ -36,7 +36,7 @@ public sealed partial class OpenVpTools
         return saved.At(version) == null ? throw new McpException("That version isn't kept any more.") : ScriptApi.Saved(saved, true, version);
     }
 
-    [McpServerTool(Name = "save_script", Title = "Save a script")]
+    [McpServerTool(Name = "save_script", Title = "Save a script", Destructive = false)]
     [Description("Saves a script in a slot (or a new version of one: give id), or only checks it (checkOnly). A script is JSON: { \"name\", \"vars\"?: {\"level\": 20}, \"steps\": [...], \"teardown\"?: [...], \"functions\"?: {\"allOff\": [...]}, \"live\"?: {...}, \"timeoutSeconds\"?: 300, \"maxSteps\"?: 2000 }. "
         + "Steps are the test-suite steps (press, set, wait, expect, pressPanel… see validate_test_suite) plus: {\"let\":\"x\",\"value\":5} or \"calc\":\"min(${x} + 1, 10)\" or \"signal\":\"Volume_fb\"; {\"if\":\"Room_On=1 && ${x} > 3\",\"then\":[...],\"else\":[...]}; {\"while\":\"...\",\"do\":[...]}; "
         + "{\"for\":\"src\",\"in\":[\"HDMI 1\",\"HDMI 2\"],\"do\":[...]} or \"from\":1,\"to\":8,\"by\":1; {\"waitFor\":\"Power_fb=1 for 2s\",\"timeoutMs\":10000,\"else\":[...]}; {\"call\":\"allOff\",\"with\":{\"x\":1}}; {\"log\":\"...\"}, {\"stop\":\"...\"}, {\"fail\":\"...\"}. "
@@ -93,14 +93,16 @@ public sealed partial class OpenVpTools
         return ScriptsApi.Run(run);
     }
 
-    [McpServerTool(Name = "script_status", Title = "Follow or stop a script")]
-    [Description("How a run of a script is doing: its status and the lines after afterLine (pass \"next\" from the last answer). Without runId: the one running, else the last one. stop=true stops the running script; its teardown still runs.")]
+    [McpServerTool(Name = "script_status", Title = "Follow or stop a script", Destructive = true)]
+    [Description("How a run of a script is doing: its status and the lines after afterLine (pass \"next\" from the last answer). Without runId: the one running, else the last one. action=stop stops the running script; its teardown still runs.")]
     public async Task<object> ScriptStatusTool(
         [Description("Slot number, 1-based.")] int slot,
         [Description("The run's id.")] string? runId = null,
         [Description("Only lines after this number (default 0: all that are kept).")] int afterLine = 0,
-        [Description("Stop it.")] bool stop = false)
+        [Description("status (default) or stop.")] string action = "status")
     {
+        var act = Act(action, "status", "stop");
+        var stop = act == "stop";
         var p = stop ? bridge.Require(Perm.Signal, slot) : bridge.Require(Perm.View, slot);
         var run = string.IsNullOrWhiteSpace(runId) ? ScriptApi.Runner.Running(slot) ?? ScriptApi.Runner.Recent(slot).FirstOrDefault() : ScriptApi.Runner.Get(slot, runId.Trim());
         if (run == null) throw new McpException(string.IsNullOrWhiteSpace(runId) ? $"No script has run in slot {slot} since OpenVP started." : $"Slot {slot} has no run \"{runId}\" (any more).");
