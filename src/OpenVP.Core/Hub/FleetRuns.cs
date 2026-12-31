@@ -432,6 +432,7 @@ public sealed class FleetRuns(HubStore store, Func<string, HubSiteReport?> onlin
             var left2 = Items(r, "teardownFailures").Any() ? " Clean-up steps failed too: the room may not be back to normal." : "";
             var (st, why) = Str(a, "outcome") switch
             {
+                "PASSED" when Str(r, "workaround") is { } around => (RoomHealth.Amber, $"The tests passed, but the room is running with a workaround: {around}. That says nothing about what it replaces."),
                 "PASSED" => (RoomHealth.Green, tests.Count == 1 ? "The test passed." : $"All {tests.Count} tests passed."),
                 "FAILED" => (RoomHealth.Red, (bad.Count > 0 ? $"{bad.Count} of {tests.Count} tests failed: {string.Join(", ", bad.Take(3))}{(bad.Count > 3 ? ", …" : "")}." : "The run failed.") + left2),
                 "ABORTED" => (RoomHealth.Amber, "It couldn't be tested: " + (Str(r, "aborted") ?? "the room was in use.")),

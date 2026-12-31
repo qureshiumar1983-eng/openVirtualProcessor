@@ -15,6 +15,9 @@ public sealed class FleetReporter(Processor processor, RoomCheckService checks, 
     private static readonly TimeSpan Back = TimeSpan.FromDays(30);
     private readonly ConcurrentDictionary<int, (string Path, int Generation, string? Id)> _ids = new();
 
+    /// <summary>The temporary workaround a slot is running with, or null: the board says so, whatever else is wrong with the room.</summary>
+    public Func<int, string?>? WorkingAround { get; init; }
+
     /// <param name="slots">The slots the hub may see; null means all.</param>
     public FleetReport Build(IReadOnlyList<int>? slots)
     {
@@ -26,7 +29,7 @@ public sealed class FleetReporter(Processor processor, RoomCheckService checks, 
             if (slots != null && !slots.Contains(h.Slot)) continue;
             var slot = processor.Slot(h.Slot);
             var model = rooms?.Get(h.Slot);
-            list.Add(new FleetRoom(h.Slot, First(model?.Name, slot.Name), slot.Runtime?.ProgramName, ProgramId(slot), slot.State.ToString(), h.Status, Reason(slot, h), h.LastTested, Devices(slot, model, failures)));
+            list.Add(new FleetRoom(h.Slot, First(model?.Name, slot.Name), slot.Runtime?.ProgramName, ProgramId(slot), slot.State.ToString(), h.Status, Around(slot, Reason(slot, h)), h.LastTested, Devices(slot, model, failures)));
         }
         return new FleetReport(FleetReport.Version, list).Clean();
     }
@@ -49,6 +52,13 @@ public sealed class FleetReporter(Processor processor, RoomCheckService checks, 
         if (bad.Count == 0) return $"{name} failed: it didn't finish cleanly, so the room may not be back to normal.";
         var first = Plain(slot, bad[0].Name) ? $"{(bad.Count > 1 ? ", first" : "")} “{bad[0].Name}”" : "";
         return $"{name}: {(tests.Count == 1 ? "its test" : $"{bad.Count} of {tests.Count} tests")} failed{(first.Length == 0 ? "" : bad.Count > 1 ? first : ":" + first)}.";
+    }
+
+    /// <summary>The reason, with the workaround in front of it when it isn't about that already.</summary>
+    private string Around(ProgramSlot slot, string reason)
+    {
+        if (WorkingAround?.Invoke(slot.Number) is not { } w || reason.Contains(RoomCheckService.WithWorkaround, StringComparison.Ordinal)) return reason;
+        return $"{RoomCheckService.WithWorkaround}{(Plain(slot, w) ? ": " + w : "")}. {reason}";
     }
 
     /// <summary>False when the text names one of the program's signals.</summary>

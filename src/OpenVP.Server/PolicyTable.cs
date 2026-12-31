@@ -409,6 +409,7 @@ public static class PolicyTable
         Simulator PUT /api/slots/{n:int}/run-without/{id}
         Simulator DELETE /api/slots/{n:int}/run-without/{id}
         Operate POST /api/slots/{n:int}/run-without/{id}/start +lock
+        Simulator POST /api/slots/{n:int}/workarounds +lock
         Operate POST /api/slots/{n:int}/workarounds/{id}/end +lock
         Operate POST /api/slots/{n:int}/workarounds/{id}/extend +lock
 

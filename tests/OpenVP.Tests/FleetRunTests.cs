@@ -143,16 +143,17 @@ public static class FleetRunTests
     [Test]
     public static void Fleet_run_suite_maps_outcomes()
     {
-        using var g = new Rig(); g.Site("A", "1", ("P", "a"), ("P", "a"), ("P", "a"), ("P", "a"));
+        using var g = new Rig(); g.Site("A", "1", ("P", "a"), ("P", "a"), ("P", "a"), ("P", "a"), ("P", "a"));
         g.Answer = (_, tool, args, _) => Task.FromResult<object>(tool != "run_test_suite" ? SlotOf("P") : args.GetProperty("slot").GetInt32() switch
         {
             1 => new { outcome = "PASSED", result = new { tests = new[] { new { name = "t", status = "PASS" } }, passedCount = 1, failed = 0, errors = 0 } },
             2 => new { outcome = "FAILED", result = new { tests = new[] { new { name = "t", status = "PASS" }, new { name = "Display on", status = "FAIL" } }, passedCount = 1, failed = 1, errors = 0, teardownFailures = new[] { new { step = "x" } } } },
+            5 => new { outcome = "PASSED", result = new { workaround = "Running without the projector until 17:00", tests = new[] { new { name = "t", status = "PASS" } }, passedCount = 1, failed = 0, errors = 0 } },
             3 => new { outcome = "ABORTED", result = new { aborted = "someone touched a panel.", tests = Array.Empty<object>() } },
             _ => new { outcome = "NEW WORD", result = new { } }
         });
-        var v = g.Go(g.Person(), new("suite", ["a:1", "a:2", "a:3", "a:4"], Suite: """{"name":"S","live":{"requireIdleMinutes":1},"tests":[{"name":"t","steps":[{"press":"x"}]}]}"""));
-        Assert.Equal("2red,3amber,4amber,1green", string.Join(",", v.Rows!.Select(r => r.Slot + r.Status)), "a word this hub doesn't know isn't a pass");
+        var v = g.Go(g.Person(), new("suite", ["a:1", "a:2", "a:3", "a:4", "a:5"], Suite: """{"name":"S","live":{"requireIdleMinutes":1},"tests":[{"name":"t","steps":[{"press":"x"}]}]}"""));
+        Assert.Equal("2red,3amber,4amber,5amber,1green", string.Join(",", v.Rows!.Select(r => r.Slot + r.Status)), "a word this hub doesn't know isn't a pass");
         Assert.True(v.Rows![0].Reason is var w && w.Contains("1 of 2 tests failed: “Display on”") && w.Contains("back to normal") && v.Rows[1].Reason.Contains("touched"), "reasons: " + w);
     }
 

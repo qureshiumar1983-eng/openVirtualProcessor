@@ -1045,7 +1045,7 @@ function renderLockPresence(s) {
 }
 // The selected slot runs with a temporary workaround (docs/run-without-it.md). Unchanged: a screen reader doesn't read it again.
 function renderWorkarounds(s) {
-  const b = $("#wa-banner"), l = s.workarounds || [], html = l.map(w => `<div><b>Slot ${s.number}:</b> ${esc(w.text)}</div>`).join("") + `<a href="devices.html?slot=${s.number}#without">Look at it or end it</a>`;
+  const b = $("#wa-banner"), l = s.workarounds || [], html = l.map(w => `<div><b>Slot ${s.number}:</b> ${esc(w.text)}${w.why ? ` ${esc(w.by)}: ${esc(w.why)}` : ` By ${esc(w.by)}.`}${w.ending ? ` <b>${esc(w.ending)}</b>` : ""}</div>`).join("") + `<a href="devices.html?slot=${s.number}#without">Look at it or end it</a>`;
   b.hidden = !l.length; if (b._html !== html) { b._html = html; b.innerHTML = html; }
 }
 function crashLabel(c) { return c.mode === "restart" ? "restart on crash" : c.mode === "limited" ? `restart up to ${c.maxRestarts} in ${c.windowMinutes} min` : ""; }

@@ -18,7 +18,7 @@ public sealed partial class OpenVpTools
         + "Each test runs the suite's setup steps, then its own steps, and stops at its first failed step. Step kinds: press, set, wait, expect, expectLog, expectNoExceptions, restart, replay, and for the real loaded panel project pressPanel, setPanel, expectPanel, expectPanelPage (see validate_test_suite for all of them). "
         + "Write a suite for behaviour you've checked by hand so it can be run again after every change, and saved next to the program for CI (openvp test). Presses are real, like press_button. "
         + "\"teardown\" steps run after a test (or after the whole suite) whatever happened, to put things back. In a room people use, give the suite a \"live\" block: it then only starts when no panel was touched for a while, stops when someone touches one, and keeps to its limits. "
-        + "outcome is PASSED, FAILED, ERROR, or ABORTED: couldn't test because the room was in use, which isn't a failure (try later, don't remove the live block). A flaky test passed only on a second try. teardownFailures means the room may not be back to normal: tell the user at once. "
+        + "outcome is PASSED, FAILED, ERROR, or ABORTED: couldn't test because the room was in use, which isn't a failure (try later, don't remove the live block). result.workaround means the room was running with a temporary workaround (run_without): a pass then says nothing about the device it replaces, so don't call the room good. A flaky test passed only on a second try. teardownFailures means the room may not be back to normal: tell the user at once. "
         + "report is the address, on this OpenVP, of a printable report with every step and a place to sign: give it to the user. {\"screenshot\":\"<caption>\"} steps put pictures of the panel in it.")]
     public async Task<object> RunTestSuite(
         [Description("Slot number, 1-based. Default: the suite's \"slot\", else 1.")] int? slot = null,
@@ -69,7 +69,7 @@ public sealed partial class OpenVpTools
         var result = await TestSuiteRunner.RunAsync(s0, s, new TestRunOptions
         {
             Recordings = bridge.Recordings, BaseDirectory = s0.BaseDirectory, AllowFiles = local,
-            CollectEvidence = true, TakePicture = Pictures(), DeviceFaults = bridge.DeviceFaults == null ? null : bridge.DeviceFaults.Lasting,
+            CollectEvidence = true, TakePicture = Pictures(), DeviceFaults = bridge.DeviceFaults == null ? null : bridge.DeviceFaults.Lasting, WorkingAround = bridge.WorkingAround,
             TeardownPermissionsChecked = true, Restart = bridge.Restart, Timeout = TimeSpan.FromSeconds(Math.Clamp(timeoutSeconds, 1, 1800))
         }, cancel);   // the caller gave up: stop pressing, and run the teardown
         bridge.Note?.Invoke("test", $"Ran the test suite \"{s0.Name}\" in slot {n} (MCP): {result.Outcome}, {result.PassedCount} passed, {result.Failed} failed, {result.Errors} errors"

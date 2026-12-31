@@ -9,10 +9,12 @@ namespace OpenVP.Server;
 public sealed class RunWithoutApi(Processor processor, RunWithoutService service)
 {
     public RunWithoutService Service { get; } = service;
+    /// <summary>The room checks that can't be green because of what is on (<see cref="OpenVP.Core.Ops.RoomCheckService.HeldBack"/>).</summary>
+    public Func<int, IReadOnlyList<string>>? ChecksHeldBack { get; set; }
 
     /// <summary>What is on in a slot, for the lists of slots.</summary>
     public static object Brief(WorkaroundService? s, int slot) =>
-        (s?.List(slot) ?? []).Select(w => new { id = w.Id, title = w.Title, text = w.Text, until = w.Until, by = w.By });
+        (s?.List(slot) ?? []).Select(w => new { id = w.Id, title = w.Title, text = w.Text, until = w.Until, by = w.By, why = w.Why, ending = w.Ending });
 
     /// <param name="full">With what the edit dialog needs.</param>
     public object View(int slot, bool full = true)
@@ -22,7 +24,7 @@ public sealed class RunWithoutApi(Processor processor, RunWithoutService service
         var io = processor.Slot(slot).Io;
         return new
         {
-            slot, active = on, modes = modes.Select(m => ModeDto(m, on)), loadError = error,
+            slot, active = on, modes = modes.Select(m => ModeDto(m, on)), loadError = error, checksHeldBack = on.Count == 0 ? [] : ChecksHeldBack?.Invoke(slot) ?? [],
             simulators = full ? io.Simulators.All.Select(h => new { id = h.Def.Id, name = h.Def.Name }) : null,
             profiles = full ? SimProfiles.All.Select(p => new { id = p.Id, name = p.Name }) : null,
         };
@@ -64,6 +66,22 @@ public sealed class RunWithoutApi(Processor processor, RunWithoutService service
             Hours = Field("hours", m.Hours), MaxHours = Field("maxHours", m.MaxHours), EndWhenBack = Field("endWhenBack", old?.EndWhenBack ?? !string.IsNullOrWhiteSpace(target))
         };
     }
+
+    /// <summary>
+    /// Switches on a workaround that isn't a prepared mode: the same JSON as for one, with <c>hours</c> and <c>why</c>. The caller checked for Simulator. Throws as
+    /// <see cref="RunWithoutService.StartOnce"/>.
+    /// </summary>
+    public WorkaroundView StartOnce(int slot, JsonElement b, Principal? by, string who)
+    {
+        var fix = Parse(slot, b, null);
+        if (!b.TryGetProperty("hours", out _)) throw new ArgumentException("Say for how many hours.");
+        var why = b.TryGetProperty("why", out var y) && y.ValueKind != JsonValueKind.Null ? y.ValueKind == JsonValueKind.String ? y.GetString() : throw new ArgumentException("why must be text.") : null;
+        return Service.StartOnce(slot, fix, why, by, who, b.TryGetProperty("evenIfAnswering", out var e) && e.ValueKind == JsonValueKind.True);
+    }
+
+    /// <summary>Whether this caller may not give a workaround another end: nobody approved a longest time for a one-off, so that takes who could have made it.</summary>
+    public bool NotTheirs(int slot, string id, Principal? by) => Service.Workarounds.Get(slot, id)?.Plan.Source == WorkaroundPlan.OneOff && by?.Has(Perm.Simulator) != true;
+    public const string OnlyMakers = "This workaround isn't a prepared one, so only someone with the Simulator permission can give it another end. You can end it.";
 
     public static string Started(int slot, WorkaroundView w) => $"Slot {slot}: {w.Text}{(w.Why != null ? $" Why: {w.Why}" : "")}";
     public static string Ended(int slot, Workaround w) => $"Ended in slot {slot}: {w.Plan.Title}";
@@ -122,6 +140,14 @@ internal static class RunWithoutEndpoints
             return Results.Ok(w);
         }));
 
+        slotApi.MapPost("/workarounds", (int n, HttpContext ctx, JsonElement body) => Try(() =>
+        {
+            var who = Who(out var p);
+            var w = api.StartOnce(n, body, p, who);
+            note(ctx, "workaround.start", RunWithoutApi.Started(n, w), n);
+            return Results.Ok(w);
+        }));
+
         slotApi.MapPost("/workarounds/{id}/end", (int n, string id, HttpContext ctx) => Try(() =>
         {
             var who = Who(out var p);
@@ -133,6 +159,7 @@ internal static class RunWithoutEndpoints
         slotApi.MapPost("/workarounds/{id}/extend", (int n, string id, HttpContext ctx, JsonElement? body) => Try(() =>
         {
             var who = Who(out var p);
+            if (api.NotTheirs(n, id, p)) return Error(403, RunWithoutApi.OnlyMakers);
             if (api.Service.Extend(n, id, Hours(body) ?? throw new ArgumentException("Say for how many hours from now."), p, who) is not { } w) return Error(404, "That isn't on any more.");
             note(ctx, "workaround.start", $"Another end in slot {n}: {w.Text}", n);
             return Results.Ok(w);

@@ -99,10 +99,11 @@ public sealed record EvidenceReport : ReportInfo
         var reason = r.Error ?? (r.TeardownFailures is { Count: > 0 } left ? $"The room may not be back to normal: the clean-up failed ({left[0].Failure.Message})." : null)
             ?? (first != null ? $"{r.Failed + r.Errors} of {r.Tests.Count} tests failed; the first, “{first.Name}”: {first.Failure?.Message}" : null)
             ?? r.Aborted ?? (r.Skipped > 0 ? $"{r.PassedCount} of {r.Tests.Count} tests passed; {r.Skipped} skipped." : $"{tests} passed.");
+        if (r is { Outcome: "PASSED", Workaround: { } around }) reason = $"The room was running with a workaround: {around}. {reason} That says nothing about what the workaround replaces.";
         return With(r, c, new EvidenceReport
         {
             Id = Guid.NewGuid().ToString("N")[..12], Slot = r.Slot, Kind = Suite, Name = c.Text(r.Suite, 120), Reason = c.Text(reason),
-            Verdict = r.Outcome switch { "PASSED" when r.PassedCount > 0 => Passed, "FAILED" => Failed, _ => Unknown },
+            Verdict = r.Outcome switch { "PASSED" when r.PassedCount > 0 && r.Workaround == null => Passed, "FAILED" => Failed, _ => Unknown },
             Started = r.StartedAt, Finished = r.StartedAt.AddMilliseconds(r.DurationMs), Program = c.Text(r.Program, 200), Who = who, Trigger = trigger,
             ProgramFile = c.Text(Path.GetFileName(slot.ProgramPath), 200), ProgramSha256 = ProgramHash.Of(slot.ProgramPath),
             PassedCount = r.PassedCount, FailedCount = r.Failed + r.Errors, SkippedCount = r.Skipped + r.AbortedCount
