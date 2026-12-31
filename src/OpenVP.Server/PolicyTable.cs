@@ -467,6 +467,17 @@ public static class PolicyTable
         Operate POST /api/slots/{n:int}/workarounds/{id}/end +lock
         Operate POST /api/slots/{n:int}/workarounds/{id}/extend +lock
 
+        # AV or IT: a check connects to a device the slot uses, so it needs what a network search needs, and an unlocked slot.
+        View GET /api/slots/{n:int}/network-check
+        IpTable POST /api/slots/{n:int}/network-check +lock
+
+        # Swap assistant: it makes redirects and IP ID remaps, so it needs what those need, and an unlocked slot. The candidates come from the last network search.
+        View GET /api/slots/{n:int}/swaps
+        View POST /api/slots/{n:int}/swaps/plan
+        Simulator GET /api/slots/{n:int}/swaps/candidates
+        Simulator POST /api/slots/{n:int}/swaps +lock
+        Simulator POST /api/slots/{n:int}/swaps/{id}/undo +lock
+
         # NVRAM and User files; restoring from the trash.
         Files DELETE /api/slots/{n:int}/files +lock
         Files POST /api/slots/{n:int}/files +lock

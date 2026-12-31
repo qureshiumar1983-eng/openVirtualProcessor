@@ -57,7 +57,9 @@ public sealed class ProgramSlot : IDisposable
     /// <summary>Remap a program IP ID so panels reach it at <paramref name="publicId"/>. Throws ArgumentException if that clashes.</summary>
     public void SetIpRemap(uint programId, uint publicId)
     {
-        Io.Remap.Set(programId, publicId, id => _ipTable.ContainsKey(id) && !Io.Remap.IsRemapped(id));
+        Io.Remap.Set(programId, publicId, id => FindDevice(id) is { } d && d.Type != JoinDevice.Waiting && !Io.Remap.IsRemapped(id));
+        // A panel that already waits at that number reconnects, and then reaches the program's device.
+        if (programId != publicId && FindDevice(publicId) is { Type: JoinDevice.Waiting }) UnregisterDevice(publicId);
         Log("Notice", programId == publicId ? $"IP ID {programId:X2} answers at its own number again" : $"IP ID {programId:X2} now answers at {publicId:X2} (panels connect to {publicId:X2}; the program still sees {programId:X2})");
         StateChanged?.Invoke(this);
     }

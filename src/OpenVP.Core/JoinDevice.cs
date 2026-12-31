@@ -37,6 +37,9 @@ public sealed class JoinDevice
         Description = description;
     }
 
+    /// <summary>The <see cref="Type"/> of an IP ID a panel connected to that no program has registered.</summary>
+    public const string Waiting = "Panel (waiting for program)";
+
     public int Slot { get; }
     public uint IpId { get; }
     public string Type { get; set; }

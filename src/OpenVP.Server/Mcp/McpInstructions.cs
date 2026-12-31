@@ -121,6 +121,11 @@ public static class McpInstructions
         and tell them until when it lasts. While one is on, a passing check is amber, not green, and the device still needs repair. You can't approve a mode. When nothing is prepared, action=fix
         makes a one-off workaround, but only when the user asked for exactly that; say what it does, until when, and how to undo it.
 
+        A device doesn't answer, and it could be the network: check_device_network compares it with the room's other devices and says which is likelier, with a text
+        for the IT department. Give the evidence with the verdict.
+        A device was replaced or has another address: plan_device_swap shows what OpenVP would change, which found devices could be the new one, and why the program
+        may need a change as well. It changes nothing: the user does the swap in the console (Devices, Swap a device), where it can be undone.
+
         Problems people reported: list_problem_reports gives what they said, what the room was doing, known faults and the flight recorder capture to read next.
         update_problem_report adds a note, closes or reopens one: close it only when the user says it is dealt with.
 

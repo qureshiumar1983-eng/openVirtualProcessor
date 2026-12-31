@@ -54,6 +54,10 @@ public sealed class McpBridge(Processor processor, Authz authz)
     public Func<int, string?>? WorkingAround { get; set; }
     /// <summary>The rooms for a client's IT team (ClientTools.cs).</summary>
     public OpenVP.Core.RoomHelp.ClientRooms? ClientRooms { get; set; }
+    /// <summary>Pointing a slot at a device that was replaced or moved (OpenVpTools.Swaps.cs). The tool only plans.</summary>
+    public SwapApi? Swaps { get; set; }
+    /// <summary>Whether a silent device or the network is to blame (OpenVpTools.NetCheck.cs).</summary>
+    public OpenVP.Core.Reach.NetCheckService? NetCheck { get; set; }
     /// <summary>What to do about each room that isn't OK (get_room_health with plain, and the pages).</summary>
     public OpenVP.Core.Ops.NextSteps? NextSteps { get; set; }
     /// <summary>Which version broke a test (OpenVpTools.Bisect.cs).</summary>

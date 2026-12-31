@@ -447,6 +447,25 @@
     <dt>What it can't do</dt><dd>Devices on UDP and encrypted connections can't be replaced. A program that never connects again by itself has to be restarted.</dd>
   </dl>
 
+  <h3 id="network-check">Is it the network?</h3>
+  <p class="muted">For a device that doesn't answer: is it a matter for IT, or for whoever looks after the device? On a watched device, and under <b>Fix a problem</b>.</p>
+  <dl>
+    <dt>What it does</dt><dd>Looks up the device's name if it has one, sends it a ping, opens one connection to the port the program uses and closes it at once, and compares it with the room's other devices in the same part of the network. It only goes to addresses this room uses.</dd>
+    <dt>Probably the network · Probably the device · Can't tell</dt><dd>A careful guess from what one computer can see. What it goes by is listed below it. A fault of just the device's own cable or network socket looks the same as a device that is off.</dd>
+    <dt><span class="b">Copy the text for IT</span></dt><dd>A message with the addresses, the port, the time and what was seen, ready to send to whoever looks after the network.</dd>
+    <dt>Afterwards</dt><dd><b>Fix a problem</b> and the room's next step use the result for 15 minutes.</dd>
+  </dl>
+
+  <h3 id="device-swap">Swap a device</h3>
+  <p class="muted">For a device that was replaced or has another address. The program isn't changed.</p>
+  <dl>
+    <dt><span class="b">Swap…</span></dt><dd>Choose the new device from the last network search (<b>Search the network</b> starts one) or type its address. For a touch panel it is the IP ID the new panel uses; panels that are connected with an IP ID the program doesn't have are listed. <b>Show what will change</b> comes first, then <b>Swap</b>.</dd>
+    <dt>What it does</dt><dd>The program's connections to the old address go to the new one, also those to other ports of the same device. The new maker and model go into the room model, and the device can be watched.</dd>
+    <dt>Did it work?</dt><dd>The card on top says whether the program connected and whether an answer came back, and what to do if not.</dd>
+    <dt>The program may have to change</dt><dd>OpenVP only changes where the program connects. A device with other commands, on a COM port, or behind an encrypted connection needs a change in the program or in the device's settings.</dd>
+    <dt><span class="b">Undo</span></dt><dd>Puts everything back as it was. It isn't offered when somebody changed the redirect or the IP ID remap by hand since.</dd>
+  </dl>
+
   <h3 id="discover">Discover</h3>
   <p class="muted">Looks for devices on this computer's own subnets, only when you click.</p>
   <dl>

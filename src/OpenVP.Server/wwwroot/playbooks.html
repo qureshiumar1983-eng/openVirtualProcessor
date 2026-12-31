@@ -91,6 +91,7 @@
 <script src="openvp-auth.js"></script>
 <script src="openvp-ops.js"></script>
 <script src="openvp-photos.js"></script>
+<script src="openvp-netcheck.js"></script>
 <script>
 "use strict";
 openvpAuth.init();
@@ -172,6 +173,7 @@ function drawDiag(d, q, result) {
   if (d.fix) rest += `<p class="step">${esc(d.fix.question)}</p><div class="muted">${d.fix.whyNot ? "" : "OpenVP can do this for you. "}${esc(RISK[d.fix.risk] || "")}</div>` +
     (d.fix.whyNot ? `<div class="note">${esc(d.fix.whyNot)}</div>` : `<div class="big"><button class="primary" id="d-fix">Do it</button></div>`);
   if (top) rest += `<div>${d.fix ? "Or do it yourself: " : ""}${esc(top.advice)}</div>`;
+  if (top?.id.endsWith("/offline") && !top.id.startsWith("panel-") && openvpAuth.can("IpTable")) rest += `<div><button id="d-net">Is it the network?</button></div>`;
   if (d.question) rest += `<div class="q">${esc(d.question.text)}</div><div class="big">${d.question.choices.map(c => `<button data-choice="${esc(c.id)}">${esc(c.text)}</button>`).join("")}</div>`;
   rest += d.notes.map(x => `<div class="muted">${esc(x)}</div>`).join("");
   rest += items("Also wrong", d.causes.slice(1).map(c => c.text + " " + c.advice), true) + items("Looked at and fine", d.checked) + items("What OpenVP can't tell", d.unknown, !top && !d.question);
@@ -188,6 +190,7 @@ function drawDiag(d, q, result) {
     $("#d-still").onclick = () => look(q);
   } else { steps(); $("#d-text").focus({ preventScroll: true }); }
   $("#d-again").onclick = () => look(q);
+  if ($("#d-net")) $("#d-net").onclick = () => openvpNetCheck(d.slot, { device: top.id.split("/")[0] }, () => look(q));
   for (const b of $$("[data-choice]")) b.onclick = () => look({ ...q, [d.question.id]: b.dataset.choice });
   if ($("#d-fix")) $("#d-fix").onclick = async () => {
     const mine = ++asked, n = d.slot;

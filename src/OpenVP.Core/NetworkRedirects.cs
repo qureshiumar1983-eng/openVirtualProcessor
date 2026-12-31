@@ -16,6 +16,9 @@ public sealed class RedirectEntry
     public string Proto { get; set; } = "any";
     public bool Enabled { get; set; } = true;
     public string Note { get; set; } = "";
+    /// <summary>The device itself answers at <see cref="To"/> now (the swap assistant, docs/device-swap.md), so this isn't a stand-in for it.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Moved { get; set; }
 }
 
 /// <summary>The result of looking an address up: where to really connect, and why.</summary>
@@ -53,7 +56,7 @@ public sealed class NetworkRedirects
 
     public IReadOnlyList<RedirectEntry> List { get { lock (_gate) return _entries.Select(Copy).ToList(); } }
 
-    private static RedirectEntry Copy(RedirectEntry e) => new() { Id = e.Id, From = e.From, To = e.To, Proto = e.Proto, Enabled = e.Enabled, Note = e.Note };
+    private static RedirectEntry Copy(RedirectEntry e) => new() { Id = e.Id, From = e.From, To = e.To, Proto = e.Proto, Enabled = e.Enabled, Note = e.Note, Moved = e.Moved };
 
     public static (string Host, int? Port) ParseEndpoint(string s)
     {
@@ -141,7 +144,12 @@ public sealed class NetworkRedirects
     private RedirectResult Find(string host, int port, string proto)
     {
         host = (host ?? "").Trim();
-        if (Temporary?.Invoke(host, port, proto) is { } now) return now;
+        return Temporary?.Invoke(host, port, proto) ?? Saved(host, port, proto);
+    }
+
+    /// <summary>As <see cref="Resolve"/>, by the saved redirects alone: without temporary ones, and also while a test keeps the program away from devices.</summary>
+    internal RedirectResult Saved(string host, int port, string proto)
+    {
         List<RedirectEntry> candidates;
         lock (_gate) candidates = _entries.Where(e => e.Enabled).Select(Copy).ToList();
         var isolated = Isolated();

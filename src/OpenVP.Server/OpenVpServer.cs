@@ -898,6 +898,7 @@ public static class OpenVpServer
             finally { uploadLocks[n - 1].Release(); }
         });
 
+        var discovery = new NetworkDiscovery();
         // Room checks (docs/room-checks.md). A suite's restart step takes the slot's upload lock itself, so nothing may hold that lock around a check.
         RoomResetService? roomReset = null; // made below; no check may start while it restarts the room
         var roomChecks = new RoomCheckService(processor, slotLocks, recordings, alerts?.Engine,
@@ -916,6 +917,10 @@ public static class OpenVpServer
         runWithout.ChecksHeldBack = roomChecks.HeldBack;
         mcp.WorkingAround = workarounds.Summary;
         RunWithoutEndpoints.Map(slotApi, runWithout, (c, a, t, sl) => Note(c, a, t, sl));
+        // The swap assistant (docs/device-swap.md).
+        mcp.Swaps = new SwapApi(new OpenVP.Core.Swaps.DeviceSwaps(processor, rooms, slotLocks,
+            n => roomChecks.Running(n) is { } r ? $"The room check “{r.Name}” is running in slot {n}. Wait until it is done." : roomReset?.Busy(n)), discovery);
+        SwapEndpoints.Map(slotApi, mcp.Swaps, (c, a, t, sl) => Note(c, a, t, sl));
         roomChecks.Finished += run => RoomCheckApi.Log(activity, run);
         roomChecks.DeviceFaults = deviceFaults.Lasting;
         roomChecks.RoomInUse = n => rooms.InUse(n) ? "The room's own signal says that it is in use." : null;
@@ -1240,6 +1245,11 @@ public static class OpenVpServer
         PhotoEndpoints.Map(app, slotApi, photos, (c, a, t, sl) => Note(c, a, t, sl));
         gitQuiet.Add("troubleshoot.fix");
         mcp.Troubleshooter = new OpenVP.Core.Troubleshooting.Troubleshooter(processor, rooms, playbooks.Engine, deviceFaults);
+        // AV or IT? (docs/network-check.md)
+        mcp.NetCheck = new OpenVP.Core.Reach.NetCheckService(processor, rooms, new SystemNetProbe());
+        mcp.Troubleshooter.Network = mcp.NetCheck.Hint;
+        gitQuiet.Add("net.check"); // only looks
+        NetCheckEndpoints.Map(slotApi, mcp.NetCheck, (c, a, t, sl) => Note(c, a, t, sl));
         mcp.NextSteps = new NextSteps(processor, roomChecks, rooms, playbooks.Engine, mcp.Troubleshooter);   // docs/next-step.md
         // Tickets for rooms that keep failing (docs/tickets.md).
         var tickets = new OpenVP.Core.Tickets.TicketService(processor, roomChecks, secretStore, OpenVP.Core.Tickets.TicketService.FromRoom(roomStatus, mcp.NextSteps, n => problems.Store.List(n, OpenVP.Core.Problems.ProblemReport.Open).Select(r => r.Id).ToList()),
@@ -2275,7 +2285,6 @@ public static class OpenVpServer
             catch (Exception e) { Console.WriteLine($"mDNS is off: {e.Message}"); }
         });
 
-        var discovery = new NetworkDiscovery();
         DeviceEndpoints.MapGlobal(app, discovery, () => new
         {
             maxConnections = consoleGate.MaxTotal,

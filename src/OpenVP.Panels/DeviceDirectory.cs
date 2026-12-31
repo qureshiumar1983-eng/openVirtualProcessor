@@ -35,6 +35,6 @@ public static class DeviceDirectory
             var moved = target.Io.Remap.PublicOf(ipId);
             return new JoinDevice(target.Number, ipId, "Panel (IP ID remapped)", $"IP ID {ipId:X2} was remapped; this program answers at {moved:X2}");
         }
-        return target.RegisterDevice(programId, "Panel (waiting for program)", "Connected before registration");
+        return target.RegisterDevice(programId, JoinDevice.Waiting, "Connected before registration");
     }
 }

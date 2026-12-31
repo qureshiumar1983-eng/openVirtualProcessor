@@ -389,19 +389,24 @@ public sealed class NetworkDiscovery
         return alive;
     }
 
-    private void ReadArp(IReadOnlyList<DiscoverySubnet> subnets)
+    /// <summary>This computer's ARP table as text, or null when it can't be read.</summary>
+    internal static string? ArpText()
     {
-        string text = "";
         try
         {
-            if (File.Exists("/proc/net/arp")) text = File.ReadAllText("/proc/net/arp");
-            else
-            {
-                using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("arp", "-a") { RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true });
-                if (p != null) { text = p.StandardOutput.ReadToEnd(); if (!p.WaitForExit(3000)) { try { p.Kill(); } catch { } } }
-            }
+            if (File.Exists("/proc/net/arp")) return File.ReadAllText("/proc/net/arp");
+            using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("arp", "-a") { RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true });
+            if (p == null) return "";
+            var text = p.StandardOutput.ReadToEnd();
+            if (!p.WaitForExit(3000)) { try { p.Kill(); } catch { } }
+            return text;
         }
-        catch (Exception) { Note("The ARP table couldn't be read."); return; }
+        catch (Exception) { return null; }
+    }
+
+    private void ReadArp(IReadOnlyList<DiscoverySubnet> subnets)
+    {
+        if (ArpText() is not { } text) { Note("The ARP table couldn't be read."); return; }
         foreach (var (ip, mac) in DiscoveryParsing.ParseArp(text))
         {
             if (!IPAddress.TryParse(ip, out var a) || !subnets.Any(s => InSubnet(a, s))) continue;
