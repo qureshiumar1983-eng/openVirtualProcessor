@@ -267,6 +267,7 @@ public static class OpenVpServer
         // Deleted files, snapshots and recordings stay in data/trash for 24 hours so Undo works; purge what has aged out.
         var trashTimer = new Timer(_ => { try { trash.Purge(); } catch { } }, null, TimeSpan.FromHours(1), TimeSpan.FromHours(1));
 
+        OpenVP.Core.Workarounds.WorkaroundService? slotWorkarounds = null; // made below
         object SlotDto(ProgramSlot s) => new
         {
             number = s.Number,
@@ -289,6 +290,7 @@ public static class OpenVpServer
             file = s.ProgramPath is null ? null : Path.GetFileName(s.ProgramPath),
             error = s.LastError,
             summary = SummaryDto(SummaryOf(s)),
+            workarounds = RunWithoutApi.Brief(slotWorkarounds, s.Number),
             locked = slotLocks.Get(s.Number) is { } lk ? Authz.LockDto(lk) : null,
             presence = presence.ForSlot(s.Number).Select(e => new { name = e.Name, initials = e.Initials, kind = e.Kind, since = e.Since, me = Principal.Current is { } pc && e.Key == Authz.PresenceKey(pc) }),
             alerts = s.Monitor.Oscillation.Recent(DateTimeOffset.Now),
@@ -897,6 +899,18 @@ public static class OpenVpServer
         RoomResetService? roomReset = null; // made below; no check may start while it restarts the room
         var roomChecks = new RoomCheckService(processor, slotLocks, recordings, alerts?.Engine,
             restart: async n => { await uploadLocks[n - 1].WaitAsync(); try { RestartSlot(n); } finally { uploadLocks[n - 1].Release(); } }, inUse: n => roomReset?.Busy(n));
+        // Run without it (docs/run-without-it.md). Before saved programs are restored, so what stands in for a device is there when they start.
+        var workarounds = new OpenVP.Core.Workarounds.WorkaroundService(processor, slotLocks, alerts?.Engine,
+            n => roomChecks.Running(n) is { } r ? $"The room check “{r.Name}” is running in slot {n}. Wait until it is done." : roomReset?.Busy(n));
+        workarounds.Noted += (n, action, text) => activity.Add(action, text, n, Actors.Auto);
+        foreach (var (n, text) in workarounds.EndedWhileOff) activity.Add("workaround.end", text, n, Actors.Auto);
+        if (workarounds.LoadError is { } workaroundError) activity.Add("workaround.end", workaroundError, null, Actors.Auto);
+        slotWorkarounds = workarounds;
+        roomChecks.WorkingAround = workarounds.Summary;
+        rooms.Around = workarounds.Around;
+        var runWithout = new RunWithoutApi(processor, new OpenVP.Core.Workarounds.RunWithoutService(processor, workarounds));
+        mcp.RunWithout = runWithout;
+        RunWithoutEndpoints.Map(slotApi, runWithout, (c, a, t, sl) => Note(c, a, t, sl));
         roomChecks.Finished += run => RoomCheckApi.Log(activity, run);
         roomChecks.DeviceFaults = deviceFaults.Lasting;
         roomChecks.RoomInUse = n => rooms.InUse(n) ? "The room's own signal says that it is in use." : null;
@@ -1075,6 +1089,7 @@ public static class OpenVpServer
         // The room status in plain words and its morning message (docs/room-status.md).
         var roomStatus = new RoomStatusService(processor, roomChecks, rooms, alerts?.Config, alerts?.Engine, activity, checksApi.MissedAt, zone: scheduler.Zone);
         mcp.RoomStatus = roomStatus;
+        roomStatus.WorkingAround = workarounds.Summary;
         RoomStatusEndpoints.Map(app, processor, roomStatus, Who, (c, a, t, sl) => Note(c, a, t, sl), checksApi, () => mcp.NextSteps);
         // History and wear (docs/history-and-wear.md): hours, power cycles, movements and faults from the confirmed feedback.
         var wear = new OpenVP.Core.Rooms.RoomWearService(processor, rooms, alerts?.Engine, deviceFaults, alerts == null ? null : (from, to) => alerts.Uptime.Report(from, to, 1), roomStatus.NameOf, recordings.Busy, zone: scheduler.Zone);
@@ -2163,7 +2178,7 @@ public static class OpenVpServer
         }, (c, a, t, sl) => Note(c, a, t, sl));
 
         app.Lifetime.ApplicationStarted.Register(() => { try { integrations.Start(); } catch (Exception e) { Console.WriteLine("Integrations not started: " + e.Message); } });
-        app.Lifetime.ApplicationStopping.Register(() => { commissioning.Dispose(); wear.Dispose(); hubLink.Dispose(); triggers.Dispose(); presses.Dispose(); fuzz.Dispose(); scripts.Dispose(); deploys.Dispose(); problems.Dispose(); playbooks.Dispose(); roomStatus.Dispose(); bisect.Dispose(); roomReset.Dispose(); scheduler.Dispose(); crash.Dispose(); knownGood.Dispose(); roomChecks.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); logpoints.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); rooms.Dispose(); processor.Dispose(); logs?.Dispose(); });
+        app.Lifetime.ApplicationStopping.Register(() => { commissioning.Dispose(); workarounds.Dispose(); wear.Dispose(); hubLink.Dispose(); triggers.Dispose(); presses.Dispose(); fuzz.Dispose(); scripts.Dispose(); deploys.Dispose(); problems.Dispose(); playbooks.Dispose(); roomStatus.Dispose(); bisect.Dispose(); roomReset.Dispose(); scheduler.Dispose(); crash.Dispose(); knownGood.Dispose(); roomChecks.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); logpoints.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); rooms.Dispose(); processor.Dispose(); logs?.Dispose(); });
         // If the process ends some other way (not a clean stop), still take cloudflared down with it.
         AppDomain.CurrentDomain.ProcessExit += (_, _) => tunnel?.Stop();
         return app;

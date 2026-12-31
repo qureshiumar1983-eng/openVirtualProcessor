@@ -48,6 +48,9 @@ public sealed class NetworkRedirects
     internal Func<bool> Isolated { get; set; } = () => false;
     private static readonly RedirectEntry Nowhere = new() { From = "*", To = "127.0.0.1:1", Note = "a throwaway processor reaches only simulators" };
 
+    /// <summary>A temporary redirect for this host, port and protocol, which goes before the saved ones; null when there is none.</summary>
+    internal Func<string, int, string, RedirectResult?>? Temporary { get; set; }
+
     public IReadOnlyList<RedirectEntry> List { get { lock (_gate) return _entries.Select(Copy).ToList(); } }
 
     private static RedirectEntry Copy(RedirectEntry e) => new() { Id = e.Id, From = e.From, To = e.To, Proto = e.Proto, Enabled = e.Enabled, Note = e.Note };
@@ -138,6 +141,7 @@ public sealed class NetworkRedirects
     private RedirectResult Find(string host, int port, string proto)
     {
         host = (host ?? "").Trim();
+        if (Temporary?.Invoke(host, port, proto) is { } now) return now;
         List<RedirectEntry> candidates;
         lock (_gate) candidates = _entries.Where(e => e.Enabled).Select(Copy).ToList();
         var isolated = Isolated();

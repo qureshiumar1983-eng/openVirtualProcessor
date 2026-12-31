@@ -308,7 +308,7 @@ public sealed class DeviceWatches
             if (port == null)
                 problem = _io.Ports.All.Any(p => Tail(p.Key, d.Target))
                     ? $"The program has more than one port called {d.Target}. Give the whole path." : $"The program hasn't opened a COM port called {d.Target}.";
-            if (_io.Simulators.All.FirstOrDefault(h => h.MatchesCom(port?.Key ?? d.Target)) is { } sim) by = $"the simulator {sim.Def.Name}";
+            if ((_io.Diversions.Com(port?.Key ?? d.Target) ?? _io.Simulators.All.FirstOrDefault(h => h.MatchesCom(port?.Key ?? d.Target))) is { } sim) by = $"the simulator {sim.Def.Name}";
         }
         else
         {
@@ -517,6 +517,9 @@ public sealed class DeviceWatches
 
     // A TCP server's records name whoever called in, from a port that is different every time.
     private static bool IsDevice(SocketRecord r) => r.Remote.Length > 0 && (r.Protocol == "udp" || r.Role == "client");
+
+    /// <summary>Something else answers in this device's place from now on, or no longer does: what was heard so far says nothing any more.</summary>
+    internal void Forget(string kind, string target) { foreach (var i in Items) if (Workarounds.DeviceTarget.Same(i.Def.Kind, i.Def.Target, kind, target)) i.ProgramGone(); }
 
     internal void ProgramUnloaded() { foreach (var i in Items) i.ProgramGone(); }
 

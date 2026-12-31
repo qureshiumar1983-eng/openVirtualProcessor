@@ -292,7 +292,7 @@ public sealed class RoomWearService : IDisposable
         if (c?.ComPort is { Length: > 0 } com)
         {
             var key = slot.Io.Ports.Find(com)?.Key ?? com;
-            if (slot.Io.Simulators.All.Any(s => s.MatchesCom(key))) return "A simulator answers instead of the device.";
+            if (slot.Io.Diversions.Com(key) != null || slot.Io.Simulators.All.Any(s => s.MatchesCom(key))) return "A simulator answers instead of the device.";
         }
         if (c?.Socket is { Length: > 0 } socket && slot.Io.Sockets.All.LastOrDefault(x => x.Remote.Trim().Equals(socket.Trim(), StringComparison.OrdinalIgnoreCase))?.RedirectedTo != null)
             return "The connection goes somewhere else (a network redirect).";

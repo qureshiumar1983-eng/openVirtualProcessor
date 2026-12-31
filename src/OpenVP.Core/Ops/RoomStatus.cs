@@ -8,7 +8,11 @@ namespace OpenVP.Core.Ops;
 /// <param name="Status">Green, amber (nobody knows) or red, as in <see cref="RoomHealth"/>.</param>
 /// <param name="Text">What is wrong, or why nobody knows, as short sentences without a full stop, the most important first. Empty when green.</param>
 /// <param name="Checking">A check is going on now.</param>
-public sealed record RoomStatusRow(int Slot, string Name, string Status, IReadOnlyList<string> Text, DateTimeOffset? LastChecked, bool Checking);
+public sealed record RoomStatusRow(int Slot, string Name, string Status, IReadOnlyList<string> Text, DateTimeOffset? LastChecked, bool Checking)
+{
+    /// <summary>The room is running with a temporary workaround (and is never green then).</summary>
+    public bool Workaround { get; init; }
+}
 
 /// <summary>How every room is, for people who don't know the programs. Problems come first.</summary>
 public sealed record RoomStatusReport(DateTimeOffset Time, string Headline, int Green, int Amber, int Red, IReadOnlyList<RoomStatusRow> Rooms)
@@ -48,6 +52,9 @@ public sealed class RoomStatusService : IDisposable
             _ => SendScheduledAsync(), Path.Combine(processor.DataDirectory, "alerts", "status-state.json"), _clock, _zone, autoStart);
     }
 
+    /// <summary>The temporary workaround a room is running with, or null.</summary>
+    public Func<int, string?>? WorkingAround { get; set; }
+
     /// <summary>False when alerts are switched off on this server: there is a page but no message, and no settings.</summary>
     public bool CanSend => _config != null && _alerts != null;
     public MorningStatusSettings Settings => _config?.Current.Morning ?? new();
@@ -79,16 +86,19 @@ public sealed class RoomStatusService : IDisposable
             .OrderBy(r => r.Status == RoomHealth.Red ? 0 : r.Status == RoomHealth.Amber ? 1 : 2).ThenBy(r => r.Slot).ToList();
         int Count(string s) => rows.Count(r => r.Status == s);
         int green = Count(RoomHealth.Green), amber = Count(RoomHealth.Amber), red = Count(RoomHealth.Red);
-        return new RoomStatusReport(now, Headline(rows.Count, green, amber, red), green, amber, red, rows);
+        return new RoomStatusReport(now, Headline(rows.Count, green, amber, red, rows.Count(r => r.Workaround && r.Status == RoomHealth.Amber)), green, amber, red, rows);
     }
 
-    private static string Headline(int all, int green, int amber, int red)
+    private static string Headline(int all, int green, int amber, int red, int around)
     {
         if (all == 0) return "There are no rooms to report on";
         if (green == all) return all == 1 ? "The room is OK" : $"All {all} rooms are OK";
-        if (amber == all) return all == 1 ? "The room wasn't checked, so nobody knows if it works" : "No room was checked, so nobody knows if they work";
+        if (around == all) return all == 1 ? "The room is running with a workaround" : $"All {all} rooms are running with a workaround";
+        if (amber == all && around == 0) return all == 1 ? "The room wasn't checked, so nobody knows if it works" : "No room was checked, so nobody knows if they work";
         var parts = new List<string>();
         if (red > 0) parts.Add($"{red} {(red == 1 ? "room has" : "rooms have")} a problem");
+        if (around > 0) parts.Add($"{around} {(red > 0 ? "" : around == 1 ? "room " : "rooms ")}{(around == 1 ? "is" : "are")} running with a workaround");
+        amber -= around;
         if (amber > 0) parts.Add($"{amber} {(red > 0 ? "" : amber == 1 ? "room " : "rooms ")}{(amber == 1 ? "wasn't" : "weren't")} checked");
         if (green > 0) parts.Add($"{green} {(green == 1 ? "is" : "are")} OK");
         return string.Join(", ", parts);
@@ -99,6 +109,8 @@ public sealed class RoomStatusService : IDisposable
         var slot = _processor.Slot(h.Slot);
         var red = new List<string>();
         var amber = new List<string>();
+        var around = WorkingAround?.Invoke(h.Slot);
+        if (around != null) amber.Add(RoomStateReader.Lower(around));
         // A check that passed at night says nothing about a program that has stopped since.
         if (slot.State == SlotState.Error) red.Add("the room's program has stopped because of an error");
         else if (slot.Runtime != null && slot.State != SlotState.Running) red.Add("the room's program isn't running");
@@ -107,12 +119,12 @@ public sealed class RoomStatusService : IDisposable
             var model = _rooms?.Get(h.Slot);
             var on = h.Checks.Where(c => c.Enabled).ToList();
             foreach (var c in on.Where(c => c.Status == RoomHealth.Red)) red.AddRange(Problems(c.Latest!, model));
-            foreach (var c in on.Where(c => c.Status != RoomHealth.Red)) if (Unknown(h.Slot, c, now) is { } why) amber.Add(why);
+            foreach (var c in on.Where(c => c.Status != RoomHealth.Red && !(around != null && c.Reason.StartsWith(RoomCheckService.WithWorkaround, StringComparison.Ordinal)))) if (Unknown(h.Slot, c, now) is { } why) amber.Add(why);
             if (on.Count == 0) amber.Add(slot.Runtime == null ? "no program is loaded for this room" : "no check is set up for this room, so nobody knows if it works");
         }
         var lines = red.Concat(amber).Distinct().ToList();
         if (lines.Count > MaxLines) lines = [.. lines.Take(MaxLines - 1), $"and {lines.Count - MaxLines + 1} more"];
-        return new RoomStatusRow(h.Slot, NameOf(h.Slot), red.Count > 0 ? RoomHealth.Red : amber.Count > 0 ? RoomHealth.Amber : RoomHealth.Green, lines, h.LastTested, h.Running != null);
+        return new RoomStatusRow(h.Slot, NameOf(h.Slot), red.Count > 0 ? RoomHealth.Red : amber.Count > 0 ? RoomHealth.Amber : RoomHealth.Green, lines, h.LastTested, h.Running != null) { Workaround = around != null };
     }
 
     private static List<string> Problems(RoomCheckRun run, RoomModel? model)
@@ -150,14 +162,15 @@ public sealed class RoomStatusService : IDisposable
     public string Text(RoomStatusReport r)
     {
         var sb = new StringBuilder();
-        void Group(string title, string status)
+        void Group(string title, string status, bool workaround = false)
         {
-            var rows = r.Rooms.Where(x => x.Status == status).ToList();
+            var rows = r.Rooms.Where(x => x.Status == status && (status != RoomHealth.Amber || x.Workaround == workaround)).ToList();
             if (rows.Count == 0) return;
             sb.AppendLine(title);
             foreach (var x in rows) sb.AppendLine($"- {Line(x)}");
         }
         Group("Problems", RoomHealth.Red);
+        Group("Running with a workaround", RoomHealth.Amber, true);
         Group("Not checked", RoomHealth.Amber);
         if (r.Green > 0) sb.AppendLine($"OK: {string.Join(", ", r.Rooms.Where(x => x.Status == RoomHealth.Green).Select(x => x.Name))}");
         if (r.Rooms.Count == 0) sb.AppendLine("No program is loaded and no room check is set up.");
@@ -177,7 +190,7 @@ public sealed class RoomStatusService : IDisposable
         sb.Append("<table style=\"border-collapse:collapse;width:100%\">");
         foreach (var x in r.Rooms)
         {
-            var (word, color, bg) = x.Status switch { RoomHealth.Red => ("Problem", "#a31d1d", "#fde2e2"), RoomHealth.Amber => ("Not checked", "#6e4a00", "#fdf0c9"), _ => ("OK", "#14633f", "#d9f2e6") };
+            var (word, color, bg) = x.Status switch { RoomHealth.Red => ("Problem", "#a31d1d", "#fde2e2"), RoomHealth.Amber => (x.Workaround ? "Workaround" : "Not checked", "#6e4a00", "#fdf0c9"), _ => ("OK", "#14633f", "#d9f2e6") };
             sb.Append($"<tr><td style=\"padding:10px 10px 10px 0;border-top:1px solid #e6eaf0;vertical-align:top;white-space:nowrap\"><span style=\"background:{bg};color:{color};font-size:13px;font-weight:600;padding:3px 8px;border-radius:10px\">{word}</span></td>");
             sb.Append($"<td style=\"padding:10px 0;border-top:1px solid #e6eaf0;font-size:15px\"><b>{E(x.Name)}</b>");
             foreach (var t in x.Text) sb.Append($"<div>{E(Sentence(t))}</div>");

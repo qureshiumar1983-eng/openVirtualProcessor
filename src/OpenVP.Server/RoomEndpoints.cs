@@ -50,7 +50,7 @@ internal static class RoomEndpoints
             ["slot"] = n, ["program"] = slot.Runtime?.ProgramName, ["state"] = slot.State.ToString(),
             ["model"] = m == null ? null : Node(m), ["revision"] = m?.Revision ?? 0, ["loadError"] = rooms.LoadError(n),
             ["unconfirmed"] = m == null ? 0 : m.AllRoles().Count(r => !r.Role.Origin.Confirmed) + m.DeviceList.Count(d => !d.Origin.Confirmed),
-            ["actions"] = Node(m == null ? [] : RoomActions.Available(m))
+            ["actions"] = Node(rooms.Actions(n))
         };
     }
 

@@ -196,6 +196,8 @@ namespace Crestron.SimplSharp.CrestronSockets
         private void Connected()
         {
             _stream = _client.GetStream();
+            var c = _client;
+            if (_rec != null) _rec.HangUp = () => { try { c.Client.Shutdown(System.Net.Sockets.SocketShutdown.Both); } catch (Exception) { /* it was closed meanwhile */ } };
             _rec?.Connected(OpenVPBridge.Ep(_client.Client.LocalEndPoint));
             SetStatus(SocketStatus.SOCKET_STATUS_CONNECTED);
         }

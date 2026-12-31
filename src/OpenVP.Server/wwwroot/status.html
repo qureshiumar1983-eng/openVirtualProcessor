@@ -72,7 +72,7 @@ async function load() {
   $("#asof").textContent = `As of ${when(d.time)}`;
   // Only draw when something changed, so the keyboard focus stays where it is.
   const key = JSON.stringify([d.rooms, Math.floor(Date.now() / 60000)]); if (key === drawn) return; drawn = key;
-  $("#rooms").innerHTML = d.rooms.map(r => `<li class="${WORD[r.status] ? r.status : ""}"><span class="word">${esc(WORD[r.status] || r.status)}</span><div><div class="name">${esc(r.name)}</div>${r.text.map(t => `<div class="text">${esc(t)}</div>`).join("")}<div class="at">${r.checking ? "Being checked now. " : ""}${r.lastChecked ? "Last checked " + esc(when(r.lastChecked)) : "Never checked"}</div>${nextHtml(r)}</div></li>`).join("");
+  $("#rooms").innerHTML = d.rooms.map(r => `<li class="${WORD[r.status] ? r.status : ""}"><span class="word">${esc(r.workaround && r.status === "amber" ? "Workaround" : WORD[r.status] || r.status)}</span><div><div class="name">${esc(r.name)}</div>${r.text.map(t => `<div class="text">${esc(t)}</div>`).join("")}<div class="at">${r.checking ? "Being checked now. " : ""}${r.lastChecked ? "Last checked " + esc(when(r.lastChecked)) : "Never checked"}</div>${nextHtml(r)}</div></li>`).join("");
   d.rooms.forEach((r, i) => nextButtons($("#rooms").children[i], r, load));
 }
 $("#print").onclick = () => print();

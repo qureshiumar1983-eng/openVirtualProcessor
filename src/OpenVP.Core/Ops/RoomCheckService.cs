@@ -50,6 +50,8 @@ public sealed class RoomCheckFailedException(string message) : Exception(message
 public sealed partial class RoomCheckService : IDisposable
 {
     private const int MaxMessage = 400;
+    /// <summary>How the reason begins of a check that passed while something else stood in for a device.</summary>
+    internal const string WithWorkaround = "The room is running with a workaround";
     /// <summary>How the reason of a run begins whose clean-up failed.</summary>
     internal const string NotBackToNormal = "The room may not be back to normal";
 
@@ -96,6 +98,9 @@ public sealed partial class RoomCheckService : IDisposable
 
     /// <summary>The faults a slot's devices report, for quiet checks. See <see cref="TestRunOptions.DeviceFaults"/>.</summary>
     public Func<int, IReadOnlyList<string>?>? DeviceFaults { get; set; }
+
+    /// <summary>The temporary workaround a slot is running with ("Running without the projector until 17:00"), or null. A check that passes meanwhile is amber, not green: it may hide a real fault.</summary>
+    public Func<int, string?>? WorkingAround { get; set; }
 
     /// <summary>Raised after a run is recorded, also one that couldn't be done.</summary>
     public event Action<RoomCheckRun>? Finished;
@@ -188,12 +193,14 @@ public sealed partial class RoomCheckService : IDisposable
         {
             Outcome o;
             run = run with { ProgramSha256 = ProgramHash.Of(slot.ProgramPath) };
+            var around = WorkingAround?.Invoke(req.Slot);
             try
             {
                 o = check != null && ProgramDown(req, slot, check) is { } down ? down : WhyNot(req, slot, check) is { } why ? Outcome.CouldNot(why.Why) with { Blocked = why.Passing }
                     : check != null ? await RunCheckAsync(check, slot, active, req.OnlyTests, listen) : await RunReplayAsync(slot, req.RecordingId!, run.Name, active);
             }
             catch (Exception e) { o = Outcome.CouldNot($"The check couldn't be done: {e.Message}"); }
+            if (o.Status == RoomHealth.Green && (around ?? WorkingAround?.Invoke(req.Slot)) is { } w) o = o with { Status = RoomHealth.Amber, Reason = $"{WithWorkaround}: {w}. {o.Reason} That says nothing about what the workaround replaces." };
             return Record(run, o, req.OnlyTests != null);
         }
         finally
@@ -497,6 +504,8 @@ public sealed partial class RoomCheckService : IDisposable
             var (status, reason) = Now(latest, tested, now, settings.StaleAfterHours, null);
             list.Add(new RoomCheckHealth(RoomCheckRun.Replay, latest.CheckId, latest.Name, null, true, status, reason, latest, tested));
         }
+        if (WorkingAround?.Invoke(slot) is { } around)
+            list = list.Select(c => c.Status == RoomHealth.Green ? c with { Status = RoomHealth.Amber, Reason = $"{WithWorkaround}: {around}. Before that it passed." } : c).ToList();
         var all = Together(list);
         return new SlotHealth(slot, all?.Status ?? RoomHealth.Amber, all?.Reason ?? $"No room check is set up for slot {slot}.", all?.LastTested, Running(slot), list)
         {
