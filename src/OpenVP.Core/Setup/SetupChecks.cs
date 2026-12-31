@@ -24,7 +24,7 @@ public sealed record SetupResult(string Id, SetupState State, string Text, IRead
 public static class SetupChecks
 {
     public const string NightlyCheckId = "nightly-check", RecentGreenId = "recent-green", BackupsId = "backups", AlertRoutesId = "alert-routes", DeviceWatchesId = "device-watches", KnownGoodId = "known-good";
-    public const string RoomModelId = "room-model", CrashPolicyId = "crash-policy", FlightRecorderId = "flight-recorder", DiskSpaceId = "disk-space", CertificateId = "certificate";
+    public const string RoomModelId = "room-model", CrashPolicyId = "crash-policy", FlightRecorderId = "flight-recorder", DiskSpaceId = "disk-space", CertificateId = "certificate", OwnersId = "owners";
 
     /// <summary>A last backup older than this isn't "backups are on": they run every day.</summary>
     public static readonly TimeSpan BackupMaxAge = TimeSpan.FromHours(48);
@@ -120,6 +120,11 @@ public static class SetupChecks
     /// <summary>A program that crashes is started again.</summary>
     public static SetupResult CrashPolicy(CrashPolicy p) => p.Mode == Core.CrashPolicy.Stop ? Bad(CrashPolicyId, "When the program crashes, it stays stopped.")
         : Good(CrashPolicyId, p.Mode == Core.CrashPolicy.Limited ? $"When the program crashes, it is started again, up to {p.MaxRestarts} times in {p.WindowMinutes} minutes." : "When the program crashes, it is started again.");
+
+    /// <summary>Everything that acts by itself runs for somebody. What was set up before OpenVP kept that goes on, whoever has left since.</summary>
+    /// <param name="unowned">What runs for nobody, in a few words each.</param>
+    public static SetupResult Owners(IReadOnlyList<string> unowned) => unowned.Count == 0 ? Good(OwnersId, "Everything that acts by itself runs for somebody whose permissions are looked at each time.")
+        : new(OwnersId, SetupState.Missing, $"Nobody is named for {string.Join(", ", unowned.Take(5))}{(unowned.Count > 5 ? $" and {unowned.Count - 5} more" : "")}. Look at each and save it again (a deploy: pause and resume it): then it runs for you, and stops when you may not do that any more.", unowned);
 
     /// <summary>The flight recorder is on.</summary>
     public static SetupResult FlightRecorder(FlightSettings s) => s.Enabled ? Good(FlightRecorderId, "The flight recorder is on.") : Bad(FlightRecorderId, "The flight recorder is off.");

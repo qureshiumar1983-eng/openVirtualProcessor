@@ -573,6 +573,8 @@ public static class PolicyTable
         Simulator DELETE /api/slots/{n:int}/power-cycle/{id}
         Operate POST /api/slots/{n:int}/power-cycle/{id}/start +lock
         Operate POST /api/slots/{n:int}/power-cycle/{id}/on +lock
+        Operate POST /api/slots/{n:int}/power-cycle/{id}/has-power
+        Admin POST /api/power-cycle/looked +all
 
         # Self-healing: what a slot may fix by itself. A person switches it on (never a token or an MCP tool); whoever operates the room can stop it and start it again.
         View GET /api/slots/{n:int}/self-healing
@@ -739,11 +741,13 @@ public static class PolicyTable
         Admin PUT /api/targets/{id}
         Admin POST /api/targets/{id}/test
         Admin GET /api/tokens
+        Admin GET /api/tokens/{id}/runs
         Admin POST /api/tokens
         Admin DELETE /api/tokens/{id}
         Admin POST /api/tunnel/start
         Admin POST /api/tunnel/stop
         Admin GET /api/users
+        Admin GET /api/users/{id}/runs
         Admin POST /api/users
         Admin DELETE /api/users/{id}
         Admin PUT /api/users/{id}

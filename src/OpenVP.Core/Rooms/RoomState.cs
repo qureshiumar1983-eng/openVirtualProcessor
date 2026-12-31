@@ -171,6 +171,7 @@ public static class RoomStateReader
                 RoomMeaning.Position => $"Whether {Lower(it)} is up or down",
                 RoomMeaning.Error => $"Whether {Lower(it)} has an error",
                 RoomMeaning.Occupied => "Whether the room is in use",
+                RoomMeaning.Call => $"Whether {Lower(it)} is in a call",
                 RoomMeaning.Source => "The room's source",
                 RoomMeaning.Input => $"{it}'s input",
                 _ => d == null ? "The volume" : $"{it}'s volume"

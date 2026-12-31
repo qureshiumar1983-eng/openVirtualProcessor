@@ -20,14 +20,14 @@ public static class RoomKinds
 /// <summary>What a role says about the room or a device.</summary>
 public static class RoomMeaning
 {
-    public const string Power = "power", Input = "input", Source = "source", Volume = "volume", Mute = "mute", Online = "online", Position = "position", Error = "error", Occupied = "occupied";
+    public const string Power = "power", Input = "input", Source = "source", Volume = "volume", Mute = "mute", Online = "online", Position = "position", Error = "error", Occupied = "occupied", Call = "call";
 
     /// <summary>Meanings the room itself can have.</summary>
-    public static readonly IReadOnlyList<string> ForRoom = [Power, Source, Volume, Mute, Error, Occupied];
+    public static readonly IReadOnlyList<string> ForRoom = [Power, Source, Volume, Mute, Error, Occupied, Call];
     /// <summary>Meanings a device can have.</summary>
-    public static readonly IReadOnlyList<string> ForDevice = [Power, Input, Volume, Mute, Online, Position, Error];
+    public static readonly IReadOnlyList<string> ForDevice = [Power, Input, Volume, Mute, Online, Position, Error, Call];
     /// <summary>Meanings that can only be read.</summary>
-    public static bool ReadOnly(string meaning) => meaning is Online or Error or Occupied;
+    public static bool ReadOnly(string meaning) => meaning is Online or Error or Occupied or Call;
 
     /// <summary>For a meaning with two states, what a high signal and a low signal mean when the role names no values; null for the others.</summary>
     public static (string High, string Low)? Pair(string meaning) => meaning switch
@@ -35,6 +35,7 @@ public static class RoomMeaning
         Power or Mute => ("on", "off"),
         Online => ("online", "offline"),
         Occupied => ("occupied", "empty"),
+        Call => ("in a call", "not in a call"),
         _ => null
     };
 }

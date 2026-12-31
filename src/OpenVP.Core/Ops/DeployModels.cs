@@ -77,6 +77,8 @@ public sealed class Deploy
     public string Version { get; set; } = "";
     public List<string> Files { get; set; } = new();
     public string Who { get; set; } = "";
+    /// <summary>Whose rights it uses: who started it, then who last let it go on. Null when it was started before that was kept.</summary>
+    public Security.Author? Author { get; set; }
     public DateTimeOffset Created { get; set; }
     public DateTimeOffset? Finished { get; set; }
     public string State { get; set; } = DeployState.Waiting;

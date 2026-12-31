@@ -21,6 +21,9 @@ public static class AlertKinds
     public const string PowerOwed = "power.owed";
     public const string SelfHealStopped = "selfheal.stopped";
     public const string WarrantyEnding = "warranty.ending";
+    public const string AutomationOff = "automation.off";
+    /// <summary>What people say, strangers with a room's QR code among them. It starts nothing by itself, unless somebody names the kind.</summary>
+    public static readonly IReadOnlySet<string> FromPeople = new HashSet<string> { ProblemReported };
 
     public static readonly (string Id, string Label)[] All =
     [
@@ -51,6 +54,7 @@ public static class AlertKinds
         (EarlyWarning, "Something in a room is getting worse"),
         (PowerOwed, "A device was switched off and couldn't be switched on again"),
         (SelfHealStopped, "OpenVP stopped fixing a room by itself"),
+        (AutomationOff, "Something that ran by itself lost the person it ran for"),
     ];
 
     public static bool IsKnown(string id) => id == Test || All.Any(k => k.Id == id);

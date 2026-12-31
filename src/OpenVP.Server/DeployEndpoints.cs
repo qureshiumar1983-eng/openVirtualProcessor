@@ -76,12 +76,12 @@ internal static class DeployEndpoints
         app.MapPost("/api/deploys/plan", (HttpContext ctx, JsonElement body) => Try(async () => Results.Ok(Dto(await s.Deploys.PlanAsync(Read(s, body), ctx.RequestAborted)))));
         app.MapPost("/api/deploys", (HttpContext ctx, JsonElement body) => Try(async () =>
         {
-            var (d, plan) = await s.Deploys.StartAsync(Read(s, body), Person(ctx), ctx.RequestAborted);
+            var (d, plan) = await s.Deploys.StartAsync(Read(s, body), Person(ctx), ctx.RequestAborted, OpenVP.Core.Security.Author.Of(OpenVP.Core.Security.Principal.Current));
             return d != null ? Results.Ok(Dto(d)) : Results.Json(new { error = "Nothing was started: one of the rooms has a problem.", plan = Dto(plan) }, statusCode: 409);
         }));
         app.MapPost("/api/deploys/{id}/pause", (string id, HttpContext ctx) => Try(() => Task.FromResult(Results.Ok(Dto(s.Deploys.Pause(id, Person(ctx)))))));
         app.MapPost("/api/deploys/{id}/resume", (string id, HttpContext ctx, JsonElement? body) => Try(() =>
-            Task.FromResult(Results.Ok(Dto(s.Deploys.Resume(id, body is { ValueKind: JsonValueKind.Object } b && b.TryGetProperty("decision", out var x) && x.ValueKind == JsonValueKind.String ? x.GetString() : null, Person(ctx)))))));
+            Task.FromResult(Results.Ok(Dto(s.Deploys.Resume(id, body is { ValueKind: JsonValueKind.Object } b && b.TryGetProperty("decision", out var x) && x.ValueKind == JsonValueKind.String ? x.GetString() : null, Person(ctx), OpenVP.Core.Security.Author.Of(OpenVP.Core.Security.Principal.Current)))))));
         app.MapPost("/api/deploys/{id}/cancel", (string id, HttpContext ctx) => Try(() => Task.FromResult(Results.Ok(Dto(s.Deploys.Cancel(id, Person(ctx)))))));
     }
 }

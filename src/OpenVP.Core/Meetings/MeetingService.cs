@@ -66,6 +66,8 @@ public sealed class MeetingService : IDisposable
         /// <summary>Only in memory, and only while writing to organizers is on.</summary>
         public IReadOnlyDictionary<DateTimeOffset, string> Organizers = new Dictionary<DateTimeOffset, string>();
         public DateTimeOffset Next;
+        /// <summary>One look at the address at a time. What a stranger's server sends keeps nothing else waiting.</summary>
+        public readonly SemaphoreSlim Reading = new(1, 1);
     }
     private sealed class FileShape { public List<Meeting?>? Meetings { get; set; } public DateTimeOffset ReadAt { get; set; } public DateTimeOffset Until { get; set; } public int Unread { get; set; } }
     private sealed record Told(int Slot, DateTimeOffset Start);
@@ -83,7 +85,7 @@ public sealed class MeetingService : IDisposable
     private readonly HttpClient _http;
     private readonly RoomHelpLimits _mails;
     private readonly object _gate = new();
-    private readonly SemaphoreSlim _work = new(1, 1);
+    private int _ticking;
     private readonly CancellationTokenSource _stop = new();
     private readonly Calendar[] _rooms;
     private readonly Timer? _timer;
@@ -135,6 +137,15 @@ public sealed class MeetingService : IDisposable
     /// <summary>Whether the calendar says when the room is free at that time: read lately, far enough, and without entries nobody could read.</summary>
     private static bool Knows(CalendarState s, DateTimeOffset now, DateTimeOffset until) =>
         s is { ReadAt: { } read, Until: { } far, Unread: 0 } && until <= far && (now - read).Duration() <= (s.Source == FromFile ? FreshFile : FreshAddress);
+
+    /// <summary>Why the room's calendar says that somebody may be there: a meeting is going on or begins soon. Also by a calendar that couldn't be read lately; null says nothing about a room without one.</summary>
+    public string? Taken(int slot, TimeSpan soon)
+    {
+        var now = _clock();
+        Meeting? m;
+        lock (_gate) m = Of(slot).State.Meetings.Where(m => m.Start < now + soon && m.End > now).OrderBy(m => m.Start).FirstOrDefault();
+        return m == null ? null : m.AllDay ? "The room's calendar has it taken all day." : m.Start <= now ? $"By the room's calendar a meeting goes on until {At(m.End)}." : $"By the room's calendar a meeting begins at {At(m.Start)}.";
+    }
 
     /// <summary>The rooms that are free then by their calendar and OK now by their checks.</summary>
     public IReadOnlyList<FreeRoom> Free(DateTimeOffset start, DateTimeOffset end, int? except = null) => Free(_status.Build(), start, end, except);
@@ -329,20 +340,27 @@ public sealed class MeetingService : IDisposable
 
     private const string TooBig = "This calendar is bigger than 5 MB. Publish a shorter span of time.";
 
-    private CalendarContent Parse(byte[] file, DateTimeOffset now, bool organizers) => CalendarReader.Read(Encoding.UTF8.GetString(file), now.AddDays(-1), now + Ahead, _zone, organizers);
+    // At most CalendarReader.MaxTime, and no longer than OpenVP runs. Call it without a lock.
+    private CalendarContent Parse(byte[] file, DateTimeOffset now, bool organizers) => CalendarReader.Read(Encoding.UTF8.GetString(file), now.AddDays(-1), now + Ahead, _zone, organizers, _stop.Token);
 
     /// <summary>Reads the calendar at the room's address now. For one that has none, nothing happens.</summary>
     public async Task<CalendarState> RefreshAsync(int slot)
     {
         _ = Of(slot);
-        await _work.WaitAsync(_stop.Token);
-        try { await FetchAsync(slot); } finally { _work.Release(); }
+        await FetchAsync(slot, wait: true);
         return State(slot);
     }
 
-    private async Task FetchAsync(int slot)
+    private async Task FetchAsync(int slot, bool wait)
     {
         var c = Of(slot);
+        if (wait) await c.Reading.WaitAsync(_stop.Token);
+        else if (!c.Reading.Wait(0)) return; // it is being read just now
+        try { await FetchAsync(slot, c); } finally { c.Reading.Release(); }
+    }
+
+    private async Task FetchAsync(int slot, Calendar c)
+    {
         if (_secrets.Get(SecretOf(slot)) is not { } address) return;
         bool organizers; lock (_gate) { organizers = _settings.Organizers; c.Next = _clock() + Every; }
         CalendarContent? read = null; string? error = null;
@@ -392,21 +410,21 @@ public sealed class MeetingService : IDisposable
     /// <summary>Reads the calendars that are due and tells about rooms that aren't ready. One at a time; a second call while one is going on does nothing.</summary>
     public async Task TickAsync()
     {
-        if (_disposed || !_work.Wait(0)) return;
+        if (_disposed || Interlocked.Exchange(ref _ticking, 1) == 1) return;
         try
         {
             for (var n = 1; n <= _rooms.Length && !_stop.IsCancellationRequested; n++)
             {
                 bool due; var now = _clock();
                 lock (_gate) due = _rooms[n - 1] is { State.Source: FromAddress, Next: var next } && (now >= next || next - now > Every); // the clock may have been put back
-                if (due) await FetchAsync(n);
+                if (due) await FetchAsync(n, wait: false);
             }
             for (var n = 1; n <= _rooms.Length && !_stop.IsCancellationRequested; n++)
                 try { await LookAsync(n); }
                 catch (Exception e) when (e is not OperationCanceledException) { _processor.Slot(n).Log("Warning", $"The heads-up before a meeting couldn't be sent: {e.Message}"); }
         }
         catch (OperationCanceledException) { }
-        finally { _work.Release(); }
+        finally { Volatile.Write(ref _ticking, 0); }
     }
 
     private async Task LookAsync(int slot)

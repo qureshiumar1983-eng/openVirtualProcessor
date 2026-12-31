@@ -18,6 +18,7 @@ public sealed class PowerApi(Processor processor, PowerCycleService service)
         return new
         {
             slot, loadError = error ?? Service.LoadError, devices = devices.Select(d => Dto(slot, d, full, runs)), runs = runs.Take(20),
+            owed = Service.Owing(slot).Select(r => new { id = r.DeviceId, device = r.Device, since = r.Started, trying = r.Running, listed = devices.Any(d => d.Id == r.DeviceId) }), lost = Service.LoadError != null, cantTell = Service.CantTell?.Invoke(slot, null),
             watched = full ? processor.Slot(slot).Io.DeviceWatches.All.Select(w => w.Watch.Name) : null
         };
     }
@@ -107,5 +108,18 @@ internal static class PowerEndpoints
         }));
         slotApi.MapPost("/power-cycle/{id}/on", (int n, string id) => NotAPerson() ?? Try(async () =>
             await svc.SwitchOnAsync(n, id, Me(), Me().Display) is { } problem ? Error(502, problem) : Results.Ok(new { on = id })));
+        // Somebody looked, or switched it on by hand: OpenVP stops trying.
+        slotApi.MapPost("/power-cycle/{id}/has-power", (int n, string id, JsonElement? body) => NotAPerson() ?? Try(() =>
+        {
+            if (!Flag(body, "confirm")) throw new ArgumentException("Send \"confirm\": true once a person has seen that it has power.");
+            return Task.FromResult(svc.HasPower(n, id, Me().Display) ? Results.Ok(new { hasPower = id }) : Error(404, "OpenVP doesn't owe that device its power."));
+        }));
+        app.MapPost("/api/power-cycle/looked", (HttpContext ctx, JsonElement? body) => NotAPerson() ?? Try(() =>
+        {
+            if (!Flag(body, "confirm")) throw new ArgumentException("Send \"confirm\": true once a person has looked whether every device has power.");
+            if (!svc.StartOver(Me().Display)) return Task.FromResult(Error(409, "The record of what was switched can be read, so there is nothing to confirm."));
+            note(ctx, "power.on", "Looked whether every device has power, after the record of what was switched got lost. OpenVP may restart devices again", null);
+            return Task.FromResult(Results.Ok(new { looked = true }));
+        }));
     }
 }

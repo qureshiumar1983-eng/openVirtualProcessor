@@ -27,8 +27,8 @@ public sealed class TriggerService : IDisposable
     private static readonly TimeSpan Beat = TimeSpan.FromMilliseconds(200);
 
     private sealed record Happened(string Text, string? AlertKey, DateTimeOffset At, IReadOnlyList<string> Chain);
-    private sealed class Pending { public required Happened Event; public required DateTimeOffset Due; public int Count = 1; }
-    private sealed class Live { public readonly List<DateTimeOffset> Runs = new(); public DateTimeOffset? Last; public int Failures; public bool Busy; public Pending? Wait; }
+    private sealed class Pending { public required Happened Event; public required SteadyMark Since; public int Count = 1; }
+    private sealed class Live { public readonly List<SteadyMark> Runs = new(); public SteadyMark? Last; public int Failures; public bool Busy; public Pending? Wait; }
 
     /// <summary>Follows the values that expressions read, for one run of one program.</summary>
     private sealed class Listener : IDisposable
@@ -61,12 +61,15 @@ public sealed class TriggerService : IDisposable
         public readonly Dictionary<string, Live> States = new();
         public readonly LinkedList<TriggerFiring> History = new();
         public string? Problem;
+        /// <summary>The triggers whose run has begun, on disk too.</summary>
+        public readonly HashSet<string> Open = new();
+        public bool HistoryRead;
         public volatile Listener? Listening;
         public bool Exceptions, Crashes, Following;
-        /// <summary>The triggers that led to the script running now, or to the last one until <see cref="ChainUntil"/>.</summary>
+        /// <summary>The triggers that led to the script running now, or to the last one until it has been over for <see cref="Settle"/>.</summary>
         public IReadOnlyList<string> Chain = [];
         public int Acting;
-        public DateTimeOffset ChainUntil;
+        public SteadyMark? ChainEnd;
         public Live Of(string id) => States.TryGetValue(id, out var l) ? l : States[id] = new Live();
     }
 
@@ -78,6 +81,8 @@ public sealed class TriggerService : IDisposable
     private readonly FlightRecorder? _flight;
     private readonly Func<int, string, Task<TriggerResult>>? _snapshot;
     private readonly Func<DateTimeOffset> _clock;
+    private readonly SteadyTime _time;
+    private readonly Authors? _authors;
     private readonly TriggerStore _store;
     private readonly SlotTriggers[] _slots;
     private readonly Timer? _timer;
@@ -88,16 +93,25 @@ public sealed class TriggerService : IDisposable
     public event Action<int, string, string>? Noted;
 
     /// <param name="snapshot">Takes a snapshot of a slot, given the trigger's name.</param>
+    /// <param name="authors">Whether whoever saved a trigger may still do what it does.</param>
+    /// <param name="uptime">For tests: how long OpenVP has been running, when that should differ from what <paramref name="clock"/> does.</param>
     /// <param name="beat">False: nothing happens by the clock until <see cref="Tick"/> is called (tests).</param>
     public TriggerService(Processor processor, ScriptRunner runner, ScriptStore scripts, SlotLocks locks, AlertEngine? alerts = null, FlightRecorder? flight = null,
-        Func<int, string, Task<TriggerResult>>? snapshot = null, Func<DateTimeOffset>? clock = null, bool beat = true)
+        Func<int, string, Task<TriggerResult>>? snapshot = null, Func<DateTimeOffset>? clock = null, bool beat = true, Authors? authors = null, Func<TimeSpan>? uptime = null)
     {
         (_processor, _runner, _scripts, _locks, _alerts, _flight, _snapshot) = (processor, runner, scripts, locks, alerts, flight, snapshot);
         _clock = clock ?? (() => DateTimeOffset.Now);
+        (_time, _authors) = (new SteadyTime(clock, uptime), authors);
         _store = new TriggerStore(processor.DataDirectory);
         if (beat) _timer = new Timer(_ => { try { Tick(); } catch (Exception) { /* the next beat tries again */ } }, null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         _slots = processor.Slots.Select(s => new SlotTriggers(s)).ToArray();
-        foreach (var t in _slots) { Read(t); Arm(t); }
+        foreach (var t in _slots)
+        {
+            Read(t);
+            foreach (var d in t.Defs.Where(d => d.Enabled && t.States.GetValueOrDefault(d.Id)?.Failures >= TriggerRules.MaxFailures).ToList()) SwitchOff(t, d, TooManyFailures);
+            if (t.History.Count > 0) SaveHistory(t);
+            Arm(t);
+        }
         if (_alerts != null) _alerts.Raised += OnAlert;
     }
 
@@ -110,14 +124,20 @@ public sealed class TriggerService : IDisposable
         lock (t.Gate)
         {
             (t.Defs, t.Problem) = (defs, problem);
-            if (t.History.Count > 0) return;
+            if (t.HistoryRead) return;
+            t.HistoryRead = true;
             // The limits go on where they were before OpenVP restarted.
-            foreach (var f in _store.LoadHistory(t.Slot.Number)) t.History.AddLast(f);
+            var past = _store.LoadHistory(t.Slot.Number);
+            foreach (var f in past.Firings) t.History.AddLast(f);
+            foreach (var (id, runs) in past.Runs) t.Of(id).Runs.AddRange(runs.Order().Select(x => new SteadyMark(_time, x)));
+            foreach (var (id, last) in past.Last) t.Of(id).Last = new SteadyMark(_time, last);
+            // A run that OpenVP didn't outlive counts as a failure: if it is what brings OpenVP down, it ends after a few times.
+            foreach (var id in past.Open)
+                if (defs.Find(d => d.Id == id) is { } d)
+                    t.History.AddFirst(new TriggerFiring(t.Of(id).Runs.LastOrDefault()?.When ?? _clock(), id, d.Name, "It had begun", TriggerOutcome.Failed, ["OpenVP stopped while it was running, so nobody knows how far it came."]));
             foreach (var g in t.History.Where(f => f.Outcome != TriggerOutcome.Skipped).GroupBy(f => f.TriggerId))
             {
                 var live = t.Of(g.Key);
-                live.Runs.AddRange(g.Select(f => f.Time).Where(x => x <= _clock()).Order());
-                live.Last = live.Runs.Count > 0 ? live.Runs[^1] : null;
                 live.Failures = g.TakeWhile(f => f.Outcome == TriggerOutcome.Failed && f.Time > (defs.Find(d => d.Id == g.Key)?.Saved ?? default)).Count();
             }
         }
@@ -151,7 +171,7 @@ public sealed class TriggerService : IDisposable
         {
             var l = t.States.GetValueOrDefault(d.Id);
             var state = l?.Busy == true ? "running" : !d.Enabled ? "off" : d.Expires <= now ? "expired" : l?.Wait != null ? "waiting" : "on";
-            return new TriggerView(d, state, problem, acts, l?.Last, l?.Runs.Count(r => now - r < TimeSpan.FromHours(1)) ?? 0, l?.Failures ?? 0);
+            return new TriggerView(d, state, problem, acts, l?.Last?.When, l?.Runs.Count(r => r.Age < TimeSpan.FromHours(1)) ?? 0, l?.Failures ?? 0);
         }
     }
 
@@ -188,7 +208,7 @@ public sealed class TriggerService : IDisposable
     /// Throws <see cref="ArgumentException"/> for a mistake and <see cref="TriggerNotAllowedException"/> when a permission is missing.
     /// </summary>
     /// <param name="person">False: an assistant asks. It can't switch on a trigger that changes something in the room.</param>
-    public TriggerView? Save(int slot, string? id, TriggerInput input, Func<Perm, bool> allows, string by, bool person = true)
+    public TriggerView? Save(int slot, string? id, TriggerInput input, Func<Perm, bool> allows, string by, bool person = true, Author? author = null)
     {
         var t = Of(slot);
         TriggerDef? d;
@@ -225,7 +245,7 @@ public sealed class TriggerService : IDisposable
                 foreach (var p in needs) if (!allows(p)) throw new TriggerNotAllowedException(p);
                 if (!person && acts && d.Enabled)
                     throw new ArgumentException("This trigger's script changes things in the room while nobody may be watching, so only a person can switch it on, in the console (Scripts tab). Save it with \"enabled\": false and ask them to look at it.");
-                d = d with { Then = then, Allowed = needs.Distinct().Select(p => p.ToString()).ToList(), By = by, Saved = now, OffReason = null };
+                d = d with { Then = then, Allowed = needs.Distinct().Select(p => p.ToString()).ToList(), By = by, Author = author, Saved = now, OffReason = null };
             }
             Change(t, old, d);
             lock (t.Gate) if (d.Enabled) t.Of(d.Id).Failures = 0;
@@ -243,6 +263,15 @@ public sealed class TriggerService : IDisposable
         }
         return true;
     }
+
+    /// <summary>The triggers that are on, and for whom.</summary>
+    public IReadOnlyList<(int Slot, TriggerDef Trigger)> AllOn() => _slots.SelectMany(t => { lock (t.Gate) return t.Defs.Where(On).Select(d => (t.Slot.Number, d)).ToList(); }).ToList();
+
+    // Why whoever saved it may not do any more what it does, or null.
+    private string? Gone(SlotTriggers t, TriggerDef d) => _authors?.WhyNot(d.Author, t.Slot.Number, d.Allowed.Select(p => Enum.TryParse<Perm>(p, out var x) ? x : Perm.Admin));
+
+    /// <summary>Switches off what runs for somebody who may not do it any more. Call it when accounts have changed; before a run it is asked anyway.</summary>
+    public void CheckAuthors() { foreach (var (n, d) in AllOn()) if (Gone(Of(n), d) is { } why) SwitchOff(Of(n), d, why, person: true); }
 
     /// <summary>
     /// Reads a slot's triggers again after an import replaced its files. Those that run a script are switched off: the script may be another one now, and nobody here
@@ -337,13 +366,13 @@ public sealed class TriggerService : IDisposable
         lock (t.Gate)
         {
             if (!t.Defs.Contains(d)) return;
-            var chain = t.Acting > 0 || now < t.ChainUntil ? t.Chain : [];
+            var chain = t.Acting > 0 || t.ChainEnd?.Age < Settle ? t.Chain : [];
             var e = new Happened(FlightRecorder.OneLine(text), alertKey, now, chain);
             var l = t.Of(d.Id);
             if (chain.Contains(d.Id)) Skip(t, d, e, "It happened during this trigger's own script or just after it, so it was taken to be caused by it.");
             else if (d.DebounceSeconds == 0) Decide(t, d, l, e);
             else if (l.Wait is { } w && d.When.Type != TriggerEvent.Expression) w.Count++;
-            else l.Wait = new Pending { Event = e, Due = now.AddSeconds(d.DebounceSeconds) }; // an expression that came true again starts over
+            else l.Wait = new Pending { Event = e, Since = new SteadyMark(_time) }; // an expression that came true again starts over
         }
         StartBeat();
     }
@@ -351,15 +380,14 @@ public sealed class TriggerService : IDisposable
     // With the gate held.
     private void Decide(SlotTriggers t, TriggerDef d, Live l, Happened e)
     {
-        var now = _clock();
-        l.Runs.RemoveAll(r => now - r >= TimeSpan.FromHours(1));
+        l.Runs.RemoveAll(r => r.Age >= TimeSpan.FromHours(1));
         if (l.Busy) Skip(t, d, e, "It was still busy with the time before.");
-        else if (l.Last is { } last && now >= last && now - last < TimeSpan.FromSeconds(d.CooldownSeconds)) Skip(t, d, e, $"It ran less than {d.CooldownSeconds} seconds ago.");
+        else if (l.Last?.Age < TimeSpan.FromSeconds(d.CooldownSeconds)) Skip(t, d, e, $"It ran less than {d.CooldownSeconds} seconds ago.");
         else if (l.Runs.Count >= d.MaxPerHour) Skip(t, d, e, $"It ran {l.Runs.Count} times in the last hour, which is its limit.");
         else
         {
             l.Busy = true;
-            l.Runs.Add(now);
+            l.Runs.Add(new SteadyMark(_time));
             Background(() => Run(t, d, l, e));
         }
     }
@@ -379,14 +407,17 @@ public sealed class TriggerService : IDisposable
         if (f.Outcome == TriggerOutcome.Skipped) Background(() => SaveHistory(t));
     }
 
-    private void SaveHistory(SlotTriggers t)
+    // False when it isn't on disk.
+    private bool SaveHistory(SlotTriggers t, bool closing = false)
     {
         lock (t.Work)
         {
-            if (_disposed) return;
-            List<TriggerFiring> all;
-            lock (t.Gate) all = t.History.ToList();
-            try { _store.SaveHistory(t.Slot.Number, all); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* it stays in memory */ }
+            if (_disposed && !closing) return false;
+            TriggerStore.Record all;
+            lock (t.Gate)
+                all = new(t.History.ToList(), t.States.Where(s => s.Value.Runs.Count > 0).ToDictionary(s => s.Key, s => s.Value.Runs.Where(r => r.Age < TimeSpan.FromHours(1)).Select(r => r.When).ToList()),
+                    t.States.Where(s => s.Value.Last != null).ToDictionary(s => s.Key, s => s.Value.Last!.When), closing ? [] : t.Open.ToList());
+            try { _store.SaveHistory(t.Slot.Number, all); return true; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; /* it stays in memory */ }
         }
     }
 
@@ -400,14 +431,14 @@ public sealed class TriggerService : IDisposable
             t.Listening?.Watches.Tick(now);
             List<TriggerDef> defs;
             List<(TriggerDef Def, string? AlertKey)> due;
-            lock (t.Gate) (defs, due) = (t.Defs, t.Defs.Where(d => t.States.GetValueOrDefault(d.Id)?.Wait?.Due <= now).Select(d => (d, t.States[d.Id].Wait!.Event.AlertKey)).ToList());
+            lock (t.Gate) (defs, due) = (t.Defs, t.Defs.Where(d => Over(d, t.States.GetValueOrDefault(d.Id))).Select(d => (d, t.States[d.Id].Wait!.Event.AlertKey)).ToList());
             foreach (var (d, key) in due)
             {
                 var lasts = d.When.Type == TriggerEvent.Expression ? t.Listening?.IsTrue(d.Id) == true : key == null || _alerts?.IsActive(key) == true;
                 lock (t.Gate)
                 {
                     var l = t.Of(d.Id);
-                    if (l.Wait is not { } w || w.Due > now) continue;
+                    if (l.Wait is not { } w || !Over(d, l)) continue;
                     l.Wait = null;
                     if (!On(d) || !t.Defs.Contains(d)) continue;
                     var e = w.Count > 1 ? w.Event with { Text = $"{w.Event.Text} ({w.Count} times)" } : w.Event;
@@ -418,6 +449,8 @@ public sealed class TriggerService : IDisposable
         }
         if (!Beats()) { Interlocked.Exchange(ref _beating, 0); _timer?.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan); if (Beats()) StartBeat(); }
     }
+
+    private static bool Over(TriggerDef d, Live? l) => l?.Wait?.Since.Age >= TimeSpan.FromSeconds(d.DebounceSeconds);
 
     private bool Beats() => !_disposed && _slots.Any(t => { lock (t.Gate) return t.Listening != null || t.States.Values.Any(l => l.Wait != null); });
 
@@ -440,7 +473,16 @@ public sealed class TriggerService : IDisposable
     private async Task Run(SlotTriggers t, TriggerDef d, Live l, Happened e)
     {
         var results = new List<TriggerResult>();
-        foreach (var a in d.Then)
+        // Whoever it runs for has to be allowed to, now. And it is on disk that it runs before it does anything: else, if it is what brings OpenVP down, it would do so without end.
+        var gone = Gone(t, d);
+        var refused = gone;
+        if (refused == null)
+        {
+            lock (t.Gate) t.Open.Add(d.Id);
+            if (!SaveHistory(t)) refused = _disposed ? "OpenVP was shutting down." : "It couldn't be written down first, so nothing was done.";
+        }
+        if (refused != null) results.Add(new(null, refused));
+        else foreach (var a in d.Then)
             try
             {
                 results.Add(_disposed ? new(null, "OpenVP was shutting down.") : a.Type switch
@@ -458,7 +500,8 @@ public sealed class TriggerService : IDisposable
         lock (t.Gate)
         {
             l.Busy = false;
-            l.Last = _clock();
+            t.Open.Remove(d.Id);
+            l.Last = new SteadyMark(_time);
             if (outcome != TriggerOutcome.Skipped) l.Failures = outcome == TriggerOutcome.Failed ? l.Failures + 1 : 0;
             off = l.Failures >= TriggerRules.MaxFailures && t.Defs.Contains(d);
             Remember(t, new TriggerFiring(e.At, d.Id, d.Name, e.Text, outcome, results.Select(r => FlightRecorder.OneLine(r.Text)).ToList()));
@@ -466,16 +509,21 @@ public sealed class TriggerService : IDisposable
         }
         if (_disposed) return;
         SaveHistory(t);
+        // It may have been stopped on the way for that.
+        if ((gone ?? Gone(t, d)) is { } lost) { SwitchOff(t, d, lost, person: true); if (gone != null) return; }
         Note(t.Slot.Number, "trigger.run", $"The trigger “{d.Name}” in slot {t.Slot.Number} {(outcome == TriggerOutcome.Done ? "ran" : outcome == TriggerOutcome.Failed ? "failed" : "did nothing")}: {string.Join(" ", results.Select(r => FlightRecorder.OneLine(r.Text)))}");
-        if (off) SwitchOff(t, d);
+        if (off) SwitchOff(t, d, TooManyFailures);
     }
 
-    private void SwitchOff(SlotTriggers t, TriggerDef d)
+    private static readonly string TooManyFailures = $"It failed {TriggerRules.MaxFailures} times in a row.";
+
+    /// <param name="person">Because of whoever it ran for: then somebody is told to take it over.</param>
+    private void SwitchOff(SlotTriggers t, TriggerDef d, string why, bool person = false)
     {
         lock (t.Work)
         {
             if (_disposed || Find(t, d.Id) != d) return; // someone changed it meanwhile
-            var off = d with { Enabled = false, OffReason = $"It failed {TriggerRules.MaxFailures} times in a row." };
+            var off = d with { Enabled = false, OffReason = why };
             try { Change(t, d, off); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
@@ -484,8 +532,9 @@ public sealed class TriggerService : IDisposable
                 Arm(t);
             }
         }
-        t.Slot.Log("Warning", $"The trigger “{d.Name}” is switched off: it failed {TriggerRules.MaxFailures} times in a row.");
-        Note(t.Slot.Number, "trigger.off", $"Switched off the trigger “{d.Name}” in slot {t.Slot.Number}: it failed {TriggerRules.MaxFailures} times in a row");
+        t.Slot.Log("Warning", $"The trigger “{d.Name}” is switched off. {why}");
+        if (person) _alerts?.Raise(Authors.Alert($"trigger:{t.Slot.Number}:{d.Id}", $"The trigger “{d.Name}”", why, t.Slot.Number));
+        Note(t.Slot.Number, "trigger.off", $"Switched off the trigger “{d.Name}” in slot {t.Slot.Number}: {char.ToLowerInvariant(why[0])}{why[1..].TrimEnd('.')}");
     }
 
     private async Task<TriggerResult> RunScript(SlotTriggers t, TriggerDef d, TriggerAction a, Happened e)
@@ -495,9 +544,9 @@ public sealed class TriggerService : IDisposable
         Script script;
         try { script = Approved(n, a); } catch (InvalidOperationException x) { return new(false, x.Message); }
         IReadOnlyList<string> before;
-        DateTimeOffset until;
-        if (script.Acts) lock (t.Gate) { (before, until) = (t.Chain, t.ChainUntil); t.Chain = [.. e.Chain, d.Id]; t.Acting++; }
-        else (before, until) = ([], default);
+        SteadyMark? until;
+        if (script.Acts) lock (t.Gate) { (before, until) = (t.Chain, t.ChainEnd); t.Chain = [.. e.Chain, d.Id]; t.Acting++; }
+        else (before, until) = ([], null);
         var started = false;
         try
         {
@@ -508,7 +557,7 @@ public sealed class TriggerService : IDisposable
                 {
                     Allows = p => d.Allowed.Contains(p.ToString()), Who = $"Trigger “{d.Name}”", Trigger = "trigger", ScriptId = a.ScriptId, Version = a.ScriptVersion, RequireLive = true,
                     Vars = script.Vars.ContainsKey("event") ? new Dictionary<string, ScriptValue> { ["event"] = ScriptValue.Of(e.Text, fromRoom: true) } : null,
-                    MayAct = () => _locks.Blocking(n, null) is { } held ? SlotLocks.Message(held) : _disposed || Find(t, d.Id) != d ? "The trigger was changed or switched off." : null
+                    MayAct = () => _locks.Blocking(n, null) is { } held ? SlotLocks.Message(held) : _disposed || Find(t, d.Id) != d ? "The trigger was changed or switched off." : Gone(t, d)
                 });
             }
             catch (InvalidOperationException x) { return new(null, $"The script wasn't run: {x.Message}"); } // locked, or another one is running
@@ -522,7 +571,7 @@ public sealed class TriggerService : IDisposable
                 lock (t.Gate)
                 {
                     t.Acting--;
-                    if (started) t.ChainUntil = _clock() + Settle; else if (t.Acting == 0) (t.Chain, t.ChainUntil) = (before, until);
+                    if (started) t.ChainEnd = new SteadyMark(_time); else if (t.Acting == 0) (t.Chain, t.ChainEnd) = (before, until);
                 }
         }
     }
@@ -553,6 +602,7 @@ public sealed class TriggerService : IDisposable
         _disposed = true;
         if (_alerts != null) _alerts.Raised -= OnAlert;
         _timer?.Dispose();
-        foreach (var t in _slots) Arm(t);
+        // Written as over: OpenVP ends as it should, so a run that is cut short now is no failure.
+        foreach (var t in _slots) { Arm(t); bool any; lock (t.Gate) any = t.Open.Count > 0; if (any) SaveHistory(t, closing: true); }
     }
 }

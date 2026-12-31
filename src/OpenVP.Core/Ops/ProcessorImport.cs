@@ -49,6 +49,8 @@ public sealed class ProcessorImporter
     private readonly ProgramVersions? _versions;
     private readonly ArchiveLimits _limits;
 
+    /// <summary>Why a slot's files mustn't be replaced now, or null. Such a slot, and its secrets, stay as they are.</summary>
+    public Func<int, string?>? WhyKeep { get; set; }
     /// <summary>Called before a slot's files are replaced (stop watching its file, and so on).</summary>
     public Action<int>? BeforeSlot { get; set; }
     /// <summary>Called after a slot's files and settings are back, before its program is loaded (reload its simulators and integrations).</summary>
@@ -188,7 +190,8 @@ public sealed class ProcessorImporter
             }
             if (blob != null && _secrets != null)
             {
-                foreach (var (k, v) in blob.Secrets) _secrets.Set(k, v);
+                // The password that switches a device on again isn't replaced while it is off.
+                foreach (var (k, v) in blob.Secrets) if (!(k.Split('.') is ["power", var n, ..] && int.TryParse(n, out var kept) && _processor.IsValidSlot(kept) && WhyKeep?.Invoke(kept) != null)) _secrets.Set(k, v);
                 secretsRestored = blob.Secrets.Count > 0;
                 if (req.ReplaceSettings) replaced.Add("secrets");
             }
@@ -218,6 +221,7 @@ public sealed class ProcessorImporter
     {
         var n = ms.Slot;
         var slot = _processor.Slot(n);
+        if (WhyKeep?.Invoke(n) is { } keep) return new ImportedSlot(n, false, false, false, $"Nothing was replaced in this slot. {keep}");
         var slotDir = DataLayout.SlotFolder(Data, n);
         var uploads = DataLayout.Uploads(Data, n);
         SlotSettings imported = new();

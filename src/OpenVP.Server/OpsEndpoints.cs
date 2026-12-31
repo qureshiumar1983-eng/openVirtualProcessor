@@ -490,7 +490,7 @@ public static class OpsEndpoints
         {
             id = v.Def.Id, name = v.Def.Name, enabled = v.Def.Enabled, mode = v.Def.Mode, time = v.Def.Time, days = v.Def.Days, cron = v.Def.Cron, at = v.Def.At, runMissed = v.Def.RunMissed,
             action = new { type = v.Def.Action.Type, slot = v.Def.Action.Slot, versionId = v.Def.Action.VersionId, path = v.Def.Action.Path, signal = v.Def.Action.Signal, value = v.Def.Action.Value, startAfter = v.Def.Action.StartAfter, checkId = v.Def.Action.CheckId, recordingId = v.Def.Action.RecordingId },
-            actionText = v.Def.Action.IsRoomCheck ? s.RoomChecks.Service.DescribeAction(v.Def.Action) : null, warning = s.RoomChecks.Unattended(v.Def.Action),
+            offReason = v.Def.OffReason, by = v.Def.Author?.Name, actionText = v.Def.Action.IsRoomCheck ? s.RoomChecks.Service.DescribeAction(v.Def.Action) : null, warning = s.RoomChecks.Unattended(v.Def.Action),
             summary = v.Summary, nextRun = v.NextRun, nextRunLocal = Local(v.NextRun), running = v.Running, waiting = Waits(v) is { } w ? new { reason = w.Reason, nextTryLocal = Local(w.NextTry), untilLocal = Local(w.Until) } : null,
             lastRun = v.Def.LastRun, lastRunLocal = Local(v.Def.LastRun), lastResult = v.Def.LastResult, lastOk = v.Def.LastOk, runs = v.Def.Runs,
             done = v.Def.Mode == "once" && !v.Def.Enabled && v.Def.Runs > 0
@@ -507,7 +507,8 @@ public static class OpsEndpoints
         ScheduleDef Read(JsonElement b)
         {
             var d = JsonSerializer.Deserialize<ScheduleDef>(b.GetRawText(), Web) ?? throw new ArgumentException("Send the schedule as JSON.");
-            return d;
+            // Theirs from now on, whatever was sent.
+            return d with { Author = OpenVP.Core.Security.Author.Of(OpenVP.Core.Security.Principal.Current), OffReason = null };
         }
         // A room check on a schedule runs with nobody's rights, so whoever sets it up needs the rights of its steps.
         IResult Check(HttpContext ctx, ScheduleDef d) =>

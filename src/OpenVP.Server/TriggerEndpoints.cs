@@ -29,7 +29,7 @@ public static class TriggerEndpoints
             try
             {
                 var p = Principal.Current;
-                if (triggers.Save(n, id, TriggerInput.Read(body), x => p?.Has(x) == true, p?.ActivityUser ?? who(ctx)) is not { } v) return Error(404, "There's no such trigger.");
+                if (triggers.Save(n, id, TriggerInput.Read(body), x => p?.Has(x) == true, p?.ActivityUser ?? who(ctx), author: Author.Of(p)) is not { } v) return Error(404, "There's no such trigger.");
                 note(ctx, "trigger.save", Said(v, id == null, n), n);
                 return Results.Ok(Dto(v));
             }

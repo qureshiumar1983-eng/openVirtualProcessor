@@ -92,6 +92,7 @@ public sealed class PortChannel
         if (text.Length == 0) return;
         Interlocked.Add(ref _tx, text.Length);
         Traffic.Add(TrafficDir.Tx, text, "program");
+        _io.Talk.Sent(Key, text);
         _io.DeviceWatches.ComTraffic(this, sent: true);
         _io.Ports.Notify(this, TrafficDir.Tx, text, "program");
         _io.Simulators.OnComTx(this, text);
@@ -242,6 +243,7 @@ public sealed class SocketRecord
         var text = Encoding.Latin1.GetString(data, offset, count);
         Traffic.Add(TrafficDir.Tx, text, "program");
         _table.Notify(this, TrafficDir.Tx, text, "program");
+        _table.Talk?.Sent(Remote.Trim(), text);
         _table.Devices?.SocketTraffic(this, sent: true);
     }
 
@@ -282,6 +284,7 @@ public sealed class SocketTable
     /// <summary>The slot's devices whose replies are decoded.</summary>
     internal ErrorCodes.SlotErrorTables? ErrorTables { get; set; }
 
+    internal ProgramTalk? Talk { get; init; }
     /// <summary>The slot's watched devices, told about every socket's traffic.</summary>
     internal DeviceWatches? Devices { get; set; }
     /// <summary>Whether a protocol and address (<c>tcp</c>, <c>127.0.0.1:9001</c>) is one of OpenVP's device simulators.</summary>

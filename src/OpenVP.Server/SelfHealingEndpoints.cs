@@ -36,7 +36,7 @@ internal static class SelfHealingEndpoints
             if (i.Mode != SelfHealMode.Off && !(Me().Has(Perm.Operate) && Me().Has(Perm.Signal))) return Error(403, "It presses buttons and restarts programs, so it needs the permission for that.");
             if (i.Playbooks?.Any(p => string.IsNullOrEmpty(p?.Id)) == true) throw new ArgumentException("A playbook needs its id and version.");
             var d = new SelfHealSettings();
-            var v = s.Save(n, new SelfHealSettings { Mode = i.Mode ?? SelfHealMode.Off, MaxPerHour = i.MaxPerHour ?? d.MaxPerHour, MaxPerDay = i.MaxPerDay ?? d.MaxPerDay, MaxPerIncident = i.MaxPerIncident ?? d.MaxPerIncident, IdleMinutes = i.IdleMinutes ?? d.IdleMinutes }, i.Playbooks ?? [], Me().Display);
+            var v = s.Save(n, new SelfHealSettings { Mode = i.Mode ?? SelfHealMode.Off, MaxPerHour = i.MaxPerHour ?? d.MaxPerHour, MaxPerDay = i.MaxPerDay ?? d.MaxPerDay, MaxPerIncident = i.MaxPerIncident ?? d.MaxPerIncident, IdleMinutes = i.IdleMinutes ?? d.IdleMinutes }, i.Playbooks ?? [], Me().Display, Author.Of(Principal.Current));
             note(ctx, "selfheal.settings", v.Settings.Mode switch
             {
                 SelfHealMode.Off => $"Switched self-healing off in slot {n}",

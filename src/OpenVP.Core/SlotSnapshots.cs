@@ -23,6 +23,9 @@ public sealed class SlotSnapshots
     private readonly int keep;
     private readonly string folder;
 
+    /// <summary>Why a slot's files mustn't be replaced now, or null.</summary>
+    public Func<int, string?>? WhyKeep { get; set; }
+
     /// <param name="folder">Where the copies are kept, one folder per slot. Null: <c>data/snapshots</c>, the ones people see.</param>
     public SlotSnapshots(string dataDirectory, int keep = DefaultKeep, string? folder = null)
     {
@@ -99,12 +102,13 @@ public sealed class SlotSnapshots
 
     /// <summary>
     /// Replaces the slot's uploaded program files, NVRAM and User folders with the snapshot's. The slot's program must
-    /// be unloaded first so it has let go of its files. <c>slot.json</c> is left alone. Returns null for an unknown id.
+    /// be unloaded first so it has let go of its files. <c>slot.json</c> is left alone. Returns null for an unknown id. Throws <see cref="IOException"/> when <see cref="WhyKeep"/> says why not.
     /// </summary>
     public SnapshotInfo? Restore(int slot, string? id)
     {
         var dir = SnapDir(slot, id);
         if (dir == null || !Directory.Exists(dir) || Read(dir) is not { } info) return null;
+        if (WhyKeep?.Invoke(slot) is { } keep) throw new IOException(keep);
         var targets = new (string Name, string Path)[]
         {
             ("program", UploadsDir(slot)),

@@ -38,7 +38,7 @@ public sealed partial class OpenVpTools
         var p = bridge.Require(Perm.Schedule, slot, locks: !input.OnlyOff);
         try
         {
-            var v = TriggerApi.Save(slot, id, input, p.Has, (p.ActivityUser ?? bridge.Who(http.HttpContext)) + " (MCP)", person: false) ?? throw new McpException($"Slot {slot} has no trigger \"{id}\". list_triggers shows them.");
+            var v = TriggerApi.Save(slot, id, input, p.Has, (p.ActivityUser ?? bridge.Who(http.HttpContext)) + " (MCP)", person: false, author: Author.Of(p)) ?? throw new McpException($"Slot {slot} has no trigger \"{id}\". list_triggers shows them.");
             bridge.Note?.Invoke("trigger.save", TriggerEndpoints.Said(v, id == null, slot) + " over MCP", slot);
             return TriggerEndpoints.Dto(v);
         }

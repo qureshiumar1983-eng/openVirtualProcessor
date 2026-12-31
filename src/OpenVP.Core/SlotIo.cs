@@ -16,7 +16,7 @@ public sealed class SlotIo : IDisposable
     {
         Slot = slot;
         Ports = new PortHub(this);
-        Sockets = new SocketTable { IsSimulator = IsSimulator };
+        Sockets = new SocketTable { IsSimulator = IsSimulator, Talk = Talk };
         Simulators = new SlotSimulators(this, Path.Combine(Folder, "simulators.json"), clock);
         Redirects = new NetworkRedirects(Path.Combine(Folder, "redirects.json"));
         Redirects.SimResolver = Simulators.Endpoint;
@@ -35,6 +35,8 @@ public sealed class SlotIo : IDisposable
     /// <summary>The slot's <c>devices</c> folder.</summary>
     public string Folder => Path.Combine(Slot.Directory, "devices");
     public PortHub Ports { get; }
+    /// <summary>When the program last sent something that isn't its usual polling.</summary>
+    public ProgramTalk Talk { get; } = new();
     public SocketTable Sockets { get; }
     public SlotSimulators Simulators { get; }
     public NetworkRedirects Redirects { get; }

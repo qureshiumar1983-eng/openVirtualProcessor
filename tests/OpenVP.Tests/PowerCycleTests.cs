@@ -175,7 +175,7 @@ public static class PowerCycleTests
             Assert.Equal(PowerRefusal.NotAllowed, Refused(() => r.Cycle(never)).Reason, "do not cycle");
             Assert.True(r.Did.Count == 0, "nothing was switched");
         }
-        File.WriteAllText(Path.Combine(dir, "power", "runs.json"), "{ torn");
+        foreach (var f in new[] { "runs.json", "runs.copy.json" }) File.WriteAllText(Path.Combine(dir, "power", f), "{ torn");
         using (var r = new Rig(dir, now.AddDays(9))) Assert.Equal(PowerRefusal.NotReady, Refused(() => r.Cycle(d)).Reason, "without the record there are no limits, so nothing is switched");
     }
 

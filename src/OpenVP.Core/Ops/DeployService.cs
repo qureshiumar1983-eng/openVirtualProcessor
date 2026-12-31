@@ -31,6 +31,11 @@ public sealed class DeployService : IDisposable
     /// <summary>Something worth a line in the activity feed: the text, and who did it (null: OpenVP itself).</summary>
     public event Action<string, string?>? Happened;
 
+    /// <summary>Why whoever a deploy runs for may not do that any more, or null. Asked before each room.</summary>
+    public Func<Security.Author?, string?>? WhyNot { get; set; }
+    /// <summary>A deploy was paused for that, with the reason.</summary>
+    public event Action<Deploy, string>? LostAuthor;
+
     public DeployService(string dataDirectory, TargetStore targets, IDeployRemote remote, TimeZoneInfo? zone = null, DeployTimes? times = null, Func<DateTimeOffset>? clock = null, Func<TimeSpan, CancellationToken, Task>? delay = null)
     {
         _root = Path.Combine(dataDirectory, "deploys");
@@ -151,7 +156,7 @@ public sealed class DeployService : IDisposable
     private static string? Clean(string? s) => s == null ? null : new string(s.Select(c => char.IsControl(c) ? ' ' : c).Take(400).ToArray());
 
     /// <summary>Looks at every room and starts. Nothing starts when a room has a problem: the plan says which (the deploy is then null).</summary>
-    public async Task<(Deploy? Deploy, DeployPlan Plan)> StartAsync(DeployRequest r, string who, CancellationToken ct = default)
+    public async Task<(Deploy? Deploy, DeployPlan Plan)> StartAsync(DeployRequest r, string who, CancellationToken ct = default, Security.Author? author = null)
     {
         var plan = await PlanAsync(r, ct);
         if (!plan.Ready) return (null, plan);
@@ -160,7 +165,7 @@ public sealed class DeployService : IDisposable
         var now = _now();
         var d = new Deploy
         {
-            Id = Convert.ToHexString(RandomNumberGenerator.GetBytes(5)).ToLowerInvariant(), Program = plan.Program, Version = plan.Version, Files = files.Select(f => f.Name).ToList(), Who = who, Created = now, WaitingSince = now,
+            Id = Convert.ToHexString(RandomNumberGenerator.GetBytes(5)).ToLowerInvariant(), Program = plan.Program, Version = plan.Version, Files = files.Select(f => f.Name).ToList(), Who = who, Author = author, Created = now, WaitingSince = now,
             QuietFrom = r.QuietFrom, QuietTo = r.QuietTo, IdleMinutes = r.IdleMinutes, PauseAfterFirst = r.PauseAfterFirst && r.Rooms.Count > 1, ByAssistant = r.ByAssistant, TestSlotsOnly = r.TestSlotsOnly, Message = "Starting…",
             Rooms = targets.Zip(r.Rooms, (t, x) => new DeployRoom { TargetId = t.Id, TargetName = t.Name, Url = t.Url, Slot = x.Slot, RoomName = plan.Rooms.First(p => p.TargetId == t.Id && p.Slot == x.Slot).RoomName }).ToList()
         };
@@ -214,7 +219,7 @@ public sealed class DeployService : IDisposable
     }
 
     /// <summary>Goes on. When a room waits for a person, <paramref name="decision"/> says what to do with it: <see cref="Keep"/>, <see cref="Recheck"/> or <see cref="Back"/>.</summary>
-    public Deploy Resume(string id, string? decision, string who)
+    public Deploy Resume(string id, string? decision, string who, Security.Author? author = null)
     {
         Deploy d; string said;
         lock (_gate)
@@ -223,7 +228,7 @@ public sealed class DeployService : IDisposable
             if (d.State != DeployState.Paused)
             {
                 if (!d.PauseRequested || decision != null || DeployState.Over(d.State)) throw new InvalidOperationException("This deploy isn't paused.");
-                d.PauseRequested = false; d.Message = "Going on."; // it hadn't come to the pause yet
+                d.PauseRequested = false; d.Author = author ?? d.Author; d.Message = "Going on."; // it hadn't come to the pause yet
                 Save(d);
                 return Copy(d);
             }
@@ -247,7 +252,7 @@ public sealed class DeployService : IDisposable
                     default: throw new ArgumentException($"{Where(ask)} is waiting for a decision: keep (go on with the new program there), recheck (test it again) or back (go back and stop).");
                 }
             }
-            (d.PauseRequested, d.State, d.Message, d.WaitingSince) = (false, DeployState.Running, "Going on.", _now());
+            (d.PauseRequested, d.State, d.Message, d.WaitingSince, d.Author) = (false, DeployState.Running, "Going on.", _now(), author ?? d.Author); // it is theirs now
             Save(d);
         }
         Say(said, who);
@@ -433,6 +438,12 @@ public sealed class DeployService : IDisposable
         while (true)
         {
             if (Asked(d)) return true;
+            if (WhyNot?.Invoke(d.Author) is { } lost)
+            {
+                PauseNow(d, $"{lost} Resume it to take it over. Nothing was changed in {Where(r)}.");
+                try { LostAuthor?.Invoke(Get(d.Id) ?? d, lost); } catch (Exception) { /* a listener can't stop it */ }
+                return false;
+            }
             if (_now() - d.WaitingSince > _times.Forgotten) return PauseNow(d, $"It has been waiting for {Where(r)} for {(int)_times.Forgotten.TotalDays} days. Resume it if this is still the right program.");
             if (!InQuietTime(d.QuietFrom, d.QuietTo, TimeOnly.FromDateTime(TimeZoneInfo.ConvertTime(_now(), Zone).DateTime)))
             {

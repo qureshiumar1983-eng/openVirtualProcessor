@@ -29,6 +29,7 @@ public sealed record SetupTopic(string Id, string Severity, string Title, string
         new(SetupChecks.CrashPolicyId, Medium, "A crashed program stays stopped", "The room is dead until somebody starts the program by hand.", "/#slot:{slot}"),
         new(SetupChecks.KnownGoodId, Medium, "No known-good version to go back to", "When a new version of the program breaks the room, there is no version of which everybody knows that it works.", "versions.html?slot={slot}"),
         new(SetupChecks.DeviceWatchesId, Medium, "No device is watched", "Nobody notices when a display or a DSP stops answering until somebody needs it.", "devices.html?slot={slot}#watch"),
+        new(SetupChecks.OwnersId, Medium, "Something acts by itself for nobody", "It was set up before OpenVP kept for whom it runs, so it goes on even when that person has left or lost their permissions.", "schedules.html"),
         new(OldVersion, Medium, "An older OpenVP than other sites", "It lacks fixes that your other sites have.", "", true),
         new(SetupChecks.RoomModelId, Low, "No confirmed room model", "Without it OpenVP can't say in plain words what the room does, count hours and faults, or suggest checks.", "room.html?slot={slot}"),
         new(SetupChecks.FlightRecorderId, Low, "The flight recorder is off", "When something goes wrong, there is no record of the minutes before it.", "flight.html?slot={slot}")
@@ -64,6 +65,8 @@ public sealed record SetupSources(RoomCheckService Checks)
     public Func<HttpsSettings>? Https { get; init; }
     public Func<long?>? FreeDiskMb { get; init; }
     public Func<int, string>? Name { get; init; }
+    /// <summary>What acts by itself with nobody named for it, in a slot, or in none (null).</summary>
+    public Func<int?, IReadOnlyList<string>>? Unowned { get; init; }
 }
 
 /// <summary>
@@ -88,7 +91,8 @@ public sealed class SetupAudit(Processor processor, SetupSources from, Func<Date
         {
             from.FreeDiskMb?.Invoke() is { } free ? SetupChecks.DiskSpace(free, config?.Settings.DiskLowMb ?? 0) : null,
             from.Backups == null ? new(SetupChecks.BackupsId, SetupState.Missing, "Backups aren't available.", ["Backups"]) : SetupChecks.Backups(from.Backups(), now),
-            from.Https is { } https ? SetupChecks.Certificate(https(), now) : null
+            from.Https is { } https ? SetupChecks.Certificate(https(), now) : null,
+            from.Unowned?.Invoke(null) is { } loose ? SetupChecks.Owners(loose) : null
         };
         var rooms = processor.Slots.Where(s => s.Runtime != null && slots?.Invoke(s.Number) != false).Select(s => RoomOf(s, config, history, schedules)).ToList();
         return new(now, from.Version, Gaps(whole.OfType<SetupResult>(), null), rooms);
@@ -108,6 +112,7 @@ public sealed class SetupAudit(Processor processor, SetupSources from, Func<Date
         if (from.KnownGood != null) found.Add(SetupChecks.KnownGood(from.KnownGood.Status(n)));
         if (from.Rooms != null) found.Add(SetupChecks.RoomModel(from.Rooms.Get(n)));
         if (from.Flight != null) found.Add(SetupChecks.FlightRecorder(from.Flight.Settings(n)));
+        if (from.Unowned != null) found.Add(SetupChecks.Owners(from.Unowned(n)));
         return new(n, from.Name?.Invoke(n) is { Length: > 0 } name ? name : $"Slot {n}", slot.Runtime?.ProgramName, Gaps(found, n), found.Where(f => f.Ok).Select(f => f.Id).ToList());
     }
 

@@ -21,7 +21,7 @@ public sealed record TriggerEvent
     public string? Device { get; init; }
     /// <summary>deviceFault: only this error code.</summary>
     public string? Code { get; init; }
-    /// <summary>alert: only these <see cref="AlertKinds"/>; empty is all.</summary>
+    /// <summary>alert: only these <see cref="AlertKinds"/>; empty is all but <see cref="AlertKinds.FromPeople"/>.</summary>
     public IReadOnlyList<string>? Kinds { get; init; }
 
     /// <summary>Whether it comes from the alert engine.</summary>
@@ -34,7 +34,7 @@ public sealed record TriggerEvent
         {
             DeviceSilent => c.Kind == AlertKinds.DeviceSilent && Fact("Device", Device),
             DeviceFault => c.Kind == AlertKinds.DeviceFault && Fact("Device", Device) && Fact("Code", Code),
-            Alert => (Kinds is not { Count: > 0 } k || k.Contains(c.Kind)) && Has(c.Title + "\n" + c.Message),
+            Alert => (Kinds is { Count: > 0 } k ? k.Contains(c.Kind) : !AlertKinds.FromPeople.Contains(c.Kind)) && Has(c.Title + "\n" + c.Message),
             _ => false
         };
     }
@@ -88,6 +88,8 @@ public sealed record TriggerDef
     public DateTimeOffset? Expires { get; init; }
     /// <summary>Who saved it last, and what of that person's permissions (<see cref="Security.Perm"/>, by name) the actions need. A run may do no more.</summary>
     public string By { get; init; } = "";
+    /// <summary>The same, to look up whether they still may; null when it was saved before that was kept.</summary>
+    public Security.Author? Author { get; init; }
     public DateTimeOffset Saved { get; init; }
     public IReadOnlyList<string> Allowed { get; init; } = [];
     /// <summary>Why OpenVP switched it off by itself.</summary>
@@ -140,7 +142,13 @@ public sealed record TriggerFiring(DateTimeOffset Time, string TriggerId, string
 internal sealed class TriggerStore(string data)
 {
     private sealed class DefFile { public List<TriggerDef?>? Triggers { get; set; } = new(); }
-    private sealed class HistoryFile { public List<TriggerFiring?>? Firings { get; set; } = new(); }
+    private sealed class HistoryFile
+    {
+        public List<TriggerFiring?>? Firings { get; set; } = new();
+        public Dictionary<string, List<DateTimeOffset>?>? Runs { get; set; }
+        public Dictionary<string, DateTimeOffset>? Last { get; set; }
+        public List<string?>? Open { get; set; }
+    }
     private const long MaxFile = 4 * 1024 * 1024;
 
     private string Defs(int slot) => Path.Combine(DataLayout.SlotFolder(data, slot), "triggers", "triggers.json");
@@ -167,10 +175,24 @@ internal sealed class TriggerStore(string data)
 
     public void Save(int slot, IEnumerable<TriggerDef> triggers) => IntegrationFiles.Save(Defs(slot), new DefFile { Triggers = triggers.ToList<TriggerDef?>() });
 
-    public List<TriggerFiring> LoadHistory(int slot) => (IntegrationFiles.Load<HistoryFile>(Past(slot)).Firings ?? [])
-        .Where(f => f is { TriggerId: not null, Name: not null, Event: not null, Outcome: not null, Results: not null }).Select(f => f!).Take(TriggerRules.MaxHistory).ToList();
+    /// <summary>What happened, and what the limits count.</summary>
+    /// <param name="Runs">When each trigger began a run lately, by its id.</param>
+    /// <param name="Last">When its last run ended, or began when that isn't known.</param>
+    /// <param name="Open">Those whose run was going on.</param>
+    public sealed record Record(IReadOnlyList<TriggerFiring> Firings, IReadOnlyDictionary<string, List<DateTimeOffset>> Runs, IReadOnlyDictionary<string, DateTimeOffset> Last, IReadOnlyList<string> Open);
 
-    public void SaveHistory(int slot, IEnumerable<TriggerFiring> firings) => IntegrationFiles.Save(Past(slot), new HistoryFile { Firings = firings.ToList<TriggerFiring?>() });
+    public Record LoadHistory(int slot)
+    {
+        var f = IntegrationFiles.Load<HistoryFile>(Past(slot));
+        var firings = (f.Firings ?? []).Where(x => x is { TriggerId: not null, Name: not null, Event: not null, Outcome: not null, Results: not null }).Select(x => x!).Take(TriggerRules.MaxHistory).ToList();
+        // Before the runs were kept by themselves the entries said when they were.
+        var runs = f.Runs?.Where(r => r.Value != null).ToDictionary(r => r.Key, r => r.Value!.Take(TriggerRules.MostPerHour).ToList())
+            ?? firings.Where(x => x.Outcome != TriggerOutcome.Skipped).GroupBy(x => x.TriggerId).ToDictionary(g => g.Key, g => g.Select(x => x.Time).ToList());
+        return new(firings, runs, f.Last ?? runs.Where(r => r.Value.Count > 0).ToDictionary(r => r.Key, r => r.Value.Max()), f.Open?.OfType<string>().ToList() ?? []);
+    }
+
+    public void SaveHistory(int slot, Record r) =>
+        IntegrationFiles.Save(Past(slot), new HistoryFile { Firings = r.Firings.ToList<TriggerFiring?>(), Runs = r.Runs.ToDictionary(x => x.Key, x => (List<DateTimeOffset>?)x.Value), Last = r.Last.ToDictionary(x => x.Key, x => x.Value), Open = [.. r.Open] });
 }
 
 /// <summary>What a trigger may look like.</summary>

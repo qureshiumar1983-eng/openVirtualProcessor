@@ -26,6 +26,10 @@ public sealed record SelfHealSettings
     public IReadOnlyList<SelfHealPlaybook> Playbooks { get; init; } = [];
     public string? By { get; init; }
     public DateTimeOffset? At { get; init; }
+    /// <summary>Whose rights it uses; null when it was saved before that was kept.</summary>
+    public Security.Author? Author { get; init; }
+    /// <summary>Why OpenVP switched it off, until a person saves it again.</summary>
+    public string? OffReason { get; init; }
 
     internal SelfHealSettings Checked()
     {
@@ -56,4 +60,8 @@ public sealed record SelfHealCandidate(string Id, string Title, int Version, IRe
 /// <param name="MayInUse">Whether it can be allowed while the room is in use at all.</param>
 public sealed record SelfHealStep(string Id, string Text, string Do, string? Control, string Risk, bool MayInUse, bool InUse);
 
-public sealed record SelfHealView(int Slot, SelfHealSettings Settings, SelfHealStop? Stopped, string? Problem, int LastHour, int LastDay, IReadOnlyList<SelfHealNow> Now, IReadOnlyList<SelfHealRecord> History, IReadOnlyList<SelfHealCandidate> Playbooks);
+public sealed record SelfHealView(int Slot, SelfHealSettings Settings, SelfHealStop? Stopped, string? Problem, int LastHour, int LastDay, IReadOnlyList<SelfHealNow> Now, IReadOnlyList<SelfHealRecord> History, IReadOnlyList<SelfHealCandidate> Playbooks)
+{
+    /// <summary>Why it won't restart the program or a device by itself in this room, whatever is allowed; or null.</summary>
+    public string? CantTell { get; init; }
+}

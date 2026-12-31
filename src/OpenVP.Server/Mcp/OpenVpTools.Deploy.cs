@@ -55,7 +55,7 @@ public sealed partial class OpenVpTools
                     var req = new DeployRequest(DeployEndpoints.Program(ops, from, version), list, string.IsNullOrWhiteSpace(quietFrom) ? null : quietFrom.Trim(), string.IsNullOrWhiteSpace(quietTo) ? null : quietTo.Trim(), idleMinutes, pauseAfterFirst,
                         ByAssistant: true, TestSlotsOnly: bridge.RequireTestSlot || p.ViaHub);
                     if (action!.Trim().Equals("plan", StringComparison.OrdinalIgnoreCase)) return DeployEndpoints.Dto(await ops.Deploys.PlanAsync(req, cancel));
-                    var (d, plan) = await ops.Deploys.StartAsync(req, who, cancel);
+                    var (d, plan) = await ops.Deploys.StartAsync(req, who, cancel, Author.Of(p));
                     return d != null ? DeployEndpoints.Dto(d) : throw new McpException("Nothing was started. " + string.Join(" ", plan.Rooms.SelectMany(r => r.Problems.Select(x => $"{r.Target}, slot {r.Slot}: {x}"))));
                 case "pause": return DeployEndpoints.Dto(ops.Deploys.Pause(id ?? "", who));
                 case "cancel": return DeployEndpoints.Dto(ops.Deploys.Cancel(id ?? "", who));
@@ -64,7 +64,7 @@ public sealed partial class OpenVpTools
                     if (cur.Rooms.Any(r => r.State == DeployRoomState.Ask)) throw new McpException("A room needs a decision from a person: keep the new program there, test it again, or go back. Ask the user to decide on the Push page of the console.");
                     // Under the test-slot rule an assistant doesn't set a deploy going again that a person started for other slots.
                     if (!cur.ByAssistant && (bridge.RequireTestSlot || p.ViaHub)) throw new McpException("A person started this deploy. Ask the user to resume it on the Push page of the console.");
-                    return DeployEndpoints.Dto(ops.Deploys.Resume(cur.Id, null, who));
+                    return DeployEndpoints.Dto(ops.Deploys.Resume(cur.Id, null, who, Author.Of(p)));
                 default: throw new McpException("action is plan, start, pause, resume or cancel.");
             }
         }

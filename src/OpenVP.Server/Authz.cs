@@ -32,6 +32,11 @@ public sealed class Authz
     /// <summary>Tickets for calls relayed from the OpenVP Hub (see <see cref="HubCalls"/>). Set by the server.</summary>
     public Func<string, Principal?> HubTicket { get; set; } = _ => null;
 
+    /// <summary>What still acts for an account or a token (<see cref="Author"/>'s kind, and the id), in a few words each. Set by the server.</summary>
+    public Func<string, string, IReadOnlyList<string>> RunsFor { get; set; } = (_, _) => [];
+    /// <summary>Called after accounts, tokens or how to sign in have changed. Set by the server.</summary>
+    public Action AccountsChanged { get; set; } = () => { };
+
     private readonly ConcurrentDictionary<string, DateTimeOffset> _denials = new();
 
     public Authz(ApiAuth key, UserStore users, SessionStore sessions, TokenStore tokens, SecuritySettings settings, SlotLocks locks, AuditLog audit, AuthThrottle? throttle = null)
