@@ -2681,6 +2681,7 @@ function paletteItems() {
   add("Compatibility: what is supported, and report something", "Compatibility", () => window.open("compat.html", "openvp-compat"), "unsupported report github issue primitives panel");
   add("Remote EISC links to another OpenVP", "Labs", () => window.open("eisc.html", "openvp-eisc"), "intersystem network machine link");
   add(`QR code for the room in slot ${sel}: a help page without signing in`, "new window", () => window.open(`problem.html?slot=${sel}#qr`, "openvp-problem"), "sticker phone scan print help page guest");
+  add("Live help: rooms that ask support to come in", "new window", () => window.open("problem.html#live", "openvp-problem"), "remote support consent code panel");
   add(`Report a problem in slot ${sel}`, "new window", () => window.open(`problem.html?slot=${sel}`, "openvp-problem"), "problem reports broken wrong room complaint");
   add(`Start the room in slot ${sel} fresh`, "new window", () => window.open(`problem.html?slot=${sel}#reset`, "openvp-problem"), "reset room restart everything off start over");
   add(`How-to guide for the room in slot ${sel}`, "new window", () => window.open(`room.html?slot=${sel}#guide`, "openvp-room"), "user guide manual instructions print present volume call");

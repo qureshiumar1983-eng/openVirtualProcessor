@@ -198,6 +198,10 @@ public static class PolicyTable
         # The room status in plain words, and its morning message (about every room, so RoomStatusEndpoints refuses an account limited to some slots).
         View GET /api/status/rooms
         View GET /api/slots/{n:int}/backup-panels
+        # Live help: the consent is given in the room (its QR page), so whoever may see the room can be let in with the code it reads out. Ending it is for them, or for who may Share.
+        View GET /api/live-help
+        View POST /api/slots/{n:int}/live-help +lock
+        View DELETE /api/slots/{n:int}/live-help
         Admin GET /api/status/settings
         Admin PUT /api/status/settings
         Admin GET /api/status/preview

@@ -411,14 +411,18 @@ internal static class ShareEndpoints
             lock (seen) { first = !seen.TryGetValue(seenKey, out var t) || nowTicks - t > 3_600_000; if (first) seen[seenKey] = nowTicks; if (seen.Count > 2000) seen.Clear(); }
             if (first) activity.Add("share.open", $"Opened the shared panel{(string.IsNullOrWhiteSpace(link.Label) ? "" : " “" + link.Label + "”")} (slot {link.Slot}, IP ID {link.IpId:X2})", link.Slot, Actors.ShareLink(link.Label), null, who);
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ctx.RequestAborted);
-            // Revoked or expired: close within about a second.
+            var revoked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            void OnRevoked(string id) { if (id == link.Id) revoked.TrySetResult(); }
+            shares.Revoked += OnRevoked;
+            // Revoked: close at once. Expired: within about a second.
             var watcher = Task.Run(async () =>
             {
                 try
                 {
                     while (!cts.IsCancellationRequested)
                     {
-                        await Task.Delay(1000, cts.Token);
+                        await Task.WhenAny(Task.Delay(1000, cts.Token), revoked.Task);
+                        if (cts.IsCancellationRequested) return;
                         if (!shares.IsActive(link.Id))
                         {
                             cts.Cancel();
@@ -437,7 +441,7 @@ internal static class ShareEndpoints
                     await cip().RunWebSocket(ws, remote == null ? null : new System.Net.IPEndPoint(remote, ctx.Connection.RemotePort), ctx.Connection.LocalPort, link.Slot, link.IpId, cts.Token, link.Id);
                 else await new WebPanelSession(ws, processor, link.IpId, link.Slot, client).RunAsync(cts.Token);
             }
-            finally { cts.Cancel(); try { await watcher; } catch { } }
+            finally { shares.Revoked -= OnRevoked; cts.Cancel(); try { await watcher; } catch { } }
         });
     }
 

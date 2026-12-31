@@ -1275,6 +1275,15 @@ public static class OpenVpServer
         roomHelp.Add(helpBackup);
         mcp.BackupPanels = backupPanels;
         BackupPanelEndpoints.Map(slotApi, backupPanels, (c, a, t, sl) => Note(c, a, t, sl));
+        // Live help with consent (docs/live-help.md). The access key and this computer have no account that could be switched off.
+        var liveHelp = new OpenVP.Core.RoomAccess.LiveHelp(processor, shares, rooms, roomHelpLinks, slotLocks,
+            (p, n) => p.Kind != PrincipalKind.User || (users.Get(p.UserId ?? "") is { Disabled: false } u && u.Slots?.Contains(n) != false));
+        liveHelp.Ended += (n, text) => activity.Add("share.help.end", text, n, Actors.Auto);
+        var helpSupport = new OpenVP.Core.RoomHelp.RoomHelpSupport(liveHelp);
+        helpSupport.Happened += (action, n, text) => activity.Add(action, text, n, Principal.Current?.Ip);
+        roomHelp.Add(helpSupport);
+        mcp.LiveHelp = liveHelp;
+        LiveHelpEndpoints.Map(app, slotApi, liveHelp, roomStatus.NameOf, (c, a, t, sl) => Note(c, a, t, sl));
         RoomHelpEndpoints.Map(app, slotApi, roomHelp, gate, (c, a, t, sl) => Note(c, a, t, sl));
 
         // Scripts (docs/scripts.md). Like a room check, a restart step takes the slot's upload lock itself.
@@ -2273,7 +2282,7 @@ public static class OpenVpServer
         }, (c, a, t, sl) => Note(c, a, t, sl));
 
         app.Lifetime.ApplicationStarted.Register(() => { try { integrations.Start(); } catch (Exception e) { Console.WriteLine("Integrations not started: " + e.Message); } });
-        app.Lifetime.ApplicationStopping.Register(() => { backupPanels.Dispose(); tickets.Dispose(); care.Dispose(); commissioning.Dispose(); workarounds.Dispose(); wear.Dispose(); hubLink.Dispose(); triggers.Dispose(); presses.Dispose(); fuzz.Dispose(); soak.Dispose(); grade.Dispose(); scripts.Dispose(); deploys.Dispose(); problems.Dispose(); playbooks.Dispose(); roomStatus.Dispose(); bisect.Dispose(); sideBySide.Dispose(); mutation.Dispose(); repro.Dispose(); roomReset.Dispose(); scheduler.Dispose(); crash.Dispose(); knownGood.Dispose(); roomChecks.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); logpoints.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); rooms.Dispose(); processor.Dispose(); logs?.Dispose(); });
+        app.Lifetime.ApplicationStopping.Register(() => { liveHelp.Dispose(); backupPanels.Dispose(); tickets.Dispose(); care.Dispose(); commissioning.Dispose(); workarounds.Dispose(); wear.Dispose(); hubLink.Dispose(); triggers.Dispose(); presses.Dispose(); fuzz.Dispose(); soak.Dispose(); grade.Dispose(); scripts.Dispose(); deploys.Dispose(); problems.Dispose(); playbooks.Dispose(); roomStatus.Dispose(); bisect.Dispose(); sideBySide.Dispose(); mutation.Dispose(); repro.Dispose(); roomReset.Dispose(); scheduler.Dispose(); crash.Dispose(); knownGood.Dispose(); roomChecks.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); logpoints.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); rooms.Dispose(); processor.Dispose(); logs?.Dispose(); });
         // If the process ends some other way (not a clean stop), still take cloudflared down with it.
         AppDomain.CurrentDomain.ProcessExit += (_, _) => tunnel?.Stop();
         return app;

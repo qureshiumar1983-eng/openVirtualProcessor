@@ -222,7 +222,17 @@ public sealed class ShareStore
         }
     }
 
+    /// <summary>A link was revoked (its id), so that open connections end at once instead of when they next look. Handlers must return at once.</summary>
+    public event Action<string>? Revoked;
+
     public bool Revoke(string id)
+    {
+        if (!Remove(id)) return false;
+        Revoked?.Invoke(id);
+        return true;
+    }
+
+    private bool Remove(string id)
     {
         lock (_lock)
         {

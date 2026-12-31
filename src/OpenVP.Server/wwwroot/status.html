@@ -91,6 +91,9 @@ async function load() {
 function drawAccess(box, r) {
   const add = (text, label, fn) => { const d = document.createElement("div"), s = document.createElement("span"), b = document.createElement("button"); s.textContent = text; b.type = "button"; b.textContent = label;
     b.onclick = async () => { b.disabled = true; try { await fn(); } catch (e) { fail(e.message); } b.disabled = false; }; d.append(s, b); box.append(d); };
+  const h = r.liveHelp;
+  if (h?.state === "waiting") add("Somebody in this room asks for live help and has a code for you.", "Help this room", async () => { location.href = `problem.html?slot=${r.slot}#live`; });
+  if (h?.state === "active") add(`${h.by} was let in by the room and can see and control its touch panels until ${when(h.until).slice(11)}.`, "Live help", async () => { location.href = `problem.html?slot=${r.slot}#live`; });
   for (const p of r.backupPanels || []) {
     const url = `/api/slots/${r.slot}/backup-panels/${encodeURIComponent(p.ipId)}/open`;
     add(`${p.name} is offline.`, "Use this device as the panel", async () => { location.href = (await api(url, "POST", {})).path; });

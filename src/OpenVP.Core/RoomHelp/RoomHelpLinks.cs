@@ -17,6 +17,8 @@ public sealed record RoomHelpLink
     public bool Internet { get; init; }
     /// <summary>The page may carry out playbook steps that are approved for users. Off until a person turns it on for this room.</summary>
     public bool Actions { get; init; }
+    /// <summary>Somebody at the page may let support in for a while (docs/live-help.md). Off until a person turns it on for this room.</summary>
+    public bool LiveHelp { get; init; }
     /// <summary>The address in front of the path in the QR code, or null while nobody chose one.</summary>
     public string? Address { get; init; }
     public DateTimeOffset CreatedAt { get; init; }
@@ -94,14 +96,14 @@ public sealed class RoomHelpLinks
     }
 
     /// <summary>Changes the switches or the address; null leaves one as it is, an empty address clears it. Null when the slot has no link.</summary>
-    public RoomHelpLink? Change(int slot, bool? internet = null, bool? actions = null, string? address = null)
+    public RoomHelpLink? Change(int slot, bool? internet = null, bool? actions = null, string? address = null, bool? liveHelp = null)
     {
         address = address?.Trim().TrimEnd('/');
         if (address is { Length: > 0 } && !Valid(address)) throw new ArgumentException("The address starts with http:// or https://, then a name or number and maybe a port, such as http://192.168.1.20:8080.");
         lock (_gate)
         {
             if (Get(slot) is not { } was) return null;
-            var now = was with { Internet = internet ?? was.Internet, Actions = actions ?? was.Actions, Address = address == null ? was.Address : address.Length == 0 ? null : address };
+            var now = was with { Internet = internet ?? was.Internet, Actions = actions ?? was.Actions, LiveHelp = liveHelp ?? was.LiveHelp, Address = address == null ? was.Address : address.Length == 0 ? null : address };
             if (now != was) Save(slot, now);
             return now;
         }
