@@ -36,12 +36,26 @@ public sealed class SlotPlaybookExecutor(Processor processor, Func<int, Task>? r
         catch (Power.PowerException e) { return new(PlaybookActStatus.Unavailable, e.Message); }
     }
 
+    /// <summary>Hangs up on a watched device as if it had done so itself, so that the program connects again. It sends the device nothing.</summary>
+    private static PlaybookActOutcome Reconnect(ProgramSlot slot, string? device)
+    {
+        if (slot.State != SlotState.Running) return new(PlaybookActStatus.Failed, $"The program in slot {slot.Number} isn't running, so it has no connections.");
+        if (slot.Io.DeviceWatches.Find(device ?? "") is not { } w) return new(PlaybookActStatus.Unavailable, $"There is no watched device “{device}”.");
+        if (w.Watch.Kind != "tcp") return new(PlaybookActStatus.Unavailable, $"The program doesn't reach {w.Watch.Name} over a TCP connection, so there is nothing to connect again.");
+        if (w.AnsweredBy is { } other) return new(PlaybookActStatus.Unavailable, $"{other} answers in place of {w.Watch.Name}.");
+        var open = slot.Io.Diversions.Connections(w.Watch.Target).Where(s => s is { Closed: null, HangUp: not null }).ToList();
+        if (open.Count == 0) return new(PlaybookActStatus.Unavailable, $"The program has no connection to {w.Watch.Name} that could be closed.");
+        foreach (var s in open) s.HangUp!();
+        return new(PlaybookActStatus.Done, $"Closed the connection to {w.Watch.Name}, so that the program connects again.");
+    }
+
     public async Task<PlaybookActOutcome> RunAsync(PlaybookActRequest request, CancellationToken cancel)
     {
         if (!processor.IsValidSlot(request.Slot)) return new(PlaybookActStatus.Unavailable, $"There's no slot {request.Slot}.");
         var slot = processor.Slot(request.Slot);
         var a = request.Action;
         if (a.Do == PlaybookAction.PowerCycle) return await PowerCycle(request, cancel).ConfigureAwait(false);
+        if (a.Do == PlaybookAction.Reconnect) return Reconnect(slot, a.Control);
         if (a.Do == PlaybookAction.Restart)
         {
             if (slot.ProgramPath == null) return new(PlaybookActStatus.Unavailable, $"Slot {slot.Number} has no program to restart.");

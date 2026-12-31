@@ -67,15 +67,15 @@ public sealed record PlaybookScope
 /// <summary>One answer to a question and the step it leads to.</summary>
 public sealed record PlaybookAnswer(string Id, string Text, string Next);
 
-/// <summary>What an act step does: <c>press</c> a button, <c>set</c> a control to a value, <c>restart</c> the room's program, or <c>power-cycle</c> a device (docs/power-cycle.md).</summary>
+/// <summary>What an act step does: <c>press</c> a button, <c>set</c> a control to a value, <c>restart</c> the room's program, <c>reconnect</c> a watched device, or <c>power-cycle</c> a device (docs/power-cycle.md).</summary>
 public sealed record PlaybookAction
 {
-    public const string Press = "press", Set = "set", Restart = "restart", PowerCycle = "power-cycle";
+    public const string Press = "press", Set = "set", Restart = "restart", PowerCycle = "power-cycle", Reconnect = "reconnect";
     public const int DefaultHoldMs = 200, MaxHoldMs = 10_000;
-    public static readonly string[] Kinds = [Press, Set, Restart, PowerCycle];
+    public static readonly string[] Kinds = [Press, Set, Restart, PowerCycle, Reconnect];
 
     public string Do { get; init; } = Press;
-    /// <summary>A control id, label or signal name, or a named signal (<c>@display.power-on</c>). For power-cycle the device: its name, or <c>@device</c> for the one the fault is about. Null for restart.</summary>
+    /// <summary>A control id, label or signal name, or a named signal (<c>@display.power-on</c>). For reconnect and power-cycle the device: its name, or <c>@device</c> for the one the fault is about. Null for restart.</summary>
     public string? Control { get; init; }
     public string? Value { get; init; }
     public int HoldMs { get; init; } = DefaultHoldMs;

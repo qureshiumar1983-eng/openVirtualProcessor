@@ -1238,6 +1238,16 @@ public static class OpenVpServer
         reloaders["playbooks"] = playbooks.Store.Reload;
         mcp.Playbooks = playbooks;
         PlaybookEndpoints.Map(app, slotApi, playbooks, (c, a, t, sl) => Note(c, a, t, sl));
+        // Self-healing (docs/self-healing.md): runs playbooks a person allowed in a slot when an alert is raised there.
+        var selfHealing = alerts == null ? null : new OpenVP.Core.SelfHealing.SelfHealService(processor, playbooks.Engine, playbooks.Store, alerts.Engine, slotLocks, roomUse.Why, SlotBusy, power.Fingerprint, playbooks.Fill);
+        if (selfHealing != null)
+        {
+            selfHealing.Noted += (n, action, text, detail) => activity.Add(action, text, n, Actors.Auto, null, detail);
+            if (selfHealing.LoadError is { } healError) activity.Add("selfheal.stop", healError, null, Actors.Auto);
+        }
+        gitQuiet.UnionWith(["selfheal.start", "selfheal.wait", "selfheal.end", "selfheal.stop", "selfheal.resume", "selfheal.settings"]); // none of it is in git
+        mcp.SelfHealing = selfHealing;
+        SelfHealingEndpoints.Map(slotApi, selfHealing, (c, a, t, sl) => Note(c, a, t, sl));
         // Photos for the steps (docs/photos.md).
         var photos = new OpenVP.Core.Photos.PhotoLibrary(processor.DataDirectory, processor.Slots.Count, playbooks.Store);
         reloadPhotos = n => photos.For(n).Reload();
@@ -2279,7 +2289,7 @@ public static class OpenVpServer
         }, (c, a, t, sl) => Note(c, a, t, sl));
 
         app.Lifetime.ApplicationStarted.Register(() => { try { integrations.Start(); } catch (Exception e) { Console.WriteLine("Integrations not started: " + e.Message); } });
-        app.Lifetime.ApplicationStopping.Register(() => { power.Dispose(); tickets.Dispose(); care.Dispose(); commissioning.Dispose(); workarounds.Dispose(); wear.Dispose(); hubLink.Dispose(); triggers.Dispose(); presses.Dispose(); fuzz.Dispose(); soak.Dispose(); grade.Dispose(); scripts.Dispose(); deploys.Dispose(); problems.Dispose(); playbooks.Dispose(); roomStatus.Dispose(); bisect.Dispose(); sideBySide.Dispose(); mutation.Dispose(); repro.Dispose(); roomReset.Dispose(); scheduler.Dispose(); crash.Dispose(); knownGood.Dispose(); roomChecks.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); logpoints.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); rooms.Dispose(); processor.Dispose(); logs?.Dispose(); });
+        app.Lifetime.ApplicationStopping.Register(() => { selfHealing?.Dispose(); power.Dispose(); tickets.Dispose(); care.Dispose(); commissioning.Dispose(); workarounds.Dispose(); wear.Dispose(); hubLink.Dispose(); triggers.Dispose(); presses.Dispose(); fuzz.Dispose(); soak.Dispose(); grade.Dispose(); scripts.Dispose(); deploys.Dispose(); problems.Dispose(); playbooks.Dispose(); roomStatus.Dispose(); bisect.Dispose(); sideBySide.Dispose(); mutation.Dispose(); repro.Dispose(); roomReset.Dispose(); scheduler.Dispose(); crash.Dispose(); knownGood.Dispose(); roomChecks.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); logpoints.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); rooms.Dispose(); processor.Dispose(); logs?.Dispose(); });
         // If the process ends some other way (not a clean stop), still take cloudflared down with it.
         AppDomain.CurrentDomain.ProcessExit += (_, _) => tunnel?.Stop();
         return app;

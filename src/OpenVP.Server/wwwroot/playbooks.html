@@ -50,7 +50,7 @@
 </header>
 <main>
   <div id="fail" class="note" role="alert" hidden></div>
-  <div class="tabs" id="tabs"><button id="t-fix">Fix a problem</button><button id="t-books">Playbooks</button><button id="t-photos">Photos</button></div>
+  <div class="tabs" id="tabs"><button id="t-fix">Fix a problem</button><button id="t-books">Playbooks</button><button id="t-photos">Photos</button><button id="t-auto">By itself</button></div>
 
   <div class="pane" id="pane-fix">
     <div id="pick" class="big">
@@ -83,6 +83,7 @@
     </div>
   </div>
   <div class="pane" id="pane-photos"><div class="stack"></div></div>
+  <div class="pane" id="pane-auto"></div>
 </main>
 <dialog id="cf-dlg" aria-labelledby="cf-title"><form method="dialog" id="cf-form">
   <h2 id="cf-title"></h2><div id="cf-text" style="white-space:pre-wrap"></div>
@@ -91,6 +92,7 @@
 <script src="openvp-auth.js"></script>
 <script src="openvp-ops.js"></script>
 <script src="openvp-photos.js"></script>
+<script src="openvp-selfheal.js"></script>
 <script>
 "use strict";
 openvpAuth.init();
@@ -99,13 +101,15 @@ let lib = null, slots = [], ses = null, drawn = "", timer = null, busy = false, 
 
 // ---------------------------------------------------------------- tabs
 function showTab(t) {
-  for (const x of ["fix", "books", "photos"]) { $("#t-" + x).classList.toggle("active", x === t); $("#t-" + x).setAttribute("aria-pressed", x === t); $("#pane-" + x).classList.toggle("on", x === t); }
+  for (const x of ["fix", "books", "photos", "auto"]) { $("#t-" + x).classList.toggle("active", x === t); $("#t-" + x).setAttribute("aria-pressed", x === t); $("#pane-" + x).classList.toggle("on", x === t); }
   history.replaceState(null, "", location.pathname + location.search + (t === "fix" ? "" : "#" + t));
 }
 $("#t-fix").onclick = () => showTab("fix");
 $("#t-books").onclick = () => { showTab("books"); drawBooks(); };
 const openPhotos = () => { showTab("photos"); openvpPhotos.tab($("#pane-photos > div"), $("#fix-slot").innerHTML.replaceAll(" selected", "")); };
 $("#t-photos").onclick = openPhotos;
+const openAuto = () => { showTab("auto"); openvpSelfHeal($("#pane-auto"), $("#fix-slot")); };
+$("#t-auto").onclick = openAuto;
 
 // ---------------------------------------------------------------- choosing
 const slot = () => Number($("#fix-slot").value);
@@ -364,14 +368,14 @@ addEventListener("beforeunload", e => { if (editing && mayEdit() && $("#ed-text"
 function applyMe() { $("#as-row").hidden = !openvpAuth.can("Operate"); drawBooks(); }
 document.addEventListener("openvp-me", applyMe);
 (async () => {
-  const tab = location.hash; showTab(tab === "#books" ? "books" : tab === "#photos" ? "photos" : "fix");
+  const tab = location.hash; showTab(tab === "#books" ? "books" : tab === "#photos" ? "photos" : tab === "#auto" ? "auto" : "fix");
   try {
     [slots] = await Promise.all([api("/api/slots"), loadLib()]);
     const rooms = slots.filter(s => s.program || s.file), want = Number(params.get("slot"));
     if (want && !rooms.some(s => s.number === want)) { const s = slots.find(s => s.number === want); if (s) rooms.push(s); }
     $("#fix-slot").innerHTML = rooms.map(s => `<option value="${s.number}">${esc(s.name || s.program || s.file || "Slot " + s.number)} (slot ${s.number})</option>`).join("") || `<option value="">No slot has a program</option>`;
     if (rooms.some(s => s.number === want)) $("#fix-slot").value = want;
-    applyMe(); if (tab === "#photos") openPhotos();
+    applyMe(); if (tab === "#photos") openPhotos(); if (tab === "#auto") openAuto();
     if (params.get("session")) return resume(params.get("session"));
     drawPick(); drawOpen();
   } catch (e) { fail(e.message); }

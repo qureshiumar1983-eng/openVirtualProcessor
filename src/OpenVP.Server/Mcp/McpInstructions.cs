@@ -120,6 +120,9 @@ public static class McpInstructions
         Running a room without a broken device: run_without lists the modes an integrator approved for it, and what is on now. Switch one on only when the user asks,
         and tell them until when it lasts. While one is on, a passing check is amber, not green, and the device still needs repair. You can't approve a mode.
 
+        What OpenVP does by itself: self_healing shows whether a slot may fix itself, what it did, why it stopped, and which devices can be restarted by their power.
+        You can't switch any of that on or start it: tell the user where a person does (Fix a problem, By itself; Devices, Restart a device).
+
         Problems people reported: list_problem_reports gives what they said, what the room was doing, known faults and the flight recorder capture to read next.
         update_problem_report adds a note, closes or reopens one: close it only when the user says it is dealt with.
 

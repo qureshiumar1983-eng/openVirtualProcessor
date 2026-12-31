@@ -462,6 +462,12 @@ public static class PolicyTable
         Operate POST /api/slots/{n:int}/power-cycle/{id}/start +lock
         Operate POST /api/slots/{n:int}/power-cycle/{id}/on +lock
 
+        # Self-healing: what a slot may fix by itself. A person switches it on (never a token or an MCP tool); whoever operates the room can stop it and start it again.
+        View GET /api/slots/{n:int}/self-healing
+        Schedule PUT /api/slots/{n:int}/self-healing
+        Operate POST /api/slots/{n:int}/self-healing/pause
+        Operate POST /api/slots/{n:int}/self-healing/resume
+
         # NVRAM and User files; restoring from the trash.
         Files DELETE /api/slots/{n:int}/files +lock
         Files POST /api/slots/{n:int}/files +lock

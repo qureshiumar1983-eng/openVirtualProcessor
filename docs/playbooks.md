@@ -95,9 +95,9 @@ A playbook is refused, with every problem listed, when a step leads nowhere, can
 
 ### Actions
 
-`do` is `press` (a button, held for `holdMs`, 200 by default), `set` (a control to a `value`) `restart` (the room's program) or `power-cycle` (a device, by its power: see [Restart a stuck device](power-cycle.md)). Controls are ids, labels or signal names, as elsewhere in OpenVP.
+`do` is `press` (a button, held for `holdMs`, 200 by default), `set` (a control to a `value`) `restart` (the room's program), `reconnect` (closes the program's TCP connection to a watched device, so that it connects again) or `power-cycle` (a device, by its power: see [Restart a stuck device](power-cycle.md)). Controls are ids, labels or signal names, as elsewhere in OpenVP.
 
-Every action must say its `risk` (`low`, `medium`, `high`) and who it is `approvedFor`: one or more of `user`, `technician` and `automatic`. What is approved for a user is also approved for a technician. `automatic` (nobody present) is never implied. A restart is at least `medium`, and `high` can only be approved for a technician.
+Every action must say its `risk` (`low`, `medium`, `high`) and who it is `approvedFor`: one or more of `user`, `technician` and `automatic`. What is approved for a user is also approved for a technician. `automatic` (nobody present) is never implied, and it does nothing until a person allows the playbook for a slot: see [Self-healing](self-healing.md). A restart is at least `medium`, and `high` can only be approved for a technician.
 
 Before each action OpenVP checks again that:
 

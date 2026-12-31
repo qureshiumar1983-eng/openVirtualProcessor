@@ -106,6 +106,7 @@ public static class PlaybookValidator
                     if (act.Value is { Length: > 1000 }) Bad(s.Id, "The value is too long.");
                     if (act.HoldMs is < 1 or > PlaybookAction.MaxHoldMs) Bad(s.Id, $"\"holdMs\" must be from 1 to {PlaybookAction.MaxHoldMs}.");
                     if (s.ApprovedFor == PlaybookApproval.None) Bad(s.Id, "Say who it is approved for: user, technician, automatic.");
+                    if (act.Do == PlaybookAction.Reconnect && act.Value != null) Bad(s.Id, "\"reconnect\" takes no \"value\".");
                     if (act.Do == PlaybookAction.PowerCycle)
                     {
                         if (act.Value != null) Bad(s.Id, "\"power-cycle\" takes no \"value\".");

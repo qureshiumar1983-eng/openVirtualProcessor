@@ -33,7 +33,7 @@ public sealed class PlaybooksHost : IDisposable
             activity.Add(action, text + (mcp ? McpMark : ""), slot, p == null ? Actors.Auto : Actors.FromAddress(p.Ip, p.Kind == PrincipalKind.Local),
                 p is null or { Kind: PrincipalKind.Anonymous } && name != Actors.ThisComputer && name != Actors.Auto ? name : null, detail);
         }
-        Engine.Finished += v => Add("playbook", $"Playbook “{v.Title}” in slot {v.Situation.Slot}: {v.Result switch { PlaybookResult.Fixed => "fixed", PlaybookResult.NotFixed => "not fixed", _ => "needs someone to look at it" }}",
+        Engine.Finished += v => Add("playbook", $"Playbook “{v.Title}” in slot {v.Situation.Slot}: {(v.DryRun ? "the dry run is over, nothing was done" : v.Result switch { PlaybookResult.Fixed => "fixed", PlaybookResult.NotFixed => "not fixed", _ => "needs someone to look at it" })}",
             v.StartedBy, v.Situation.Slot, v.Summary);
         Engine.Acted += (v, e) => Add("playbook.act", $"Playbook “{v.Title}” in slot {v.Situation.Slot}, step “{e.Text}”: {e.Outcome}", e.By, v.Situation.Slot, e.Detail);
     }
@@ -55,6 +55,9 @@ public sealed class PlaybooksHost : IDisposable
         if (w > actor.Caller) throw new PlaybookSessionException(PlaybookRefusal.Forbidden, $"Your account works through playbooks as a {actor.Caller.ToString().ToLowerInvariant()}, not as a {lower.Trim().ToLowerInvariant()}.");
         return actor with { Caller = w };
     }
+
+    /// <summary>The situation with what the room model knows filled in.</summary>
+    public PlaybookSituation Fill(PlaybookSituation where) => _names?.Complete(where) ?? where;
 
     public IReadOnlyList<PlaybookMatch> Match(PlaybookSituation where) => Engine.Match(Complete(where));
 

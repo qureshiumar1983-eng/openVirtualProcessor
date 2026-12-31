@@ -36,7 +36,8 @@ public readonly record struct PlaybookNameState(bool? IsSo);
 /// <param name="Values">What could be read, by the name asked for (with its @).</param>
 /// <param name="Missing">The <c>@names</c> nothing in this room answers to. A name that is in neither list isn't there now but may come (the program is starting).</param>
 /// <param name="Running">Whether the slot's program is running.</param>
-public sealed record PlaybookReading(IReadOnlyDictionary<string, object> Values, IReadOnlyList<string> Missing, bool Running);
+/// <param name="MayCome">A value that isn't there now can still come as long as the check has time: a watched device nobody has talked to yet.</param>
+public sealed record PlaybookReading(IReadOnlyDictionary<string, object> Values, IReadOnlyList<string> Missing, bool Running, bool MayCome = false);
 
 /// <summary>What playbooks read of a room. <see cref="SlotPlaybookRoom"/> is the real one.</summary>
 public interface IPlaybookRoom
@@ -53,7 +54,7 @@ public static class PlaybookNames
     public const string ProgramRunning = "program.running";
     /// <summary>Answered by OpenVP when the situation's device is an IP ID of the slot: that panel or device is connected.</summary>
     public const string DeviceOnline = "device.online";
-    /// <summary>In a <c>power-cycle</c> step: the device the fault is about.</summary>
+    /// <summary>In a <c>reconnect</c> or <c>power-cycle</c> step: the device the fault is about.</summary>
     public const string Device = "device";
 
     public const string RoomOn = "room.on", RoomPowerOn = "room.power-on", DisplayOnline = "display.online", DisplayOn = "display.on", DisplayPowerOn = "display.power-on",
@@ -62,8 +63,8 @@ public static class PlaybookNames
     public static readonly (string Name, string Meaning)[] All =
     [
         (ProgramRunning, "The room's program is running (OpenVP knows this itself)"),
-        (Device, "Only in a power-cycle step: the device the fault is about"),
-        (DeviceOnline, "The device the fault is about is connected (OpenVP knows this itself for a device in the IP table)"),
+        (Device, "Only in a reconnect or power-cycle step: the device the fault is about"),
+        (DeviceOnline, "The device the fault is about is connected (OpenVP knows this itself for a device in the IP table and for a watched device)"),
         (RoomOn, "High while the room is on"),
         (RoomPowerOn, "The button that turns the room on"),
         (DisplayOnline, "High while the display answers"),
@@ -87,6 +88,7 @@ public sealed class SlotPlaybookRoom(Processor processor, IPlaybookNames? names 
         var slot = processor.Slot(where.Slot);
         var running = slot.State == SlotState.Running;
         var missing = new List<string>();
+        var mayCome = false;
         var fromProgram = new Dictionary<string, List<string>>(StringComparer.Ordinal); // the program's signal -> the names it was asked for as
         foreach (var name in wanted)
         {
@@ -97,7 +99,7 @@ public sealed class SlotPlaybookRoom(Processor processor, IPlaybookNames? names 
                 signal = Find(where, name[1..]);
                 if (signal == null)
                 {
-                    if (!Known(slot, where, name[1..], out var v)) missing.Add(name); else if (v != null) values[name] = v;
+                    if (!Known(slot, where, name[1..], out var v)) missing.Add(name); else if (v != null) values[name] = v; else mayCome = true;
                     continue;
                 }
             }
@@ -109,7 +111,7 @@ public sealed class SlotPlaybookRoom(Processor processor, IPlaybookNames? names 
             try { if (slot.Runtime is { } rt) foreach (var s in rt.GetSignals()) if (fromProgram.TryGetValue(s.Name, out var asked)) foreach (var n in asked) values[n] = s.Value; }
             catch (Exception) { /* a runtime that can't list its signals (being unloaded, for instance) has none to read now */ }
         }
-        return new(values, missing, running);
+        return new(values, missing, running, mayCome);
     }
 
     public string? Control(PlaybookSituation where, string name) => name == "@" + PlaybookNames.Device ? where.DeviceId : name.StartsWith('@') ? Find(where, name[1..]) : name;
@@ -132,6 +134,11 @@ public sealed class SlotPlaybookRoom(Processor processor, IPlaybookNames? names 
         value = null;
         if (name == PlaybookNames.ProgramRunning) { value = slot.State == SlotState.Running; return true; }
         if (name != PlaybookNames.DeviceOnline || where.DeviceId is not { } id) return false;
+        if (slot.Io.DeviceWatches.Find(id) is { State: not DeviceWatchState.Off, AnsweredBy: null } watch)
+        {
+            value = watch.State switch { DeviceWatchState.Healthy => true, DeviceWatchState.NotAnswering => false, _ => null };
+            return true;
+        }
         if (id.StartsWith("0x", StringComparison.OrdinalIgnoreCase)) id = id[2..];
         if (id.Length is < 1 or > 2 || !uint.TryParse(id, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var ip)) return false;
         value = slot.FindDevice(ip)?.Online;
