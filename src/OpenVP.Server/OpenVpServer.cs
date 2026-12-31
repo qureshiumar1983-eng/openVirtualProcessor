@@ -1086,6 +1086,7 @@ public static class OpenVpServer
         var checksApi = new RoomCheckApi(processor, roomChecks, recordings, scheduler, rooms);
         mcp.RoomChecks = checksApi;
         RoomCheckEndpoints.Map(app, slotApi, processor, checksApi, recordings, scheduler.Zone, Who, (c, a, t, sl) => Note(c, a, t, sl));
+        RoomCheckTemplateEndpoints.Map(slotApi, processor, rooms);
         // The room status in plain words and its morning message (docs/room-status.md).
         var roomStatus = new RoomStatusService(processor, roomChecks, rooms, alerts?.Config, alerts?.Engine, activity, checksApi.MissedAt, zone: scheduler.Zone);
         mcp.RoomStatus = roomStatus;

@@ -1,0 +1,28 @@
+// A room check for the starter program, to run in a slot where it is loaded: Monitor, Room health, New room check, and paste this as the test suite.
+{
+  "name": "Starter room check",
+  "live": {
+    "requireIdleMinutes": 0,              // in a room people use: 30, so it waits for an empty room
+    "abortOnTouch": true,                 // stop when somebody touches a panel
+    "limits": { "IPID03.a1": "40%" },     // never louder than this
+    "neverPress": [ "IPID03.d10" ]        // goes to another program
+  },
+  "tests": [
+    { "name": "The program is running", "steps": [ { "expectHealthy": "program" }, { "expect": "IPID03.in.s10", "value": "Starter program running" } ] },
+    {
+      "name": "The level follows",
+      "steps": [
+        { "set": "IPID03.a1", "value": "20%" },
+        { "expect": "IPID03.a1", "value": "20%" },
+        { "set": "IPID03.a1", "value": "40%" },
+        { "expect": "IPID03.a1", "value": "40%" }
+      ]
+    }
+    // The lamp isn't here: it only has a toggle, so a check that doesn't know whether it is on could leave it on.
+    // Give your own program an "off" button, press it in the teardown, and expect its feedback.
+  ],
+  "teardown": [
+    { "set": "IPID03.a1", "value": 0 },
+    { "expect": "IPID03.a1", "value": 0 }
+  ]
+}

@@ -218,6 +218,7 @@ internal static class McpPromptText
         press_panel_button, test_all_buttons, control_slot, send_port_rx or run_test_suite. This is someone's room.
 
         1. get_slot {{slot}}, get_room_health {{slot}} and list_room_checks {{slot}}: what is loaded, what is checked already, and how long the panel has been idle.
+           If the room has a confirmed room model, list_room_checks {{slot}} with template (huddle, boardroom, divisible or classroom) makes a first version and says what it lacks.
         2. list_panels {{slot}}, then list_panel_controls {{slot}} (the designer's labels) and check_panel_wiring {{slot}}; without a panel project, list_controls {{slot}}.
         3. For the buttons that turn the room on and off, choose a source and set the volume: find_signals and explain_signal {{slot}} to see what they drive and
            which feedback proves it worked. read_signals {{slot}} for the values now. list_ports {{slot}} and read_port_traffic {{slot}}: which devices are real and what they answer.

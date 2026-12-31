@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Builds templates/simpl-sharp as somebody who downloads it does, but against the API stub in the source tree (the download has it in lib/). -->
+  <PropertyGroup>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <NoWarn>$(NoWarn);CS0618</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../templates/simpl-sharp/ControlSystem.cs" />
+    <ProjectReference Include="../../samples/RefStub/SimplSharpPro.csproj" Private="false" />
+  </ItemGroup>
+</Project>

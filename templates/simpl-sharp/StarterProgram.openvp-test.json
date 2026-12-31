@@ -1,0 +1,57 @@
+// Tests of the starter program. Build it first, then:  openvp test StarterProgram.openvp-test.json
+{
+  "name": "Starter program",
+  "program": "bin/Debug/net8.0/StarterProgram.dll",
+  "setup": [ { "restart": true } ],   // every test starts from a fresh program
+  "tests": [
+    {
+      "name": "Starts and says so",
+      "steps": [
+        { "expect": "IPID03.in.s10", "value": "Starter program running" },
+        { "expectNoExceptions": true }
+      ]
+    },
+    {
+      "name": "The lamp toggles",
+      "steps": [
+        { "press": "IPID03.d1" },
+        { "expect": "IPID03.d1", "value": true },
+        { "press": "IPID03.d1" },
+        { "expect": "IPID03.d1", "value": false }
+      ]
+    },
+    {
+      "name": "The level comes back, as a number and as text",
+      "steps": [
+        { "set": "IPID03.a1", "value": 32768 },
+        { "expect": "IPID03.a1", "value": 32768 },
+        { "expect": "IPID03.in.s1", "value": "Level 32768" }
+      ]
+    },
+    {
+      "name": "Text comes back in upper case",
+      "steps": [
+        { "set": "IPID03.s1", "value": "hello" },
+        { "expect": "IPID03.in.s2", "value": "HELLO" }
+      ]
+    },
+    {
+      "name": "A button reaches the other program",
+      "steps": [
+        { "set": "IPID03.d10", "value": true },
+        { "expect": "IPID10.in.d1", "value": true },
+        { "set": "IPID03.d10", "value": false },
+        { "expect": "IPID10.in.d1", "value": false }
+      ]
+    },
+    {
+      "name": "The other program lights the lamp",
+      "steps": [
+        { "set": "IPID10.d1", "value": true },
+        { "expect": "IPID03.d10", "value": true },
+        { "set": "IPID10.d1", "value": false },
+        { "expect": "IPID03.d10", "value": false }
+      ]
+    }
+  ]
+}
