@@ -274,6 +274,8 @@ public static class PolicyTable
         LoadProgram PUT /api/slots/{n:int}/guide +lock
         LoadProgram DELETE /api/slots/{n:int}/guide +lock
         Share PUT /api/slots/{n:int}/guide/shown
+        # The test picture page saying that it is open: nothing in the room changes; switching to it is a playbook action.
+        View POST /api/slots/{n:int}/test-picture
         # Symptom troubleshooter. Looking changes nothing; the offered fix presses or sets one confirmed control.
         View POST /api/slots/{n:int}/troubleshoot
         Signal POST /api/slots/{n:int}/troubleshoot/fix +lock

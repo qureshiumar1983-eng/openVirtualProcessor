@@ -67,18 +67,22 @@ public sealed record PlaybookScope
 /// <summary>One answer to a question and the step it leads to.</summary>
 public sealed record PlaybookAnswer(string Id, string Text, string Next);
 
-/// <summary>What an act step does: <c>press</c> a button, <c>set</c> a control to a value, or <c>restart</c> the room's program.</summary>
+/// <summary>What an act step does: <c>press</c> a button, <c>set</c> a control to a value, <c>show</c> the test picture (select its source, see <see cref="TestPictures"/>), or <c>restart</c> the room's program.</summary>
 public sealed record PlaybookAction
 {
-    public const string Press = "press", Set = "set", Restart = "restart";
+    public const string Press = "press", Set = "set", Show = "show", Restart = "restart";
     public const int DefaultHoldMs = 200, MaxHoldMs = 10_000;
-    public static readonly string[] Kinds = [Press, Set, Restart];
+    public static readonly string[] Kinds = [Press, Set, Show, Restart];
 
     public string Do { get; init; } = Press;
-    /// <summary>A control id, label or signal name, or a named signal (<c>@display.power-on</c>). Null for restart.</summary>
+    /// <summary>A control id, label or signal name, or a named signal (<c>@display.power-on</c>). Null for show and restart.</summary>
     public string? Control { get; init; }
     public string? Value { get; init; }
     public int HoldMs { get; init; } = DefaultHoldMs;
+
+    /// <summary>The action that carries out one step of a room model's plan.</summary>
+    public static PlaybookAction For(Rooms.RoomStep step) => step.Do == Rooms.RoomValue.Pulse ? new() { Do = Press, Control = step.Signal }
+        : new() { Do = Set, Control = step.Signal, Value = step.Value is bool b ? (b ? "1" : "0") : Convert.ToString(step.Value, System.Globalization.CultureInfo.InvariantCulture) };
 }
 
 /// <summary>Base of the step kinds. <see cref="Text"/> is what is shown to the person.</summary>
@@ -99,6 +103,8 @@ public sealed record SayStep : PlaybookStep
     public PlaybookAudience Audience { get; init; }
     /// <summary>The id of a photo to show with it (never a path; who shows the step looks the id up).</summary>
     public string? Photo { get; init; }
+    /// <summary>The step is about the test picture page: whoever shows the step gives its address with it.</summary>
+    public bool TestPicture { get; init; }
     public string Next { get; init; } = "";
     /// <summary>Where to go when the caller isn't in the audience. Null ends the session as escalated.</summary>
     public string? IfNotAudience { get; init; }
@@ -115,6 +121,7 @@ public sealed record AskStep : PlaybookStep
     public override string Kind => "ask";
     public PlaybookAudience Audience { get; init; }
     public string? Photo { get; init; }
+    public bool TestPicture { get; init; }
     public IReadOnlyList<PlaybookAnswer> Answers { get; init; } = [];
     public string? IfNotAudience { get; init; }
     /// <summary>Move on to <see cref="OnTimeout"/> when nobody has answered for this long.</summary>
@@ -232,8 +239,8 @@ public sealed record Playbook
 
         private static readonly Dictionary<string, string[]> StepKeys = new(StringComparer.Ordinal)
         {
-            ["say"] = ["audience", "photo", "next", "ifNotAudience"],
-            ["ask"] = ["audience", "photo", "answers", "ifNotAudience", "timeoutSeconds", "onTimeout"],
+            ["say"] = ["audience", "photo", "testPicture", "next", "ifNotAudience"],
+            ["ask"] = ["audience", "photo", "testPicture", "answers", "ifNotAudience", "timeoutSeconds", "onTimeout"],
             ["check"] = ["condition", "withinSeconds", "onPass", "onFail", "onUnavailable"],
             ["act"] = ["do", "control", "value", "holdMs", "risk", "approvedFor", "onPass", "onFail", "onUnavailable"],
             ["end"] = ["result"],
@@ -274,6 +281,14 @@ public sealed record Playbook
             return null;
         }
 
+        private bool Flag(JsonElement e, string key, bool fallback)
+        {
+            if (!Get(e, key, out var v)) return fallback;
+            if (v.ValueKind is JsonValueKind.True or JsonValueKind.False) return v.GetBoolean();
+            Bad($"\"{key}\" must be true or false.");
+            return fallback;
+        }
+
         private IReadOnlyList<string> List(JsonElement e, string key)
         {
             if (!Get(e, key, out var v)) return [];
@@ -306,8 +321,7 @@ public sealed record Playbook
         {
             if (e.ValueKind != JsonValueKind.Object) { Bad("A playbook is a JSON object with \"id\", \"title\", \"appliesTo\" and \"steps\"."); return new Playbook(); }
             Keys(e, "the playbook", "$schema", "id", "title", "version", "description", "enabled", "appliesTo", "when", "steps");
-            var enabled = true;
-            if (Get(e, "enabled", out var en)) { if (en.ValueKind is JsonValueKind.True or JsonValueKind.False) enabled = en.GetBoolean(); else Bad("\"enabled\" must be true or false."); }
+            var enabled = Flag(e, "enabled", true);
             var scope = new PlaybookScope();
             if (Get(e, "appliesTo", out var a))
             {
@@ -369,7 +383,7 @@ public sealed record Playbook
             switch (kind)
             {
                 case "say":
-                    return new SayStep { Id = id, Text = text, Audience = Audience(), Photo = Str(e, "photo"), Next = Go("next"), IfNotAudience = Str(e, "ifNotAudience") };
+                    return new SayStep { Id = id, Text = text, Audience = Audience(), Photo = Str(e, "photo"), TestPicture = Flag(e, "testPicture", false), Next = Go("next"), IfNotAudience = Str(e, "ifNotAudience") };
                 case "ask":
                 {
                     var answers = new List<PlaybookAnswer>();
@@ -385,7 +399,7 @@ public sealed record Playbook
                         }
                     return new AskStep
                     {
-                        Id = id, Text = text, Audience = Audience(), Photo = Str(e, "photo"), Answers = answers, IfNotAudience = Str(e, "ifNotAudience"),
+                        Id = id, Text = text, Audience = Audience(), Photo = Str(e, "photo"), TestPicture = Flag(e, "testPicture", false), Answers = answers, IfNotAudience = Str(e, "ifNotAudience"),
                         TimeoutSeconds = Int(e, "timeoutSeconds", 5, 3600), OnTimeout = Str(e, "onTimeout")
                     };
                 }
@@ -503,12 +517,14 @@ public sealed record Playbook
             case SayStep s:
                 w.WriteString("audience", Name(s.Audience));
                 Opt(w, "photo", s.Photo);
+                if (s.TestPicture) w.WriteBoolean("testPicture", true);
                 w.WriteString("next", s.Next);
                 Opt(w, "ifNotAudience", s.IfNotAudience);
                 break;
             case AskStep s:
                 w.WriteString("audience", Name(s.Audience));
                 Opt(w, "photo", s.Photo);
+                if (s.TestPicture) w.WriteBoolean("testPicture", true);
                 w.WriteStartArray("answers");
                 foreach (var a in s.Answers)
                 {

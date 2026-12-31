@@ -21,9 +21,10 @@ public sealed class PlaybooksHost : IDisposable
     /// <param name="rooms">The room models, for names such as <c>@display.on</c>; without them those steps are passed over and the person is asked.</param>
     public PlaybooksHost(Processor processor, SlotLocks locks, ActivityLog activity, Func<int, Task> restart, RoomModels? rooms = null)
     {
-        _names = rooms == null ? null : new RoomPlaybookNames(rooms);
+        Pictures = new TestPictures(rooms);
+        _names = rooms == null ? null : new RoomPlaybookNames(rooms, Pictures);
         Store = new PlaybookStore(processor.DataDirectory);
-        Engine = new PlaybookEngine(Store, new SlotPlaybookRoom(processor, _names), new SlotPlaybookExecutor(processor, restart), locks);
+        Engine = new PlaybookEngine(Store, new SlotPlaybookRoom(processor, _names), new SlotPlaybookExecutor(processor, restart, Pictures), locks);
         // The history's names end in "(MCP)" for steps taken through an assistant, so the feed can say so whenever the entry is written.
         void Add(string action, string text, string by, int slot, string? detail)
         {
@@ -40,6 +41,8 @@ public sealed class PlaybooksHost : IDisposable
 
     public PlaybookStore Store { get; }
     public PlaybookEngine Engine { get; }
+    /// <summary>Where the test picture page is open.</summary>
+    public TestPictures Pictures { get; }
 
     /// <summary>
     /// The caller as playbooks see them. <paramref name="lower"/> can only take them down ("user": walk through it as the person in the room would);
@@ -184,6 +187,17 @@ public static class PlaybookEndpoints
         slotApi.MapPost("/playbooks/sessions/{sid}/continue", (int n, string sid, JsonElement body) => Try(() => host.Engine.Continue(host.Session(n, sid).Id, Seq(body), PlaybooksHost.Actor(Who()))));
         slotApi.MapPost("/playbooks/sessions/{sid}/answer", (int n, string sid, JsonElement body) => Try(() => host.Engine.Answer(host.Session(n, sid).Id, Seq(body), Str(body, "answer") ?? "", PlaybooksHost.Actor(Who()))));
         slotApi.MapPost("/playbooks/sessions/{sid}/decline", (int n, string sid, JsonElement body) => Try(() => host.Engine.Decline(host.Session(n, sid).Id, Seq(body), PlaybooksHost.Actor(Who()))));
+        // The test picture page says every few seconds that it is on a screen, and learns which sources it can say it is. Nothing in the room changes.
+        slotApi.MapPost("/test-picture", (int n, JsonElement body) =>
+        {
+            try
+            {
+                var visible = body.ValueKind == JsonValueKind.Object && body.TryGetProperty("visible", out var v) && v.ValueKind == JsonValueKind.True;
+                var source = host.Pictures.Here(n, Str(body, "screen"), Str(body, "source"), visible);
+                return Ok(new { source, sources = host.Pictures.Sources(n) });
+            }
+            catch (ArgumentException e) { return Error(400, e.Message); }
+        });
         slotApi.MapPost("/playbooks/sessions/{sid}/stop", (int n, string sid) => Try(() => host.Engine.Stop(host.Session(n, sid).Id, PlaybooksHost.Actor(Who()))));
     }
 }

@@ -140,8 +140,7 @@ public sealed class Troubleshooter(Processor processor, RoomModels rooms, Playbo
         // The executor finds controls by more than the signal's name; it has to come out at exactly the planned signal.
         try { if (PanelControls.Resolve(slot, step.Signal).Drive != step.Signal) return null; }
         catch (ControlNotFoundException) { return null; }
-        var action = step.Do == RoomValue.Pulse ? new PlaybookAction { Do = PlaybookAction.Press, Control = step.Signal }
-            : new PlaybookAction { Do = PlaybookAction.Set, Control = step.Signal, Value = step.Value is bool b ? (b ? "1" : "0") : Convert.ToString(step.Value, CultureInfo.InvariantCulture) };
+        var action = PlaybookAction.For(step);
         var id = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', q.Slot, plan.Generation, plan.Revision, cause.Id, action.Do, action.Control, action.Value))))[..24].ToLowerInvariant();
         return new(cause, plan, action, new OfferedFix(id, plan.Text.TrimEnd('.') + "?", plan.Text, cause.Medium ? "medium" : "low", playbooks.WhyNotAct(q.Slot, action.Do, by)));
     }

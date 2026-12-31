@@ -100,7 +100,10 @@ public static class PlaybookValidator
                     if (!PlaybookAction.Kinds.Contains(act.Do)) Bad(s.Id, $"\"do\" is one of {string.Join(", ", PlaybookAction.Kinds)}.");
                     var restart = act.Do == PlaybookAction.Restart;
                     if (restart && (act.Control != null || act.Value != null)) Bad(s.Id, "A restart takes no \"control\" or \"value\".");
-                    if (!restart && (string.IsNullOrWhiteSpace(act.Control) || act.Control.Length > 300)) Bad(s.Id, "\"control\" is missing or too long: which button or control.");
+                    var show = act.Do == PlaybookAction.Show;
+                    if (show && (act.Control != null || act.Value != null)) Bad(s.Id, "\"show\" takes no \"control\" or \"value\": the source is chosen on the test picture's page.");
+                    if (show && s.Risk == PlaybookRisk.Low) Bad(s.Id, "Showing the test picture replaces what is on the display, so its risk is medium or high.");
+                    if (!restart && !show && (string.IsNullOrWhiteSpace(act.Control) || act.Control.Length > 300)) Bad(s.Id, "\"control\" is missing or too long: which button or control.");
                     if (act.Do == PlaybookAction.Set && act.Value == null) Bad(s.Id, "\"set\" needs a \"value\".");
                     if (act.Do == PlaybookAction.Press && act.Value != null) Bad(s.Id, "\"press\" takes no \"value\". Use \"set\".");
                     if (act.Value is { Length: > 1000 }) Bad(s.Id, "The value is too long.");

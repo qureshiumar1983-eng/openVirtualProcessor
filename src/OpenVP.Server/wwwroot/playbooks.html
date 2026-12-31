@@ -244,6 +244,10 @@ function drawStep(v) {
   if (over) h += `<div class="result ${RESULT[v.result][0]}">${RESULT[v.result][1]}</div>`;
   h += `<p class="step" id="step" tabindex="-1">${esc(over ? v.message : s.text)}</p>`;
   if (!over && s.photo) h += `<figure class="photo" id="photo"></figure>`;
+  if (!over && s.testPicture) {
+    const at = `${location.origin}/testpicture.html?slot=${v.situation.slot}`, local = /^(localhost|127\.|\[::1\])/.test(location.host);
+    h += `<div class="sum">${esc(at)}</div><div class="muted">Type this address on that computer${local ? ", with the name or address of the OpenVP computer instead of " + esc(location.hostname) : ""}. If it is the computer you are using now: <a href="${esc(at)}" target="_blank" rel="noopener">open the test picture</a>.</div>`;
+  }
   if (v.phase === "agree") h += `<div class="muted">OpenVP can do this for you. ${esc(RISK[s.risk] || "")}</div>`;
   if (v.phase === "check" || v.phase === "act") h += `<div class="busy"><i></i><span id="left"></span></div>`;
   h += `<div class="big">`;
