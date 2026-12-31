@@ -187,6 +187,14 @@ public static class PolicyTable
         AlertAck POST /api/slots/{n:int}/known-issues/{id}/reopen
         AlertAck PUT /api/slots/{n:int}/known-issues/{id}/reports/{report}
         AlertAck DELETE /api/slots/{n:int}/known-issues/{id}/reports/{report}
+        # Heads-up before a meeting. The settings are about every room and the people to tell; a calendar's address is a secret and is never read back. Nothing here touches the room.
+        View GET /api/meetings
+        Admin GET /api/meetings/settings +all
+        Admin PUT /api/meetings/settings +all
+        Admin PUT /api/slots/{n:int}/calendar
+        Admin DELETE /api/slots/{n:int}/calendar
+        Admin POST /api/slots/{n:int}/calendar/file
+        Admin POST /api/slots/{n:int}/calendar/refresh
         # Tickets of rooms that keep failing. Nothing here touches the room. The settings hold an address and keys, and are about every slot.
         View GET /api/tickets
         View GET /api/slots/{n:int}/tickets/{id}

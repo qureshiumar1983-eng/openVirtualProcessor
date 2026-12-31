@@ -2,11 +2,11 @@ using System.ComponentModel;
 using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Headers;
-using System.Net.Sockets;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
 using OpenVP.Core;
 using OpenVP.Core.Community;
+using OpenVP.Core.Integrations;
 using OpenVP.Core.Security;
 
 namespace OpenVP.Server.Mcp;
@@ -265,7 +265,7 @@ public sealed partial class OpenVpTools
         {
             UseProxy = false, // the address checks below are on the address actually connected to; through a proxy they would see the proxy's
             AllowAutoRedirect = true, MaxAutomaticRedirections = 5, AutomaticDecompression = DecompressionMethods.All,
-            ConnectTimeout = TimeSpan.FromSeconds(15), ConnectCallback = (c, ct) => GuardedConnect(c, allowPrivate, ct)
+            ConnectTimeout = TimeSpan.FromSeconds(15), ConnectCallback = (c, ct) => OutgoingGuard.ConnectAsync(c, allowPrivate, ct)
         })
         using (var client = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan })
         using (var cts = new CancellationTokenSource(UrlTimeout)) // the whole download, body included, not just the headers
@@ -295,7 +295,7 @@ public sealed partial class OpenVpTools
                 data = ms.ToArray();
             }
             catch (McpException) { throw; }
-            catch (Exception e) when (Find<UrlRefusedException>(e) is { } r) { throw new McpException($"OpenVP won't download from {uri.Host}: {r.Message}"); }
+            catch (Exception e) when (Find<AddressRefusedException>(e) is { } r) { throw new McpException($"OpenVP won't download from {uri.Host}: {r.Message}"); }
             catch (OperationCanceledException) { throw new McpException($"Downloading from {uri.Host} took longer than {UrlTimeout.TotalSeconds:0} seconds."); }
             catch (HttpRequestException e) { throw new McpException($"Couldn't download from {uri.Host}: {e.Message}"); }
         }
@@ -354,61 +354,12 @@ public sealed partial class OpenVpTools
         static string List(List<ZipArchiveEntry> es) => string.Join(", ", es.Take(20).Select(e => e.FullName)) + (es.Count > 20 ? ", …" : "");
     }
 
-    private sealed class UrlRefusedException(string message) : Exception(message);
-
     private static T? Find<T>(Exception? e) where T : Exception
     {
         for (; e != null; e = e.InnerException) if (e is T t) return t;
         return null;
     }
 
-    /// <summary>Connects only to addresses the setting allows, checking the address actually connected to (so a name that resolves to a
-    /// private address, or changes between look-ups, can't slip through), for the first request and every redirect.</summary>
-    private static async ValueTask<Stream> GuardedConnect(SocketsHttpConnectionContext ctx, bool allowPrivate, CancellationToken ct)
-    {
-        var host = ctx.DnsEndPoint.Host;
-        var addrs = IPAddress.TryParse(host.Trim('[', ']'), out var ip) ? new[] { ip } : await Dns.GetHostAddressesAsync(host, ct);
-        var ok = addrs.Where(a => Refusal(a, allowPrivate) == null).ToArray();
-        if (ok.Length == 0)
-            throw new UrlRefusedException(addrs.Length == 0 ? $"{host} has no address." : $"{host} is {Refusal(addrs[0], allowPrivate)}");
-        var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
-        try
-        {
-            await socket.ConnectAsync(ok, ctx.DnsEndPoint.Port, ct);
-            return new NetworkStream(socket, ownsSocket: true);
-        }
-        catch { socket.Dispose(); throw; }
-    }
-
-    /// <summary>Why OpenVP won't connect to this address, or null when it may. Link-local and cloud metadata addresses are always refused;
-    /// loopback and private networks unless <c>OpenVP:McpUrlLoad=any</c>.</summary>
-    public static string? Refusal(IPAddress a, bool allowPrivate)
-    {
-        if (a.IsIPv4MappedToIPv6) a = a.MapToIPv4();
-        if (a.AddressFamily == AddressFamily.InterNetworkV6)
-        {
-            var v6 = a.GetAddressBytes();
-            // NAT64 (64:ff9b::/96) carries an IPv4 address; judge that.
-            if (v6[0] == 0 && v6[1] == 0x64 && v6[2] == 0xff && v6[3] == 0x9b && v6.Skip(4).Take(8).All(b => b == 0))
-                return Refusal(new IPAddress(v6[12..]), allowPrivate);
-            if (a.IsIPv6LinkLocal || (v6[0] == 0xfe && (v6[1] & 0xc0) == 0x80)) return "a link-local address, which is never allowed (it reaches cloud metadata services).";
-            if (a.Equals(IPAddress.Parse("fd00:ec2::254"))) return "a cloud metadata address, which is never allowed.";
-            if (a.IsIPv6Multicast || a.Equals(IPAddress.IPv6Any) || a.Equals(IPAddress.IPv6None)) return "not an address OpenVP downloads from.";
-            if (allowPrivate) return null;
-            if (IPAddress.IsLoopback(a)) return "this computer (loopback), which OpenVP:McpUrlLoad=public doesn't allow.";
-            if ((v6[0] & 0xfe) == 0xfc || a.IsIPv6SiteLocal) return "a private network address, which OpenVP:McpUrlLoad=public doesn't allow.";
-            return null;
-        }
-        var b = a.GetAddressBytes();
-        if (b[0] == 169 && b[1] == 254) return "a link-local address, which is never allowed (it reaches cloud metadata services).";
-        if ((b[0] == 100 && b[1] == 100 && b[2] == 100 && b[3] == 200) || (b[0] == 168 && b[1] == 63 && b[2] == 129 && b[3] == 16))
-            return "a cloud metadata address, which is never allowed.";
-        if (b[0] == 0 || b[0] >= 224) return "not an address OpenVP downloads from.";
-        if (allowPrivate) return null;
-        if (b[0] == 127) return "this computer (loopback), which OpenVP:McpUrlLoad=public doesn't allow.";
-        if (b[0] == 10 || (b[0] == 172 && (b[1] & 0xf0) == 16) || (b[0] == 192 && b[1] == 168) || (b[0] == 100 && (b[1] & 0xc0) == 64)
-            || (b[0] == 198 && (b[1] & 0xfe) == 18) || (b[0] == 192 && b[1] == 0 && b[2] == 0))
-            return "a private network address, which OpenVP:McpUrlLoad=public doesn't allow.";
-        return null;
-    }
+    /// <summary>Why OpenVP won't connect to this address, or null when it may (<see cref="OutgoingGuard.Refusal"/>).</summary>
+    public static string? Refusal(IPAddress a, bool allowPrivate) => OutgoingGuard.Refusal(a, allowPrivate);
 }
