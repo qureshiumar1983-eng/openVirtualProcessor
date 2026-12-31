@@ -61,7 +61,7 @@ Over MCP, `get_room_health` with `commissioning: true` reads the list. No tool c
 
 ## Where it is kept
 
-`data/history/commissioning/slot01.json`: what was seen, the decisions and the last 20 sign-offs, with people's names. It goes along with an export that includes history, not with snapshots or Git.
+`data/history/commissioning/slot01.json`: what was seen, the decisions and the last 20 sign-offs, with people's names. It goes along with an export that includes history, not with snapshots or Git. On another installation the sign-offs, decisions and what was seen don't count ([confirmations](confirmations.md)).
 
 ## For developers
 

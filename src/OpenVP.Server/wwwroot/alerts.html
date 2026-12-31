@@ -770,9 +770,9 @@ async function loadTicketSettings() {
 function paintTicketSettings() {
   $("#tk-on").checked = tks.enabled; $("#tk-after").value = tks.afterFailures; $("#tk-slots").value = tks.slots.join(", "); $("#tk-every").value = tks.updateMinutes; $("#tk-id").value = tks.idField;
   $("#tk-url").value = $("#tk-secret").value = $("#tk-hname").value = $("#tk-hvalue").value = ""; $("#tk-forget").checked = false;
-  $("#tk-url").placeholder = tks.hasAddress ? "saved: " + tks.addressHint : "none"; $("#tk-secret").placeholder = tks.hasSecret ? "saved" : "none";
+  $("#tk-url").placeholder = tks.hasAddress ? "saved: " + tks.addressHint : "none"; $("#tk-secret").placeholder = tks.hasSecret ? "saved" : tks.secretElsewhere ? "saved for another address: enter it again" : "none";
   $("#tk-forget-l").hidden = !tks.hasAddress && !tks.hasSecret;
-  $("#tk-headers").textContent = tks.headers.length ? "Saved headers: " + tks.headers.join(", ") : "";
+  $("#tk-headers").textContent = (tks.headers.length ? "Saved headers: " + tks.headers.join(", ") : "") + (tks.hasAddress && tks.headersToEnter?.length ? ". Enter again, because the address changed: " + tks.headersToEnter.join(", ") : "");
   const own = Object.fromEntries(Object.entries(tks.requests)); $("#tk-req").value = Object.keys(own).length ? JSON.stringify(own, null, 2) : "";
   $("#tk-view").disabled = false; $("#tk-test").disabled = !tks.hasAddress;
 }

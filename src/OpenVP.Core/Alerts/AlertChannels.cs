@@ -89,6 +89,7 @@ public sealed class ChannelDispatcher : IAlertDispatcher, IDisposable
     }
 
     private readonly Func<string, string?> _secret;
+    private readonly SecretStore? _store;
     private readonly IEmailSender? _email;
     private readonly AlertStream _stream;
     private readonly HttpClient _http;
@@ -103,10 +104,12 @@ public sealed class ChannelDispatcher : IAlertDispatcher, IDisposable
     public long Sent => Interlocked.Read(ref _sent);
     public long Failed => Interlocked.Read(ref _failed);
 
-    public ChannelDispatcher(Func<string, string?> secret, IEmailSender? email, AlertStream stream, HttpMessageHandler? handler = null)
+    /// <param name="store">Knows which address each password, token and signing secret was entered for; one for another address isn't used.</param>
+    public ChannelDispatcher(Func<string, string?> secret, IEmailSender? email, AlertStream stream, HttpMessageHandler? handler = null, SecretStore? store = null)
     {
-        _secret = secret; _email = email; _stream = stream;
-        _http = handler == null ? new HttpClient() : new HttpClient(handler, disposeHandler: false);
+        _secret = secret; _email = email; _stream = stream; _store = store;
+        // Not redirected: a signature or a token isn't meant for another address.
+        _http = handler == null ? new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false }) : new HttpClient(handler, disposeHandler: false);
         _http.Timeout = System.Threading.Timeout.InfiniteTimeSpan;
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("OpenVP/0.1");
     }
@@ -155,6 +158,10 @@ public sealed class ChannelDispatcher : IAlertDispatcher, IDisposable
     {
         var ch = job.Channel; var n = job.Note;
         var pauses = job.Retry ? Backoff : [];
+        var place = AlertConfigStore.PlaceOf(ch);
+        string? Secret(string what) => _store == null ? _secret(ch.SecretName(what)) : _store.GetFor(ch.SecretName(what), place);
+        if (_store != null && ch.Type switch { "email" => "password", "ntfy" => "token", "webhook" => "secret", _ => null } is { } kept && _store.IsForElsewhere(ch.SecretName(kept), place))
+            return new DeliveryOutcome(false, 0, 0, $"The saved {(kept == "secret" ? "signing secret" : kept)} was entered for another address. Enter it again, or remove it.");
         switch (ch.Type)
         {
             case "desktop":
@@ -166,7 +173,7 @@ public sealed class ChannelDispatcher : IAlertDispatcher, IDisposable
             {
                 if (_email == null) return new DeliveryOutcome(false, 0, 0, "Email isn't available in this build.");
                 var sw = System.Diagnostics.Stopwatch.StartNew();
-                var ep = new SmtpEndpoint(ch.Host ?? "", ch.Port, ch.Security, string.IsNullOrEmpty(ch.Username) ? null : ch.Username, _secret(ch.SecretName("password")));
+                var ep = new SmtpEndpoint(ch.Host ?? "", ch.Port, ch.Security, string.IsNullOrEmpty(ch.Username) ? null : ch.Username, Secret("password"));
                 var msg = AlertFormats.Email(n, AlertConfigValidator.Addresses(ch.From).First(), AlertConfigValidator.Addresses(ch.To));
                 var attempts = 0; string? error = null;
                 for (var i = 0; ; i++)
@@ -200,14 +207,14 @@ public sealed class ChannelDispatcher : IAlertDispatcher, IDisposable
                 body = AlertFormats.Bytes(AlertFormats.SlackBlocks(n));
                 break;
             case "ntfy":
-                url = ch.Url ?? "https://ntfy.sh";
+                url = ch.Url ?? AlertChannel.NtfyDefault;
                 body = AlertFormats.Bytes(AlertFormats.Ntfy(n, ch.Topic ?? ""));
-                if (_secret(ch.SecretName("token")) is { Length: > 0 } token) headers = new() { ["Authorization"] = "Bearer " + token };
+                if (Secret("token") is { Length: > 0 } token) headers = new() { ["Authorization"] = "Bearer " + token };
                 break;
             case "webhook":
                 url = ch.Url;
                 body = AlertFormats.Bytes(AlertFormats.Webhook(n));
-                secret = _secret(ch.SecretName("secret"));
+                secret = Secret("secret");
                 break;
             default:
                 return new DeliveryOutcome(false, 0, 0, $"Unknown channel type '{ch.Type}'.");

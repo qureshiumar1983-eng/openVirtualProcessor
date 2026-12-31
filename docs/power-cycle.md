@@ -8,7 +8,7 @@ In the console: **Tools → Devices → Restart a device** (`/devices.html?slot=
 
 ## Set it up
 
-1. An Admin lists the **outlet addresses**: an IP address, one with a port, or a network of /16 or smaller. Only private addresses are accepted (10.x, 172.16 to 172.31, 192.168.x, fc00::/7), and never this computer, whose own requests OpenVP trusts. The list is empty at first, and then nothing is sent over the network. A name in an action is looked up each time, and every address it stands for has to be on the list. Redirects aren't followed.
+1. An Admin lists the **outlet addresses**: an IP address, one with a port, or a network of /16 or smaller. Only private addresses are accepted (10.x, 172.16 to 172.31, 192.168.x, fc00::/7, but not a cloud computer's metadata address), and never this computer, whose own requests OpenVP trusts. The list is empty at first, and then nothing is sent over the network. A name in an action is looked up each time, and every address it stands for has to be on the list. Redirects aren't followed.
 2. An integrator **sets up a device**. Off and on each are one of:
 
 | Kind | What it does | Counts as done when |
@@ -21,7 +21,7 @@ Leave out *on* when the outlet switches the power on by itself ("reboot").
 
 Passwords: write `{password}` where it belongs, or give a user name for an HTTP sign-in (basic or digest). The password is kept in OpenVP's secret store, never in the slot's files, the log or an answer of the API. It belongs to the addresses it was entered for: change one of them and it has to be entered again. Over plain HTTP and TCP it crosses the network unencrypted.
 
-The devices are in `devices/powercycle.json` in the slot's folder, so they go along with snapshots, exports and Git. The list of addresses doesn't.
+The devices are in `devices/powercycle.json` in the slot's folder, so they go along with snapshots, exports and Git. The list of addresses doesn't. What came from another installation has to be looked at and saved again before it can be used ([confirmations](confirmations.md)).
 
 ## What it guards against
 

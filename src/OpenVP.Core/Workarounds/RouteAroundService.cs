@@ -27,6 +27,7 @@ public sealed class RouteAroundService(Processor processor, RoomModels rooms, Wo
     private readonly Func<DateTimeOffset> _now = clock ?? (() => DateTimeOffset.UtcNow);
     private readonly string _file = Path.Combine(processor.DataDirectory, "workarounds", "routes.json");
     private readonly object _gate = new();
+    private readonly HumanMarks _marks = HumanMarks.Open(processor.DataDirectory);
     private readonly HashSet<int> _switching = [];
     private readonly Dictionary<int, ((DateTime, long) Stamp, List<RouteAlternative> List, string? Error)> _read = [];
     private readonly Dictionary<(int Slot, string Id), DateTimeOffset> _left = [];
@@ -57,16 +58,16 @@ public sealed class RouteAroundService(Processor processor, RoomModels rooms, Wo
         if (stamp != default)
             try
             {
-                foreach (var a in SecurityFiles.Load<FileShape>(path).Alternatives ?? [])
+                foreach (var a in JsonSerializer.Deserialize<FileShape>(_marks.Check(MarkedFile.Alternatives, slot, File.ReadAllText(path), out _), SecurityFiles.Json)?.Alternatives ?? [])
                 {
                     if (a == null || list.Count >= MaxPerSlot) continue;
                     // One without a name under it was never confirmed.
-                    if (string.IsNullOrWhiteSpace(a.ConfirmedBy)) { error = "A saved alternative that nobody confirmed was left out."; continue; }
+                    if (string.IsNullOrWhiteSpace(a.ConfirmedBy) && a.Imported != true) { error = "A saved alternative that nobody confirmed was left out."; continue; }
                     try { if (!string.IsNullOrWhiteSpace(a.Id) && list.All(x => x.Id != a.Id)) list.Add(a.Checked()); }
                     catch (ArgumentException e) { error = $"A saved alternative was left out: {e.Message}"; }
                 }
             }
-            catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException or NotSupportedException) { error = "The file with the alternatives couldn't be read. Saving one keeps it as alternatives.json.bad."; }
+            catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException or NotSupportedException) { error = "The file with the alternatives couldn't be read. Saving one keeps it as alternatives.json.bad."; }
         _read[slot] = (stamp, list, error);
         return (list, error);
     }
@@ -78,7 +79,7 @@ public sealed class RouteAroundService(Processor processor, RoomModels rooms, Wo
     public RouteAlternative? Save(int slot, RouteAlternative a, string by)
     {
         if (string.IsNullOrWhiteSpace(by)) throw new ArgumentException("Say who confirms it.");
-        a = a.Checked();
+        a = a.Checked() with { Imported = null };
         if (Problem(slot, a) is { } no) throw new ArgumentException(no);
         lock (_gate)
         {
@@ -113,7 +114,7 @@ public sealed class RouteAroundService(Processor processor, RoomModels rooms, Wo
         try
         {
             if (keepOld && File.Exists(f)) File.Copy(f, f + ".bad", true);
-            SecurityFiles.Save(f, new FileShape { Alternatives = [.. list] });
+            SecurityFiles.SaveText(f, _marks.Sign(MarkedFile.Alternatives, slot, JsonSerializer.Serialize(new FileShape { Alternatives = [.. list] }, SecurityFiles.Json)));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new InvalidOperationException($"The alternatives couldn't be saved: {e.Message}", e); }
         finally { _read.Remove(slot); }
@@ -136,7 +137,7 @@ public sealed class RouteAroundService(Processor processor, RoomModels rooms, Wo
     }
 
     /// <summary>The devices that carry the selected source, by their confirmed alternatives.</summary>
-    public IReadOnlySet<string> Used(int slot, RoomState state) => Alternatives(slot).List.Where(a => a.WhileSources!.Count > 0 && InUse(a, state)).Select(a => a.Device).ToHashSet(StringComparer.Ordinal);
+    public IReadOnlySet<string> Used(int slot, RoomState state) => Alternatives(slot).List.Where(a => a.Imported != true && a.WhileSources!.Count > 0 && InUse(a, state)).Select(a => a.Device).ToHashSet(StringComparer.Ordinal);
 
     /// <summary>Whether a device answers: false when something says it doesn't, null when nothing says either.</summary>
     private bool? Answers(int slot, RoomDevice d, RoomState state)
@@ -152,7 +153,7 @@ public sealed class RouteAroundService(Processor processor, RoomModels rooms, Wo
     internal RouteOffer? Offer(int slot, string device, RoomState state, PlaybookActor by, List<string> notes)
     {
         var now = _now();
-        var all = Alternatives(slot).List.Where(a => a.Device == device).ToList();
+        var all = Alternatives(slot).List.Where(a => a.Device == device && a.Imported != true).ToList();
         if (all.Count == 0 || rooms.Get(slot) is not { } model || model.DeviceList.FirstOrDefault(d => d.Id == device) is not { Origin.Confirmed: true } broken) return null;
         if (Kept(slot).FirstOrDefault(r => r.Alternative.Device == device && workarounds.Get(slot, r.Id) != null) is { } on)
         {

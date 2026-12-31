@@ -1,4 +1,5 @@
 using OpenVP.Core.Rooms;
+using OpenVP.Core.Security;
 using OpenVP.Core.Troubleshooting;
 
 namespace OpenVP.Core.Workarounds;
@@ -37,6 +38,8 @@ public sealed record RouteAlternative(string Id, string Device, string Name, IRe
     public const string Source = "route-around";
     public string? ConfirmedBy { get; init; }
     public DateTimeOffset? ConfirmedAt { get; init; }
+    /// <summary>It came with an import, and nobody here has confirmed it yet.</summary>
+    public bool? Imported { get; init; }
 
     /// <summary>The alternative, tidied. Whether the room can do it is <see cref="Problem"/>. Throws <see cref="ArgumentException"/>.</summary>
     internal RouteAlternative Checked()
@@ -69,6 +72,7 @@ public sealed record RouteAlternative(string Id, string Device, string Name, IRe
     /// <summary>Why the room model can't do this (any more), or null. It only uses what a person confirmed there.</summary>
     internal string? Problem(RoomModel? model)
     {
+        if (Imported == true) return HumanMarks.Look;
         if (model == null) return "This slot has no room model.";
         if (model.DeviceList.FirstOrDefault(d => d.Id == Device) is not { Origin.Confirmed: true } broken) return "The device it is for isn't in the room model, or isn't confirmed there.";
         if (Uses != null && model.DeviceList.FirstOrDefault(d => d.Id == Uses) is not { Origin.Confirmed: true }) return "The device to use instead isn't in the room model, or isn't confirmed there.";

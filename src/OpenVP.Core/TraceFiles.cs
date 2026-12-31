@@ -155,7 +155,26 @@ public static class TraceIo
     }
 
     // Quote anything with a comma, quote or line break (and anything starting with a space, which spreadsheets trim).
-    private static string Q(string s) =>
+    // What a device or a program sent may look like a formula to a spreadsheet, so it gets an apostrophe in front, as in RoomWearCsv.Field; FromCsv takes it off again.
+    // Plain negative numbers stay numbers. A text that already starts with apostrophes and such a sign gets one more, so that reading gives back exactly what was there.
+    private static string Q(string s)
+    {
+        if (LooksLikeFormula(s) && !PlainNegative.IsMatch(s)) s = "'" + s;
+        return Quoted(s);
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex PlainNegative = new(@"^-[0-9]+(\.[0-9]+)?\z", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    private static bool LooksLikeFormula(string s)
+    {
+        var i = 0;
+        while (i < s.Length && s[i] == '\'') i++;
+        return i < s.Length && s[i] is '=' or '+' or '-' or '@' or '\t' or '\r';
+    }
+
+    private static string Unquoted(string s) => s.Length > 1 && s[0] == '\'' && LooksLikeFormula(s) ? s[1..] : s;
+
+    private static string Quoted(string s) =>
         s.Length > 0 && (s.AsSpan().IndexOfAny(",\"\r\n") >= 0 || s[0] == ' ' || s[^1] == ' ') ? "\"" + s.Replace("\"", "\"\"") + "\"" : s;
 
     public static TraceFile FromCsv(string csv)
@@ -173,7 +192,7 @@ public static class TraceIo
             var c = records[i];
             if (c.Count == 1 && c[0].Length == 0) continue; // blank line
             if (rows.Count >= MaxRows) throw new TraceFormatException($"A trace can have at most {MaxRows:N0} rows.");
-            string At(int k) => k >= 0 && k < c.Count ? c[k] : "";
+            string At(int k) => k >= 0 && k < c.Count ? Unquoted(c[k]) : "";
             if (!DateTimeOffset.TryParse(At(iTime), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var time))
                 throw new TraceFormatException($"Line {i + 1}: '{At(iTime)}' isn't a time.");
             var kind = CanonKind(At(iKind)) ?? throw new TraceFormatException($"Line {i + 1}: kind must be Digital, Analog or Serial.");

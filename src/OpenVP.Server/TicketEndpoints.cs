@@ -51,7 +51,7 @@ public sealed class TicketApi(TicketService service, RoomCheckService checks)
         return new
         {
             enabled = s.Enabled, afterFailures = s.AfterFailures, slots = s.Slots, updateMinutes = s.UpdateMinutes, idField = s.IdField, headers = s.Headers, requests = s.Requests,
-            hasAddress = Service.Address != null, addressHint = AlertEndpoints.Hint(Service.Address), hasSecret = Service.HasSecret, names = TicketBody.Names
+            hasAddress = Service.Address != null, addressHint = AlertEndpoints.Hint(Service.Address), hasSecret = Service.HasSecret, secretElsewhere = Service.SecretElsewhere, headersToEnter = Service.MissingHeaders, names = TicketBody.Names
         };
     }
 }

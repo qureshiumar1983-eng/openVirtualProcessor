@@ -37,9 +37,12 @@ public sealed class ProgramVersions
     private readonly Func<DateTimeOffset> _now;
     private int _keep;
 
+    private readonly Security.HumanMarks _marks;
+
     public ProgramVersions(string dataDirectory, int? keep = null, Func<DateTimeOffset>? clock = null)
     {
         _root = Path.Combine(dataDirectory, "versions");
+        _marks = Security.HumanMarks.Open(dataDirectory);
         _now = clock ?? (() => DateTimeOffset.UtcNow);
         _keep = keep ?? Math.Clamp(IntegrationFiles.Load<SettingsDto>(Path.Combine(_root, "settings.json")).Keep, 1, 1000);
     }
@@ -117,7 +120,7 @@ public sealed class ProgramVersions
             var next = change(was);
             if (next == was) return was;
             if (next.Mark != null && next.Mark != was.Mark && Read(slot).All(v => v.Id != next.Mark.VersionId)) throw new KeyNotFoundException("There's no such version.");
-            IntegrationFiles.Save(KnownGoodPath(slot), next);
+            IntegrationFiles.SaveText(KnownGoodPath(slot), _marks.Sign(Security.MarkedFile.KnownGood, slot, JsonSerializer.Serialize(next, IntegrationFiles.Json)));
             return next;
         }
     }
@@ -128,7 +131,7 @@ public sealed class ProgramVersions
         if (!File.Exists(KnownGoodPath(slot))) return new();
         try
         {
-            var s = JsonSerializer.Deserialize<KnownGoodState>(File.ReadAllText(KnownGoodPath(slot)), IntegrationFiles.Json) ?? new();
+            var s = JsonSerializer.Deserialize<KnownGoodState>(_marks.Check(Security.MarkedFile.KnownGood, slot, File.ReadAllText(KnownGoodPath(slot)), out _), IntegrationFiles.Json) ?? new();
             return new KnownGoodState { Mark = IsValidId(s.Mark?.VersionId) ? s.Mark : null, Fallback = s.Fallback is { } f && IsValidId(f.FromVersion) && IsValidId(f.ToVersion) ? f : null };
         }
         catch (JsonException) { return new(); }

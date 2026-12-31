@@ -43,6 +43,7 @@ The tools that change something follow the test-slot rule ("Allow AI testing"). 
 | `exception` | the program throws an exception nothing catches, even if it keeps running |
 | `watch` | one of the slot's watches comes true |
 | `manual` | somebody asks for one, with a reason |
+| `report` | somebody [reports a problem](problem-reports.md) with the room |
 
 The first three can each be switched off. A trigger that hits while a capture is still collecting is added to that capture instead of starting another. An exception that also faults the slot is therefore one capture, and if the crash policy restarts the program within those ten seconds, the restart is on the timeline too. Reloading a program doesn't clear the timeline.
 
@@ -84,6 +85,8 @@ A login sent to a display over RS-232 or Telnet is on the timeline as it was sen
 Signal changes have three quarters of the events and half of the memory to themselves, so a flickering signal can't push out the touches and log lines that explain it.
 
 So that a crash loop can't fill the disk or push out other captures, there are also fixed limits per slot: at most 6 automatic captures of one kind an hour, at most 3 a day for the same reason (numbers in it aside), at most 30 manual ones an hour, and 100 MB in all. The next capture says how many triggers were skipped.
+
+When there are more than `keep`, the kind with the most captures gives up its oldest. Captures from problem reports are counted apart, because anyone in the room can cause them: 5 are kept, or up to 20 with those an open report points to, in at most 25 of the 100 MB. The newest capture of a fault and that of an open ticket always stay, and one an open report points to goes last.
 
 The settings are saved in `flight.json` in the slot's folder. They are in exports and backups, and an import brings them back and switches recording on or off to match. Changing them doesn't clear the timeline; switching off does, after saving a capture that is still collecting.
 

@@ -182,6 +182,7 @@ public static class SecurityEndpoints
                 var authority = Str(body, "authority")?.Trim();
                 if (authority is { Length: > 0 } && !Uri.TryCreate(authority, UriKind.Absolute, out var au)) return Error(400, "The authority must be a full address like https://login.example.com/realms/main.");
                 if (authority is { Length: > 0 } && Uri.TryCreate(authority, UriKind.Absolute, out var au2) && au2.Scheme != "https" && !oidc.AllowHttp) return Error(400, "The authority must use https.");
+                oidc.Status(); // ties a client secret from before to the provider it has been used with
                 z.Settings.Update(s =>
                 {
                     var o = s.Oidc;
@@ -197,7 +198,7 @@ public static class SecurityEndpoints
                     if (body.TryGetProperty("allowedDomains", out var ad) && ad.ValueKind == JsonValueKind.Array)
                         o.AllowedDomains = ad.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()!.Trim().TrimStart('@')).Where(e => e.Length > 0).Distinct().ToList();
                 });
-                if (Has(body, "clientSecret")) secrets.Set(OidcSupport.SecretName, Str(body, "clientSecret") is { Length: > 0 } cs ? cs : null);
+                if (Has(body, "clientSecret")) secrets.SetFor(OidcSupport.SecretName, Str(body, "clientSecret"), SecretStore.PlaceOf(z.Settings.Get().Oidc.Authority));
                 oidc.Reset();
                 z.Audit.Add("settings.oidc", "Changed the single sign-on settings" + (wantOn != null ? (wantOn == true ? " (turned on)" : " (turned off)") : ""), p.ActivityUser ?? p.Name, p.Ip);
                 return Results.Ok(oidc.Status());

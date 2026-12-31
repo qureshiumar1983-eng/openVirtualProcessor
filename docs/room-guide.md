@@ -34,4 +34,4 @@ People who may see the slot. **Show it on the page behind the room's QR code** i
 
 `room_guide` reads, makes and edits it over MCP. It can't put it on the QR page.
 
-It is kept in `guide/guide.json` in the slot's folder: in exports, backups and Git, not in snapshots, so rolling back a program doesn't lose your texts. The pictures are the slot's [photos](photos.md).
+It is kept in `guide/guide.json` in the slot's folder: in exports, backups and Git, not in snapshots, so rolling back a program doesn't lose your texts. One that came from another installation isn't on the help page until somebody here shows it ([confirmations](confirmations.md)). The pictures are the slot's [photos](photos.md).

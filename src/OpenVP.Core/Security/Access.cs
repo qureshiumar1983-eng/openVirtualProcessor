@@ -187,11 +187,13 @@ internal static class SecurityFiles
         catch (System.Text.Json.JsonException e) { throw new InvalidDataException($"{path} is damaged ({e.Message}). Fix it or move it away; OpenVP won't start without it, because starting empty would switch that protection off.", e); }
     }
 
-    public static void Save<T>(string path, T value)
+    public static void Save<T>(string path, T value) => SaveText(path, System.Text.Json.JsonSerializer.Serialize(value, Json));
+
+    public static void SaveText(string path, string json)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var tmp = path + ".tmp";
-        File.WriteAllText(tmp, System.Text.Json.JsonSerializer.Serialize(value, Json));
+        File.WriteAllText(tmp, json);
         if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(tmp, UnixFileMode.UserRead | UnixFileMode.UserWrite);
         File.Move(tmp, path, true);
     }

@@ -293,7 +293,7 @@ public static class PowerCycleTests
         d = r.Save(new PowerDevice("", "Two", o.Http("/{password}")), Pass);
         var file = Path.Combine(r.Slot.Io.Folder, "devices", "powercycle.json");
         File.WriteAllText(file, File.ReadAllText(file).Replace($":{o.Port}/{{password}}", $":{thief.Port}/{{password}}"));
-        Assert.True(Refused(() => r.Cycle(r.S.Find(1, "Two")!)).Message.Contains("password") && thief.Got.IsEmpty, "a changed file gets no password");
+        Assert.True(Refused(() => r.Cycle(r.S.Find(1, "Two")!)).Message.Contains("Look at it again") && thief.Got.IsEmpty && !r.S.HasPassword(1, r.S.Find(1, "Two")!), "a changed file isn't approved any more, and gets no password");
 
         foreach (var (a, part) in new (PowerAction, string)[] {
             (new() { Url = "http://admin:x@10.0.0.5/" }, "before the host"), (new() { Url = "http://{password}.x/" }, "before the host"), (new() { Url = "file:///etc/passwd" }, "http://"), (new() { Url = "http://10.0.0.5/?password=abc" }, "into the address"),

@@ -27,7 +27,7 @@ public sealed class AlertsHost : IDisposable
         _processor = processor; _activity = activity;
         var dir = processor.DataDirectory;
         Config = new AlertConfigStore(dir, secrets);
-        Dispatcher = new ChannelDispatcher(secrets.Get, email, Stream, handler);
+        Dispatcher = new ChannelDispatcher(secrets.Get, email, Stream, handler, secrets);
         Engine = new AlertEngine(() => Config.Current, Dispatcher, Path.Combine(dir, "alerts", "state.json"),
             slotInfo: n => processor.IsValidSlot(n) ? (processor.Slot(n).RoomId, processor.Slot(n).Runtime?.ProgramName) : (null, null));
         Uptime = new UptimeStore(dir, processor, heartbeat: autoStart);

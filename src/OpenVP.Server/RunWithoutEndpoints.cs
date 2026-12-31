@@ -34,7 +34,7 @@ public sealed class RunWithoutApi(Processor processor, RunWithoutService service
     public static object ModeDto(RunWithoutMode m, IReadOnlyList<WorkaroundView> on) => new
     {
         id = m.Id, device = m.Device, name = m.Name, kind = m.Kind, target = m.Target, spare = m.Spare, simulator = m.Simulator is { } s ? new { name = s.Name, rules = s.Rules.Count } : null,
-        holds = m.Holds, hiddenSources = m.HiddenSources, guidance = m.Guidance, hours = m.Hours, maxHours = m.MaxHours, endWhenBack = m.EndWhenBack, approvedBy = m.ApprovedBy, approvedAt = m.ApprovedAt,
+        holds = m.Holds, hiddenSources = m.HiddenSources, guidance = m.Guidance, hours = m.Hours, maxHours = m.MaxHours, endWhenBack = m.EndWhenBack, approvedBy = m.ApprovedBy, imported = m.Imported == true, approvedAt = m.ApprovedAt,
         active = on.FirstOrDefault(w => w.Source == RunWithoutMode.Source && w.SourceId == m.Id)?.Id
     };
 

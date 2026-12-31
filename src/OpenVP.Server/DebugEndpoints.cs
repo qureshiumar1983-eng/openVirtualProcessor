@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
 using OpenVP.Core;
+using OpenVP.Core.Integrations;
 using OpenVP.Core.Security;
 using OpenVP.Lpz;
 using OpenVP.Simpl;
@@ -20,7 +21,7 @@ internal static class DebugEndpoints
 
     /// <returns>Builds a slot's support bundle (a zip), for the MCP tool that reads one.</returns>
     public static Func<ProgramSlot, bool, byte[]> Map(WebApplication app, RouteGroupBuilder slotApi, Processor processor, ActivityLog activity,
-        Func<ProgramSlot, object?> summary, Func<ProgramSlot, string> compat, Func<HttpContext, string> who)
+        Func<ProgramSlot, object?> summary, Func<ProgramSlot, string> compat, Func<HttpContext, string> who, Func<IEnumerable<string>>? secrets = null)
     {
         var traces = new TraceStore(processor.DataDirectory);
         var bookmarks = new BookmarkStore(processor.DataDirectory);
@@ -303,6 +304,7 @@ internal static class DebugEndpoints
 
         byte[] BuildBundle(ProgramSlot s, bool includeProgram)
         {
+            var hidden = secrets?.Invoke().ToList() ?? [];
             using var ms = new MemoryStream();
             using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
             {
@@ -310,7 +312,7 @@ internal static class DebugEndpoints
                 {
                     var e = zip.CreateEntry(name, CompressionLevel.Optimal);
                     using var w = new StreamWriter(e.Open(), new UTF8Encoding(false));
-                    w.Write(content);
+                    w.Write(SecretStore.Hide(content, hidden)); // a log or an activity entry may quote one
                 }
                 var rt = s.Runtime;
                 var included = new List<string> { "log.txt", "log.json", "info.txt", "settings.json", "summary.json", "metrics.json", "activity.json", "watches-and-monitor.json", "exceptions.json" };
@@ -356,7 +358,11 @@ internal static class DebugEndpoints
                             try
                             {
                                 if (new FileInfo(f).Length > 100L * 1024 * 1024) { skipped.Add(rel + " (too large)"); continue; }
-                                zip.CreateEntryFromFile(f, "program-files/" + rel, CompressionLevel.Optimal);
+                                // Webhooks keep their logins in this file; and what holds a secret saved in OpenVP stays here.
+                                if (rel.Equals("devices/integrations.json", StringComparison.OrdinalIgnoreCase)) Put("program-files/" + rel, OpenVP.Core.Ops.DataLayout.StripIntegrationSecrets(File.ReadAllText(f)));
+                                else if (hidden.Count > 0 && new FileInfo(f).Length <= 8 * 1024 * 1024 && File.ReadAllText(f) is var text && hidden.Any(h => h.Length >= 6 && SecretStore.Forms(h).Any(x => text.Contains(x, StringComparison.Ordinal))))
+                                { skipped.Add(rel + " (contains a password or key saved in OpenVP)"); continue; }
+                                else zip.CreateEntryFromFile(f, "program-files/" + rel, CompressionLevel.Optimal);
                                 included.Add("program-files/" + rel);
                             }
                             catch (IOException) { skipped.Add(rel + " (in use)"); }

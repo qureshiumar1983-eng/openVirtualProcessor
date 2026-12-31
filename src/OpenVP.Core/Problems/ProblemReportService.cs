@@ -16,6 +16,8 @@ public sealed class ProblemReportService : IDisposable
 {
     public const int MaxPerHour = 6, MaxPerDay = 20, MaxText = 1000;
     public static readonly TimeSpan MinInterval = TimeSpan.FromMinutes(1);
+    /// <summary>Another report within this time of a capture points to that one: it is about the same minutes, and pressing again and again saves nothing new.</summary>
+    public static readonly TimeSpan SameCapture = TimeSpan.FromMinutes(10);
     private const int MaxState = 4000, MaxFaults = 50;
 
     private sealed class Entry(ProgramSlot slot)
@@ -62,6 +64,9 @@ public sealed class ProblemReportService : IDisposable
 
     /// <summary>The known issue that a report of this slot and symptom belongs to, or null (docs/known-issues.md).</summary>
     public Func<int, string?, KnownIssues.KnownIssueShown?>? Known { get; set; }
+
+    /// <summary>The captures that open reports of a slot point to.</summary>
+    public IReadOnlySet<string> CapturesInUse(int slot) => Store.List(slot, ProblemReport.Open).Where(r => r.CaptureId != null).Select(r => r.CaptureId!).ToHashSet();
 
     private Entry Of(int slot) => _slots[_processor.Slot(slot).Number - 1];
 
@@ -131,7 +136,11 @@ public sealed class ProblemReportService : IDisposable
         if (!CanCapture(r.Slot)) return r with { CaptureProblem = $"The flight recorder is off for this room, {gone}" };
         try
         {
-            var t = _flight!.Trigger(r.Slot, $"Reported problem: {r.Summary}", r.By);
+            // The first report with it says when it was made; a later one doesn't make it younger.
+            if (Store.List(r.Slot).FirstOrDefault(x => x.CaptureId != null)?.CaptureId is { } last && Store.List(r.Slot).Last(x => x.CaptureId == last) is var first
+                && first.Time <= r.Time && r.Time - first.Time < SameCapture && (_flight!.Status(r.Slot).PendingId == last || _flight.List(r.Slot).Any(c => c.Id == last)))
+                return r with { CaptureId = last, CaptureReadyAt = first.CaptureReadyAt };
+            var t = _flight!.Trigger(r.Slot, $"Reported problem: {r.Summary}", r.By, report: true);
             return t.Accepted ? r with { CaptureId = t.Id, CaptureReadyAt = t.ReadyAt } : r with { CaptureProblem = $"The flight recorder has made too many captures lately, {gone}" };
         }
         catch (InvalidOperationException) { return r with { CaptureProblem = $"The flight recorder is off for this room, {gone}" }; } // switched off this moment

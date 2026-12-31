@@ -28,6 +28,7 @@ public sealed class PowerCycleService : IDisposable
 
     private readonly Processor _processor;
     private readonly SecretStore _secrets;
+    private readonly HumanMarks _marks;
     private readonly SlotLocks? _locks;
     private readonly AlertEngine? _alerts;
     private readonly Func<int, string?>? _busy;
@@ -56,6 +57,7 @@ public sealed class PowerCycleService : IDisposable
     public PowerCycleService(Processor processor, SecretStore secrets, SlotLocks? locks = null, AlertEngine? alerts = null, Func<int, string?>? busy = null, PowerNetwork? network = null,
         Func<DateTimeOffset>? clock = null, Func<TimeSpan, CancellationToken, Task>? delay = null)
     {
+        _marks = HumanMarks.Open(processor.DataDirectory);
         _processor = processor; _secrets = secrets; _locks = locks; _alerts = alerts; _busy = busy;
         Network = network ?? new PowerNetwork(processor.DataDirectory);
         _clock = clock ?? (() => DateTimeOffset.UtcNow);
@@ -83,7 +85,7 @@ public sealed class PowerCycleService : IDisposable
             if (!File.Exists(f)) return ([], null);
             var good = new List<PowerDevice>();
             string? error = null;
-            foreach (var d in JsonSerializer.Deserialize<DeviceFile>(File.ReadAllText(f), IntegrationFiles.Json)?.Devices ?? [])
+            foreach (var d in JsonSerializer.Deserialize<DeviceFile>(_marks.Check(MarkedFile.PowerCycle, slot, File.ReadAllText(f), out _), IntegrationFiles.Json)?.Devices ?? [])
             {
                 if (d == null || good.Count >= MaxPerSlot) continue;
                 try { if (Playbook.IsValidId(d.Id) && good.All(g => g.Id != d.Id)) good.Add(d.Checked()); }
@@ -113,12 +115,12 @@ public sealed class PowerCycleService : IDisposable
             var old = string.IsNullOrEmpty(device.Id) ? null : devices.FirstOrDefault(d => d.Id == device.Id);
             if (old == null && !string.IsNullOrEmpty(device.Id)) return null;
             if (old == null && devices.Count >= MaxPerSlot) throw new ArgumentException($"At most {MaxPerSlot} devices per slot.");
-            var d = device.Checked() with { Id = old?.Id ?? Convert.ToHexString(RandomNumberGenerator.GetBytes(5)).ToLowerInvariant(), ApprovedBy = by, ApprovedAt = _clock() };
+            var d = device.Checked() with { Id = old?.Id ?? Convert.ToHexString(RandomNumberGenerator.GetBytes(5)).ToLowerInvariant(), ApprovedBy = by, ApprovedAt = _clock(), Imported = null };
             if (devices.Any(x => x.Id != d.Id && x.Device.Equals(d.Device, StringComparison.OrdinalIgnoreCase))) throw new ArgumentException($"There already is a device called “{d.Device}”.");
             if (password is { Length: > 0 } && !d.NeedsPassword) throw new ArgumentException($"Nothing uses the password. Enter a user name, or write {PowerAction.Password} where it belongs.");
             var f = FileOf(slot);
             if (error != null && File.Exists(f)) File.Copy(f, f + ".bad", true);
-            IntegrationFiles.Save(f, new DeviceFile { Devices = [.. devices.Where(x => x.Id != d.Id), d] });
+            Write(slot, [.. devices.Where(x => x.Id != d.Id), d]);
             var name = SecretName(slot, d.Id);
             if (password is { Length: > 0 }) _secrets.Set(name, JsonSerializer.Serialize(new Secret(d.Destinations, password)));
             // One that was entered for another place must not go to this one.
@@ -127,6 +129,9 @@ public sealed class PowerCycleService : IDisposable
         }
     }
 
+    private void Write(int slot, List<PowerDevice?> devices) =>
+        IntegrationFiles.SaveText(FileOf(slot), _marks.Sign(MarkedFile.PowerCycle, slot, JsonSerializer.Serialize(new DeviceFile { Devices = devices }, IntegrationFiles.Json)));
+
     public bool Delete(int slot, string id)
     {
         lock (_edit)
@@ -134,7 +139,7 @@ public sealed class PowerCycleService : IDisposable
             var (devices, _) = Devices(slot);
             if (devices.All(d => d.Id != id)) return false;
             lock (_gate) if (_runs.Any(r => r.Slot == slot && r.DeviceId == id && (r.Running || r.Owed))) throw new ArgumentException("Its power is being switched, or may still be off. Switch it on first.");
-            IntegrationFiles.Save(FileOf(slot), new DeviceFile { Devices = [.. devices.Where(d => d.Id != id)] });
+            Write(slot, [.. devices.Where(d => d.Id != id)]);
             _secrets.Set(SecretName(slot, id), null);
             return true;
         }
@@ -173,7 +178,7 @@ public sealed class PowerCycleService : IDisposable
     public PowerException? WhyNot(int slot, PowerDevice d, Principal? by, bool automatic, bool evenIfInUse = false)
     {
         if (d.DoNotCycle) return new(PowerRefusal.NotAllowed, $"{d.Device} is marked “do not cycle”.");
-        if (d.ApprovedBy == null) return new(PowerRefusal.NotAllowed, $"Nobody has approved how {d.Device} is switched.");
+        if (d.ApprovedBy == null) return new(PowerRefusal.NotAllowed, d.Imported == true ? $"How {d.Device} is switched came with an import. Look at it again and save it." : $"Nobody has approved how {d.Device} is switched.");
         if (automatic && Projector(slot, d)) return new(PowerRefusal.NotAllowed, $"{d.Device} looks like a projector, and its lamp may be hot. Only a person can switch it.");
         if (LoadError != null) return new(PowerRefusal.NotReady, LoadError);
         if (_locks?.Blocking(slot, automatic ? null : by) is { } held) return new(PowerRefusal.Locked, SlotLocks.Message(held));
