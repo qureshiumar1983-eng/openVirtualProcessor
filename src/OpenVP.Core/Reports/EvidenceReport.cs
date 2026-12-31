@@ -100,6 +100,7 @@ public sealed record EvidenceReport : ReportInfo
             ?? (first != null ? $"{r.Failed + r.Errors} of {r.Tests.Count} tests failed; the first, “{first.Name}”: {first.Failure?.Message}" : null)
             ?? r.Aborted ?? (r.Skipped > 0 ? $"{r.PassedCount} of {r.Tests.Count} tests passed; {r.Skipped} skipped." : $"{tests} passed.");
         if (r is { Outcome: "PASSED", Workaround: { } around }) reason = $"The room was running with a workaround: {around}. {reason} That says nothing about what the workaround replaces.";
+        if (r is { Outcome: "PASSED", Environment: SuiteEnvironments.SimName }) reason += " Simulators answered in place of the devices, so this says nothing about the room's equipment.";
         return With(r, c, new EvidenceReport
         {
             Id = Guid.NewGuid().ToString("N")[..12], Slot = r.Slot, Kind = Suite, Name = c.Text(r.Suite, 120), Reason = c.Text(reason),

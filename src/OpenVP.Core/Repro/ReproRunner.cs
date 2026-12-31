@@ -24,22 +24,11 @@ internal sealed record ReproSetup(TestRig Rig, TestSuite Suite, IReadOnlyList<(s
     /// <summary>Simulators from the captured answers join those the slot had.</summary>
     public static ReproSetup Of(ReproFile f)
     {
-        var rig = f.ReadRig();
+        var rig = SuiteEnvironments.WithOwnPorts(f.ReadRig()); // the ports they had may be taken here
         var notes = new List<string>();
         var sims = rig.Simulators?.ToList() ?? [];
         var redirects = rig.Redirects?.ToList() ?? [];
         var says = new List<(string, double, string)>();
-        // The ports they had may be taken here. A program that connects to one directly is sent to where it is now.
-        for (var i = 0; i < sims.Count; i++)
-        {
-            if (sims[i] is not { Kind: "tcp" or "udp", Port: > 0 } s) continue;
-            foreach (var host in new[] { "127.0.0.1", "localhost" })
-            {
-                foreach (var r in redirects.Where(r => r.To.Equals($"{host}:{s.Port}", StringComparison.OrdinalIgnoreCase))) r.To = "sim:" + s.Name;
-                if (!redirects.Any(r => r.From.Equals($"{host}:{s.Port}", StringComparison.OrdinalIgnoreCase))) redirects.Add(new RedirectEntry { From = $"{host}:{s.Port}", To = "sim:" + s.Name, Proto = s.Kind });
-            }
-            (sims[i] = s.Clone()).Port = 0;
-        }
 
         string Free(string name) { name = ReproFile.Cut(name, 70); var n = name; for (var i = 2; sims.Any(s => s.Name.Equals(n, StringComparison.OrdinalIgnoreCase)); i++) n = $"{name} {i}"; return n; }
         void Add(SimDef d, string target)
@@ -183,7 +172,7 @@ public static class ReproRunner
         var name = new string(file.Name.Select(c => char.IsAsciiLetterOrDigit(c) ? c : '-').ToArray()).Trim('-') is { Length: > 0 } n ? ReproFile.Cut(n, 40) : "check";
         var suite = JsonNode.Parse(file.Suite, null, new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true })!.AsObject();
         // Nobody is in that room, and the rig brings the program.
-        foreach (var k in new[] { "live", "program", "panels", "$schema" }) suite.Remove(k);
+        foreach (var k in new[] { "live", "environments", "program", "panels", "$schema" }) suite.Remove(k);
         suite["name"] = $"Reproduces: {file.Name}";
         suite["slot"] = file.Slot;
         suite["description"] = $"Failed on {file.Started:yyyy-MM-dd HH:mm}: {file.Reason}";

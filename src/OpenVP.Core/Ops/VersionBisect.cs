@@ -160,7 +160,7 @@ public sealed class VersionBisect : IDisposable
     {
         if (_versions.ReadFiles(r.Slot, version) is not { } files) return new(BisectOutcome.Unknown, "Its files are gone.");
         ThrowawayProcessor p;
-        try { p = await bench.LoadAsync(files, cancel).ConfigureAwait(false); }
+        try { p = await bench.LoadAsync(files, cancel, suite: r.Suite).ConfigureAwait(false); }
         catch (ThrowawayException e) when (e is not ThrowawayStuckException) { return new(BisectOutcome.Unknown, SecretWords.Clean(e.Message, [], 400)); }
         await using (p.ConfigureAwait(false))
         {

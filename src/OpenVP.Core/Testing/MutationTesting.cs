@@ -212,7 +212,7 @@ public sealed class MutationTesting : IDisposable
     private static async Task<Trial> TryAsync(ThrowawayBench bench, MutationRequest r, IReadOnlyList<(string Name, byte[] Data)> files, TimeSpan limit, CancellationToken cancel, Action<ThrowawayProcessor>? loaded = null)
     {
         ThrowawayProcessor p;
-        try { p = await bench.LoadAsync(files, cancel).ConfigureAwait(false); }
+        try { p = await bench.LoadAsync(files, cancel, suite: r.Suite).ConfigureAwait(false); }
         catch (ThrowawayException e) when (e is not ThrowawayStuckException) { return new(null, Reports.SecretWords.Clean(e.Message, [], 400)); }
         await using (p.ConfigureAwait(false))
         {

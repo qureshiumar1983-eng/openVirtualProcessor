@@ -6,6 +6,8 @@ A test suite is a JSON file (`*.openvp-test.json`) that lives with the program's
 - from an AI assistant over MCP: `run_test_suite` (and `validate_test_suite` to check it first)
 - from your own code: `OpenVP.Core.Testing.TestSuiteRunner.RunAsync(suite, slot)`
 
+One file can hold the settings for CI and for the real room: see [One suite, two places](suite-environments.md).
+
 The format is checked by [test-suite.schema.json](test-suite.schema.json); point an editor at it with `"$schema"` for completion.
 
 ## The file
@@ -253,6 +255,7 @@ The program runs in a processor inside the command, with a temporary data folder
 | Option | |
 |---|---|
 | `--program <file>` | The program to test. Default: `program` in the suite |
+| `--env <name>` | `sim` (default) or `live`, for a suite with [`environments`](suite-environments.md) |
 | `--slot <n>` | The slot. Default: `slot` in the suite, else 1 |
 | `--filter <text>` | Only tests whose name contains this |
 | `--tag <tag>` | Only tests with this tag; repeat it, or use commas, for any of several |

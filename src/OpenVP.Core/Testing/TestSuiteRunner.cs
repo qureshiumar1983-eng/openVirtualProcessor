@@ -108,6 +108,8 @@ public sealed class SuiteResult
     public List<TestResult> Tests { get; init; } = new();
     /// <summary>The suite has a "live" block.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool Live { get; set; }
+    /// <summary>"sim" (simulators answered, no device did) or "live", for a suite with "environments"; else null.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Environment { get; init; }
     /// <summary>Why a live run was stopped or didn't start (the room was in use), or null. Not a failure: the rest couldn't be tested.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Aborted { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int AbortedCount { get; set; }
@@ -139,7 +141,7 @@ public static class TestSuiteRunner
     public static async Task<SuiteResult> RunAsync(TestSuite suite, ProgramSlot slot, TestRunOptions? options = null, CancellationToken cancel = default)
     {
         options ??= new TestRunOptions();
-        var result = new SuiteResult { Suite = suite.Name, Slot = slot.Number, Program = slot.Runtime?.ProgramName, StartedAt = DateTimeOffset.Now, Live = suite.Live != null, Workaround = options.WorkingAround?.Invoke(slot.Number) };
+        var result = new SuiteResult { Suite = suite.Name, Slot = slot.Number, Program = slot.Runtime?.ProgramName, StartedAt = DateTimeOffset.Now, Live = suite.Live != null, Environment = suite.Environment, Workaround = options.WorkingAround?.Invoke(slot.Number) };
         var sw = Stopwatch.StartNew();
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         if (options.Timeout is { } t) cts.CancelAfter(t);
@@ -148,6 +150,7 @@ public static class TestSuiteRunner
         suite = suite.Only(selection);
         var tests = suite.Tests;
         if (slot.Runtime == null) result.Error = $"Slot {slot.Number} has no program. Load one first.";
+        else if (suite.Environment == SuiteEnvironments.SimName && !slot.Processor.Isolated) result.Error = SuiteEnvironments.NotInARoom + " Nothing was run.";
         else if (nothing != null) result.Error = nothing;
         else if (Unchecked(suite, options) is { } unchecked_) result.Error = unchecked_;
         else

@@ -17,7 +17,7 @@ public sealed partial class OpenVpTools
     [Description("Runs a saved test suite (the *.openvp-test.json format, see validate_test_suite) against a slot's program and returns PASS/FAIL/ERROR per test with the failing step, expected vs actual, duration, and log lines and exceptions from that test. "
         + "Each test runs the suite's setup steps, then its own steps, and stops at its first failed step. Step kinds: press, set, wait, expect, expectLog, expectNoExceptions, restart, replay, and for the real loaded panel project pressPanel, setPanel, expectPanel, expectPanelPage (see validate_test_suite for all of them). "
         + "Write a suite for behaviour you've checked by hand so it can be run again after every change, and saved next to the program for CI (openvp test). Presses are real, like press_button. "
-        + "\"teardown\" steps run after a test (or after the whole suite) whatever happened, to put things back. In a room people use, give the suite a \"live\" block: it then only starts when no panel was touched for a while, stops when someone touches one, and keeps to its limits. "
+        + "\"teardown\" steps run after a test (or after the whole suite) whatever happened, to put things back. In a room people use, give the suite a \"live\" block: it then only starts when no panel was touched for a while, stops when someone touches one, and keeps to its limits. A suite with \"environments\" always runs with its \"live\" rules here; its \"sim\" is for openvp test. "
         + "outcome is PASSED, FAILED, ERROR, or ABORTED: couldn't test because the room was in use, which isn't a failure (try later, don't remove the live block). result.workaround means the room was running with a temporary workaround (run_without): a pass then says nothing about the device it replaces, so don't call the room good. A flaky test passed only on a second try. teardownFailures means the room may not be back to normal: tell the user at once. "
         + "report is the address, on this OpenVP, of a printable report with every step and a place to sign: give it to the user. {\"screenshot\":\"<caption>\"} steps put pictures of the panel in it.")]
     public async Task<object> RunTestSuite(
@@ -34,6 +34,7 @@ public sealed partial class OpenVpTools
         var s0 = ReadSuite(suite, path);
         var n = slot ?? s0.Slot ?? 1;
         bridge.Require(Perm.Signal, n, locks: true);
+        if (s0.Environment == SuiteEnvironments.SimName) throw new McpException(SuiteEnvironments.NotInARoom + " Nothing was run.");
         var check = TestSuiteValidator.Validate(s0, null);
         if (!check.Valid) throw new McpException("The suite has problems; nothing was run:\n" + string.Join("\n", check.Problems.Select(Problem)));
         try
@@ -105,7 +106,7 @@ public sealed partial class OpenVpTools
     [McpServerTool(Name = "validate_test_suite", Title = "Check a test suite", ReadOnly = true, Idempotent = true)]
     [Description("Checks a test suite without running it: JSON shape, unknown step kinds, unknown or mistyped options (e.g. timeout instead of timeoutMs), bad values, and, against the slot's loaded program, controls and signals that don't exist and recordings that aren't there. "
         + "Format: { \"name\", \"program\"?, \"slot\"?, \"setup\": [steps], \"tests\": [{ \"name\", \"steps\": [steps], \"teardown\"?: [steps] }], \"teardown\"?: [steps], \"teardownTimeoutSeconds\"?: 30, "
-        + "\"live\"?: { \"requireIdleMinutes\": 30, \"abortOnTouch\": true, \"limits\": {\"Volume\": \"40%\"}, \"neverPress\": [\"*Evacuate*\"], \"retries\": 1, \"allow\": [step kinds] } }. Suites can have \"vars\": {\"vol\": 100} used as ${vol}, {\"capture\":\"<signal>\",\"as\":\"before\"} to put ${before} back in a teardown, blocks {\"repeat\":3,\"steps\":[...]} and {\"forEach\":[\"HDMI 1\",\"HDMI 2\"],\"as\":\"source\",\"steps\":[...]}, and per test \"rows\": [{\"source\":\"HDMI 1\"}] (one test each) and \"tags\": [\"smoke\"]. With a live block, every step a live run would refuse is listed too. A step is one object named by its kind: "
+        + "\"live\"?: { \"requireIdleMinutes\": 30, \"abortOnTouch\": true, \"limits\": {\"Volume\": \"40%\"}, \"neverPress\": [\"*Evacuate*\"], \"retries\": 1, \"allow\": [step kinds] } }. Suites can have \"vars\": {\"vol\": 100} used as ${vol}, {\"capture\":\"<signal>\",\"as\":\"before\"} to put ${before} back in a teardown, blocks {\"repeat\":3,\"steps\":[...]} and {\"forEach\":[\"HDMI 1\",\"HDMI 2\"],\"as\":\"source\",\"steps\":[...]}, and per test \"rows\": [{\"source\":\"HDMI 1\"}] (one test each) and \"tags\": [\"smoke\"]. With a live block, every step a live run would refuse is listed too. One file for CI and the room: instead of \"live\", \"environments\": { \"sim\": { \"simulators\": [], \"redirects\": [], \"clock\": {\"speed\": 10}, \"faults\": [] }, \"live\": {...} }; the answer then says for each whether the file can run there, and why not. A step is one object named by its kind: "
         + "{\"press\":\"<control>\",\"holdMs\":100}, {\"set\":\"<control>\",\"value\":32768}, {\"wait\":500}, {\"expect\":\"<signal or control>\",\"value\":true,\"timeoutMs\":2000}, "
         + "{\"expectLog\":\"<text or /regex/>\",\"level\":\"Warning\"}, {\"expectNoExceptions\":true}, {\"expectPortTx\":\"<port>\",\"text\":\"PWR ON\\\\r\"}, {\"expectPortRx\":\"<port>\",\"text\":\"OK\",\"real\":true}, {\"restart\":true}, {\"replay\":\"<recording id, name or file>\"}. Controls are ids, labels or signal names from list_controls.")]
     public object ValidateTestSuite(
@@ -117,11 +118,12 @@ public sealed partial class OpenVpTools
         var n = slot ?? s0.Slot ?? 1;
         bridge.Require(Perm.View, n);
         var local = http.HttpContext is { } ctx && ApiAuth.IsDirectLocal(ctx);
-        var v = TestSuiteValidator.Validate(s0, P.Slot(n), new TestRunOptions { Recordings = bridge.Recordings, BaseDirectory = s0.BaseDirectory, AllowFiles = local });
+        var v = TestSuiteValidator.ValidateFile(s0, P.Slot(n), new TestRunOptions { Recordings = bridge.Recordings, BaseDirectory = s0.BaseDirectory, AllowFiles = local });
         return new
         {
-            valid = v.Valid, suite = v.Suite, slot = n, tests = v.Tests, steps = v.Steps, checkedNames = v.CheckedNames,
+            valid = v.Valid && v.Environments?.Any(e => e.CanRun) != false, suite = v.Suite, slot = n, tests = v.Tests, steps = v.Steps, checkedNames = v.CheckedNames,
             problems = v.Problems.Select(Problem).ToList(),
+            environments = v.Environments?.Select(e => new { name = e.Name, canRun = e.CanRun, why = e.Why.Select(Problem).ToList() }),
             stepKinds = TestStepRegistry.Default.Kinds.Select(k => new { name = k.Name, description = k.Description, options = k.Options })
         };
     }

@@ -21,6 +21,8 @@ public static class TestCommand
                openvp test --rig <file> [options]      only see whether the rig can be set up
 
           --program <file>   The program to test (.cpz, .dll, .lpz, .smw). Default: "program" in the suite, relative to the suite file.
+          --env <name>       Which of the suite's "environments" to run it in: sim (default) or live (docs/suite-environments.md).
+                             sim: the program reaches the suite's simulators and nothing else. live: it reaches the real devices.
           --rig <file>       Set up this test rig first: its program, simulators, redirects, clock, saved state and faults (docs/test-rigs.md).
                              Files it names are looked for next to it. --program wins over the rig's program, which wins over the suite's.
           --slot <n>         The slot to load it into. Default: "slot" in the suite, else 1.
@@ -44,7 +46,7 @@ public static class TestCommand
 
     public static async Task<int> RunAsync(string[] args, TextWriter o)
     {
-        string? suitePath = null, program = null, junit = null, report = null, filter = null, data = null, rigPath = null;
+        string? suitePath = null, program = null, junit = null, report = null, filter = null, data = null, rigPath = null, env = null;
         string tags = "", exclude = "";
         int? slotArg = null;
         var timeout = 600;
@@ -59,6 +61,7 @@ public static class TestCommand
                 {
                     case "--program": program = Next(); break;
                     case "--rig": rigPath = Next(); break;
+                    case "--env": env = Next() is SuiteEnvironments.SimName or SuiteEnvironments.LiveName ? args[i] : throw new ArgumentException("--env is sim or live."); break;
                     case "--slot": slotArg = int.TryParse(Next(), out var s) && s is >= 1 and <= 99 ? s : throw new ArgumentException("--slot is a number from 1 to 99."); break;
                     case "--junit": junit = Next(); break;
                     case "--report": report = Next(); break;
@@ -76,7 +79,7 @@ public static class TestCommand
             }
             catch (ArgumentException e) { o.WriteLine(e.Message); o.WriteLine(Usage); return 2; }
         }
-        if (suitePath == null && rigPath == null) { o.WriteLine(Usage); return 2; }
+        if (suitePath == null && (rigPath == null || env != null)) { o.WriteLine(Usage); return 2; }
 
         TestRig? rig = null;
         if (rigPath != null)
@@ -85,7 +88,13 @@ public static class TestCommand
 
         TestSuite? suite = null;
         if (suitePath != null)
-        try { suite = TestSuite.Load(Path.GetFullPath(suitePath)); }
+        try
+        {
+            suite = TestSuite.Load(Path.GetFullPath(suitePath));
+            // Never "live" by itself: that reaches the real devices.
+            if (suite is { Environments.Sim: null } && env == null) throw new TestSuiteFormatException($"The suite \"{suite.Name}\" is only for a real room: its \"environments\" have no \"sim\". Add one, or say --env live to reach the real devices from here.");
+            if (env != null || suite.Environments != null) suite = suite.In(env ?? SuiteEnvironments.SimName);
+        }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or TestSuiteFormatException) { o.WriteLine(e.Message); return 2; }
 
         var check = suite == null ? null : TestSuiteValidator.Validate(suite, null);
@@ -95,6 +104,17 @@ public static class TestCommand
             foreach (var p in check.Problems) o.WriteLine($"  {p.Where}{(p.Step is { } n ? $", step {n}" : "")}: {p.Message}");
             return 2;
         }
+
+        var sim = suite?.Environment == SuiteEnvironments.SimName;
+        if (rig != null && suite?.Environment == SuiteEnvironments.LiveName) { o.WriteLine("A rig brings simulators, and \"live\" is for the real devices. Leave out --rig or --env live."); return 2; }
+        if (suite != null)
+            foreach (var e in TestSuiteValidator.ValidateFile(suite, null).Environments?.Where(e => e.Why.Count > 0) ?? [])
+            {
+                if (e.Name == SuiteEnvironments.SimName && sim && (rig != null || data != null)) continue; // those bring what the file lacks
+                o.WriteLine($"Note: {(e.Name == suite.Environment ? "not all of this suite can pass" : "this suite can't run")} {(e.Name == SuiteEnvironments.SimName ? "with simulators" : "live")}:");
+                foreach (var p in e.Why.Take(5)) o.WriteLine($"  {(p.Step is { } n ? $"{p.Where}, step {n}: " : "")}{p.Message}");
+                if (e.Why.Count > 5) o.WriteLine($"  and {e.Why.Count - 5} more");
+            }
 
         var selection = new TestSelection(filter, TestSelection.ParseTags(tags), TestSelection.ParseTags(exclude));
         if (suite != null && selection.Problem(suite) is { } none) { o.WriteLine(none); return 2; }
@@ -106,7 +126,7 @@ public static class TestCommand
 
         var temp = data == null;
         var dataDir = data ?? Directory.CreateTempSubdirectory("openvp-test-run").FullName;
-        var processor = new Processor(dataDir, slotNumber);
+        var processor = new Processor(dataDir, slotNumber) { Isolated = sim }; // with simulators, nothing may reach a real device
         Action? takeDown = null; // a folder that is kept gets back what was in it
         var recordings = new SlotRecordings(processor, new RecordingStore(processor.DataDirectory));
         try
@@ -119,6 +139,7 @@ public static class TestCommand
             if (rig != null)
             {
                 if (program != null) rig = rig with { Program = new RigProgram { File = program, Start = rig.Program?.Start ?? true } };
+                if (sim) rig = SuiteEnvironments.WithOwnPorts(rig); // and it takes the place of the suite's own simulators
                 var builder = new RigBuilder(processor);
                 try
                 {
@@ -128,18 +149,25 @@ public static class TestCommand
                     foreach (var w in up.Warnings) o.WriteLine($"  note: {w}");
                     if (!temp) takeDown = () => builder.TakeDown(slotNumber);
                 }
-                catch (RigException e) { foreach (var p in e.Problems) o.WriteLine(p); return 2; }
+                catch (RigException e) { foreach (var p in e.Problems) o.WriteLine(p); if (processor.IsolationRefusal is { } kept) o.WriteLine(kept); return 2; }
                 if (suite == null) { o.WriteLine("The rig can be set up."); return 0; }
             }
             else
             {
+            if (sim)
+                try
+                {
+                    if (!temp) takeDown = () => new RigBuilder(processor).TakeDown(slotNumber);
+                    foreach (var c in SuiteEnvironments.SetUp(processor, slotNumber, suite!.Environments!.Sim!).Changes) o.WriteLine($"  {c}");
+                }
+                catch (RigException e) { o.WriteLine($"The simulators couldn't be set up: {e.Message}"); return 2; }
             // Copy the program and its companions (.sig, sidecars, .pdb) the way the server does, so the original folder is never written to.
             var dir = Path.Combine(processor.DataDirectory, "uploads", $"slot{slotNumber:00}");
             Directory.CreateDirectory(dir);
             foreach (var f in ProgramSource.Companions(program)) File.Copy(f.Source, Path.Combine(dir, Path.GetFileName(f.Name)), true);
             o.WriteLine($"Loading {Path.GetFileName(program)} into slot {slotNumber}...");
             try { processor.LoadProgram(slotNumber, Path.Combine(dir, Path.GetFileName(program)), true); }
-            catch (Exception e) { o.WriteLine($"Couldn't load {Path.GetFileName(program)}: {Readiness.Explain(e)}"); return 2; }
+            catch (Exception e) { o.WriteLine($"Couldn't load {Path.GetFileName(program)}: {processor.IsolationRefusal ?? Readiness.Explain(e)}"); return 2; }
             }
 
             var result = await TestSuiteRunner.RunAsync(suite, processor.Slot(slotNumber), new TestRunOptions
@@ -154,6 +182,7 @@ public static class TestCommand
                     if (r.Status == TestStatus.Pass && !r.Flaky) foreach (var n in r.Notes) o.WriteLine($"          note: {n}");
                 }
             });
+            if (processor.IsolationRefusal is { } left) result.Error ??= "A part of the program wasn't run, so the result says little: " + left;
             o.WriteLine();
             o.Write(TestReports.Text(result, passing: false));
             if (result.Outcome == "ABORTED" && suite.Live is { RequireIdleMinutes: > 0 })

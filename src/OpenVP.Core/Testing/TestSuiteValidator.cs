@@ -3,6 +3,9 @@ namespace OpenVP.Core.Testing;
 /// <summary>One thing wrong with a suite: where (setup or a test, and the step number) and what.</summary>
 public sealed record SuiteProblem(string Where, int? Step, string Message);
 
+/// <summary>Whether a suite with "environments" can run in one of them, and what is in the way if it can't.</summary>
+public sealed record EnvironmentCheck(string Name, bool CanRun, IReadOnlyList<SuiteProblem> Why);
+
 public sealed class SuiteValidation
 {
     public string Suite { get; init; } = "";
@@ -12,12 +15,58 @@ public sealed class SuiteValidation
     /// <summary>Whether control and signal names were checked against a loaded program.</summary>
     public bool CheckedNames { get; init; }
     public List<SuiteProblem> Problems { get; init; } = new();
+    /// <summary>From <see cref="TestSuiteValidator.ValidateFile"/>, for a suite with "environments": "sim" and "live", each with its own problems. Else null.</summary>
+    public IReadOnlyList<EnvironmentCheck>? Environments { get; init; }
 }
 
 /// <summary>Checks a suite without running it: unknown step kinds, unknown or mistyped options, bad values and, with a loaded program, unknown controls and signals; and, for a live suite, steps the run would refuse.</summary>
 public static class TestSuiteValidator
 {
     private const int MaxProblems = 200;
+
+    /// <summary>
+    /// Checks a file for both of its places. <see cref="SuiteValidation.Problems"/> is what is wrong wherever it runs; what is only in the way of "sim" or of "live" is in
+    /// <see cref="SuiteValidation.Environments"/>. Before a run, use <see cref="Validate"/> on the suite as it will run. The same as that for a suite without "environments".
+    /// </summary>
+    public static SuiteValidation ValidateFile(TestSuite suite, ProgramSlot? slot, TestRunOptions? options = null)
+    {
+        if (suite.Environments is not { } env) return Validate(suite, slot, options);
+        var v = Validate(suite.Nowhere(), slot, options);
+        static SuiteProblem Missing(string name) => new(name, null, $"The suite has no \"{name}\" in its \"environments\".");
+        List<SuiteProblem> sim = env.Sim == null ? [Missing(SuiteEnvironments.SimName)] : InSim(suite, env.Sim, options?.Registry ?? TestStepRegistry.Default);
+        List<SuiteProblem> live = env.Live == null ? [Missing(SuiteEnvironments.LiveName)] : Validate(suite.In(SuiteEnvironments.LiveName), slot, options).Problems.Except(v.Problems).ToList();
+        EnvironmentCheck Of(string name, List<SuiteProblem> why) => new(name, v.Valid && why.Count == 0, why);
+        return new SuiteValidation
+        {
+            Suite = v.Suite, Tests = v.Tests, Steps = v.Steps, CheckedNames = v.CheckedNames, Problems = v.Problems, Environments = [Of(SuiteEnvironments.SimName, sim), Of(SuiteEnvironments.LiveName, live)]
+        };
+    }
+
+    /// <summary>Steps that can't work in a processor that starts with nothing but the "sim" settings.</summary>
+    private static List<SuiteProblem> InSim(TestSuite suite, Rigs.TestRig sim, TestStepRegistry registry)
+    {
+        var found = new List<SuiteProblem>();
+        var taken = new HashSet<string>(suite.StepsToRun(null).Select(s => Main(s, "snapshotState")).OfType<string>(), StringComparer.OrdinalIgnoreCase);
+        string? Main(TestStep s, string kind) => s.Json.TryGetProperty(kind, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.String ? v.GetString()!.Trim() : null;
+        string? Why(TestStep s)
+        {
+            try { s.KindIn(registry); } catch (TestSuiteFormatException) { return null; } // said already
+            if ((Main(s, "injectFault") ?? Main(s, "clearFaults")) is { } target && !target.StartsWith("eisc:", StringComparison.OrdinalIgnoreCase) && !target.Equals("all", StringComparison.OrdinalIgnoreCase)
+                && target != "*" && SuiteEnvironments.Find(sim, target) == null) return $"\"sim\" has no simulator \"{target}\".";
+            if (Main(s, "replay") is { } r && !BuiltInSteps.IsFile(r)) return $"The recording \"{r}\" is kept in a slot of OpenVP, and `openvp test` starts with none. Download it and name its .json file.";
+            if (Main(s, "restoreState") is { } state && !taken.Contains(state)) return $"No step takes the state snapshot \"{state}\" (snapshotState), and `openvp test` starts with none.";
+            return null;
+        }
+        void Look(string where, IReadOnlyList<TestStep> steps)
+        {
+            for (var i = 0; i < steps.Count && found.Count < MaxProblems; i++)
+                if (Why(steps[i]) is { } why && new SuiteProblem(where, steps[i].FileStep > 0 ? steps[i].FileStep : i + 1, why) is var p && !found.Contains(p)) found.Add(p);
+        }
+        Look("setup", suite.Setup);
+        foreach (var t in suite.Tests) { Look($"test \"{t.Name}\"", t.Steps); Look($"teardown of test \"{t.Name}\"", t.Teardown); }
+        Look("teardown", suite.Teardown);
+        return found;
+    }
 
     public static SuiteValidation Validate(TestSuite suite, ProgramSlot? slot, TestRunOptions? options = null)
     {

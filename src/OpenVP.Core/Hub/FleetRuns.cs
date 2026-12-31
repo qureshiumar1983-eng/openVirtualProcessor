@@ -119,6 +119,7 @@ public sealed class FleetRuns(HubStore store, Func<string, HubSiteReport?> onlin
         if (json.Length > MaxSuiteChars) throw new ArgumentException($"The suite is too large ({MaxSuiteChars / 1024} KB at most). Nothing was sent.");
         TestSuite s;
         try { s = TestSuite.Parse(json); } catch (TestSuiteFormatException e) { throw new ArgumentException(e.Message + " Nothing was sent."); }
+        if (s.Environment == SuiteEnvironments.SimName) throw new ArgumentException(SuiteEnvironments.NotInARoom + " Nothing was sent.");
         var v = TestSuiteValidator.Validate(s, null);
         if (!v.Valid) throw new ArgumentException("The suite has problems (validate_test_suite lists them). Nothing was sent.");
         if (s.Panels.Count > 0) throw new ArgumentException("A suite that loads panel projects (\"panels\") can't run through the hub. Nothing was sent.");

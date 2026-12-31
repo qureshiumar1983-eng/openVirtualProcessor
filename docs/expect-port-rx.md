@@ -54,6 +54,8 @@ A reply can come from a device, or from OpenVP itself. The note says which:
 | A [device simulator](../README.md#device-simulators) of any slot, on a COM port or a socket, also through a network redirect | no |
 | `sendPortRx`, the `send_port_rx` tool, the COM terminal | no |
 
+In the `sim` [environment](suite-environments.md) of a suite, `real` isn't looked at, so the same step works with simulators and in the room.
+
 OpenVP knows its own simulators. A stand-in it doesn't know, such as another vendor's emulator on your network or on this computer, counts as real.
 
 ## When it fails
