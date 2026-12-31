@@ -166,6 +166,8 @@ public sealed class TestStepContext(ProgramSlot slot, TestStepArgs args, DateTim
     /// <summary>What a step that passed was looking for and what it found, for the report (a failed step says it with <see cref="Fail"/>).</summary>
     public (object? Expected, object? Actual, long? ReplyMs)? Found { get; private set; }
     public void Saw(object? expected, object? actual, long? replyMs = null) => Found = (expected, actual, replyMs);
+    /// <summary>The suite runs in its "sim" environment: simulators answer, so nothing can be asked of a real device.</summary>
+    public bool Simulated { get; init; }
     /// <summary>What the test captured so far, by name; the steps after this one can use it as ${name}.</summary>
     public IDictionary<string, JsonElement> Variables { get; init; } = new ConcurrentDictionary<string, JsonElement>(StringComparer.Ordinal);
 

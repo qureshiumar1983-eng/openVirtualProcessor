@@ -99,8 +99,9 @@ public sealed class ThrowawayBench : IDisposable
     /// <see cref="ProgramVersions.ReadFiles"/> gives them. Dispose it with <see cref="ThrowawayProcessor.DisposeAsync"/>.
     /// </summary>
     /// <param name="before">Called with the new processor before the program is loaded, to watch it from its first change on.</param>
+    /// <param name="suite">The suite that will be run in it: the simulators of its "sim" environment, if it has one, take the place of the slot's.</param>
     /// <exception cref="ThrowawayException">The program can't be tried.</exception>
-    public async Task<ThrowawayProcessor> LoadAsync(IReadOnlyList<(string Name, byte[] Data)> files, CancellationToken cancel = default, Action<ThrowawayProcessor>? before = null)
+    public async Task<ThrowawayProcessor> LoadAsync(IReadOnlyList<(string Name, byte[] Data)> files, CancellationToken cancel = default, Action<ThrowawayProcessor>? before = null, TestSuite? suite = null)
     {
         if (files.Count == 0) throw new ArgumentException("No files.");
         cancel.ThrowIfCancellationRequested();
@@ -109,10 +110,11 @@ public sealed class ThrowawayBench : IDisposable
         try
         {
             SlotSnapshots.Copy(_seed, dir, "", []);
+            made = new ThrowawayProcessor(dir, SlotNumber, _options, _recordings);
+            if (suite?.Environments?.Sim is { } sim) SuiteEnvironments.SetUp(made.Processor, SlotNumber, sim);
             var uploads = DataLayout.Uploads(dir, SlotNumber);
             Directory.CreateDirectory(uploads);
             foreach (var (name, data) in files) File.WriteAllBytes(Path.Combine(uploads, Path.GetFileName(name)), data);
-            made = new ThrowawayProcessor(dir, SlotNumber, _options, _recordings);
             before?.Invoke(made);
             await made.Start(Path.Combine(uploads, Path.GetFileName(files[0].Name)), cancel).ConfigureAwait(false);
             return made;
@@ -122,6 +124,7 @@ public sealed class ThrowawayBench : IDisposable
             if (made != null) await made.DisposeAsync().ConfigureAwait(false); // a stuck one says so instead
             else ThrowawayProcessor.Delete(dir);
             if (e is IOException or UnauthorizedAccessException) throw new ThrowawayException($"The program's files couldn't be copied: {e.Message}", e);
+            if (e is Rigs.RigException) throw new ThrowawayException($"The simulators of the suite couldn't be set up: {e.Message}", e);
             throw;
         }
     }
@@ -189,7 +192,7 @@ public sealed class ThrowawayProcessor : IAsyncDisposable
         await Task.Delay(_options.Settle, cancel).ConfigureAwait(false);
     }
 
-    /// <summary>Runs a suite in the program. A "live" block is left out: its rules are for a room with people in it.</summary>
+    /// <summary>Runs a suite in the program, in its "sim" environment if it has one. A "live" block is left out: its rules are for a room with people in it.</summary>
     public Task<SuiteResult> RunSuiteAsync(TestSuite suite, TimeSpan timeout, bool allowFiles = false, Action<TestResult>? testFinished = null, CancellationToken cancel = default)
     {
         BringRecordings(suite);

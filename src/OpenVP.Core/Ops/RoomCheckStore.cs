@@ -235,6 +235,7 @@ public sealed class RoomCheckStore
         IReadOnlyList<string> Tags(IReadOnlyList<string>? t) => TestSelection.ParseTags(string.Join(',', t ?? []));
         c = c with { Tags = Tags(c.Tags), ExcludeTags = Tags(c.ExcludeTags) };
         var suite = SuiteOf(c);
+        if (suite.Environment == SuiteEnvironments.SimName) throw new ArgumentException(SuiteEnvironments.NotInARoom);
         var acts = QuietCheck.WhyNotQuiet(suite);
         if (depth == RoomCheck.Quiet && acts != null) throw new ArgumentException(acts);
         if (depth.Length == 0) depth = acts == null ? RoomCheck.Quiet : RoomCheck.Full;

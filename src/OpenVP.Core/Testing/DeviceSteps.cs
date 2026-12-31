@@ -34,7 +34,7 @@ public static class DeviceSteps
             Name = "expectPortRx", OnlyLooks = true, Options = new[] { "text", "regex", "ignoreCase", "timeoutMs", "maxReplyMs", "real" },
             Description = "Wait until the device replies on a COM port or socket since the test started (or since this port's last expectPortTx or expectPortRx match): " +
                 "{ \"expectPortRx\": \"COM-01\", \"text\": \"PWR=1\\r\", \"maxReplyMs\": 500 }. maxReplyMs: the reply must come this soon after the command expectPortTx matched (or the last one sent). " +
-                "\"real\": true doesn't count sendPortRx, the COM terminal or a simulator. The notes say where the reply came from and how long it took.",
+                "\"real\": true doesn't count sendPortRx, the COM terminal or a simulator; in a suite's \"sim\" environment it isn't looked at. The notes say where the reply came from and how long it took.",
             Validate = c =>
             {
                 CheckExpect(c, "what the device should reply");
@@ -242,6 +242,7 @@ public static class DeviceSteps
     {
         var rx = dir == TrafficDir.Rx;
         var text = c.Args.String("text") ?? "";
+        var real = rx && c.Args.Bool("real", false);
         int? maxReply = rx && c.Args.Has("maxReplyMs") ? c.Args.Int("maxReplyMs", 1, 1, PortExpect.MaxTimeoutMs) : null;
         var src = Source(c, c.Args.MainText("a COM port or socket"));
         var key = (c.Slot.Number, c.TestStarted, src.Key);
@@ -252,9 +253,9 @@ public static class DeviceSteps
             Dir = dir, Text = text, Regex = c.Args.Bool("regex", false), IgnoreCase = c.Args.Bool("ignoreCase", false),
             Since = c.TestStarted, SinceMark = !rx || unanswered ? marks.Tx : marks.Rx,
             TimeoutMs = c.Args.Int("timeoutMs", Math.Max(PortExpect.DefaultTimeoutMs, maxReply ?? 0), 0, PortExpect.MaxTimeoutMs),
-            RealOnly = rx && c.Args.Bool("real", false), MaxReplyMs = maxReply, ReplyToMark = unanswered ? marks.TxEnd : null,
+            RealOnly = real && !c.Simulated, MaxReplyMs = maxReply, ReplyToMark = unanswered ? marks.TxEnd : null,
         }, c.Cancel);
-        if (r.Note is { } note) c.Notes.Add(note);
+        if (r.Note is { } note) c.Notes.Add(note + (real && c.Simulated ? " \"real\" is only checked live." : ""));
         if (rx || r.Passed) c.Saw(text, r.Passed ? SimText.Escape(r.Match.Text!) + (r.Real == false ? $" (from {r.From}, not a real device)" : "") : null, r.ReplyMs);
         if (!r.Passed) c.Fail(r.Problem!, text, r.Actual(dir));
         Consumed[key] = rx ? marks with { Rx = r.Match.Entries[^1].Mark } : marks with { Tx = r.Match.Mark, TxEnd = r.Match.Entries[^1].Mark };

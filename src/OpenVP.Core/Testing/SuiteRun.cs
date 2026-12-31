@@ -291,7 +291,7 @@ internal sealed class SuiteRun : IDisposable
             kindName = kind.Name;
             step = step.Resolve(_captured); // and only then look at what it would send
             if (Refused(step, kind) is { } refused) return Failed(TestStatus.Error, "Refused; the step sent nothing. " + refused);
-            var ctx = new TestStepContext(_slot, new TestStepArgs(kind.Name, step.Json), started, _options, cancel) { Variables = _captured };
+            var ctx = new TestStepContext(_slot, new TestStepArgs(kind.Name, step.Json), started, _options, cancel) { Variables = _captured, Simulated = _suite.Environment == SuiteEnvironments.SimName };
             seen = ctx;
             var replay = _managed && kind.Name == "replay";
             input.Replaying = replay;

@@ -30,13 +30,20 @@ public sealed class TestSuite
     public int TeardownTimeoutSeconds { get; init; } = 30;
     /// <summary>Set for a suite that runs against a real room (its "live" block); null for one that doesn't.</summary>
     public LiveSettings? Live { get; init; }
+    /// <summary>The "environments" block, or null for a suite without one.</summary>
+    public SuiteEnvironments? Environments { get; init; }
+    /// <summary>
+    /// Which of its <see cref="Environments"/> the suite is in now: "live", "sim", or null without the block. A file that is read is in "live" when it has that, so whoever
+    /// doesn't ask keeps to the rules of a room; <see cref="In"/> changes it. "sim" runs only in an isolated processor.
+    /// </summary>
+    public string? Environment { get; init; }
     /// <summary>The suite uses variables, blocks, captures or rows: <see cref="Tests"/> and the steps are what became of them (<see cref="SuiteExpander"/>).</summary>
     public bool Expanded { get; init; }
     /// <summary>The folder of the suite file, for relative paths in it; null for a suite given as text.</summary>
     public string? BaseDirectory { get; init; }
 
     private static readonly JsonDocumentOptions DocOptions = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
-    private static readonly HashSet<string> SuiteKeys = new(StringComparer.Ordinal) { "$schema", "name", "description", "program", "slot", "tags", "vars", "panels", "setup", "tests", "teardown", "teardownTimeoutSeconds", "live" };
+    private static readonly HashSet<string> SuiteKeys = new(StringComparer.Ordinal) { "$schema", "name", "description", "program", "slot", "tags", "vars", "panels", "setup", "tests", "teardown", "teardownTimeoutSeconds", "live", "environments" };
     private static readonly HashSet<string> TestKeys = new(StringComparer.Ordinal) { "name", "description", "tags", "vars", "rows", "steps", "skip", "teardown" };
 
     /// <summary>Reads a suite file. Relative paths in it (program, replay files) are taken from its folder.</summary>
@@ -78,6 +85,8 @@ public sealed class TestSuite
             if (root.TryGetProperty("teardownTimeoutSeconds", out var tt) && (tt.ValueKind != JsonValueKind.Number || !tt.TryGetInt32(out budget) || budget is < 1 or > 600))
                 throw new TestSuiteFormatException("\"teardownTimeoutSeconds\" is a whole number of seconds from 1 to 600.");
             var live = root.TryGetProperty("live", out var lv) ? LiveSettings.Parse(lv) : null;
+            var environments = root.TryGetProperty("environments", out var ev) ? SuiteEnvironments.Parse(ev) : null;
+            if (environments != null && live != null) throw new TestSuiteFormatException("The suite has both \"live\" and \"environments\". Move \"live\" into \"environments\".");
             if (!root.TryGetProperty("tests", out var ts) || ts.ValueKind != JsonValueKind.Array) throw new TestSuiteFormatException("The suite needs \"tests\": an array of { \"name\", \"steps\" }.");
             var tests = new List<TestCase>();
             var names = new HashSet<string>(StringComparer.Ordinal);
@@ -115,7 +124,9 @@ public sealed class TestSuite
             return new TestSuite
             {
                 Name = name, Description = Str(root, "description", "suite"), Program = Str(root, "program", "suite"), Slot = slot, Panels = panels,
-                Setup = setup, Tests = tests, BaseDirectory = baseDirectory, Teardown = teardown, TeardownTimeoutSeconds = budget, Live = live, Expanded = x.Enabled
+                Setup = setup, Tests = tests, BaseDirectory = baseDirectory, Teardown = teardown, TeardownTimeoutSeconds = budget, Expanded = x.Enabled,
+                Live = live ?? environments?.Live, Environments = environments,
+                Environment = environments == null ? null : environments.Live != null ? SuiteEnvironments.LiveName : SuiteEnvironments.SimName
             };
         }
     }
@@ -163,17 +174,32 @@ public sealed class TestSuite
     }
 
     /// <summary>The suite with only the tests this takes (all when null): what is checked, asked permission for and run is then the same thing.</summary>
-    public TestSuite Only(TestSelection? selection) => selection == null || Tests.All(selection.Takes) ? this : new TestSuite
-    {
-        Name = Name, Description = Description, Program = Program, Slot = Slot, Panels = Panels, Setup = Setup, Tests = Tests.Where(selection.Takes).ToList(),
-        Teardown = Teardown, TeardownTimeoutSeconds = TeardownTimeoutSeconds, Live = Live, BaseDirectory = BaseDirectory, Expanded = Expanded
-    };
+    public TestSuite Only(TestSelection? selection) => selection == null || Tests.All(selection.Takes) ? this : Copy(Tests.Where(selection.Takes).ToList(), Live, Environment);
 
-    /// <summary>The suite without its "live" block, for a processor of its own: nobody is in that room.</summary>
-    public TestSuite WithoutLive() => Live == null ? this : new TestSuite
+    /// <summary>The suite for an isolated processor of its own: in "sim" when it has that, else without its "live" block, because nobody is in that room.</summary>
+    public TestSuite WithoutLive() => Environments?.Sim != null ? In(SuiteEnvironments.SimName) : Live == null ? this : Copy(Tests, null, null);
+
+    /// <summary>
+    /// The suite in one of its environments, "sim" or "live". "live" also takes a suite whose "live" block stands by itself.
+    /// </summary>
+    /// <exception cref="TestSuiteFormatException">The suite has no settings for it.</exception>
+    public TestSuite In(string environment)
     {
-        Name = Name, Description = Description, Program = Program, Slot = Slot, Panels = Panels, Setup = Setup, Tests = Tests,
-        Teardown = Teardown, TeardownTimeoutSeconds = TeardownTimeoutSeconds, BaseDirectory = BaseDirectory, Expanded = Expanded
+        if (environment is not (SuiteEnvironments.SimName or SuiteEnvironments.LiveName)) throw new ArgumentException("An environment is sim or live.");
+        if (Environments == null && Live != null && environment == SuiteEnvironments.LiveName) return this;
+        if (Environments == null) throw new TestSuiteFormatException($"The suite \"{Name}\" has no \"environments\", so it can't be run in \"{environment}\".");
+        if (environment == SuiteEnvironments.SimName ? Environments.Sim == null : Environments.Live == null)
+            throw new TestSuiteFormatException($"The suite \"{Name}\" has no \"{environment}\" in its \"environments\", so it can't be run there.");
+        return environment == Environment ? this : Copy(Tests, environment == SuiteEnvironments.LiveName ? Environments.Live : null, environment);
+    }
+
+    /// <summary>The steps alone, in no place, to check what is wrong with them anywhere.</summary>
+    internal TestSuite Nowhere() => Copy(Tests, null, null);
+
+    private TestSuite Copy(IReadOnlyList<TestCase> tests, LiveSettings? live, string? environment) => new()
+    {
+        Name = Name, Description = Description, Program = Program, Slot = Slot, Panels = Panels, Setup = Setup, Tests = tests, Teardown = Teardown,
+        TeardownTimeoutSeconds = TeardownTimeoutSeconds, BaseDirectory = BaseDirectory, Expanded = Expanded, Live = live, Environments = Environments, Environment = environment
     };
 
     /// <summary>The tests whose name contains <paramref name="filter"/> (case-insensitive), or all of them.</summary>

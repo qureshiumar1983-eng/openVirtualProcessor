@@ -63,7 +63,7 @@ public interface ICompareSession : IAsyncDisposable
 }
 
 /// <summary>A program in a throwaway processor (<see cref="ThrowawayBench"/>), as one side of a comparison.</summary>
-public sealed class ThrowawaySource(ThrowawayBench bench, string label, IReadOnlyList<(string Name, byte[] Data)> files) : ICompareSource
+public sealed class ThrowawaySource(ThrowawayBench bench, string label, IReadOnlyList<(string Name, byte[] Data)> files, TestSuite? suite = null) : ICompareSource
 {
     public string Label => label;
 
@@ -72,7 +72,7 @@ public sealed class ThrowawaySource(ThrowawayBench bench, string label, IReadOnl
         RunRecorder? recorder = null;
         try
         {
-            var p = await bench.LoadAsync(files, cancel, t => recorder = new RunRecorder(t.Slot)).ConfigureAwait(false);
+            var p = await bench.LoadAsync(files, cancel, t => recorder = new RunRecorder(t.Slot), suite).ConfigureAwait(false);
             return new Session(p, recorder!);
         }
         catch { recorder?.Dispose(); throw; }

@@ -62,7 +62,7 @@ public sealed class SideBySide : IDisposable
         try
         {
             using var bench = new ThrowawayBench(_processor.Slot(r.Slot), _options, _recordings);
-            var (a, b) = await CaptureAsync(new ThrowawaySource(bench, r.A.Label, r.A.Files), new ThrowawaySource(bench, r.B.Label, r.B.Files), r.Inputs, r.Options, TimeSpan.FromSeconds(r.TimeoutSeconds), job.Cancel).ConfigureAwait(false);
+            var (a, b) = await CaptureAsync(new ThrowawaySource(bench, r.A.Label, r.A.Files, r.Inputs.Suite), new ThrowawaySource(bench, r.B.Label, r.B.Files, r.Inputs.Suite), r.Inputs, r.Options, TimeSpan.FromSeconds(r.TimeoutSeconds), job.Cancel).ConfigureAwait(false);
             run = run with { A = Side(run.A, a), B = Side(run.B, b) };
             if (a.Capture == null || b.Capture == null)
             {

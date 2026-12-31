@@ -1,0 +1,33 @@
+// One file, two places (docs/suite-environments.md):
+//   openvp test examples/suites/projector/Projector.openvp-test.json     with the simulator below, for example in CI
+//   the same text as a room check, or with run_test_suite                 in the room, with the real projector
+{
+  "$schema": "../../../docs/test-suite.schema.json",
+  "name": "Projector",
+  "program": "Projector.smw",
+  "environments": {
+    "sim": {
+      "simulators": [ { "name": "Projector", "profile": "projector", "com": "COM-01" } ],
+      "clock": { "speed": 10 }                 // the program's timers run ten times as fast
+    },
+    "live": {
+      "requireIdleMinutes": 30,                // only when nobody touched a panel for half an hour
+      "abortOnTouch": true                     // and stop when somebody does
+    }
+  },
+  "tests": [
+    {
+      "name": "The projector turns on and says so",
+      "steps": [
+        { "press": "Projector_On" },
+        { "expectPortTx": "COM-01", "text": "PWR ON\\r" },
+        // In the room only the projector itself counts. With the simulator "real" isn't looked at.
+        { "expectPortRx": "COM-01", "text": "PWR=1\\r", "real": true, "maxReplyMs": 1500 }
+      ],
+      "teardown": [
+        { "press": "Projector_Off" },
+        { "expectPortRx": "COM-01", "text": "PWR=0\\r", "real": true }
+      ]
+    }
+  ]
+}

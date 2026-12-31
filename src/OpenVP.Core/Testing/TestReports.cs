@@ -11,7 +11,7 @@ public static class TestReports
     public static string Text(SuiteResult r, bool passing = true)
     {
         var sb = new StringBuilder();
-        sb.AppendLine($"Suite: {r.Suite}  (slot {r.Slot}{(r.Program != null ? ", " + r.Program : "")})");
+        sb.AppendLine($"Suite: {r.Suite}  (slot {r.Slot}{(r.Program != null ? ", " + r.Program : "")}{(r.Environment == null ? "" : r.Environment == SuiteEnvironments.SimName ? ", with simulators" : ", live")})");
         if (r.Error != null) sb.AppendLine($"  ERROR  {r.Error}");
         if (r.Aborted != null) sb.AppendLine($"  ABORTED  {r.Aborted}");
         foreach (var t in r.Tests.Where(t => passing || t.Status is TestStatus.Fail or TestStatus.Error or TestStatus.Aborted || t.Flaky))
@@ -61,6 +61,7 @@ public static class TestReports
             new XElement("properties",
                 new XElement("property", new XAttribute("name", "slot"), new XAttribute("value", r.Slot)),
                 new XElement("property", new XAttribute("name", "program"), new XAttribute("value", r.Program ?? ""))));
+        if (r.Environment != null) suite.Element("properties")!.Add(new XElement("property", new XAttribute("name", "environment"), new XAttribute("value", r.Environment)));
         if (r.Aborted != null) suite.Element("properties")!.Add(new XElement("property", new XAttribute("name", "aborted"), new XAttribute("value", r.Aborted)));
         if (r.FlakyCount > 0) suite.Element("properties")!.Add(new XElement("property", new XAttribute("name", "flaky"), new XAttribute("value", r.FlakyCount)));
         if (r.Error != null)
