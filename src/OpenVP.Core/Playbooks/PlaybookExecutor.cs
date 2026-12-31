@@ -13,17 +13,35 @@ public sealed record PlaybookActRequest(string SessionId, string PlaybookId, int
 public interface IPlaybookExecutor
 {
     Task<PlaybookActOutcome> RunAsync(PlaybookActRequest request, CancellationToken cancel);
+    /// <summary>How long an action may take when that is longer than usual, else null.</summary>
+    TimeSpan? TimeFor(PlaybookActRequest request) => null;
 }
 
 /// <summary>Runs actions on the processor's slots. Controls are found as everywhere else (<see cref="PanelControls"/>): by id, label or signal name.</summary>
 /// <param name="restart">Restarts a slot; defaults to <see cref="Processor.Restart"/>. The server passes its own, which also clears crash history.</param>
-public sealed class SlotPlaybookExecutor(Processor processor, Func<int, Task>? restart = null) : IPlaybookExecutor
+/// <param name="power">Restarts devices by their power; without it such steps can't be done.</param>
+public sealed class SlotPlaybookExecutor(Processor processor, Func<int, Task>? restart = null, Func<Power.PowerCycleService?>? power = null) : IPlaybookExecutor
 {
+    public TimeSpan? TimeFor(PlaybookActRequest request) => request.Action.Do == PlaybookAction.PowerCycle ? power?.Invoke()?.LongestFor(request.Slot, request.Action.Control) : null;
+
+    private async Task<PlaybookActOutcome> PowerCycle(PlaybookActRequest q, CancellationToken cancel)
+    {
+        if (power?.Invoke() is not { } p) return new(PlaybookActStatus.Unavailable, "Devices can't be restarted here.");
+        if (p.Find(q.Slot, q.Action.Control) is not { } d) return new(PlaybookActStatus.Unavailable, $"Nobody has set up how the power of “{q.Action.Control}” is switched.");
+        try
+        {
+            var r = await p.CycleAsync(q.Slot, d.Id, q.By.Who, q.By.Name, q.By.Caller == PlaybookCaller.Automatic, cancel).ConfigureAwait(false);
+            return new(r.Result is Power.PowerRun.Back or Power.PowerRun.Unknown ? PlaybookActStatus.Done : PlaybookActStatus.Failed, r.Text ?? "");
+        }
+        catch (Power.PowerException e) { return new(PlaybookActStatus.Unavailable, e.Message); }
+    }
+
     public async Task<PlaybookActOutcome> RunAsync(PlaybookActRequest request, CancellationToken cancel)
     {
         if (!processor.IsValidSlot(request.Slot)) return new(PlaybookActStatus.Unavailable, $"There's no slot {request.Slot}.");
         var slot = processor.Slot(request.Slot);
         var a = request.Action;
+        if (a.Do == PlaybookAction.PowerCycle) return await PowerCycle(request, cancel).ConfigureAwait(false);
         if (a.Do == PlaybookAction.Restart)
         {
             if (slot.ProgramPath == null) return new(PlaybookActStatus.Unavailable, $"Slot {slot.Number} has no program to restart.");

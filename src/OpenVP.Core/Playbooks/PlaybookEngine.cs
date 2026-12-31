@@ -292,13 +292,14 @@ public sealed class PlaybookEngine : IDisposable
     }
 
     /// <summary>What stops someone from doing something in a slot now, whichever playbook or fix it belongs to: the permission, the slot, or its lock. Null when nothing does.</summary>
-    /// <param name="action">A <see cref="PlaybookAction"/> kind: press, set or restart.</param>
+    /// <param name="action">A <see cref="PlaybookAction"/> kind: press, set, restart or power-cycle.</param>
     public string? WhyNotAct(int slot, string action, PlaybookActor by)
     {
         if (by.ReadOnly) return NothingFromHere;
+        if (by.Assistant && action == PlaybookAction.PowerCycle) return "An assistant can't switch a device's power. A person does that in the console.";
         if (by.Who is { } who)
         {
-            var need = action == PlaybookAction.Restart ? Perm.Operate : Perm.Signal;
+            var need = action is PlaybookAction.Restart or PlaybookAction.PowerCycle ? Perm.Operate : Perm.Signal;
             if (!who.Has(need) || !who.CanSlot(slot)) return $"{by.Name} doesn't have the permission for it ({need} on slot {slot}).";
         }
         return _locks?.Blocking(slot, by.Caller == PlaybookCaller.Automatic ? null : by.Who) is { } l ? SlotLocks.Message(l) : null;
@@ -362,15 +363,16 @@ public sealed class PlaybookEngine : IDisposable
     private async Task RunActAsync(Session s, ActStep act, PlaybookActRequest request, CancellationTokenSource cancel)
     {
         PlaybookActOutcome outcome;
+        var limit = _executor.TimeFor(request) is { } longer && longer > _o.ActTimeout ? longer : _o.ActTimeout;
         var work = Work();
         // The slot stays taken until the action is really over, even when we stop waiting for it.
         _ = work.ContinueWith(_ => { lock (_gate) _acting.Remove(request.Slot); }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
         try
         {
-            if (!work.IsCompleted) cancel.CancelAfter(_o.ActTimeout);
+            if (!work.IsCompleted) cancel.CancelAfter(limit);
             outcome = await work.WaitAsync(cancel.Token).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) { outcome = new(PlaybookActStatus.Failed, s.Over ? "It was stopped." : $"It didn't finish within {_o.ActTimeout.TotalSeconds:0} s."); }
+        catch (OperationCanceledException) { outcome = new(PlaybookActStatus.Failed, s.Over ? "It was stopped." : $"It didn't finish within {limit.TotalSeconds:0} s."); }
         catch (Exception e) { outcome = new(PlaybookActStatus.Failed, e.Message); }
         Do(s, after =>
         {

@@ -12,6 +12,8 @@ public sealed record PlaybookActor(PlaybookCaller Caller, string Name, Principal
 {
     /// <summary>Only reads along and answers: an action is passed over as if this room couldn't do it, whoever it is approved for.</summary>
     public bool ReadOnly { get; init; }
+    /// <summary>An assistant takes the step for someone. It never switches a device's power: a person confirms that in the console.</summary>
+    public bool Assistant { get; init; }
 
     public static PlaybookActor InTheRoom { get; } = new(PlaybookCaller.User, "the person in the room");
     public static PlaybookActor Automatic { get; } = new(PlaybookCaller.Automatic, Actors.Auto);
@@ -48,7 +50,7 @@ public sealed record PlaybookHistoryEntry(DateTimeOffset Time, string StepId, st
 /// <summary>The step a session is at, as a screen needs it.</summary>
 /// <param name="Risk">For an action: low, medium or high.</param>
 /// <param name="SecondsLeft">For a check, or a question with a time limit.</param>
-/// <param name="Do">For an action: press, set or restart.</param>
+/// <param name="Do">For an action: press, set, restart or power-cycle.</param>
 public sealed record PlaybookStepView(string Id, string Kind, string Text, string? Photo, IReadOnlyList<PlaybookAnswerView> Answers, string? Risk, int? SecondsLeft, string? Do = null);
 
 public sealed record PlaybookAnswerView(string Id, string Text);

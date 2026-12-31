@@ -1,0 +1,57 @@
+# Restart a stuck device
+
+Takes the power of a device away for a moment through something that can be switched: an outlet with a network connection, a network port that powers the device, or a relay of the room's program. An integrator writes down how, per device. A person confirms each restart. Then OpenVP looks whether the [watched device](device-watch.md) answers again.
+
+**This hasn't been tried with real outlets or switches**, only against test listeners. OpenVP knows no makers or models: what is sent comes from the manual of your outlet. Test each device while you stand next to it.
+
+In the console: **Tools → Devices → Restart a device** (`/devices.html?slot=1#power`).
+
+## Set it up
+
+1. An Admin lists the **outlet addresses**: an IP address, one with a port, or a network of /16 or smaller. Only private addresses are accepted (10.x, 172.16 to 172.31, 192.168.x, fc00::/7), and never this computer, whose own requests OpenVP trusts. The list is empty at first, and then nothing is sent over the network. A name in an action is looked up each time, and every address it stands for has to be on the list. Redirects aren't followed.
+2. An integrator **sets up a device**. Off and on each are one of:
+
+| Kind | What it does | Counts as done when |
+|---|---|---|
+| `http` | One request: method, address, a header, a body | the answer has status 200 to 299 |
+| `tcp` | Connects, sends a text, hangs up. No sign-in dialogue | it was sent, or the answer contains the text you expect |
+| `signal` | Sets a control or signal of the program, or pulses it | the program has it and is running |
+
+Leave out *on* when the outlet switches the power on by itself ("reboot").
+
+Passwords: write `{password}` where it belongs, or give a user name for an HTTP sign-in (basic or digest). The password is kept in OpenVP's secret store, never in the slot's files, the log or an answer of the API. It belongs to the addresses it was entered for: change one of them and it has to be entered again. Over plain HTTP and TCP it crosses the network unencrypted.
+
+The devices are in `devices/powercycle.json` in the slot's folder, so they go along with snapshots, exports and Git. The list of addresses doesn't.
+
+## What it guards against
+
+- A device marked **do not cycle** is never switched, by anyone.
+- A projector gets a warning about its hot lamp, and is never restarted without a person.
+- At least 5 minutes between two restarts of one device, and at most 1 to 10 in 24 hours (3 unless you change it). The count is written down before the power goes, so restarting OpenVP doesn't reset it.
+- It is refused in a slot somebody else has locked, during a room check, reset, recording or debugging, and, unless you tick a box, while someone may be using the room.
+- Nothing is switched off when the command for *on* couldn't be sent: a wrong address, a missing password, a program that isn't running.
+- Power that was taken is given back. If *on* fails, OpenVP tries again for 30 minutes and raises the alert **A device was switched off and couldn't be switched on again**. If OpenVP stops meanwhile, it switches the device on before it ends, or when it starts again.
+- If the answer to *off* got lost, *on* is sent all the same.
+
+Don't put OpenVP's own power, or the network it needs to reach the outlet, on something it switches.
+
+## How it ends
+
+`back`: the watched device answers again. `unknown`: it has power, but nothing tells whether it works (no watched device, or a simulator answers in its place). `not-back`: it still doesn't answer. `failed`: switching didn't work. Each is in the activity feed.
+
+## In a playbook
+
+A step can do it: `"do": "power-cycle", "control": "Codec"`, or `"control": "@device"` for the device the fault is about. Its risk is `medium` or `high`, and it can be approved for `technician` and `automatic`, never for `user`. By itself it only runs as [self-healing](self-healing.md) allows.
+
+## Permissions, REST and MCP
+
+| Endpoint | Needs |
+|---|---|
+| `GET /api/slots/{n}/power-cycle` | View; how devices are switched only with Simulator |
+| `POST`, `PUT …/{id}`, `DELETE …/{id}` | Simulator |
+| `POST …/{id}/start` with `{ "confirm": true, "evenIfInUse": false }` | Operate |
+| `POST …/{id}/on` | Operate |
+| `GET /api/power-cycle/allowed` | View |
+| `PUT /api/power-cycle/allowed` | Admin, all slots |
+
+Setting up and switching take a person who is signed in (or the access key): API tokens and calls through the hub are refused. An AI assistant can read this with the `self_healing` tool and can't change or start any of it, also not as a playbook step.

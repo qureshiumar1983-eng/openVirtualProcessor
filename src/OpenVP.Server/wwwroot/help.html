@@ -464,6 +464,16 @@
     <dt><span class="b">Try it</span></dt><dd>Paste what a device sent and see what a table makes of it. Nothing live is touched.</dd>
   </dl>
 
+  <h3 id="power-cycle">Restart a device</h3>
+  <p class="muted">Takes the power of a stuck device away for a moment, through an outlet or a network port that can be switched. An integrator sets it up per device; whoever operates the room does it.</p>
+  <dl>
+    <dt><span class="b">Outlet addresses…</span></dt><dd>An Admin lists the addresses switching commands may go to. Only private addresses work, and never this computer. An empty list means that nothing is sent over the network.</dd>
+    <dt><span class="b">Set up a device…</span></dt><dd>What to send to switch it off and on, from the outlet's manual: an HTTP request, a text over TCP, or a relay or signal of the program. Write <code>{password}</code> where the password belongs; the password itself is kept with OpenVP's other secrets. Change the address and it has to be entered again. OpenVP knows no makers and hasn't been tried with real outlets: test each one while you stand next to it.</dd>
+    <dt><span class="b">Restart it…</span></dt><dd>Shows what to think of, such as a projector whose lamp has to cool down first, and asks. Then the power goes off, comes back after the time you set, and OpenVP looks whether the watched device answers again. There are at least 5 minutes between two restarts of a device, and a limit per 24 hours.</dd>
+    <dt>It may still be without power</dt><dd>Switching it on failed. OpenVP goes on trying for half an hour, also after it was restarted itself, and raises an alert. <b>Switch it on</b> tries now.</dd>
+    <dt>Do not cycle</dt><dd>Marks a device that must never lose its power this way. Nobody can restart it then, and neither can a playbook.</dd>
+  </dl>
+
   <h3 id="test-rig">Test rig</h3>
   <p class="muted">One file with a whole test setup: program, panels, simulators, redirects, clock, saved files, faults and watches.</p>
   <dl>

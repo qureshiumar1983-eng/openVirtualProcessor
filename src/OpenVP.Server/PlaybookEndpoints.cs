@@ -19,11 +19,11 @@ public sealed class PlaybooksHost : IDisposable
 
     /// <param name="restart">The server's own restart of a slot.</param>
     /// <param name="rooms">The room models, for names such as <c>@display.on</c>; without them those steps are passed over and the person is asked.</param>
-    public PlaybooksHost(Processor processor, SlotLocks locks, ActivityLog activity, Func<int, Task> restart, RoomModels? rooms = null)
+    public PlaybooksHost(Processor processor, SlotLocks locks, ActivityLog activity, Func<int, Task> restart, RoomModels? rooms = null, Func<OpenVP.Core.Power.PowerCycleService?>? power = null)
     {
         _names = rooms == null ? null : new RoomPlaybookNames(rooms);
         Store = new PlaybookStore(processor.DataDirectory);
-        Engine = new PlaybookEngine(Store, new SlotPlaybookRoom(processor, _names), new SlotPlaybookExecutor(processor, restart), locks);
+        Engine = new PlaybookEngine(Store, new SlotPlaybookRoom(processor, _names), new SlotPlaybookExecutor(processor, restart, power), locks);
         // The history's names end in "(MCP)" for steps taken through an assistant, so the feed can say so whenever the entry is written.
         void Add(string action, string text, string by, int slot, string? detail)
         {
@@ -48,7 +48,7 @@ public sealed class PlaybooksHost : IDisposable
     public static PlaybookActor Actor(Principal who, string? lower = null, bool mcp = false)
     {
         var actor = PlaybookActor.For(who);
-        if (mcp) actor = actor with { Name = actor.Name + McpMark };
+        if (mcp) actor = actor with { Name = actor.Name + McpMark, Assistant = true };
         if (string.IsNullOrWhiteSpace(lower)) return actor;
         PlaybookCaller? wanted = lower.Trim().ToLowerInvariant() switch { "user" => PlaybookCaller.User, "technician" => PlaybookCaller.Technician, "programmer" => PlaybookCaller.Programmer, _ => null };
         if (wanted is not { } w) throw new PlaybookSessionException(PlaybookRefusal.Invalid, "\"as\" is user, technician or programmer.");

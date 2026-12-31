@@ -1219,8 +1219,22 @@ public static class OpenVpServer
 
         // Fix playbooks (docs/playbooks.md). Names such as @display.on are answered by the slots' room models: pass the server's RoomModels as "rooms" where it is
         // built; with null those steps are passed over and the person is asked instead.
+        // Restart a stuck device by its power (docs/power-cycle.md).
+        var roomUse = new OpenVP.Core.Power.RoomUse(processor, rooms);
+        string? SlotBusy(int n) => roomChecks.Running(n) is { } r ? $"The room check “{r.Name}” is running in slot {n}." : roomReset?.Busy(n) ?? (recordings.Busy(n) != null ? $"A recording is being made or played back in slot {n}." : null)
+            ?? (processor.Slot(n).Stepper is { } st && (st.IsPaused || st.Hold != null) ? $"Someone is debugging the program in slot {n}." : null);
+        var power = new OpenVP.Core.Power.PowerCycleService(processor, secretStore, slotLocks, alerts?.Engine, SlotBusy)
+        {
+            InUse = roomUse.Why,
+            IsProjector = (n, name) => rooms.Get(n)?.DeviceList.Any(d => d.Kind == OpenVP.Core.Rooms.RoomKinds.Projector && (d.Id == name || d.Name.Equals(name, StringComparison.OrdinalIgnoreCase))) == true
+        };
+        power.Noted += (n, action, text, who) => activity.Add(action, text, n, who == null ? Actors.Auto : who == Actors.ThisComputer ? who : Actors.Unknown, who == Actors.ThisComputer ? null : who);
+        gitQuiet.UnionWith(["power.cycle", "power.on", "power.allowed"]); // history, and a list that isn't in git (how devices are switched is)
+        app.Lifetime.ApplicationStarted.Register(power.FinishOwed);
+        mcp.Power = new PowerApi(processor, power);
+        PowerEndpoints.Map(app, slotApi, mcp.Power, (c, a, t, sl) => Note(c, a, t, sl));
         var playbooks = new PlaybooksHost(processor, slotLocks, activity,
-            n => Task.Run(async () => { await uploadLocks[n - 1].WaitAsync(); try { RestartSlot(n); } finally { uploadLocks[n - 1].Release(); } }), rooms: rooms);
+            n => Task.Run(async () => { await uploadLocks[n - 1].WaitAsync(); try { RestartSlot(n); } finally { uploadLocks[n - 1].Release(); } }), rooms: rooms, power: () => power);
         reloaders["playbooks"] = playbooks.Store.Reload;
         mcp.Playbooks = playbooks;
         PlaybookEndpoints.Map(app, slotApi, playbooks, (c, a, t, sl) => Note(c, a, t, sl));
@@ -2265,7 +2279,7 @@ public static class OpenVpServer
         }, (c, a, t, sl) => Note(c, a, t, sl));
 
         app.Lifetime.ApplicationStarted.Register(() => { try { integrations.Start(); } catch (Exception e) { Console.WriteLine("Integrations not started: " + e.Message); } });
-        app.Lifetime.ApplicationStopping.Register(() => { tickets.Dispose(); care.Dispose(); commissioning.Dispose(); workarounds.Dispose(); wear.Dispose(); hubLink.Dispose(); triggers.Dispose(); presses.Dispose(); fuzz.Dispose(); soak.Dispose(); grade.Dispose(); scripts.Dispose(); deploys.Dispose(); problems.Dispose(); playbooks.Dispose(); roomStatus.Dispose(); bisect.Dispose(); sideBySide.Dispose(); mutation.Dispose(); repro.Dispose(); roomReset.Dispose(); scheduler.Dispose(); crash.Dispose(); knownGood.Dispose(); roomChecks.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); logpoints.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); rooms.Dispose(); processor.Dispose(); logs?.Dispose(); });
+        app.Lifetime.ApplicationStopping.Register(() => { power.Dispose(); tickets.Dispose(); care.Dispose(); commissioning.Dispose(); workarounds.Dispose(); wear.Dispose(); hubLink.Dispose(); triggers.Dispose(); presses.Dispose(); fuzz.Dispose(); soak.Dispose(); grade.Dispose(); scripts.Dispose(); deploys.Dispose(); problems.Dispose(); playbooks.Dispose(); roomStatus.Dispose(); bisect.Dispose(); sideBySide.Dispose(); mutation.Dispose(); repro.Dispose(); roomReset.Dispose(); scheduler.Dispose(); crash.Dispose(); knownGood.Dispose(); roomChecks.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); logpoints.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); rooms.Dispose(); processor.Dispose(); logs?.Dispose(); });
         // If the process ends some other way (not a clean stop), still take cloudflared down with it.
         AppDomain.CurrentDomain.ProcessExit += (_, _) => tunnel?.Stop();
         return app;

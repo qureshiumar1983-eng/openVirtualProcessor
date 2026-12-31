@@ -127,7 +127,7 @@ public sealed partial class OpenVpTools
                 case "continue":
                     if (seq != v.Seq) throw new McpException("This step was already done. Look at the step it is at now with get_playbook_session.");
                     // Going ahead with an action is a press or a restart like any other tool's: permission, lock and test slot. If the step changes meanwhile, the engine refuses the seq.
-                    if (v.Phase == PlaybookPhase.Agree) bridge.Require(v.Step?.Do == PlaybookAction.Restart ? Perm.Operate : Perm.Signal, slot, locks: true);
+                    if (v.Phase == PlaybookPhase.Agree) bridge.Require(v.Step?.Do is PlaybookAction.Restart or PlaybookAction.PowerCycle ? Perm.Operate : Perm.Signal, slot, locks: true);
                     return Books.Engine.Continue(v.Id, seq, by);
                 case "answer": return Books.Engine.Answer(v.Id, seq, answer ?? "", by);
                 case "decline": return Books.Engine.Decline(v.Id, seq, by);

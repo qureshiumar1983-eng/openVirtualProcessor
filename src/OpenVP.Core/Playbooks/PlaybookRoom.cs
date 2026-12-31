@@ -53,6 +53,8 @@ public static class PlaybookNames
     public const string ProgramRunning = "program.running";
     /// <summary>Answered by OpenVP when the situation's device is an IP ID of the slot: that panel or device is connected.</summary>
     public const string DeviceOnline = "device.online";
+    /// <summary>In a <c>power-cycle</c> step: the device the fault is about.</summary>
+    public const string Device = "device";
 
     public const string RoomOn = "room.on", RoomPowerOn = "room.power-on", DisplayOnline = "display.online", DisplayOn = "display.on", DisplayPowerOn = "display.power-on",
         AudioMuted = "audio.muted", AudioMuteOff = "audio.mute-off", MicMuted = "mic.muted", MicMuteOff = "mic.mute-off";
@@ -60,6 +62,7 @@ public static class PlaybookNames
     public static readonly (string Name, string Meaning)[] All =
     [
         (ProgramRunning, "The room's program is running (OpenVP knows this itself)"),
+        (Device, "Only in a power-cycle step: the device the fault is about"),
         (DeviceOnline, "The device the fault is about is connected (OpenVP knows this itself for a device in the IP table)"),
         (RoomOn, "High while the room is on"),
         (RoomPowerOn, "The button that turns the room on"),
@@ -109,7 +112,7 @@ public sealed class SlotPlaybookRoom(Processor processor, IPlaybookNames? names 
         return new(values, missing, running);
     }
 
-    public string? Control(PlaybookSituation where, string name) => name.StartsWith('@') ? Find(where, name[1..]) : name;
+    public string? Control(PlaybookSituation where, string name) => name == "@" + PlaybookNames.Device ? where.DeviceId : name.StartsWith('@') ? Find(where, name[1..]) : name;
 
     private string? Find(PlaybookSituation where, string name)
     {

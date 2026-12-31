@@ -17,6 +17,8 @@ public static class AlertKinds
     public const string Workaround = "workaround";
     public const string CareOverdue = "care.overdue";
     public const string TicketOpen = "ticket.open";
+    public const string PowerOwed = "power.owed";
+    public const string SelfHealStopped = "selfheal.stopped";
 
     public static readonly (string Id, string Label)[] All =
     [
@@ -43,6 +45,8 @@ public static class AlertKinds
         (Workaround, "A room is running with a temporary workaround"),
         (CareOverdue, "A care task of a room is overdue"),
         (TicketOpen, "A room keeps failing its checks and has a ticket"),
+        (PowerOwed, "A device was switched off and couldn't be switched on again"),
+        (SelfHealStopped, "OpenVP stopped fixing a room by itself"),
     ];
 
     public static bool IsKnown(string id) => id == Test || All.Any(k => k.Id == id);

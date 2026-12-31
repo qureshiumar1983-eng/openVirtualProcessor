@@ -452,6 +452,16 @@ public static class PolicyTable
         Operate POST /api/slots/{n:int}/workarounds/{id}/end +lock
         Operate POST /api/slots/{n:int}/workarounds/{id}/extend +lock
 
+        # Restart a stuck device by its power. An Admin says which outlet addresses may be used, an integrator how each device is switched; a person who operates the room does it.
+        View GET /api/power-cycle/allowed
+        Admin PUT /api/power-cycle/allowed +all
+        View GET /api/slots/{n:int}/power-cycle
+        Simulator POST /api/slots/{n:int}/power-cycle
+        Simulator PUT /api/slots/{n:int}/power-cycle/{id}
+        Simulator DELETE /api/slots/{n:int}/power-cycle/{id}
+        Operate POST /api/slots/{n:int}/power-cycle/{id}/start +lock
+        Operate POST /api/slots/{n:int}/power-cycle/{id}/on +lock
+
         # NVRAM and User files; restoring from the trash.
         Files DELETE /api/slots/{n:int}/files +lock
         Files POST /api/slots/{n:int}/files +lock
