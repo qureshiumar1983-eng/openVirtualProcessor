@@ -57,9 +57,9 @@ internal static class SourceEndpoints
             return new
             {
                 time = h.Time, value = h.Value, by = h.By, what = h.What, symbol = h.Symbol,
-                method = h.Spot?.Method, file = h.Spot?.File ?? source ?? h.ModuleFile, line = h.Spot is { Line: > 0 } at ? at.Line : (int?)null,
+                method = h.Spot?.Method, file = h.Spot?.File ?? source ?? h.ModuleFile, line = h.Spot is { Line: > 0 } at ? at.Line : (int?)null, exact = h.Spot is { Line: > 0 } ? h.Spot.Exact : (bool?)null,
                 splusSource = source,
-                callers = h.Callers.Select(c => new { method = c.Method, file = c.File, line = c.Line > 0 ? c.Line : (int?)null }).ToList()
+                callers = h.Callers.Select(c => new { method = c.Method, file = c.File, line = c.Line > 0 ? c.Line : (int?)null, exact = c.Line > 0 ? c.Exact : (bool?)null }).ToList()
             };
         }).ToList()
     };

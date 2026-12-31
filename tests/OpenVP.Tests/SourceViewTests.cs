@@ -33,7 +33,7 @@ public sealed class Tattler
         public override bool Equals(object? o) { Ran.Note(); return true; }
         public override int GetHashCode() { Ran.Note(); return 0; }
         public int Same => _same;
-        public LazyStart Lazy = (LazyStart)RuntimeHelpers.GetUninitializedObject(typeof(LazyStart));
+        public LazyStart Lazy = new();
         public Point At = new() { X = 3, Y = 4 };
         public Source Now = Source.Usb;
         public Room? Me, Nothing;
@@ -186,7 +186,7 @@ public static class SourceViewTests
         Assert.True(int.TryParse(Child(cs, "_beats").Value, out _), "a number: " + All(cs));
         Assert.True(Child(cs, "_panel").Value!.StartsWith("ID 03, "), "a panel in words: " + Child(cs, "_panel").Value);
         Assert.True(Child(cs, "_heartbeat") is { Value: "timer, repeats every 1000 ms" } t && Child(t, "callback").Value!.Contains("InitializeSystem"), "a timer: " + All(Child(cs, "_heartbeat")));
-        p.Unload(1);
+        slot.Unload();
         Assert.Equal(0, rt.GetRoots().Count, "nothing after it is gone");
     }
 
@@ -204,7 +204,9 @@ public static class SourceViewTests
         Assert.Eventually(() => Of("IPID03.in.a1").Hits.Count == 1, "it was seen");
         var hit = Of("IPID03.in.a1").Hits[0];
         var want = File.ReadAllLines(Path.Combine(Paths.RepoRoot, "samples", "SampleProgram", "ControlSystem.cs")).ToList().FindIndex(l => l.Contains("device.UShortInput[1].UShortValue = ")) + 1;
-        Assert.Equal($"code 77 ControlSystem.OnPanelSig ControlSystem.cs:{want}", $"{hit.By} {hit.Value} {hit.Spot!.Method} {hit.Spot.File}:{hit.Spot.Line}", "the line");
+        Assert.Equal("code 77 ControlSystem.OnPanelSig ControlSystem.cs", $"{hit.By} {hit.Value} {hit.Spot!.Method} {hit.Spot.File}", "the method and file");
+        // The samples are Release builds here, so the line is near, and says so.
+        Assert.True(Math.Abs(hit.Spot.Line - want) <= 3 && !hit.Spot.Exact, $"the line: {hit.Spot}, wanted {want}");
         Assert.Equal("device", Of("IPID03.out.a1").Hits.Single().By, "a press comes from outside");
         var c = t.Cost(1);
         Assert.True(c.Looked == 1 && c.TotalMilliseconds > 0 && c.LongestMicroseconds >= c.AverageMicroseconds, "measured: " + c);
@@ -219,6 +221,28 @@ public static class SourceViewTests
         Assert.True(Of("IPID03.in.a1") is { On: true, Sets: 0, Hits.Count: 0 }, "a new program starts at nothing");
         Assert.Equal(2, t.Forget(1, null), "both");
         Assert.True(!slot.TraceWanted && slot.ModuleOutput == null, "off costs nothing");
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.NoOptimization)]
+    private static void SetTwice(ProgramSlot slot)
+    {
+        slot.Trace("Two", SigKind.Analog, (ushort)1, "program");
+        slot.Trace("Two", SigKind.Analog, (ushort)2, "program");
+    }
+
+    [Test]
+    public static void Unoptimized_code_gives_the_exact_line_and_its_caller()
+    {
+        using var p = new Processor(Paths.TempData());
+        using var t = new SetByTracker(p);
+        t.Watch(1, "Two");
+        SetTwice(p.Slot(1));
+        var hits = t.List(1).Single().Hits;
+        var lines = File.ReadAllLines(Path.Combine(Paths.RepoRoot, "tests", "OpenVP.Tests", "SourceViewTests.cs")).ToList();
+        var first = lines.FindIndex(l => l.Contains("\"Two\", SigKind.Analog, (ushort)1")) + 1;
+        Assert.Equal($"2:{first + 1} 1:{first}", string.Join(" ", hits.Select(h => $"{h.Value}:{h.Spot!.Line}")), "each statement, the last first");
+        Assert.True(hits.All(h => h.Spot is { Exact: true, Method: "SourceViewTests.SetTwice", File: "SourceViewTests.cs" }), "exact: " + hits[0].Spot);
+        Assert.Equal("SourceViewTests.Unoptimized_code_gives_the_exact_line_and_its_caller", hits[0].Callers[0].Method, "who called it");
     }
 
     private sealed class Clock : TimeProvider

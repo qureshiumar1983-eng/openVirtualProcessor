@@ -4,7 +4,9 @@ using System.Reflection;
 namespace OpenVP.Core.Inspection;
 
 /// <summary>A line of the program that was running. <see cref="Line"/> is 0 when no symbols say it.</summary>
-public sealed record SourceSpot(string Method, string? File, int Line);
+/// <param name="Exact">False for code the compiler may optimize (a Release build): .NET then only knows roughly where in the method a call
+/// was, and the line can be a few off, usually too early.</param>
+public sealed record SourceSpot(string Method, string? File, int Line, bool Exact = true);
 
 /// <summary>One time a chosen signal was set.</summary>
 /// <param name="By">code (a line of the program), module (a SIMPL+ module), logic (a logic symbol), device (a press or a value from outside) or debugger.</param>
@@ -210,7 +212,7 @@ internal sealed class SlotSetBy : IDisposable
         List<SourceSpot> spots;
         try { spots = Spots(); } catch (Exception) { spots = []; }
         // A compiled SIMPL+ module has no symbols, but it notes the line of its own source as it goes.
-        if (module != null && moduleLine > 0 && spots.Count > 0) spots[0] = spots[0] with { Line = moduleLine };
+        if (module != null && moduleLine > 0 && spots.Count > 0) spots[0] = spots[0] with { Line = moduleLine, Exact = true };
         var at = spots.Count > 0 ? spots[0] : module != null && moduleLine > 0 ? new SourceSpot("", null, moduleLine) : null;
         Keep(w, value, module != null ? "module" : "code", module != null ? "the SIMPL+ module " + module : at == null ? "the program (the call stack doesn't say where)" : "the program's code",
             at, spots.Skip(1).ToList(), module, moduleFile);
@@ -233,12 +235,15 @@ internal sealed class SlotSetBy : IDisposable
             lines ??= new StackTrace(true); // the same frames, with their files: only the first time for each place
             var l = lines.FrameCount == trace.FrameCount ? lines.GetFrame(i) : null;
             var file = l?.GetFileName();
-            spot = new SourceSpot(Describe(m, type), string.IsNullOrEmpty(file) ? null : ExceptionReport.ShortFile(file), string.IsNullOrEmpty(file) ? 0 : l!.GetFileLineNumber());
+            spot = new SourceSpot(Describe(m, type), string.IsNullOrEmpty(file) ? null : ExceptionReport.ShortFile(file), string.IsNullOrEmpty(file) ? 0 : l!.GetFileLineNumber(), Unoptimized(m));
             lock (_spots) { if (_spots.Count >= 1000) _spots.Clear(); _spots[key] = spot; }
             list.Add(spot);
         }
         return list;
     }
+
+    private static bool Unoptimized(MethodBase m) => m.MethodImplementationFlags.HasFlag(MethodImplAttributes.NoOptimization)
+        || m.Module.Assembly.GetCustomAttribute<DebuggableAttribute>()?.IsJITOptimizerDisabled == true;
 
     private static string Describe(MethodBase m, Type type)
     {

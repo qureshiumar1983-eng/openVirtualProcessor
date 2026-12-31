@@ -3,7 +3,7 @@
 const SRC = { open: new Map(), root: null, shown: "", list: [], timer: 0, gen: 0 };
 const srcUrl = rest => `/api/slots/${slot}/${rest}`;
 const srcEl = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-const srcAt = (file, line) => file ? file + (line ? ":" + line : "") : "";
+const srcAt = h => h.file ? (h.exact === false ? "near " : "") + h.file + (h.line ? ":" + h.line : "") : "";
 function srcSay(id, text, bad) { const m = $(id); m.textContent = text || ""; m.className = "dmsg" + (bad ? " bad" : ""); }
 
 // ---- variables: open holds what each opened path showed last, so a refresh keeps the tree as it is
@@ -90,14 +90,15 @@ function paintSetBy() {
     s.hits.slice(0, 5).forEach((h, i) => {
       const d = srcEl("div", i ? "muted" : "");
       d.append(srcEl("span", "mono", `${clock(h.time)}  = ${h.value}  `));
-      const at = srcAt(h.file, h.line);
+      const at = srcAt(h);
       if (at && h.splusSource) { const a = srcEl("a", "mono", at); a.href = `splus.html?slot=${slot}&file=${encodeURIComponent(h.splusSource)}&line=${h.line || 1}`; d.append(a); }
       else if (at) d.append(srcEl("b", "mono", at));
       else d.append(srcEl("span", "", h.what));
       if (h.method) d.append(srcEl("span", "mono", "  " + h.method));
-      if (h.callers.length) d.title = "Called from\n" + h.callers.map(c => `${c.method}  ${srcAt(c.file, c.line)}`).join("\n");
+      if (h.callers.length) d.title = "Called from\n" + h.callers.map(c => `${c.method}  ${srcAt(c)}`).join("\n");
       where.append(d);
-      if (!i && h.callers.length) where.append(srcEl("div", "muted", "called from " + h.callers.slice(0, 2).map(c => `${c.method} ${srcAt(c.file, c.line)}`.trim()).join(", from ")));
+      if (!i && h.callers.length) where.append(srcEl("div", "muted", "called from " + h.callers.slice(0, 2).map(c => `${c.method} ${srcAt(c)}`.trim()).join(", from ")));
+      if (!i && h.exact === false) where.append(srcEl("div", "muted", "A Release build: the line can be a few off. A Debug build gives the exact one."));
       if (!i && h.by === "code" && h.method && !h.file) where.append(srcEl("div", "muted", "No file and line: load the program with its portable .pdb."));
     });
     const r = srcEl("tr"); r.append(first, where, act);
