@@ -355,7 +355,8 @@ public static class AuthorTests
         Assert.Eventually(() => s.Get("/api/slots/1/scripts").Text.Contains("was deleted"), "and the running script stopped", 10_000);
         Assert.True(s.Get("/api/alerts").Text.Contains("take it over"), "somebody is told");
         // Taken over by switching it on.
-        Assert.Equal(200, s.Put("/api/slots/1/triggers/" + t.GetProperty("id").GetString(), new { enabled = true }).Status, "taken over");
+        Assert.Equal(400, s.Put("/api/slots/1/triggers/" + t.GetProperty("id").GetString(), new { enabled = true }).Status, "not with the access key, which names nobody");
+        Assert.Equal(200, s.Person.Put("/api/slots/1/triggers/" + t.GetProperty("id").GetString(), new { enabled = true }).Status, "taken over");
         Assert.True(s.Get("/api/health/setup").Text is var audit && !audit.Contains("Nobody is named"), "nothing without an owner: " + audit);
     }
 }

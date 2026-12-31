@@ -43,7 +43,7 @@ public static class SecretLeakTests
         { var r = s.Post("/api/alerts/channels", c); Ok(r, "channel"); channels.Add(r.Json.GetProperty("channel").GetProperty("id").GetString()!); }
         Ok(s.Put("/api/integrations/mqtt", new { enabled = true, host = "127.0.0.1", port, username = "u", password = Marks[9] }), "mqtt");
         Ok(s.Put("/api/slots/1/integrations", new { webhooks = new[] { new { id = "w1", name = "Hook", url = u + "/w", signal = "toggle_fb", secret = Marks[10], headers = new Dictionary<string, string> { ["X-Api-Key"] = Marks[11] } } } }), "webhook");
-        Ok(s.Post("/api/slots/1/power-cycle", new { device = "Codec", off = new { kind = "http", url = u + "/off?p={password}" }, on = new { kind = "http", url = u + "/on?p={password}" }, password = Marks[12] }), "outlet");
+        Ok(s.Person.Post("/api/slots/1/power-cycle", new { device = "Codec", off = new { kind = "http", url = u + "/off?p={password}" }, on = new { kind = "http", url = u + "/on?p={password}" }, password = Marks[12] }), "outlet");
         s.App.Services.GetRequiredService<OpenVP.Core.Processor>();
         var backup = s.Put("/api/backups", new { enabled = true, time = "03:00", keepDays = 3, includeSecrets = true, password = Marks[14] });
         var store = new SecretStore(s.Dir); // what is on disk

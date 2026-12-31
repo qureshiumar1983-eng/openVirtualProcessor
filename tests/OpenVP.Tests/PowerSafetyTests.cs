@@ -257,8 +257,8 @@ public static class PowerSafetyTests
         var back = s.Post($"/api/slots/1/snapshots/{shot.Json.GetProperty("id").GetString()}/restore", new { });
         Assert.True(back.Status == 409 && back.Text.Contains("Display"), "no roll back: " + back.Text);
         Assert.True(viewer.Post($"{Url}/{d.Id}/has-power", new { confirm = true }).Status == 403 && admin.Post($"{Url}/{d.Id}/has-power", new { confirm = true }).Status == 403, "a token hasn't looked");
-        Assert.True(admin.Post("/api/power-cycle/looked", new { confirm = true }).Status == 403 && s.Post("/api/power-cycle/looked", new { confirm = true }).Status == 409, "nothing got lost here");
-        Assert.True(s.Post($"{Url}/{d.Id}/has-power", new { }).Status == 400 && s.Post($"{Url}/{d.Id}/has-power", new { confirm = true }).Status is 200 or 409, "a person has");
-        Assert.Eventually(() => { s.Post($"{Url}/{d.Id}/has-power", new { confirm = true }); return s.Get(Url).Json.GetProperty("owed").GetArrayLength() == 0; }, "and it is over", 10_000);
+        Assert.True(admin.Post("/api/power-cycle/looked", new { confirm = true }).Status == 403 && s.Person.Post("/api/power-cycle/looked", new { confirm = true }).Status == 409, "nothing got lost here");
+        Assert.True(s.Person.Post($"{Url}/{d.Id}/has-power", new { }).Status == 400 && s.Person.Post($"{Url}/{d.Id}/has-power", new { confirm = true }).Status is 200 or 409, "a person has");
+        Assert.Eventually(() => { s.Person.Post($"{Url}/{d.Id}/has-power", new { confirm = true }); return s.Get(Url).Json.GetProperty("owed").GetArrayLength() == 0; }, "and it is over", 10_000);
     }
 }

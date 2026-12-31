@@ -109,8 +109,12 @@ public sealed class ActionPlayer(ProgramSlot slot, RuleChecker checker, FuzzLimi
     {
         checker.ActionDone();
         Settle(true);
-        return checker.Observe();
+        return Own(checker.Observe());
     }
+
+    /// <summary>A program that fails ends in Error. One that is stopped, unloaded or on its way back up without that was stopped by somebody: that ends the test and is no fault of the program.</summary>
+    private FuzzViolation? Own(FuzzViolation? v) =>
+        v is { Kind: "stopped" } && slot.State != SlotState.Error ? throw new OperationCanceledException(interrupted?.Invoke() ?? "Someone stopped the program.") : v;
 
     /// <summary>Lets this much of the program's time pass, firing what comes due, and looks after each timer.</summary>
     public FuzzViolation? Wait(int ms)
@@ -119,7 +123,7 @@ public sealed class ActionPlayer(ProgramSlot slot, RuleChecker checker, FuzzLimi
         FuzzViolation? found = null;
         var r = slot.Clock.Advance(ms, () => { if (found == null) { Settle(false); found = checker.Observe(); } }, budgetMs: 5000);
         if (r.Truncated) Note("The program has timers that come due so often that not all of them could be fired while time was moved forward.");
-        return found;
+        return Own(found);
     }
 
     /// <summary>The program has to get through its work: an event that never ends, or more and more waiting, is a failure.</summary>
