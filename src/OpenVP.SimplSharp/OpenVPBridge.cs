@@ -64,6 +64,15 @@ namespace OpenVP.SimplSharp
             return r;
         }
 
+        /// <summary>The slot is in a throwaway processor, which reaches only simulators.</summary>
+        internal static bool Isolated => Slot?.Processor.Isolated == true;
+
+        /// <summary><see cref="SlotIo.Reach"/>, for connections that redirects don't apply to.</summary>
+        internal static (string Host, int Port) Reach(string host, int port) => Slot?.Io.Reach(host, port) ?? (host, port);
+
+        /// <summary><see cref="SlotIo.Listen"/>, on every address.</summary>
+        internal static System.Net.IPEndPoint Listen(int port) => Slot?.Io.Listen(System.Net.IPAddress.Any, port) ?? new System.Net.IPEndPoint(System.Net.IPAddress.Any, port);
+
         /// <summary>List a socket the program opened, for the socket sniffer (null outside a slot).</summary>
         internal static SocketRecord Sock(string kind, string role, string protocol, string local, string remote) =>
             Slot?.Io.Sockets.Open(kind, role, protocol, local, remote);

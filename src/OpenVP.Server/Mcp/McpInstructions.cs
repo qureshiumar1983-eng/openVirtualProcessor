@@ -94,6 +94,7 @@ public static class McpInstructions
 
         Known-good programs: get_known_good says which version of a slot's program last passed a room check or was approved by a person, whether the slot would
         go back to it when it keeps crashing, and the last time it did. mark_known_good marks one: only a version that is known to work.
+        A test that used to pass: bisect_versions finds the version that broke it, in throwaway processors away from the room, and shows what changed.
 
         Someone says a room has no picture, no sound and so on: troubleshoot_room names the likely cause and may offer one fix; ask the person before
         apply_room_fix. When it can't tell, go on with a playbook.

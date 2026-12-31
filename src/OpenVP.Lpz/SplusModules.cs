@@ -33,7 +33,7 @@ public sealed class SplusModuleFactory : IDisposable
                 var dir = Path.Combine(_slot.Directory, "lpz");
                 _pkg.ExtractAssemblies(dir);
                 WriteBootFile();
-                _alc = new LpzLoadContext(_slot.Number, dir, AppContext.BaseDirectory);
+                _alc = new LpzLoadContext(_slot.Number, dir, AppContext.BaseDirectory) { Slot = _slot };
                 // Point the SIMPL# runtime used by modules and their libraries at this slot.
                 var shim = _alc.LoadFromAssemblyName(new System.Reflection.AssemblyName("OpenVP.SimplSharp"));
                 var bridge = shim.GetType("OpenVP.SimplSharp.OpenVPBridge");

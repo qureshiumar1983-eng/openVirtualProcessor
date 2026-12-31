@@ -139,6 +139,10 @@ namespace OpenVP.SimplSharp.Interop
         public static System.Reflection.Assembly LoadAssemblyFile(string path) =>
             Loader is { } l ? LoadFile(l, System.IO.Path.GetFullPath(MapPath(path))) : System.Reflection.Assembly.LoadFile(path);
 
+        /// <summary>A library a program loads by itself in a throwaway processor: only with its network calls kept in.</summary>
+        internal static System.Reflection.Assembly LoadIsolated(string path) =>
+            Loader is { } l ? LoadFile(l, System.IO.Path.GetFullPath(MapPath(path))) : throw new NotSupportedException("A throwaway processor doesn't load libraries by path.");
+
         private static System.Reflection.Assembly LoadFile(OpenVP.Core.IProgramAssemblyLoader l, string file)
         {
             var pdb = System.IO.Path.ChangeExtension(file, ".pdb");

@@ -61,7 +61,8 @@ namespace OpenVP.SimplSharp.SshCore
         public void Open(string host, int port, TimeSpan timeout)
         {
             _tcp = new TcpClient();
-            if (!_tcp.ConnectAsync(host, port).Wait(timeout)) throw new TimeoutException($"SSH connect to {host}:{port} timed out");
+            var to = OpenVPBridge.Reach(host, port);
+            if (!_tcp.ConnectAsync(to.Host, to.Port).Wait(timeout)) throw new TimeoutException($"SSH connect to {host}:{port} timed out");
             _tcp.NoDelay = true;
             _net = _tcp.GetStream();
             _net.ReadTimeout = (int)timeout.TotalMilliseconds;

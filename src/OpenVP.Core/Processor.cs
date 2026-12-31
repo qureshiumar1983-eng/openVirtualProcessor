@@ -34,6 +34,15 @@ public sealed class Processor : IDisposable
     public MetricsSampler Metrics { get; }
 
     public string DataDirectory { get; }
+
+    /// <summary>
+    /// A throwaway processor (<see cref="Testing.ThrowawayProcessor"/>): its programs reach no address but the slot's own simulators, and what they listen on is only on this
+    /// computer, on a port of its own. So a copy of a room's program can't touch the room's equipment, or take a port from the program that runs there.
+    /// </summary>
+    public bool Isolated { get; init; }
+
+    /// <summary>Why a part of a program wasn't run in an isolated processor (its network calls couldn't be kept in), or null.</summary>
+    public string? IsolationRefusal { get; set; }
     public int SlotSpinMicroseconds { get; }
     public IReadOnlyList<ProgramSlot> Slots { get; }
     public IntersystemBus Bus { get; }

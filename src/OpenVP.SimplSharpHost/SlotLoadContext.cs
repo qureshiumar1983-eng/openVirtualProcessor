@@ -52,6 +52,9 @@ internal sealed class SlotLoadContext : AssemblyLoadContext, IProgramAssemblyLoa
     /// <summary>Program assemblies whose plain .NET file and network calls were pointed at OpenVP, with how many calls.</summary>
     public List<(string Assembly, int Calls)> Rewritten { get; } = new();
 
+    /// <summary>The slot the program runs in, for <see cref="Processor.Isolated"/>.</summary>
+    internal ProgramSlot? Slot { get; init; }
+
     /// <summary>Told about each assembly as it is rewritten (dependencies load later, when first used).</summary>
     public Action<string, int>? OnRewritten { get; set; }
 
@@ -69,7 +72,7 @@ internal sealed class SlotLoadContext : AssemblyLoadContext, IProgramAssemblyLoa
             var bytes = File.ReadAllBytes(pdbPath);
             if (ProgramSymbols.IsPortable(bytes)) pdb = bytes;
         }
-        if (SystemCallRewriter.TryRewrite(dll, pdb, out var newDll, out var newPdb, out var calls))
+        if (SystemCallRewriter.TryRewrite(Slot, Path.GetFileName(dllPath), dll, pdb, out var newDll, out var newPdb, out var calls))
         {
             dll = newDll!;
             pdb = newPdb ?? pdb;
@@ -90,7 +93,7 @@ internal sealed class SlotLoadContext : AssemblyLoadContext, IProgramAssemblyLoa
     {
         if (pdb != null && !ProgramSymbols.IsPortable(pdb)) pdb = null;
         what = NameOf(dll) is { } named ? $"{named}.dll ({what})" : what;
-        if (SystemCallRewriter.TryRewrite(dll, pdb, out var newDll, out var newPdb, out var calls))
+        if (SystemCallRewriter.TryRewrite(Slot, what, dll, pdb, out var newDll, out var newPdb, out var calls))
         {
             dll = newDll!;
             pdb = newPdb ?? pdb;

@@ -168,7 +168,7 @@ namespace Crestron.SimplSharp.Net.Http
             {
                 if (_http != null && sig == _signature && j.KeepAlive) return _http;
                 _http?.Dispose();
-                var h = new NetHttp.SocketsHttpHandler { AllowAutoRedirect = j.AllowRedirect, MaxAutomaticRedirections = 10, PooledConnectionLifetime = TimeSpan.FromMinutes(5) };
+                var h = new NetHttp.SocketsHttpHandler { AllowAutoRedirect = j.AllowRedirect && !OpenVPBridge.Isolated, MaxAutomaticRedirections = 10, PooledConnectionLifetime = TimeSpan.FromMinutes(5) };
                 if (!j.KeepAlive) h.PooledConnectionIdleTimeout = TimeSpan.Zero;
                 if (!string.IsNullOrEmpty(j.User) && j.Auth != Crestron.SimplSharp.Net.AuthMethod.BASIC)
                     h.Credentials = new NetworkCredential(j.User, j.Password ?? "");
@@ -200,6 +200,7 @@ namespace Crestron.SimplSharp.Net.Http
                 var go = OpenVPBridge.Redirect(uri.Host, uri.Port);
                 if (go.Redirected) { hostHeader = uri.Authority; uri = new UriBuilder(uri) { Host = go.Host, Port = go.Port }.Uri; }
             }
+            else if (OpenVPBridge.Isolated) uri = OpenVP.SimplSharp.Interop.SystemCalls.MapUri(uri);
             var client = Client(j, uri);
             var msg = new NetHttp.HttpRequestMessage(new NetHttp.HttpMethod(j.Method), uri);
             if (hostHeader != null) msg.Headers.Host = hostHeader;

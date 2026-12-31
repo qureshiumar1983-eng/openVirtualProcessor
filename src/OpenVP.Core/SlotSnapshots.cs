@@ -169,7 +169,7 @@ public sealed class SlotSnapshots
     }
 
     // Copies a folder tree. A file that can't be read is skipped and noted; links are not followed.
-    private static long Copy(string src, string dst, string label, List<string> skipped)
+    internal static long Copy(string src, string dst, string label, List<string> skipped)
     {
         Directory.CreateDirectory(dst);
         if (!Directory.Exists(src)) return 0;

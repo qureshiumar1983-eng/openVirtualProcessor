@@ -97,7 +97,7 @@ namespace Crestron.SimplSharp.CrestronSockets
             try
             {
                 var ip = AddressToAcceptConnectionFrom is null or "" or "0.0.0.0" ? System.Net.IPAddress.Any : System.Net.IPAddress.Parse(AddressToAcceptConnectionFrom);
-                _listener = new TcpListener(System.Net.IPAddress.Any, PortNumber);
+                _listener = new TcpListener(OpenVPBridge.Listen(PortNumber));
                 _listener.Start();
                 _listenRec = OpenVPBridge.Sock(this is SecureTCPServer ? "SecureTCPServer" : "TCPServer", "server", "tcp", $"0.0.0.0:{PortNumber}", "");
                 _listenRec?.Connected();
