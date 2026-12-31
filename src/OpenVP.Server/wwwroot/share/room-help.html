@@ -73,6 +73,20 @@ const parts = {
       list(d.lines); list(d.now, "muted");
     }
   },
+  panel: {
+    title: "The touch panel is offline", leaves: true,
+    draw(box, d) {
+      const now = JSON.stringify(d); if (box.dataset.was === now) return; box.dataset.was = now;
+      const out = el("div"), c = el("div", "col"); box.replaceChildren(el("p", "", "You can use your phone as the panel until it works again. It does the same as the panel on the wall."));
+      if (d.locked) { box.append(el("p", "muted", "This room is locked right now, so its panel can't be opened from here.")); return; }
+      for (const p of d.panels) c.append(button(`Use this phone as “${p.name}”`, "main", async e => {
+        const b = e.currentTarget; b.disabled = true; out.replaceChildren();
+        try { location.href = (await call("panel/open", { panel: p.id })).path; } catch (x) { say(out, x); }
+        b.disabled = false;
+      }));
+      box.append(c, out);
+    }
+  },
   trouble: {
     title: "What is wrong?",
     draw(box, d, first) {
@@ -210,10 +224,11 @@ async function load() {
   try { d = await call("now"); fail.hidden = true; }
   catch (e) { if (e.status === 410 || e.status === 404) { ended = true; location.reload(); return; } fail.textContent = e.message; fail.hidden = false; return; }
   if (d.room) { document.getElementById("room").textContent = d.room; document.title = "Help: " + d.room; }
-  for (const s of d.sections) {
+  for (const id in boxes) if (parts[id].leaves && !d.sections.some(s => s.id === id)) { boxes[id].parentElement.remove(); delete boxes[id]; }
+  for (const [i, s] of d.sections.entries()) {
     const part = parts[s.id]; if (!part) continue;
     const first = !boxes[s.id];
-    if (first) { const sec = el("section"), h = el("h2", "", part.title); h.id = "h-" + s.id; sec.setAttribute("aria-labelledby", h.id); boxes[s.id] = el("div"); sec.append(h, boxes[s.id]); document.querySelector("main").append(sec); }
+    if (first) { const sec = el("section"), h = el("h2", "", part.title); h.id = "h-" + s.id; sec.setAttribute("aria-labelledby", h.id); boxes[s.id] = el("div"); sec.append(h, boxes[s.id]); document.querySelector("main").insertBefore(sec, d.sections.slice(i + 1).map(x => boxes[x.id]?.parentElement).find(Boolean) || null); }
     part.draw(boxes[s.id], s.data, first);
   }
 }

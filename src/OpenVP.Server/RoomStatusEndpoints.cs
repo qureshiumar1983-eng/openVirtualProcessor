@@ -3,6 +3,7 @@ using OpenVP.Core;
 using OpenVP.Core.Alerts;
 using OpenVP.Core.Ops;
 using OpenVP.Core.Security;
+using OpenVP.Server.Mcp;
 
 namespace OpenVP.Server;
 
@@ -15,7 +16,7 @@ internal static class RoomStatusEndpoints
     private static IResult Error(int status, string message) => Results.Json(new { error = message }, statusCode: status);
 
     /// <summary>The status without the rooms the caller may not see. Shared with the MCP tool. What to do next is only there for a caller who may run checks.</summary>
-    public static object Status(RoomStatusService service, Principal? caller, int? only = null, RoomCheckApi? checks = null, NextSteps? next = null)
+    public static object Status(RoomStatusService service, Principal? caller, int? only = null, RoomCheckApi? checks = null, NextSteps? next = null, McpBridge? more = null)
     {
         var may = checks != null && next != null && caller?.Has(Perm.Signal) != false;
         object? Next(RoomStatusRow x)
@@ -34,7 +35,8 @@ internal static class RoomStatusEndpoints
         return new
         {
             time = r.Time, headline = r.Headline, green = r.Green, amber = r.Amber, red = r.Red,
-            rooms = r.Rooms.Select(x => new { slot = x.Slot, name = x.Name, status = x.Status, workaround = x.Workaround, text = x.Text.Select(RoomStatusService.Sentence), lastChecked = x.LastChecked, checking = x.Checking || checks?.Busy(x.Slot) == true, next = Next(x), recheck = Recheck(x.Slot) })
+            rooms = r.Rooms.Select(x => new { slot = x.Slot, name = x.Name, status = x.Status, workaround = x.Workaround, text = x.Text.Select(RoomStatusService.Sentence), lastChecked = x.LastChecked, checking = x.Checking || checks?.Busy(x.Slot) == true, next = Next(x), recheck = Recheck(x.Slot),
+                backupPanels = more?.BackupPanels is { } b ? BackupPanelEndpoints.Brief(b, x.Slot, caller) : null })
         };
     }
 
@@ -48,12 +50,12 @@ internal static class RoomStatusEndpoints
         };
     }
 
-    public static void Map(WebApplication app, Processor processor, RoomStatusService service, Func<HttpContext, string> who, Action<HttpContext, string, string, int?> note, RoomCheckApi? checks = null, Func<NextSteps?>? next = null)
+    public static void Map(WebApplication app, Processor processor, RoomStatusService service, Func<HttpContext, string> who, Action<HttpContext, string, string, int?> note, RoomCheckApi? checks = null, Func<NextSteps?>? next = null, McpBridge? more = null)
     {
         // The message is about every room, so an account that may only use some slots can't read or change it.
         IResult? Refuse() => processor.Slots.All(s => Principal.Current?.CanSlot(s.Number) ?? true) ? null : Error(403, "The room status message is about every room, and your account may only use some slots.");
 
-        app.MapGet("/api/status/rooms", () => Status(service, Principal.Current, null, checks, next?.Invoke()));
+        app.MapGet("/api/status/rooms", () => Status(service, Principal.Current, null, checks, next?.Invoke(), more));
 
         app.MapGet("/api/status/settings", () => Refuse() ?? Results.Ok(Settings(service, processor)));
 

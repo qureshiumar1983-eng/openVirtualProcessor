@@ -197,6 +197,7 @@ public static class PolicyTable
         LoadProgram POST /api/slots/{n:int}/commissioning/sign +lock
         # The room status in plain words, and its morning message (about every room, so RoomStatusEndpoints refuses an account limited to some slots).
         View GET /api/status/rooms
+        View GET /api/slots/{n:int}/backup-panels
         Admin GET /api/status/settings
         Admin PUT /api/status/settings
         Admin GET /api/status/preview
@@ -338,6 +339,10 @@ public static class PolicyTable
         Share POST /api/slots/{n:int}/help-page
         Share PUT /api/slots/{n:int}/help-page
         Share DELETE /api/slots/{n:int}/help-page
+        # A phone as the touch panel that is offline: allowing it takes a Programmer (and a person), using it what a panel does.
+        LoadProgram PUT /api/slots/{n:int}/backup-panels/{ipid}
+        Signal POST /api/slots/{n:int}/backup-panels/{ipid}/open +lock
+        Signal DELETE /api/slots/{n:int}/backup-panels/{ipid}/open
 
         # Acknowledge and mute alerts.
         AlertAck POST /api/alerts/{id}/ack

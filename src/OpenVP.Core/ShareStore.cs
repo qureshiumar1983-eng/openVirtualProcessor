@@ -21,6 +21,15 @@ public sealed class ShareLink
     public DateTimeOffset? ExpiresAt { get; init; }
     public DateTimeOffset? LastUsed { get; set; }
     public bool HasPin => PinHash != null;
+
+    /// <summary>What OpenVP made it for by itself (<see cref="BackupPanel"/>, <see cref="LiveHelp"/>), or null for a link that a person made. Such a link always expires, is kept
+    /// in memory only, so a restart ends it, and can't be brought back once it is revoked.</summary>
+    public string? Purpose { get; init; }
+    public const string BackupPanel = "backup-panel", LiveHelp = "live-help";
+    /// <summary>Also served through the internet tunnel.</summary>
+    public bool Internet { get; init; } = true;
+    /// <summary>Only for this caller (<see cref="Security.Principal.LockId"/>), so the address is worth nothing to anyone else; null for whoever has the address.</summary>
+    public string? Owner { get; init; }
 }
 
 public enum PinOutcome { Ok, Wrong, Locked }
@@ -89,7 +98,7 @@ public sealed class ShareStore
     /// <summary>Reads the links from disk again (after an import).</summary>
     public void Reload()
     {
-        lock (_lock) { _links.Clear(); Load(); }
+        lock (_lock) { _links.RemoveAll(l => l.Purpose == null); Load(); }
     }
 
     /// <summary>"1h", "1d", "1w" or "never" (null/empty also means never). Throws ArgumentException for anything else.</summary>
@@ -144,6 +153,21 @@ public sealed class ShareStore
         return link;
     }
 
+    /// <summary>A link that OpenVP makes for a purpose of its own (see <see cref="ShareLink.Purpose"/>).</summary>
+    public ShareLink CreateTemporary(int slot, uint ipId, string label, string purpose, TimeSpan lifetime, bool internet, string? owner = null)
+    {
+        if (slot < 1 || ipId is 0 or > 0xFE) throw new ArgumentException("There is no such panel.");
+        if (lifetime <= TimeSpan.Zero || lifetime > TimeSpan.FromDays(1)) throw new ArgumentException("It must last between a moment and a day.");
+        var now = _now();
+        var link = new ShareLink
+        {
+            Id = Convert.ToHexString(RandomNumberGenerator.GetBytes(6)).ToLowerInvariant(), Token = NewToken(), Label = label.Length > 80 ? label[..80] : label, Slot = slot, IpId = ipId,
+            CreatedAt = now, ExpiresAt = now + lifetime, Purpose = purpose, Internet = internet, Owner = owner
+        };
+        lock (_lock) { PruneLocked(); _links.Add(link); }
+        return link;
+    }
+
     private static byte[] Hash(string pin, byte[] salt) =>
         Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes(pin), salt, Pbkdf2Iterations, HashAlgorithmName.SHA256, 32);
 
@@ -184,11 +208,12 @@ public sealed class ShareStore
 
     /// <summary>Brings back a link revoked in the last <see cref="UndoWindow"/>, with the same token, PIN and expiry (kept in memory only).
     /// Returns null if it wasn't revoked recently, has expired meanwhile, or was already brought back.</summary>
-    public ShareLink? Undo(string id)
+    /// <param name="may">Whether the caller may use this slot's links; if not, it is as if there were no such link.</param>
+    public ShareLink? Undo(string id, Func<int, bool>? may = null)
     {
         lock (_lock)
         {
-            if (!_revoked.TryGetValue(id, out var r)) return null;
+            if (!_revoked.TryGetValue(id, out var r) || may?.Invoke(r.Link.Slot) == false) return null;
             _revoked.Remove(id);
             if (_now() - r.At > UndoWindow || !Live(r.Link) || _links.Any(l => l.Id == id || l.Token == r.Link.Token)) return null;
             _links.Add(r.Link);
@@ -204,7 +229,7 @@ public sealed class ShareStore
             var gone = _links.FirstOrDefault(x => x.Id == id);
             var n = _links.RemoveAll(x => x.Id == id);
             if (n == 0) return false;
-            if (gone != null)
+            if (gone is { Purpose: null })
             {
                 foreach (var k in _revoked.Where(k => _now() - k.Value.At > UndoWindow).Select(k => k.Key).ToList()) _revoked.Remove(k);
                 _revoked[id] = (gone, _now());
@@ -375,7 +400,7 @@ public sealed class ShareStore
         var dto = new FileDto
         {
             Secret = Convert.ToBase64String(_secret),
-            Links = _links.Select(l => new LinkDto
+            Links = _links.Where(l => l.Purpose == null).Select(l => new LinkDto
             {
                 Id = l.Id, Token = l.Token, Label = l.Label, Slot = l.Slot, IpId = l.IpId, PinHash = l.PinHash, PinSalt = l.PinSalt,
                 CreatedAt = l.CreatedAt, ExpiresAt = l.ExpiresAt, LastUsed = l.LastUsed

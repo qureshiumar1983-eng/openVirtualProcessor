@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.StaticFiles;
 using OpenVP.Core;
+using OpenVP.Core.Security;
 using OpenVP.Panels;
 
 namespace OpenVP.Server;
@@ -77,8 +78,10 @@ internal static class ShareEndpoints
         object ShareDto(ShareLink l) => new
         {
             id = l.Id,
-            token = l.Token,
-            path = "/s/" + l.Token,
+            // What OpenVP made for a phone or for support is listed, and can be revoked, but its address is only for them.
+            purpose = l.Purpose,
+            token = l.Purpose == null ? l.Token : null,
+            path = l.Purpose == null ? "/s/" + l.Token : null,
             label = l.Label,
             slot = l.Slot,
             ipId = $"{l.IpId:X2}",
@@ -90,7 +93,10 @@ internal static class ShareEndpoints
             connected = shares.Connections(l.Id)
         };
 
-        app.MapGet("/api/shares", () => shares.Active().Select(ShareDto));
+        // These routes have no slot in them, so an account limited to some slots is held to them here.
+        static bool May(int slot) => Principal.Current?.CanSlot(slot) ?? true;
+
+        app.MapGet("/api/shares", () => shares.Active().Where(l => May(l.Slot)).Select(ShareDto));
 
         app.MapPost("/api/shares", (HttpContext ctx, JsonElement body) =>
         {
@@ -98,6 +104,7 @@ internal static class ShareEndpoints
             {
                 var slot = body.TryGetProperty("slot", out var s) && s.TryGetInt32(out var si) ? si : 0;
                 if (!processor.IsValidSlot(slot)) return Results.BadRequest(new { error = $"Slot must be 1-{processor.Slots.Count}." });
+                if (!May(slot)) return Results.Json(new { error = $"Your account isn't allowed to use slot {slot}." }, statusCode: StatusCodes.Status403Forbidden);
                 var ipText = body.TryGetProperty("ipId", out var ip) ? ip.ToString() : "";
                 if (!uint.TryParse(ipText, System.Globalization.NumberStyles.HexNumber, null, out var ipId) || ipId is 0 or > 0xFE)
                     return Results.BadRequest(new { error = "IP ID must be 01-FE (hex)." });
@@ -113,8 +120,8 @@ internal static class ShareEndpoints
 
         app.MapDelete("/api/shares/{id}", (HttpContext ctx, string id) =>
         {
-            var link = shares.Active().FirstOrDefault(l => l.Id == id);
-            if (!shares.Revoke(id)) return Results.NotFound(new { error = "No such link (maybe it already expired)." });
+            var link = shares.Active().FirstOrDefault(l => l.Id == id && May(l.Slot));
+            if (link == null || !shares.Revoke(id)) return Results.NotFound(new { error = "No such link (maybe it already expired)." });
             activity.Add("share.revoke", $"Revoked the share link{(string.IsNullOrWhiteSpace(link?.Label) ? "" : " “" + link!.Label + "”")}{(link == null ? "" : $" for slot {link.Slot}, IP ID {link.IpId:X2}")}", link?.Slot, actor(ctx));
             return Results.Ok();
         });
@@ -122,7 +129,7 @@ internal static class ShareEndpoints
         // Undo a revoke (the console's "Undo" toast): the same link, token and PIN come back, if it was revoked in the last few minutes.
         app.MapPost("/api/shares/{id}/undo", (HttpContext ctx, string id) =>
         {
-            if (shares.Undo(id) is not { } l) return Results.NotFound(new { error = "That link can't be brought back (it was revoked too long ago, or has expired)." });
+            if (shares.Undo(id, May) is not { } l) return Results.NotFound(new { error = "That link can't be brought back (it was revoked too long ago, or has expired)." });
             activity.Add("share.undo", $"Brought back the share link{(string.IsNullOrWhiteSpace(l.Label) ? "" : " “" + l.Label + "”")} for slot {l.Slot}", l.Slot, actor(ctx));
             return Results.Ok(ShareDto(l));
         });
@@ -218,6 +225,10 @@ internal static class ShareEndpoints
             || string.Equals(ctx.Request.Headers["X-Forwarded-Proto"].ToString(), "https", StringComparison.OrdinalIgnoreCase)
             || ctx.Request.Headers["CF-Visitor"].ToString().Contains("\"https\"");
 
+        // The link of this address, for this caller: one that isn't for the internet doesn't exist there, and one that is for one person doesn't exist for others.
+        ShareLink? Find(HttpContext ctx, string token) =>
+            shares.FindByToken(token) is { } l && (l.Internet || !gate.IsTunnelRequest(ctx)) && (l.Owner == null || l.Owner == Principal.Current?.LockId) ? l : null;
+
         async Task Gone(HttpContext ctx)
         {
             Harden(ctx);
@@ -251,7 +262,7 @@ internal static class ShareEndpoints
 
         async Task SharePage(HttpContext ctx, string token)
         {
-            var link = shares.FindByToken(token);
+            var link = Find(ctx, token);
             if (link == null) { await Gone(ctx); return; }
             Harden(ctx);
             if (!IsAuthorized(ctx, link))
@@ -280,7 +291,7 @@ internal static class ShareEndpoints
         app.MapGet("/s/{token}/status", async (HttpContext ctx, string token) =>
         {
             Harden(ctx);
-            if (shares.FindByToken(token) == null) { ctx.Response.StatusCode = StatusCodes.Status410Gone; return; }
+            if (Find(ctx, token) == null) { ctx.Response.StatusCode = StatusCodes.Status410Gone; return; }
             ctx.Response.ContentType = "application/json";
             await ctx.Response.WriteAsync("{\"ok\":true}");
         });
@@ -289,7 +300,7 @@ internal static class ShareEndpoints
         {
             Harden(ctx);
             if (ApiAuth.IsCrossOrigin(ctx)) { ctx.Response.StatusCode = StatusCodes.Status403Forbidden; return; }
-            var link = shares.FindByToken(token);
+            var link = Find(ctx, token);
             if (link == null) { ctx.Response.StatusCode = StatusCodes.Status410Gone; return; }
             string? pin = null;
             try
@@ -330,7 +341,7 @@ internal static class ShareEndpoints
         // The shim every shared page uses, from the link's own address so nothing outside /s/ is needed.
         app.MapGet("/s/{token}/openvp-crcomlib.js", async (HttpContext ctx, string token) =>
         {
-            if (shares.FindByToken(token) == null) { await Gone(ctx); return; }
+            if (Find(ctx, token) == null) { await Gone(ctx); return; }
             var f = web.GetFileInfo("openvp-crcomlib.js");
             if (!f.Exists) { ctx.Response.StatusCode = 404; return; }
             Harden(ctx);
@@ -343,7 +354,7 @@ internal static class ShareEndpoints
         // The CH5 project for this link's slot and IP ID.
         async Task<IResult> AppFile(HttpContext ctx, string token, string? path)
         {
-            var link = shares.FindByToken(token);
+            var link = Find(ctx, token);
             if (link == null) { await Gone(ctx); return Results.Empty; }
             if (!IsAuthorized(ctx, link)) return Results.Redirect($"/s/{link.Token}");
             if (!ch5.Exists(link.Slot, link.IpId)) return Results.Redirect($"/s/{link.Token}");
@@ -377,7 +388,7 @@ internal static class ShareEndpoints
         app.Map("/s/{token}/ws", async (HttpContext ctx, string token) =>
         {
             if (!ctx.WebSockets.IsWebSocketRequest) { ctx.Response.StatusCode = 400; return; }
-            var link = shares.FindByToken(token);
+            var link = Find(ctx, token);
             if (link == null || !processor.IsValidSlot(link.Slot)) { ctx.Response.StatusCode = StatusCodes.Status410Gone; return; }
             if (!IsAuthorized(ctx, link)) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
             if (ApiAuth.IsCrossOrigin(ctx)) { ctx.Response.StatusCode = StatusCodes.Status403Forbidden; return; }
@@ -388,7 +399,7 @@ internal static class ShareEndpoints
             var client = new DeviceConnection("Web panel", who, gate.IsTunnelRequest(ctx) ? 0 : ctx.Connection.RemotePort);
             var ua = ctx.Request.Headers.UserAgent.ToString();
             if (ua.Length > 0) ClientIdentifier.ApplyUserAgent(client, ua.Length > 500 ? ua[..500] : ua);
-            client.SetDetail("Shared link", string.IsNullOrEmpty(link.Label) ? link.Id : $"{link.Label} ({link.Id})");
+            client.SetDetail(DeviceConnection.SharedLink, string.IsNullOrEmpty(link.Label) ? link.Id : $"{link.Label} ({link.Id})");
             client.SetDetail("Via", gate.IsTunnelRequest(ctx) ? "internet tunnel" : "direct");
 
             using var ws = await ctx.WebSockets.AcceptWebSocketAsync();
@@ -423,7 +434,7 @@ internal static class ShareEndpoints
             {
                 // ?cip=1: the project's own WebXPanel library, speaking CIP (see Ch5Bridge). Still only this link's slot and IP ID.
                 if (ctx.Request.Query["cip"] == "1")
-                    await cip().RunWebSocket(ws, remote == null ? null : new System.Net.IPEndPoint(remote, ctx.Connection.RemotePort), ctx.Connection.LocalPort, link.Slot, link.IpId, cts.Token);
+                    await cip().RunWebSocket(ws, remote == null ? null : new System.Net.IPEndPoint(remote, ctx.Connection.RemotePort), ctx.Connection.LocalPort, link.Slot, link.IpId, cts.Token, link.Id);
                 else await new WebPanelSession(ws, processor, link.IpId, link.Slot, client).RunAsync(cts.Token);
             }
             finally { cts.Cancel(); try { await watcher; } catch { } }

@@ -7,6 +7,7 @@ Make it in **Monitor → Report a problem → QR code for the room**: choose the
 ## What the page does
 
 - **How the room is**: the [room status](room-status.md), and what the room is doing now as far as a person confirmed it in the [room model](room-model.md).
+- **The touch panel is offline**: only then, and only for a panel somebody allowed, [the same panel on the phone](backup-panel.md).
 - **What is wrong?**: the [troubleshooter](troubleshooter.md)'s likely causes, then a [playbook](playbooks.md) with the steps for users.
 - **Rate this room**: [good or not good](room-ratings.md), without a name.
 - **Looking after this room**: the [care tasks](care-tasks.md) you allowed here, while they are due. Ticking one off asks for a name.

@@ -25,8 +25,8 @@ internal static class RoomHelpEndpoints
             var client = ShareEndpoints.ClientKey(ctx);
             // Whatever cookie or key the browser also sends: here everybody is a stranger.
             Principal.Current = Principal.Anonymous(client);
-            var visit = help.Enter(token, client);
-            return ctx.Items.ContainsKey(TunnelGate.ItemKey) && !visit.Link.Internet ? throw new RoomHelpRefused(404, RoomHelpService.Gone) : visit;
+            var visit = help.Enter(token, client, ctx.Items.ContainsKey(TunnelGate.ItemKey));
+            return visit.FromInternet && !visit.Link.Internet ? throw new RoomHelpRefused(404, RoomHelpService.Gone) : visit;
         }
 
         static IResult Refused(HttpContext ctx, RoomHelpRefused e)

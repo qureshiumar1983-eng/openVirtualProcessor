@@ -114,6 +114,9 @@ public sealed class DeviceConnection
         else _details[key] = value.Length > 8000 ? value[..8000] + "…" : value;
     }
 
+    /// <summary>The detail that marks a client who came through a share link (docs: Shared panels), with the link's id or name.</summary>
+    public const string SharedLink = "Shared link";
+
     public string? GetDetail(string key) => _details.TryGetValue(key, out var v) ? v : null;
 
     /// <summary>Address as people write it: "10.0.0.5:51234", "[::1]:51234".</summary>

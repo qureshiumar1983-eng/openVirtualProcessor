@@ -121,6 +121,12 @@
         <div class="muted" id="q-used"></div>
       </div>
     </div>
+    <div class="card stack" id="bp-box" hidden>
+      <h2 style="margin:0">A phone as the touch panel</h2>
+      <div class="muted">When a panel you allow here has been offline for half a minute, the room's QR page and the Room status page offer to open the same panel on a phone. It ends when the panel is back or the time is up. Anyone with the QR code can use it, so allow only panels a guest may use.</div>
+      <div class="note" id="bp-problem" hidden></div>
+      <div id="bp-list" class="stack"></div>
+    </div>
   </div>
 </main>
 <dialog id="cf-dlg" aria-labelledby="cf-title"><form method="dialog" id="cf-form">
@@ -261,6 +267,7 @@ async function addresses() {
 }
 async function loadQr() {
   const n = $("#q-room").value; if (!n) return;
+  loadBackup();
   try { const [d, a] = await Promise.all([api(qrUrl()), addresses()]); if (n !== $("#q-room").value) return; $("#q-addrs").innerHTML = a.map(x => `<option value="${esc(x)}">`).join(""); drawQr(d); }
   catch (e) { fail(e.message); }
 }
@@ -271,6 +278,21 @@ function drawQr(d) {
   $("#q-addr-note").textContent = isHere(address) ? "This address only works on this computer. Enter the one phones in the room can reach." : "Phones in the room have to reach this address. Give this computer a fixed one, or the printed code stops working when it changes.";
   $("#q-used").textContent = `Made ${when(l.createdAt)}${l.createdBy ? " by " + l.createdBy : ""}. ${l.lastUsed ? "Last used " + ago(l.lastUsed) + "." : "Not used since OpenVP started."}`;
   const q = qrcode(0, "M"); q.addData(url); q.make(); $("#q-svg").innerHTML = q.createSvgTag({ cellSize: 4, margin: 4, scalable: true });
+}
+// ---- phones that may stand in for a panel
+async function loadBackup() {
+  const n = Number($("#q-room").value), may = openvpAuth.can("LoadProgram"); $("#bp-box").hidden = !may; if (!n || !may) return;
+  try { const d = await api(`/api/slots/${n}/backup-panels`); if (n === Number($("#q-room").value)) drawBackup(d); } catch (e) { fail(e.message); }
+}
+function drawBackup(d) {
+  $("#bp-problem").hidden = !d.problem; $("#bp-problem").textContent = d.problem || "";
+  $("#bp-list").innerHTML = d.panels.map(p => `<div class="stack" data-ip="${esc(p.ipId)}"><label class="inline"><input type="checkbox" data-k="allowed"${p.allowed ? " checked" : ""}> ${esc(p.name)} (IP ID ${esc(p.ipId)}) ${p.until ? pill("warn", "a phone stands in now") : p.connected ? pill("ok", "connected") : pill("", "offline")}</label>
+    ${p.whyNot ? `<div class="muted">${esc(p.whyNot)}</div>` : ""}
+    <div class="bar"${p.allowed ? "" : " hidden"}><label class="inline">For at most <input type="number" data-k="minutes" min="${Number(d.minMinutes)}" max="${Number(d.maxMinutes)}" value="${Number(p.minutes)}" style="width:80px"> minutes</label><label class="inline"><input type="checkbox" data-k="internet"${p.internet ? " checked" : ""}> Also from outside this network</label>${p.until ? `<button data-end>End it now</button>` : ""}</div></div>`).join("") || `<p class="muted">This room's program has no touch panel.</p>`;
+  const url = e => `/api/slots/${d.slot}/backup-panels/${encodeURIComponent(e.closest("[data-ip]").dataset.ip)}`;
+  const go = async (path, method, body) => { try { drawBackup(await api(path, method, body)); flash(); } catch (e) { fail(e.message); loadBackup(); } };
+  for (const i of $$("#bp-list [data-k]")) i.onchange = () => go(url(i), "PUT", { [i.dataset.k]: i.type === "checkbox" ? i.checked : Number(i.value) });
+  for (const b of $$("#bp-list [data-end]")) b.onclick = () => go(url(b) + "/open", "DELETE");
 }
 async function changeQr(method, body) { try { drawQr(await api(qrUrl(), method, body)); flash(); } catch (e) { fail(e.message); loadQr(); } }
 $("#q-room").onchange = loadQr;
