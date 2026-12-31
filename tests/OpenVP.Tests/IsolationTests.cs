@@ -13,6 +13,7 @@ using OpenVP.Core.Testing;
 using OpenVP.SimplSharp;
 using OpenVP.SimplSharp.Interop;
 using OpenVP.SimplSharpHost;
+using OpenVP.Server;
 
 namespace OpenVP.Tests;
 
@@ -289,6 +290,38 @@ public static class IsolationTests
             Assert.True(SlotSafety.WaysOut(slot).Single().Contains($"127.0.0.1:{device.Port} (plain .NET)"), "a plain .NET connection counts like any other");
             return 0;
         });
+    }
+
+    // ------------------------------------------------------------------ whole programs
+
+    [Test]
+    public static void The_sample_programs_run_in_throwaway_processors_and_one_that_cant_be_kept_in_says_why()
+    {
+        var data = Paths.TempData();
+        using var p = new Processor(data, 1);
+        ServerThrowaway.Options(data).AddLoaders(p);
+        using (var bench = new ThrowawayBench(p.Slot(1), VersionBisectTests.Quick(data)))
+        {
+            foreach (var file in new[] { Paths.SampleDll, Paths.SmartObjectDll, Path.Combine(Paths.RepoRoot, "samples", "SimplWindows", "SampleProgram.smw") })
+            {
+                var copy = bench.LoadAsync([(Path.GetFileName(file), File.ReadAllBytes(file))]).GetAwaiter().GetResult();
+                Assert.True(copy.Slot.State == SlotState.Running && copy.Incomplete == null && copy.Processor.DataDirectory.StartsWith(ThrowawayFolder.RootOf(data)), Path.GetFileName(file) + " runs, in the data folder: " + copy.Incomplete);
+                copy.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            }
+            var room = Cut(typeof(ProbeControlSystem), "Room");
+            var no = Assert.Throws<ThrowawayException>(() => bench.LoadAsync([("Room.dll", room)]).GetAwaiter().GetResult());
+            Assert.True(no.Message.Contains("Room.dll uses System.Diagnostics.Process.Start") && no.Message.Contains("throwaway processor"), no.Message);
+
+            // The same program in a room: runs as ever, and isn't tested automatically.
+            var dir = Path.Combine(data, "now"); Directory.CreateDirectory(dir); File.WriteAllBytes(Path.Combine(dir, "Room.dll"), room);
+            p.LoadProgram(1, Path.Combine(dir, "Room.dll"));
+            p.Slot(1).UpdateSettings(s => s with { McpTesting = true });
+            Assert.Equal(SlotState.Running, p.Slot(1).State, "in a room");
+            Assert.True(SlotSafety.Check(p.Slot(1)).Problems.Single().Contains("Room.dll uses System.Diagnostics.Process.Start"), string.Join(" ", SlotSafety.Check(p.Slot(1)).Problems));
+            Assert.Throws<SlotNotSafeException>(() => IsolatedSlot.Open(p.Slot(1)));
+            Assert.Equal(SlotState.Running, p.Slot(1).State, "and was left alone");
+        }
+        Assert.Equal(0, Directory.EnumerateFileSystemEntries(ThrowawayFolder.RootOf(data)).Count(), "nothing is left");
     }
 
     // ------------------------------------------------------------------ files

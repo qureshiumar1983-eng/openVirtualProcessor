@@ -156,6 +156,11 @@ public static class ProbeAssemblyLoadContext
     // A second assembly past the program's own way of loading them. The file is in the User folder.
     public static void Go(string url) => new AssemblyLoadContext("mine").LoadFromStream(new MemoryStream(File.ReadAllBytes("/user/second.dll"))).GetType("OpenVP.Tests.ProbeTcp", true)!.GetMethod("Go")!.Invoke(null, [url]);
 }
+/// <summary>A whole SIMPL# program that would start another one, but doesn't get round to it.</summary>
+public class ProbeControlSystem : Crestron.SimplSharpPro.CrestronControlSystem
+{
+    public override void InitializeSystem() { if (DateTime.Now.Year < 2000) System.Diagnostics.Process.Start("reboot"); }
+}
 public static class ProbeOpenVp { public static void Go(string url) => OpenVP.SimplSharp.OpenVPBridge.Slot = null; }
 public static class ProbeCallback
 {
