@@ -198,7 +198,7 @@ public static class SmarterSuitesTests
             Assert.True(r.Tests[^1].Status == TestStatus.Error && r.Tests[^1].Failure!.Message.Contains("wasn't started") && r.Tests[^1].Failure!.Message.Contains(why), $"{what}: {TestReports.Text(r)}");
             Assert.True(Equals(rig.Value("volume_level"), (ushort)500) && Equals(rig.Value("toggle_fb"), false), what + ": nothing was sent");
         }
-        rig.Slot.ForceSignal("volume_level", (ushort)500);
+        rig.Slot.ForceSignal("volume_level", (ushort)500); Assert.Eventually(() => Equals(rig.Value("volume_level"), (ushort)500), "forced");
         Refused(Run("""{"set":"volume_level","value":7},{"set":"volume_level","value":"${loud}"}"""), "over the suite's limit", "a variable");
         Refused(Run("""{"press":"${t}_press"}"""), "neverPress", "a name put together");
         Refused(Run("""{"forEach":[10,20,3000],"as":"v","steps":[{"set":"volume_level","value":"${v}"}]}"""), "over the suite's limit", "the last time round");
@@ -209,10 +209,10 @@ public static class SmarterSuitesTests
         Assert.True(TestSuiteValidator.Validate(TestSuite.Parse($$"""{{{Live}}"tests":[{"name":"t","steps":[{"repeat":3,"steps":[{"press":"toggle_press"}]}]}]}"""), rig.Slot).Problems.Single().Message.Contains("neverPress"), "the validator sees it too");
 
         // What was captured is only known on the way: it is held against the limit just before it is sent.
-        rig.Slot.ForceSignal("volume_level", (ushort)5000);
+        rig.Slot.ForceSignal("volume_level", (ushort)5000); Assert.Eventually(() => Equals(rig.Value("volume_level"), (ushort)5000), "forced");
         var r = Run("""{"capture":"volume_level","as":"b"},{"set":"volume_level","value":100}""", ",\"teardown\":[{\"set\":\"volume_level\",\"value\":\"${b}\"}]");
         Assert.True(r.Tests[0].Status == TestStatus.Pass && r.TeardownFailures!.Single().Failure.Message.Contains("5000") && Equals(rig.Value("volume_level"), (ushort)100), "refused, and reported: " + TestReports.Text(r));
-        rig.Slot.ForceSignal("volume_level", (ushort)700);
+        rig.Slot.ForceSignal("volume_level", (ushort)700); Assert.Eventually(() => Equals(rig.Value("volume_level"), (ushort)700), "forced");
         r = Run("""{"capture":"volume_level","as":"b"},{"set":"volume_level","value":100}""", ",\"teardown\":[{\"set\":\"volume_level\",\"value\":\"${b}\"}]");
         Assert.True(r.Passed && Equals(rig.Value("volume_level"), (ushort)700), "under the limit it is put back: " + TestReports.Text(r));
     }

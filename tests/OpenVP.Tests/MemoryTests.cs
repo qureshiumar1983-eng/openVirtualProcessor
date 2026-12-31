@@ -28,7 +28,8 @@ public static class MemoryTests
     [Test]
     public static void A_closed_server_doesnt_stay_in_memory()
     {
-        var refs = Enumerable.Range(0, 4).Select(_ => ClosedServer()).ToList();
+        for (var i = 0; i < 5; i++) ClosedServer(); // .NET itself keeps a few of the first ones; what counts is that they don't add up
+        var refs = Enumerable.Range(0, 5).Select(_ => ClosedServer()).ToList();
         Assert.Eventually(() => Alive(refs) <= 1, "all but perhaps the last are gone", 15_000);
     }
 }
