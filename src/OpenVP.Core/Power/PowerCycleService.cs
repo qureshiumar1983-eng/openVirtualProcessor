@@ -403,8 +403,12 @@ public sealed class PowerCycleService : IDisposable
 
     private static string AlertKey(int slot, string device) => $"{AlertKinds.PowerOwed}:{slot}:{device}";
 
-    private void Owed(PowerRun run, string problem) => _alerts?.Raise(new AlertCandidate(AlertKinds.PowerOwed, AlertKey(run.Slot, run.DeviceId), AlertSeverity.Critical, $"Slot {run.Slot}: {run.Device} may be without power",
+    private void Owed(PowerRun run, string problem)
+    {
+        if (OwedRun(run.Slot, run.DeviceId) == null) return; // somebody has said meanwhile that it has power
+        _alerts?.Raise(new AlertCandidate(AlertKinds.PowerOwed, AlertKey(run.Slot, run.DeviceId), AlertSeverity.Critical, $"Slot {run.Slot}: {run.Device} may be without power",
         $"OpenVP switched it off to restart it and can't switch it on again: {problem} It goes on trying. Switch it on by hand and say so under Devices, Restart a device.", run.Slot, false, [new("Device", run.Device)]));
+    }
 
     private void Settled(int slot, string device, string text)
     {
