@@ -69,7 +69,7 @@ public static class ServiceHtml
             ["Interruptions under 2 minutes", r.ShortStops.ToString(), ""],
             ["The program ran", new(r.RunningPercent is { } p ? $"{N(p)} %" : NotKnown, $"{N(r.RunningHours)} h of {N(r.RunningHours + r.StoppedHours)} h recorded" + (r.UnrecordedHours >= 0.1 ? $"; {N(r.UnrecordedHours)} h not recorded" : "")), ""],
             ["Room checks", new($"{r.Green + r.Red + r.Amber}", $"{r.Green} passed, {r.Red} failed, {r.Amber} couldn't tell"), ""],
-            ["Watched for faults and hours", new(more.WatchedHours > 0 ? $"{N(more.WatchedHours)} h" : "not at all", "of the month; nothing is known of the rest"), ""],
+            ["Watched for faults and hours", new(more.WatchedHours > 0 ? $"{N(more.WatchedHours)} h" : "not at all", more.WatchedHours > 0 ? "of the month; nothing is known of the rest" : null), ""],
             .. more.Ratings is { } rate ? new IReadOnlyList<ReportCell>[] { ["Ratings", rate.Up + rate.Down == 0 ? "none" : $"{rate.Up} good, {rate.Down} not good", ""] } : []
         ]);
 
@@ -83,10 +83,17 @@ public static class ServiceHtml
             i.End is not { } e ? new("not yet") : i.Ended == EndKnown.No ? new(NotKnown, $"last seen {when(e)}; nothing looked after that") : new(when(e), i.Fixed is { } f ? $"after {Length(f)}" : "seen working then; the exact times aren't known"),
             i.Fix is { } x ? new(FixNote.Text(x.How), T($"{x.Name}{(x.Note == null ? "" : $": {x.Note}")}")) : new(i.End == null ? "" : "nobody said")
         ]));
-        var bad = r.Days.Where(d => d.State != ReadyDay.Ready).ToList();
+        // Days in a row with the same answer are one line.
+        var bad = new List<(ReadyDay First, ReadyDay Last, int Count)>();
+        for (var i = 0; i < r.Days.Count; i++)
+        {
+            var d = r.Days[i];
+            if (d.State == ReadyDay.Ready) continue;
+            if (i > 0 && r.Days[i - 1].State == d.State && r.Days[i - 1].Why == d.Why) bad[^1] = (bad[^1].First, d, bad[^1].Count + 1); else bad.Add((d, d, 1));
+        }
         if (bad.Count > 0)
             h.Heading($"Days on which the room wasn't ready at {readyAt}, or nobody knows", level).Table(["Day", "Ready", "Why"], bad.Select(d => (IReadOnlyList<ReportCell>)
-                [d.Date.ToString("yyyy-MM-dd"), d.State == ReadyDay.Not ? new("No", Badge: ReportTone.Bad) : new("Not known", Badge: ReportTone.Unsure), T(d.Why)]));
+                [d.Count == 1 ? new ReportCell(d.First.Date.ToString("yyyy-MM-dd")) : new ReportCell($"{d.First.Date:yyyy-MM-dd} to {d.Last.Date:yyyy-MM-dd}", $"{d.Count} days"), d.First.State == ReadyDay.Not ? new("No", Badge: ReportTone.Bad) : new("Not known", Badge: ReportTone.Unsure), T(d.First.Why)]));
         if (more.Devices.Count > 0)
             h.Heading("Hours on", level).Table(["Device", "Hours on", "Known for"], more.Devices.Select(d => (IReadOnlyList<ReportCell>)[T(d.Name), $"{N(d.On)} h", $"{N(d.Known)} h"]));
         if (more.CareDone.Count + more.CareLate.Count > 0)
@@ -109,7 +116,7 @@ public static class ServiceHtml
         ("First sign to seen working", "For the others: from the first sign, such as a failed check, until the room was seen working, such as the next check that passed. The problem may have begun earlier, and may have been fixed earlier. These times aren't mixed with the time to fix."),
         ("Middle", "The median: half of the known times are shorter, half are longer."),
         ("Remotely, on site, by itself", "As a person wrote it down with the incident. OpenVP can't see that, so it says how often nobody did."),
-        ("The program ran", "The part of the recorded time in which the room's program ran. Time in which OpenVP was off counts as not running. Time without a program, or before the record began, isn't counted."),
+        ("The program ran", "The part of the recorded time in which the room's program ran. Time in which OpenVP was off counts as not running. Time without a program, or before the record began, isn't counted, and with less than an hour on record there is no percentage."),
         ("Watched for faults and hours", "How long the feedback that a person confirmed in the room model could be believed. Faults and hours on are only known for that time."),
     ];
 

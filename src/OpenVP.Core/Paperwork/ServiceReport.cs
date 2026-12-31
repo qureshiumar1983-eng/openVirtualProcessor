@@ -72,7 +72,8 @@ public sealed record ServiceRoom(int Slot, string Room, IReadOnlyList<ReadyDay> 
     public int Known => Days.Count(d => d.State != ReadyDay.Unknown);
     /// <summary>Null when fewer than half of the days are known: a bad day shows without a check and a good one doesn't, so the number would mislead.</summary>
     public int? ReadyPercent => Known == 0 || Known * 2 < Days.Count ? null : (int)Math.Floor(100.0 * Ready / Known);
-    public double? RunningPercent => RunningHours + StoppedHours <= 0 ? null : Math.Floor(1000 * RunningHours / (RunningHours + StoppedHours)) / 10;
+    /// <summary>Null when less than an hour was recorded.</summary>
+    public double? RunningPercent => RunningHours + StoppedHours < 1 ? null : Math.Floor(1000 * RunningHours / (RunningHours + StoppedHours)) / 10;
     public IEnumerable<ServiceIncident> Began => Incidents.Where(i => i.Began);
     public ServiceTimes Detect => ServiceTimes.Of(Began.Select(i => i.Detect));
     public ServiceTimes Fixed => ServiceTimes.Of(Began.Select(i => i.Fixed));
@@ -160,7 +161,7 @@ public static class ServiceMath
         var few = 0;
         void Add(ServiceProblem p)
         {
-            if (p.StartSeen && p is { Ended: EndKnown.Seen, End: { } e } && e - p.Start < Short) { if (p.Start >= x.From && p.Start < x.To) few++; }
+            if ((p.StartSeen || p.Key[0] == 'p') && p is { Ended: EndKnown.Seen, End: { } e } && e - p.Start < Short) { if (p.Start >= x.From && p.Start < x.To) few++; }
             else res.Add(p);
         }
         var run = x.Running ?? [];

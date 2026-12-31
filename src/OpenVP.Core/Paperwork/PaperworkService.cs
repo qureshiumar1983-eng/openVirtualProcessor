@@ -204,7 +204,7 @@ public sealed class PaperworkService : IDisposable
         static string C(string? v) => string.IsNullOrWhiteSpace(v) ? ServiceHtml.NotKnown : v;
         static string T(string? v) => SecretWords.Clean(v, []);
 
-        var h = new HtmlReport($"Handover: {room}", string.Join(" · ", new[] { Settings.Site, $"slot {slot}", When(now) }.Where(x => x.Length > 0)), maxBytes);
+        var h = new HtmlReport($"Handover: {room}", string.Join(" · ", new[] { Settings.Site, room == $"Slot {slot}" ? "" : $"slot {slot}", When(now) }.Where(x => x.Length > 0)), maxBytes);
         var missing = Missing(slot);
         if (missing.Count == 0) h.Verdict(ReportTone.Good, "Complete", "Every part of this pack has something in it.");
         else h.Verdict(ReportTone.Unsure, "Not complete", string.Join("\n", missing));

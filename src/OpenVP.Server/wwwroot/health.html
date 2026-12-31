@@ -749,7 +749,7 @@ function careLog(c) {
 // ---- asset records
 const AS = [["name", "Name"], ["kind", "Kind"], ["maker", "Maker"], ["model", "Model"], ["serial", "Serial number"], ["firmware", "Firmware"], ["address", "Address"], ["mac", "MAC address"], ["installed", "Installed on"], ["warrantyEnds", "Warranty until"]];
 const AS_KINDS = ["display", "projector", "screen", "switcher", "dsp", "microphone", "camera", "touchpanel", "codec", "other"], AS_FROM = { device: "It said so itself", model: "From the room model", person: "Written down by a person" };
-let assetsDrawn = "", editing = null, importing = null;
+let assetsDrawn = "", assetEdit = null, importing = null;
 const assetsOn = () => !$("#pane-assets").hidden;
 async function loadAssets() {
   try { const d = await api("/api/health/assets"), key = JSON.stringify([d, openvpAuth.me?.perms]); if (key !== assetsDrawn) { assetsDrawn = key; drawAssets(d.rooms); } } catch (e) { fail(e.message); }
@@ -784,20 +784,20 @@ function drawAssets(list) {
 async function assetCsv(url, file) { try { await downloadBlob(await api(url, "GET", undefined, true), file); } catch (e) { fail(e.message); } }
 $("#as-all").onclick = () => assetCsv("/api/health/assets/export", "openvp-assets.csv");
 function editAsset(r, x) {
-  editing = { slot: r.slot, id: x?.id, was: {} }; $("#as-title").textContent = x ? x.name : `New device in ${r.room}`;
+  assetEdit = { slot: r.slot, id: x?.id, was: {} }; $("#as-title").textContent = x ? x.name : `New device in ${r.room}`;
   $("#as-form").innerHTML = AS.map(([k, l]) => `<label>${l}${k === "kind" ? `<select data-f="kind"><option value=""></option>${AS_KINDS.map(o => `<option>${o}</option>`).join("")}</select>` : `<input data-f="${k}" maxlength="100"${/installed|warranty/.test(k) ? ' type="date"' : ""}>`}</label>`).join("");
   for (const i of [...$("#as-form").querySelectorAll("[data-f]"), $("#as-notes")]) {
     const k = i.dataset.f || "notes", v = x?.fields[k], own = v && v.from !== "person" ? v.value : v?.seen || "";
-    i.value = v?.from === "person" ? v.value : ""; editing.was[k] = i.value;
+    i.value = v?.from === "person" ? v.value : ""; assetEdit.was[k] = i.value;
     if (k === "kind") i.options[0].textContent = own || ""; else if (own) i.placeholder = own;
   }
   $("#as-on").value = ""; $("#as-on").max = r.today; $("#as-err").textContent = ""; $("#as-dlg").showModal();
 }
 $("#as-save").onclick = async () => {
-  const b = {}; for (const i of [...$("#as-form").querySelectorAll("[data-f]"), $("#as-notes")]) { const k = i.dataset.f || "notes"; if (i.value !== editing.was[k]) b[k] = i.value || null; }
-  if (!Object.keys(b).length) { if (editing.id) $("#as-dlg").close(); else $("#as-err").textContent = "Give the device a name."; return; }
+  const b = {}; for (const i of [...$("#as-form").querySelectorAll("[data-f]"), $("#as-notes")]) { const k = i.dataset.f || "notes"; if (i.value !== assetEdit.was[k]) b[k] = i.value || null; }
+  if (!Object.keys(b).length) { if (assetEdit.id) $("#as-dlg").close(); else $("#as-err").textContent = "Give the device a name."; return; }
   if ($("#as-on").value) b.on = $("#as-on").value;
-  try { await api(`/api/slots/${editing.slot}/assets${editing.id ? "/" + encodeURIComponent(editing.id) : ""}`, editing.id ? "PUT" : "POST", b); $("#as-dlg").close(); flash(); loadAssets(); } catch (e) { $("#as-err").textContent = e.message; }
+  try { await api(`/api/slots/${assetEdit.slot}/assets${assetEdit.id ? "/" + encodeURIComponent(assetEdit.id) : ""}`, assetEdit.id ? "PUT" : "POST", b); $("#as-dlg").close(); flash(); loadAssets(); } catch (e) { $("#as-err").textContent = e.message; }
 };
 async function assetImport(apply) {
   const d = await api(`/api/slots/${importing.slot}/assets/import`, "POST", { csv: importing.csv, apply }), n = d.rows.filter(x => x.action !== "same");

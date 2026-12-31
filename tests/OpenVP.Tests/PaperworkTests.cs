@@ -68,6 +68,7 @@ public static class PaperworkTests
         Assert.True(r.ShortStops == 1 && r.Fixed is { Known: 2 } fixedIn && fixedIn.Median == TimeSpan.FromMinutes(150) && fixedIn.Longest == TimeSpan.FromHours(4) && r.Working.Known == 1, "the middle of what is known");
         Assert.True(r.RunningPercent == 99.8 && r.StoppedHours == 1, $"ran {r.RunningPercent}");
         Assert.True(Room(faults: [new("proj", WearFault.Error, At(3, 9), true, At(3, 10))], alertsSince: At(9, 0)).Incidents.Single().ToldHow.StartsWith("not known"), "the alerts of then are gone");
+        Assert.True(Room(running: [(At(2, 9), At(2, 9).AddSeconds(5), false), (At(2, 9).AddSeconds(5), At(2, 9, 30), true)]) is { Incidents.Count: 0, ShortStops: 1, RunningPercent: null }, "a program that is just being loaded");
         var over = Room([Run(At(1, 3).AddDays(-3), RoomHealth.Red), Run(At(4, 3), RoomHealth.Green)]);
         Assert.True(over.Incidents.Single() is { Began: false } && !over.Began.Any() && over.Working.Known == 0, "from the month before: shown, in no number");
         Assert.True(Room([Run(At(3, 3), RoomHealth.Red)], checksOn: "other").Incidents.Single() is { Ended: EndKnown.No, Working: null }, "a check that is gone never says it works again");
