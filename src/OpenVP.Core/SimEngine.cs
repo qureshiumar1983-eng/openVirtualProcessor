@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
 namespace OpenVP.Core;
@@ -21,7 +22,13 @@ public sealed class SimRule
     /// <summary>State changes, applied when the rule fires. Keys and values may use <c>{1}</c> captures and <c>{state}</c> values;
     /// a value like <c>{vol}+5</c> is worked out.</summary>
     public Dictionary<string, string> Set { get; set; } = new();
+    /// <summary>What it answers the first times it fires, one after another, before <see cref="Reply"/> takes over: a recorded device played back. Begins again when the state is reset.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<SimReply>? First { get; set; }
+    public const int MaxFirst = 1000;
 }
+
+/// <summary>One recorded answer of <see cref="SimRule.First"/>. Without a text the device said nothing, and its state stays as it was.</summary>
+public sealed record SimReply(string? Text, int DelayMs = 0);
 
 /// <summary>A message the simulator sends on its own, every <see cref="EveryMs"/> milliseconds while it runs.</summary>
 public sealed class SimTimer
@@ -157,6 +164,7 @@ public sealed class SimEngine : IDisposable
     private readonly Dictionary<int, StringBuilder> _buffers = new();
     private readonly List<IDisposable> _timers = new();
     private readonly HashSet<IDisposable> _pending = new();
+    private readonly Dictionary<SimRule, int> _played = new();
     private bool _running;
     private readonly List<(SimRule Rule, Regex? Rx, string Literal)> _rules = new();
     private readonly Queue<SimLogEntry> _log = new();
@@ -188,6 +196,7 @@ public sealed class SimEngine : IDisposable
     private void CompileRules(SimDef def)
     {
         _rules.Clear();
+        _played.Clear();
         foreach (var r in def.Rules)
         {
             if (r.Match.Length == 0) continue;
@@ -217,6 +226,8 @@ public sealed class SimEngine : IDisposable
             if (r.Match.Length == 0) throw new ArgumentException($"{label}: \"when received\" is empty.");
             if (r.Match.Length > 500 || r.Reply.Length > 2000) throw new ArgumentException($"{label}: text is too long.");
             if (r.DelayMs is < 0 or > 60000) throw new ArgumentException($"{label}: delay must be 0-60000 ms.");
+            if (r.First != null && (r.First.Count > SimRule.MaxFirst || r.First.Any(f => f is null or { DelayMs: < 0 or > 60000 } or { Text.Length: > 20000 })))
+                throw new ArgumentException($"{label}: at most {SimRule.MaxFirst} recorded answers, each with a delay of 0-60000 ms and at most 20000 characters.");
             if (r.Regex)
             {
                 try { _ = new Regex(r.Match, RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(250)); }
@@ -260,7 +271,7 @@ public sealed class SimEngine : IDisposable
     public void ResetState()
     {
         List<KeyValuePair<string, string>> now;
-        lock (_gate) { _state.Clear(); foreach (var kv in _def.State) _state[kv.Key] = kv.Value; now = _state.ToList(); }
+        lock (_gate) { _state.Clear(); _played.Clear(); foreach (var kv in _def.State) _state[kv.Key] = kv.Value; now = _state.ToList(); }
         Note("state", "state reset");
         foreach (var kv in now) StateChanged?.Invoke(kv.Key, kv.Value);
         StateReset?.Invoke();
@@ -372,7 +383,12 @@ public sealed class SimEngine : IDisposable
     private void Fire(int connection, SimRule rule, Match? m)
     {
         var label = string.IsNullOrWhiteSpace(rule.Name) ? SimText.Escape(rule.Match) : rule.Name;
-        LastReplyDelayMs = rule.DelayMs;
+        var (reply, delay, silent) = (rule.Reply, rule.DelayMs, false);
+        if (rule.First is { Count: > 0 } first)
+            lock (_gate)
+                if (_played.GetValueOrDefault(rule) is var n && n < first.Count) { _played[rule] = n + 1; (reply, delay, silent) = (first[n].Text ?? "", first[n].DelayMs, first[n].Text == null); }
+        LastReplyDelayMs = delay;
+        if (silent) { Note("rule", $"matched {label}; no answer, as recorded"); return; }
         var changed = new List<(string, string)>();
         lock (_gate)
         {
@@ -387,19 +403,19 @@ public sealed class SimEngine : IDisposable
         }
         Note("rule", $"matched {label}" + (changed.Count > 0 ? "; set " + string.Join(", ", changed.Select(c => $"{c.Item1}={c.Item2}")) : ""));
         foreach (var (k, v) in changed) StateChanged?.Invoke(k, v);
-        if (rule.Reply.Length == 0) return;
+        if (reply.Length == 0) return;
         void Send()
         {
             if (_disposed) return;
-            var text = Render(rule.Reply, m);
+            var text = Render(reply, m);
             Note("tx", SimText.Escape(text));
             _send(connection, text);
         }
-        if (rule.DelayMs <= 0) Send();
+        if (delay <= 0) Send();
         else
         {
             IDisposable? handle = null;
-            handle = _clock.After(rule.DelayMs, () => { lock (_gate) { if (handle != null) _pending.Remove(handle); } Send(); });
+            handle = _clock.After(delay, () => { lock (_gate) { if (handle != null) _pending.Remove(handle); } Send(); });
             lock (_gate) _pending.Add(handle);
         }
     }

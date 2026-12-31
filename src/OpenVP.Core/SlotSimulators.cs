@@ -232,6 +232,14 @@ public sealed class SimHost : IDisposable
         }
     }
 
+    /// <summary>Sends a text to the program now, as if the device did so by itself.</summary>
+    public void Say(string text)
+    {
+        if (_def.Kind == "com" ? !_comActive : !Listening) return;
+        Engine.Log("tx", SimText.Escape(text));
+        Out(0, text);
+    }
+
     /// <summary>The engine's output, through the active faults: dropped, changed or held back.</summary>
     private void Out(int connection, string text)
     {

@@ -62,7 +62,37 @@ public sealed class ThrowawayBench : IDisposable
         }
     }
 
+    private ThrowawayBench(int slot, ThrowawayOptions options) { SlotNumber = slot; _options = options; _seed = Directory.CreateTempSubdirectory("openvp-throwaway-seed").FullName; }
+
+    /// <summary>A bench with nothing on it, for a program that comes with everything it needs (<see cref="SetUpAsync"/>).</summary>
+    public static ThrowawayBench Empty(int slot, ThrowawayOptions options) => new(slot, options);
+
     public int SlotNumber { get; }
+
+    /// <summary>
+    /// A new processor that <paramref name="setUp"/> fills and in which it starts a program, on a thread of its own and within <see cref="ThrowawayOptions.LoadTimeout"/>.
+    /// </summary>
+    /// <exception cref="ThrowawayException">It didn't work.</exception>
+    public async Task<ThrowawayProcessor> SetUpAsync(Action<ThrowawayProcessor> setUp, CancellationToken cancel = default)
+    {
+        cancel.ThrowIfCancellationRequested();
+        var dir = Directory.CreateTempSubdirectory("openvp-throwaway").FullName;
+        ThrowawayProcessor? made = null;
+        try
+        {
+            SlotSnapshots.Copy(_seed, dir, "", []);
+            made = new ThrowawayProcessor(dir, SlotNumber, _options, _recordings);
+            var p = made;
+            await made.Start(() => setUp(p), cancel).ConfigureAwait(false);
+            return made;
+        }
+        catch
+        {
+            if (made != null) await made.DisposeAsync().ConfigureAwait(false); // a stuck one says so instead
+            else ThrowawayProcessor.Delete(dir);
+            throw;
+        }
+    }
 
     /// <summary>
     /// A new processor with this program running in it, in the slot number of the bench. <paramref name="files"/> is the program first, then its companions, as
@@ -145,13 +175,15 @@ public sealed class ThrowawayProcessor : IAsyncDisposable
         foreach (var h in io.Simulators.All.Where(h => !h.Listening)) h.Start();
     }
 
-    internal async Task Start(string program, CancellationToken cancel)
+    internal Task Start(string program, CancellationToken cancel) => Start(() => Processor.LoadProgram(Slot.Number, program), cancel);
+
+    internal async Task Start(Action work, CancellationToken cancel)
     {
         // On its own thread: a program may block in its constructor.
-        var load = Task.Factory.StartNew(() => Processor.LoadProgram(Slot.Number, program), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        var load = Task.Factory.StartNew(work, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
         try { await load.WaitAsync(_options.LoadTimeout, cancel).ConfigureAwait(false); }
         catch (TimeoutException) when (!load.IsCompleted) { throw new ThrowawayException($"The program didn't start within {_options.LoadTimeout.TotalSeconds:0} seconds."); }
-        catch (Exception e) when (load.IsFaulted) { throw new ThrowawayException(Processor.IsolationRefusal ?? $"The program doesn't load: {Readiness.Explain(e)}", e); }
+        catch (Exception e) when (load.IsFaulted) { throw new ThrowawayException(Processor.IsolationRefusal ?? (e is Rigs.RigException ? e.Message : $"The program doesn't load: {Readiness.Explain(e)}"), e); }
         await Task.Delay(_options.Settle, cancel).ConfigureAwait(false);
     }
 

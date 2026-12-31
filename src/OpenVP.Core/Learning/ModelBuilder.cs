@@ -354,9 +354,10 @@ internal sealed class ModelBuilder(Conversation talk, TrafficLog log, LearnOptio
         {
             Name = options.Name?.Trim() is { Length: > 0 } n ? n : Cut($"Learned from {log.Name}", 80), Kind = log.Kind, Com = log.Kind == "com" ? log.Target : "", Enabled = false, Rules = rules.Select(r => r.Rule).ToList()
         };
+        var start = options.StateAt is { } at ? talk.Received.FirstOrDefault(m => m.T >= at)?.Index ?? int.MaxValue : 0;
         foreach (var v in _vars)
             foreach (var g in v.Seen.GroupBy(s => s.Key, StringComparer.Ordinal))
-                if (def.State.Count < 500) def.State[v.Ref(g.Key)] = TrafficSecrets.Show(g.MinBy(s => s.Index).Value);
+                if (def.State.Count < 500) def.State[v.Ref(g.Key)] = TrafficSecrets.Show((g.Any(s => s.Index < start) ? g.Where(s => s.Index < start).MaxBy(s => s.Index) : g.MinBy(s => s.Index)).Value);
         var free = _vars.Where(v => v.Seen.GroupBy(s => s.Key).Any(g => g.Select(s => s.Value).Distinct().Skip(1).Any()) && !_units.Any(u => u.Sets.Any(s => s.Var == v))).Select(v => v.Name).ToList();
         if (free.Count > 0) Notes.Add($"No command was found that changes {string.Join(", ", free.Take(6))}, though {(free.Count == 1 ? "it" : "they")} changed. The simulator keeps the first value; set it by hand or add a rule.");
         ByItself(def);
@@ -412,7 +413,7 @@ internal sealed class ModelBuilder(Conversation talk, TrafficLog log, LearnOptio
     private static string Times(int n) => n == 1 ? "once" : n == 2 ? "twice" : $"{n} times";
 
     /// <summary>Text as a regular expression that matches it. A password matches anything.</summary>
-    private static string Pattern(string s, bool last)
+    internal static string Pattern(string s, bool last)
     {
         var sb = new StringBuilder();
         for (var i = 0; i < s.Length; i++)

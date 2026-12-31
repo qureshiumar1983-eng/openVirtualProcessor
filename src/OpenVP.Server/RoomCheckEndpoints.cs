@@ -273,7 +273,7 @@ internal static class RoomCheckEndpoints
             {
                 int Whole(string k, int old) => body.ValueKind != JsonValueKind.Object || !body.TryGetProperty(k, out var v) ? old : v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var i) ? i : throw new ArgumentException($"\"{k}\" must be a whole number.");
                 var old = service.Store.Settings;
-                var s = service.Store.UpdateSettings(new RoomCheckSettings { StaleAfterHours = Whole("staleAfterHours", old.StaleAfterHours), KeepDays = Whole("keepDays", old.KeepDays) });
+                var s = service.Store.UpdateSettings(new RoomCheckSettings { StaleAfterHours = Whole("staleAfterHours", old.StaleAfterHours), KeepDays = Whole("keepDays", old.KeepDays), KeepFailures = Whole("keepFailures", old.KeepFailures) });
                 note(ctx, "settings", $"Changed the room check settings (a result counts for {s.StaleAfterHours} hours, kept for {s.KeepDays} days)", null);
                 return Results.Ok(s);
             }

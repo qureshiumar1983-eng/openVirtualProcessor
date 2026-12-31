@@ -545,7 +545,8 @@ $("#new-form").onsubmit = async e => {
 let editing = null;
 function ruleHtml(r = {}) {
   const set = Object.entries(r.set || r.Set || {}).map(([k, v]) => `${k}=${v}`).join("\n");
-  return `<div class="rule">
+  return `<div class="rule"${r.first ? ` data-first="${esc(JSON.stringify(r.first))}"` : ""}>
+    ${r.first ? `<div class="muted full">Plays back ${r.first.length} recorded ${r.first.length === 1 ? "answer" : "answers"} first, one each time.</div>` : ""}
     <label>When received<input class="r-match mono" value="${esc(r.match ?? "")}" placeholder="PWR ON\\r"></label>
     <label>Reply<input class="r-reply mono" value="${esc(r.reply ?? "")}" placeholder="PWR=1\\r"></label>
     <label>After (ms)<input class="r-delay" type="number" min="0" max="60000" value="${r.delayMs ?? 0}"></label>
@@ -578,7 +579,7 @@ $("#edit-form").onsubmit = async e => {
   const kind = $("#e-kind").value;
   const body = {
     name: $("#e-name").value, kind, com: kind === "com" ? $("#e-com").value : "", port: Number($("#e-port").value) || 0, enabled: $("#e-enabled").checked,
-    rules: [...document.querySelectorAll("#e-rules .rule")].map(r => ({ name: r.querySelector(".r-name").value, match: r.querySelector(".r-match").value, regex: r.querySelector(".r-regex").checked, ignoreCase: r.querySelector(".r-case").checked, reply: r.querySelector(".r-reply").value, delayMs: Number(r.querySelector(".r-delay").value) || 0, set: pairs(r.querySelector(".r-set").value) })),
+    rules: [...document.querySelectorAll("#e-rules .rule")].map(r => ({ name: r.querySelector(".r-name").value, match: r.querySelector(".r-match").value, regex: r.querySelector(".r-regex").checked, ignoreCase: r.querySelector(".r-case").checked, reply: r.querySelector(".r-reply").value, delayMs: Number(r.querySelector(".r-delay").value) || 0, set: pairs(r.querySelector(".r-set").value), first: r.dataset.first ? JSON.parse(r.dataset.first) : undefined })),
     unsolicited: [...document.querySelectorAll("#e-timers .tm")].map(t => ({ everyMs: Number(t.querySelector(".t-every").value) || 1000, text: t.querySelector(".t-text").value })).filter(t => t.text),
     onConnect: $("#e-connect").value.split("\n").filter(l => l.length),
     initialState: pairs($("#e-state").value), resetState: $("#e-reset").checked,

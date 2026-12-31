@@ -44,11 +44,14 @@ public sealed record RoomCheckSettings
     public int StaleAfterHours { get; init; } = 36;
     /// <summary>How long results are kept.</summary>
     public int KeepDays { get; init; } = 90;
+    /// <summary>How many failed checks each slot keeps with the room as it was and the device traffic, to play again (docs/reproduce.md). 0: none.</summary>
+    public int KeepFailures { get; init; } = 5;
 
     public RoomCheckSettings Validated()
     {
         if (StaleAfterHours is < 1 or > RoomCheck.MaxStaleHours) throw new ArgumentException($"A result can count for 1 to {RoomCheck.MaxStaleHours} hours.");
         if (KeepDays is < 1 or > 3650) throw new ArgumentException("Results can be kept for 1 to 3650 days.");
+        if (KeepFailures is < 0 or > 50) throw new ArgumentException("0 to 50 failed checks can be kept to play again.");
         return this;
     }
 }

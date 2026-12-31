@@ -180,6 +180,14 @@ public static class PolicyTable
         Signal POST /api/slots/{n:int}/checks/cancel
         Signal POST /api/slots/{n:int}/checks/{id}/run
 
+        # Playing a failed check again, away from the room. The files hold device traffic and saved files, so they need Debug, as captures do; a replay also needs it and what the suite's steps need (ReproApi).
+        View GET /api/slots/{n:int}/repro
+        Debug GET /api/slots/{n:int}/repro/{run}
+        Debug GET /api/slots/{n:int}/repro/{run}/download
+        Debug GET /api/slots/{n:int}/repro/replay/test
+        LoadProgram POST /api/slots/{n:int}/repro/replay
+        LoadProgram DELETE /api/slots/{n:int}/repro/replay
+
         # Room model. Plan and proposal change nothing. Confirming also takes a person: RoomEndpoints refuses tokens, the access key and hub calls.
         View GET /api/slots/{n:int}/room-model
         View GET /api/slots/{n:int}/room-model/check

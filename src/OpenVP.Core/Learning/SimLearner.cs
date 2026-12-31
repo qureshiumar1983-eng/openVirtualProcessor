@@ -49,6 +49,8 @@ public sealed record LearnOptions
     public IReadOnlyCollection<string> Secrets { get; init; } = [];
     /// <summary>Try the rules on traffic that was held back.</summary>
     public bool HoldBack { get; init; } = true;
+    /// <summary>The simulator starts with what the device last reported before this time in the log; null: with the first it reported.</summary>
+    public double? StateAt { get; init; }
 
     public LearnOptions Validated() => ReplyWindowMs is >= 50 and <= 60_000 ? this : throw new ArgumentException("The reply window is 50 to 60000 ms.");
 }
@@ -176,11 +178,17 @@ internal sealed class Conversation
         HasTimes = HasTimes, Hidden = Hidden, Connections = Connections
     };
 
+    /// <summary>What was said from a time on.</summary>
+    public Conversation After(double from) => new()
+    {
+        Exchanges = Exchanges.Where(e => e.Tx.T >= from).ToList(), Spontaneous = Spontaneous.Where(m => m.T >= from).ToList(), Received = Received.Where(m => m.T >= from).ToList(), HasTimes = HasTimes, Hidden = Hidden, Connections = Connections
+    };
+
     // ------------------------------------------------------------------ whole messages
 
     private static readonly Regex Negotiation = new("\xFF[\xFB-\xFE].|\xFF\xFA.*?\xFF\xF0", RegexOptions.Singleline | RegexOptions.CultureInvariant);
 
-    private static IEnumerable<TrafficLine> Whole(TrafficLog log)
+    internal static IEnumerable<TrafficLine> Whole(TrafficLog log)
     {
         // Telnet's own bytes aren't the device talking.
         var lines = log.Lines.Any(l => l.Text.Contains('\xFF')) && log.Lines.Where(l => Negotiation.Replace(l.Text, "") is { Length: > 0 }).ToList() is var rest

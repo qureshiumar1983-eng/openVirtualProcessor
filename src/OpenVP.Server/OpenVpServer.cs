@@ -1091,6 +1091,11 @@ public static class OpenVpServer
         bisect.Finished += r => activity.Add("version.bisect", $"Search for the version in which “{r.Name}” first fails: {r.Headline}", r.Slot, r.Who);
         mcp.Bisect = new BisectApi(bisect, roomChecks.Store, recordings.Store);
         BisectEndpoints.Map(slotApi, mcp.Bisect, Who, (c, a, t, sl) => Note(c, a, t, sl));
+        // A failed check played again, away from the room (docs/reproduce.md).
+        var repro = new OpenVP.Core.Repro.ReproService(processor, versions, roomChecks.Repros, flight, ServerThrowaway.Options(processor.DataDirectory));
+        repro.Finished += r => activity.Add("repro", $"Played the failed check “{r.Name}” again: {r.Result?.Headline ?? r.Error}", r.Slot, r.Who);
+        mcp.Repro = new ReproApi(repro, roomChecks);
+        ReproApi.Map(slotApi, mcp.Repro, Who, (c, a, t, sl) => Note(c, a, t, sl));
 
         var git = new GitConfigSync(processor.DataDirectory, processor.Slots.Count, () => secretStore.Snapshot().Values.Append(auth.Key ?? ""));
         var gitQuiet = new HashSet<string> { "git", "flight", "press", "backup", "backup.delete", "check", "report", "start", "stop", "restart", "crash", "export", "push", "internet.on", "internet.off", "undo" };
@@ -1099,6 +1104,7 @@ public static class OpenVpServer
         gitQuiet.Add("debug"); // stepping changes no settings
         gitQuiet.UnionWith(["problem.report", "problem.note", "problem.close", "problem.reopen"]); // reports aren't in git (the panel button's setting is)
         gitQuiet.Add("version.bisect"); // only looks
+        gitQuiet.Add("repro"); // changes nothing
         gitQuiet.Add("room.reset"); // changes no settings (its settings have an action of their own)
         gitQuiet.UnionWith(["wear.set", "wear.limit"]); // kept with the history, which isn't in git
         gitQuiet.UnionWith(["playbook", "playbook.act"]); // working through a playbook changes no settings (saving one does)
@@ -2141,7 +2147,7 @@ public static class OpenVpServer
         }, (c, a, t, sl) => Note(c, a, t, sl));
 
         app.Lifetime.ApplicationStarted.Register(() => { try { integrations.Start(); } catch (Exception e) { Console.WriteLine("Integrations not started: " + e.Message); } });
-        app.Lifetime.ApplicationStopping.Register(() => { wear.Dispose(); hubLink.Dispose(); triggers.Dispose(); presses.Dispose(); fuzz.Dispose(); scripts.Dispose(); deploys.Dispose(); problems.Dispose(); playbooks.Dispose(); roomStatus.Dispose(); bisect.Dispose(); roomReset.Dispose(); scheduler.Dispose(); crash.Dispose(); knownGood.Dispose(); roomChecks.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); logpoints.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); rooms.Dispose(); processor.Dispose(); logs?.Dispose(); });
+        app.Lifetime.ApplicationStopping.Register(() => { wear.Dispose(); hubLink.Dispose(); triggers.Dispose(); presses.Dispose(); fuzz.Dispose(); scripts.Dispose(); deploys.Dispose(); problems.Dispose(); playbooks.Dispose(); roomStatus.Dispose(); bisect.Dispose(); repro.Dispose(); roomReset.Dispose(); scheduler.Dispose(); crash.Dispose(); knownGood.Dispose(); roomChecks.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); logpoints.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); rooms.Dispose(); processor.Dispose(); logs?.Dispose(); });
         // If the process ends some other way (not a clean stop), still take cloudflared down with it.
         AppDomain.CurrentDomain.ProcessExit += (_, _) => tunnel?.Stop();
         return app;

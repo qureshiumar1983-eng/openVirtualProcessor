@@ -1,5 +1,6 @@
 using OpenVP.Core.Alerts;
 using OpenVP.Core.Reports;
+using OpenVP.Core.Repro;
 using OpenVP.Core.Security;
 using OpenVP.Core.Testing;
 
@@ -52,6 +53,8 @@ public sealed class RoomCheckService : IDisposable
     {
         /// <summary>What the runner saw, for the report. Null for a replay and for a check that didn't run.</summary>
         public SuiteResult? Seen { get; init; }
+        /// <summary>Who looked on, to play a failure again.</summary>
+        public RunWitness? Witness { get; init; }
         public static Outcome CouldNot(string reason, IReadOnlyList<RoomCheckTest>? tests = null) => new(RoomHealth.Amber, reason, tests ?? []);
     }
 
@@ -71,6 +74,8 @@ public sealed class RoomCheckService : IDisposable
     public RoomCheckHistory History { get; }
     /// <summary>The evidence of the last runs (docs/evidence-reports.md). Suites run by hand are kept here too.</summary>
     public ReportStore Reports { get; }
+    /// <summary>The last failed checks with what is needed to play them again (docs/reproduce.md).</summary>
+    public ReproStore Repros { get; }
     /// <summary>Takes the pictures of a check's screenshot steps. Null: they only leave a note.</summary>
     public Func<PictureRequest, CancellationToken, Task<PictureResult>>? TakePicture { get; set; }
 
@@ -89,6 +94,7 @@ public sealed class RoomCheckService : IDisposable
         Store = new RoomCheckStore(processor.DataDirectory, _clock);
         History = new RoomCheckHistory(processor.DataDirectory, () => Store.Settings.KeepDays, _clock);
         Reports = new ReportStore(processor.DataDirectory);
+        Repros = new ReproStore(processor.DataDirectory);
         Store.Changed += CheckChanged;
         if (_locks != null) _locks.Changed += LockChanged;
         RaiseCurrent();
@@ -153,7 +159,9 @@ public sealed class RoomCheckService : IDisposable
                     : check != null ? await RunCheckAsync(check, slot, active, req.OnlyTests) : await RunReplayAsync(slot, req.RecordingId!, run.Name, active);
             }
             catch (Exception e) { o = Outcome.CouldNot($"The check couldn't be done: {e.Message}"); }
-            return Record(run, o, req.OnlyTests != null);
+            run = Record(run, o, req.OnlyTests != null);
+            using (o.Witness) if (o.Witness != null && run.Status == RoomHealth.Red) KeepFailure(run, check!, o.Seen!, o.Witness, slot);
+            return run;
         }
         finally { lock (_gate) _active.Remove(req.Slot); }
     }
@@ -197,6 +205,7 @@ public sealed class RoomCheckService : IDisposable
         var faulted = false;
         void Watch(ProgramSlot s) { if (s.State == SlotState.Error) Volatile.Write(ref faulted, true); }
         var finished = new HashSet<string>(StringComparer.Ordinal);
+        var witness = only == null && Store.Settings.KeepFailures > 0 ? LookOn(slot) : null;
         slot.StateChanged += Watch;
         SuiteResult r;
         string? changed = null;
@@ -218,9 +227,10 @@ public sealed class RoomCheckService : IDisposable
                 changed = slot.Runtime == null || (!reloads && slot.Generation != generation) ? $"The program in slot {slot.Number} was replaced or unloaded during the check."
                     : slot.State == SlotState.Stopped ? $"The program in slot {slot.Number} was stopped during the check." : null;
         }
+        catch { witness?.Dispose(); throw; }
         finally { slot.StateChanged -= Watch; }
         if (changed == null) ReleaseHeldButton(suite, slot, r);
-        return Judge(r, finished, active, changed, slot) with { Seen = r };
+        return Judge(r, finished, active, changed, slot) with { Seen = r, Witness = witness };
     }
 
     /// <summary>Turns the runner's result into green, red or amber.</summary>
@@ -331,6 +341,18 @@ public sealed class RoomCheckService : IDisposable
         else if (run.Status == RoomHealth.Red && Counts(run)) RaiseAlert(run);
         try { Finished?.Invoke(run); } catch { }
         return run;
+    }
+
+    private static RunWitness? LookOn(ProgramSlot slot)
+    {
+        try { return new RunWitness(slot); }
+        catch (Exception e) { slot.Log("Warning", $"If this check fails it can't be played again: {e.Message}"); return null; } // never at the cost of the check
+    }
+
+    private void KeepFailure(RoomCheckRun run, RoomCheck check, SuiteResult seen, RunWitness witness, ProgramSlot slot)
+    {
+        try { Repros.Save(witness.Finish(run, check, seen), Store.Settings.KeepFailures); }
+        catch (Exception e) { slot.Log("Warning", $"Couldn't keep what is needed to play “{run.Name}” again: {e.Message}"); }
     }
 
     private void SaveReport(RoomCheckRun run, SuiteResult seen, ProgramSlot slot)
