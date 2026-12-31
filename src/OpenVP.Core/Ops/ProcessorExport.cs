@@ -97,6 +97,10 @@ public static class DataLayout
     /// <summary>History and metrics files, exported when asked.</summary>
     public static readonly string[] HistoryPaths = ["history", "activity.jsonl", "alerts/state.json", "alerts/report-state.json", "alerts/status-state.json", "alerts/monthly-state.json", "schedules-history.jsonl", "traces"];
 
+    /// <summary>Whether a path under <c>history/</c> in an export is one an export writes there: one of <see cref="HistoryPaths"/>, or a file in one that is a folder.</summary>
+    public static bool IsHistoryPath(string relative) =>
+        HistoryPaths.Any(h => relative == h || (!Path.HasExtension(h) && relative.StartsWith(h + "/", StringComparison.Ordinal)));
+
     /// <summary>
     /// Takes the secrets out of a slot's <c>integrations.json</c> (webhook signing secrets and header values such as <c>Authorization</c>) so the file is safe to export or commit.
     /// Returns the text unchanged if it isn't the JSON expected.

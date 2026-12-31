@@ -79,7 +79,20 @@ public sealed class ProcessorImporter
         if (m.Version < 1 || m.Version > ArchiveManifest.CurrentVersion)
             throw new ArchiveException($"This file is export format {m.Version}, made by a different version of OpenVP. This OpenVP reads format {ArchiveManifest.CurrentVersion}.", "wrong-version");
         foreach (var s in m.Slots) if (s.Slot < 1) throw new ArchiveException("The manifest lists an invalid slot.");
+        RefuseOtherPaths(entries.Keys);
         return m;
+    }
+
+    /// <summary>
+    /// What is under <c>history/</c> is laid over the data folder, so it may only be what an export puts there: anything else could be accounts, limits or approvals. Share links and
+    /// incoming webhooks open doors too; an export has them only in its encrypted part. Such a file wasn't made by OpenVP, so nothing of it is used.
+    /// </summary>
+    private static void RefuseOtherPaths(IEnumerable<string> names)
+    {
+        foreach (var n in names)
+            if ((n.StartsWith("history/", StringComparison.OrdinalIgnoreCase) && !(n.StartsWith("history/", StringComparison.Ordinal) && DataLayout.IsHistoryPath(n["history/".Length..])))
+                || DataLayout.SecretFiles.Any(f => n.Equals("processor/" + f, StringComparison.OrdinalIgnoreCase)))
+                throw new ArchiveException($"The file has “{(n.Length > 80 ? n[..80] + "…" : n)}”, which an OpenVP export never has there. It may be an attempt to change accounts or limits, so nothing was imported.", "unsafe-path");
     }
 
     private ZipArchive OpenZip(string file)
