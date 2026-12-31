@@ -262,12 +262,12 @@ public static class AlertEndpoints
             return Ok(new
             {
                 range = range ?? "24h", from = r.From, to = r.To, since = r.Since, first = host.Uptime.FirstRecord(),
-                slots = r.Entities.Where(e => e.Key.Kind == 's').Select(e =>
+                slots = r.Entities.Where(e => e.Key.Kind == 's' && Mine(e.Key.Slot)).Select(e =>
                 {
                     var s = processor.IsValidSlot(e.Key.Slot) ? processor.Slot(e.Key.Slot) : null;
                     return Row(e, s?.Name, s?.Runtime?.ProgramName, s?.State.ToString());
                 }).ToList(),
-                devices = r.Entities.Where(e => e.Key.Kind == 'd').Select(e =>
+                devices = r.Entities.Where(e => e.Key.Kind == 'd' && Mine(e.Key.Slot)).Select(e =>
                 {
                     var s = processor.IsValidSlot(e.Key.Slot) ? processor.Slot(e.Key.Slot) : null;
                     var d = s?.FindDevice((uint)e.Key.IpId);
@@ -286,7 +286,7 @@ public static class AlertEndpoints
             return Ok(new
             {
                 mode = h.Mode, from = h.From, to = h.To, columns = h.Columns,
-                rows = h.Rows.Select(r =>
+                rows = h.Rows.Where(r => Mine(r.Slot)).Select(r =>
                 {
                     var s = processor.IsValidSlot(r.Slot) ? processor.Slot(r.Slot) : null;
                     var d = s?.FindDevice((uint)r.IpId);
@@ -307,21 +307,24 @@ public static class AlertEndpoints
                 points = s.Points.Select(p => new
                 {
                     t = p.Time, n = p.Seconds, cpu = p.Cpu, cpuMax = p.CpuMax, mem = p.Mem, memMax = p.MemMax, threads = p.Threads, offline = p.Offline, offlineMax = p.OfflineMax,
-                    slots = p.Slots.Select(x => new { slot = x.Slot, busy = x.Busy, busyMax = x.BusyMax, eps = x.Eps, epsMax = x.EpsMax, queue = x.Queue, queueMax = x.QueueMax, eventMs = x.EventMsMax })
+                    slots = p.Slots.Where(x => Mine(x.Slot)).Select(x => new { slot = x.Slot, busy = x.Busy, busyMax = x.BusyMax, eps = x.Eps, epsMax = x.EpsMax, queue = x.Queue, queueMax = x.QueueMax, eventMs = x.EventMsMax })
                 })
             });
         });
 
         // ------------------------------------------------------------------ health reports
+        // A health report is about every slot, so an account that may only use some can't read it.
+        IResult? WholeOnly() => processor.Slots.All(s => Mine(s.Number)) ? null : Results.Json(new { error = "The health report is about every slot, and your account may only use some of them." }, statusCode: 403);
         app.MapGet("/api/reports/preview", (string? period, string? download) =>
         {
+            if (WholeOnly() is { } no) return no;
             var p = AlertsHost.PeriodName(period ?? "daily");
             var html = HealthReport.Html(host.BuildReport(p));
             return download is "1" or "true"
                 ? Results.File(Encoding.UTF8.GetBytes(html), "text/html; charset=utf-8", $"openvp-{p}-report-{DateTime.Now:yyyyMMdd-HHmm}.html")
                 : Results.Content(html, "text/html; charset=utf-8");
         });
-        app.MapGet("/api/reports/data", (string? period) => Ok(host.BuildReport(AlertsHost.PeriodName(period ?? "daily"))));
+        app.MapGet("/api/reports/data", (string? period) => WholeOnly() ?? Ok(host.BuildReport(AlertsHost.PeriodName(period ?? "daily"))));
         app.MapPost("/api/reports/send", async (HttpContext ctx, JsonElement body) =>
         {
             var period = AlertsHost.PeriodName(Str(body, "period") ?? host.Config.Current.Report.Frequency);

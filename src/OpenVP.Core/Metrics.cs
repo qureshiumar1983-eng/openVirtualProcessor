@@ -17,7 +17,15 @@ public sealed record MetricsSnapshot(
     double WorkingSetMb, double PrivateMb, double GcHeapMb, double MachineMemoryMb,
     int Gen0Collections, int Gen1Collections, int Gen2Collections,
     int ProcessThreads, int PoolThreads, long PoolPending, long PoolCompleted, int PoolMinThreads, int PoolMaxThreads,
-    IReadOnlyList<SlotMetricsSnapshot> Slots, IReadOnlyList<string> Warnings, IReadOnlyList<ProcessSample> History);
+    IReadOnlyList<SlotMetricsSnapshot> Slots, IReadOnlyList<string> Warnings, IReadOnlyList<ProcessSample> History)
+{
+    /// <summary>Only the slots an account may see. The warnings of the slots left out are left out too.</summary>
+    public MetricsSnapshot For(Func<int, bool> visible)
+    {
+        var hidden = Slots.Where(s => !visible(s.Number)).SelectMany(s => s.Warnings.Select(w => $"Slot {s.Number}: {w}")).ToHashSet();
+        return this with { Slots = Slots.Where(s => visible(s.Number)).ToList(), Warnings = Warnings.Where(w => !hidden.Contains(w)).ToList() };
+    }
+}
 
 /// <summary>
 /// Samples the process (CPU, memory, threads) and every slot once a second and keeps five minutes of

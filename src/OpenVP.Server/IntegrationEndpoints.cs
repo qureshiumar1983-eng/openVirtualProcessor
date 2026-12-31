@@ -227,7 +227,7 @@ public static class IntegrationEndpoints
         app.MapGet("/metrics", () =>
         {
             host.NoteScrape();
-            return Results.Text(PrometheusText.Render(processor, host, s => crash.Totals(s)), PrometheusText.ContentType);
+            return Results.Text(PrometheusText.Render(processor, host, s => crash.Totals(s), visible: n => OpenVP.Core.Security.Principal.Current?.CanSlot(n) ?? true), PrometheusText.ContentType);
         });
 
         // ------------------------------------------------------------------ REST per signal

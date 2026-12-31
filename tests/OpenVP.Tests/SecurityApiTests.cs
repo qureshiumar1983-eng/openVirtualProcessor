@@ -303,6 +303,27 @@ public static class SecurityApiTests
         s.Put("/api/users/" + u.Get("/api/info").Json.GetProperty("me").GetProperty("name").GetString(), new { }); // (no-op: ids aren't names)
     }
 
+    [Test]
+    public static void Metrics_uptime_and_reports_tell_a_slot_limited_account_nothing_about_other_slots()
+    {
+        using var s = new OpsTestServer();
+        var t = s.Post("/api/tokens", new { name = "slot2", scope = "programmer", slots = new[] { 2 } });
+        using var c = new SecClient(s, t.Json.GetProperty("token").GetString());
+        static List<int> Slots(JsonElement list, string key) => list.EnumerateArray().Select(x => x.GetProperty(key).GetInt32()).Distinct().ToList();
+        Assert.True(Slots(s.Get("/api/metrics").Json.GetProperty("slots"), "number").Count > 1, "an admin sees every slot");
+        Assert.True(Slots(c.Get("/api/metrics").Json.GetProperty("slots"), "number").SequenceEqual([2]), "metrics hold only its slot");
+        var up = c.Get("/api/uptime?range=24h").Json;
+        Assert.True(Slots(up.GetProperty("slots"), "slot").Concat(Slots(up.GetProperty("devices"), "slot")).All(n => n == 2), "uptime too");
+        Assert.True(Slots(c.Get("/api/uptime/heatmap").Json.GetProperty("rows"), "slot").All(n => n == 2), "and the heat map");
+        var history = c.Get("/api/metrics/history?range=5m");
+        Assert.True(history.Json.GetProperty("points").EnumerateArray().All(p => Slots(p.GetProperty("slots"), "slot").All(n => n == 2)), "and the history");
+        var text = c.Get("/metrics").Text;
+        Assert.True(text.Contains("slot=\"2\"") && !text.Contains("slot=\"1\""), "and what Prometheus reads");
+        Assert.Equal(403, c.Get("/api/reports/data").Status, "the health report is about every slot");
+        Assert.Equal(403, c.Get("/api/reports/preview").Status, "the page of it as well");
+        Assert.Equal(200, s.Get("/api/reports/data").Status, "an admin reads it");
+    }
+
     // ------------------------------------------------------------------ tokens
 
     [Test]

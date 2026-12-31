@@ -54,9 +54,12 @@ public static class PrometheusText
     public const string ContentType = "text/plain; version=0.0.4; charset=utf-8";
     private static readonly string[] States = ["empty", "loaded", "running", "stopped", "error"];
 
-    public static string Render(Processor processor, IntegrationsHost? integrations = null, Func<int, (long Crashes, long Restarts)>? crashTotals = null, string version = "0.1.0")
+    public static string Render(Processor processor, IntegrationsHost? integrations = null, Func<int, (long Crashes, long Restarts)>? crashTotals = null, string version = "0.1.0", Func<int, bool>? visible = null)
     {
-        var m = processor.Metrics.Snapshot(includeHistory: false);
+        // An account or token that may only use some slots gets only those.
+        bool Shown(int n) => visible?.Invoke(n) ?? true;
+        var m = processor.Metrics.Snapshot(includeHistory: false).For(Shown);
+        var slots = processor.Slots.Where(s => Shown(s.Number)).ToList();
         var w = new PrometheusWriter();
         w.Family("openvp_info", "gauge", "OpenVP version (always 1).").Sample("openvp_info", 1, ("version", version));
         w.Single("openvp_uptime_seconds", "gauge", "Seconds since OpenVP started.", m.UptimeSeconds);
@@ -74,10 +77,10 @@ public static class PrometheusText
 
         string L(int n) => n.ToString(CultureInfo.InvariantCulture);
         w.Family("openvp_slot_info", "gauge", "The program in each slot (always 1).");
-        foreach (var s in processor.Slots)
+        foreach (var s in slots)
             w.Sample("openvp_slot_info", 1, ("slot", L(s.Number)), ("room", s.RoomId), ("name", s.Name ?? ""), ("program", s.Runtime?.ProgramName ?? ""), ("kind", s.Runtime?.Kind ?? ""));
         w.Family("openvp_slot_state", "gauge", "1 for the state a slot is in, 0 for the others.");
-        foreach (var s in processor.Slots)
+        foreach (var s in slots)
             foreach (var st in States) w.Sample("openvp_slot_state", string.Equals(s.State.ToString(), st, StringComparison.OrdinalIgnoreCase) ? 1 : 0, ("slot", L(s.Number)), ("state", st));
         void PerSlot(string name, string type, string help, Func<SlotMetricsSnapshot, double> f)
         {
@@ -96,23 +99,23 @@ public static class PrometheusText
         PerSlot("openvp_slot_stuck", "gauge", "1 while the slot's status is Stuck.", s => s.Status == "Stuck" ? 1 : 0);
         var now = DateTimeOffset.Now;
         w.Family("openvp_slot_alerts", "gauge", "Oscillation alerts raised in the last 30 seconds.");
-        foreach (var s in processor.Slots) w.Sample("openvp_slot_alerts", s.Monitor.Oscillation.Recent(now), ("slot", L(s.Number)));
+        foreach (var s in slots) w.Sample("openvp_slot_alerts", s.Monitor.Oscillation.Recent(now), ("slot", L(s.Number)));
         w.Family("openvp_slot_devices", "gauge", "Panels and other devices (IP IDs) the program has registered.");
-        foreach (var s in processor.Slots) w.Sample("openvp_slot_devices", s.Devices.Count, ("slot", L(s.Number)));
+        foreach (var s in slots) w.Sample("openvp_slot_devices", s.Devices.Count, ("slot", L(s.Number)));
         w.Family("openvp_slot_devices_online", "gauge", "Registered devices with at least one connection.");
-        foreach (var s in processor.Slots) w.Sample("openvp_slot_devices_online", s.Devices.Count(d => d.Online), ("slot", L(s.Number)));
+        foreach (var s in slots) w.Sample("openvp_slot_devices_online", s.Devices.Count(d => d.Online), ("slot", L(s.Number)));
         w.Family("openvp_slot_panel_connections", "gauge", "Panel and EISC connections attached to the slot's devices.");
-        foreach (var s in processor.Slots) w.Sample("openvp_slot_panel_connections", s.Devices.Sum(d => d.ConnectionCount), ("slot", L(s.Number)));
-        w.Single("openvp_devices_online", "gauge", "Devices online across all slots.", processor.AllDevices.Count(d => d.Online));
-        w.Single("openvp_panel_connections", "gauge", "Panel and EISC connections across all slots.", processor.AllDevices.Sum(d => d.ConnectionCount));
+        foreach (var s in slots) w.Sample("openvp_slot_panel_connections", s.Devices.Sum(d => d.ConnectionCount), ("slot", L(s.Number)));
+        w.Single("openvp_devices_online", "gauge", "Devices online across all slots.", processor.AllDevices.Count(d => d.Online && Shown(d.Slot)));
+        w.Single("openvp_panel_connections", "gauge", "Panel and EISC connections across all slots.", processor.AllDevices.Where(d => Shown(d.Slot)).Sum(d => d.ConnectionCount));
         if (crashTotals != null)
         {
             w.Family("openvp_slot_crashes_total", "counter", "Times the slot's program faulted since OpenVP started.");
-            foreach (var s in processor.Slots) w.Sample("openvp_slot_crashes_total", crashTotals(s.Number).Crashes, ("slot", L(s.Number)));
+            foreach (var s in slots) w.Sample("openvp_slot_crashes_total", crashTotals(s.Number).Crashes, ("slot", L(s.Number)));
             w.Family("openvp_slot_restarts_total", "counter", "Times the crash policy restarted the slot's program since OpenVP started.");
-            foreach (var s in processor.Slots) w.Sample("openvp_slot_restarts_total", crashTotals(s.Number).Restarts, ("slot", L(s.Number)));
+            foreach (var s in slots) w.Sample("openvp_slot_restarts_total", crashTotals(s.Number).Restarts, ("slot", L(s.Number)));
         }
-        w.Single("openvp_alerts", "gauge", "Oscillation alerts and metrics problems across all slots right now.", processor.Slots.Sum(s => s.Monitor.Oscillation.Recent(now)) + m.Slots.Sum(s => s.Warnings.Count));
+        w.Single("openvp_alerts", "gauge", "Oscillation alerts and metrics problems across all slots right now.", slots.Sum(s => s.Monitor.Oscillation.Recent(now)) + m.Slots.Sum(s => s.Warnings.Count));
 
         if (integrations != null)
         {

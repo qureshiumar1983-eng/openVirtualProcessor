@@ -1914,7 +1914,7 @@ public static class OpenVpServer
         });
 
         // Live metrics: CPU, memory, threads, and per-slot activity (stuck handlers, orphaned threads).
-        app.MapGet("/api/metrics", (bool? history) => processor.Metrics.Snapshot(history ?? true));
+        app.MapGet("/api/metrics", (bool? history) => processor.Metrics.Snapshot(history ?? true).For(n => Principal.Current?.CanSlot(n) ?? true));
 
         // The list of unsupported symbols/APIs (docs/unsupported.md in a source checkout), to download and commit.
         app.MapGet("/api/unsupported", (string? format) => format == "json"
@@ -2022,6 +2022,7 @@ public static class OpenVpServer
         // Metrics once a second (the first message includes the five-minute history): /ws/metrics
         app.Map("/ws/metrics", async (HttpContext ctx) =>
         {
+            var caller = Principal.Current;
             if (!ctx.WebSockets.IsWebSocketRequest) { ctx.Response.StatusCode = 400; return; }
             using var ws = await ctx.WebSockets.AcceptWebSocketAsync();
             var buffer = new byte[256];
@@ -2031,7 +2032,7 @@ public static class OpenVpServer
             {
                 while (ws.State == WebSocketState.Open)
                 {
-                    var msg = JsonSerializer.SerializeToUtf8Bytes(processor.Metrics.Snapshot(includeHistory: first), json);
+                    var msg = JsonSerializer.SerializeToUtf8Bytes(processor.Metrics.Snapshot(includeHistory: first).For(n => caller?.CanSlot(n) ?? true), json);
                     first = false;
                     await ws.SendAsync(msg, WebSocketMessageType.Text, true, ctx.RequestAborted);
                     if (await Task.WhenAny(Task.Delay(1000, ctx.RequestAborted), receive) == receive) break;
