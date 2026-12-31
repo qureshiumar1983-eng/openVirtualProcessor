@@ -153,6 +153,11 @@ public static class PolicyTable
         View GET /api/health/rooms
         View GET /api/health/rooms/days
         View GET /api/checks/settings
+        # History and wear of the rooms. Setting a counter touches nothing in the room.
+        View GET /api/health/wear
+        View GET /api/slots/{n:int}/wear
+        View GET /api/slots/{n:int}/wear/export
+        LoadProgram PUT /api/slots/{n:int}/wear/{device} +lock
         # The room status in plain words, and its morning message (about every room, so RoomStatusEndpoints refuses an account limited to some slots).
         View GET /api/status/rooms
         Admin GET /api/status/settings

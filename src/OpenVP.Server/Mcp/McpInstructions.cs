@@ -85,7 +85,7 @@ public static class McpInstructions
         setPanel, expectPanel and expectPanelPage, and load it with "panels". Resources: openvp://slots and
         openvp://slot/{n}[/log|/signals|/controls|/exceptions|/panels], openvp://slot/{n}/panel/{ipId}.
 
-        Room health: get_room_health says how each room is (green, amber = nobody knows, red) from its saved room checks, get_health_run why; plain: true says it in everyday words, with the next step. Checks are suites
+        Room health: get_room_health says how each room is (green, amber = nobody knows, red) from its saved room checks, get_health_run why; plain: true says it in everyday words, with the next step; historyDays gives hours, wear and faults per device. Checks are suites
         kept in a slot (list_room_checks, save_room_check, delete_room_check) that the user can schedule at night; run_room_check runs one now. Follow the
         write_room_check prompt to write one: explore without pressing, "live" block, teardown to off, volume limits, and the user approves before it is saved.
 
