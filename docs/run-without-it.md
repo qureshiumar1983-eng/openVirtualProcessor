@@ -72,6 +72,8 @@ A held signal gets back the last value the program gave it. If the program meanw
 | `POST /api/slots/{n}/workarounds/{id}/end` | Operate, slot not locked | |
 | `POST /api/slots/{n}/workarounds/{id}/extend` | Operate (Simulator for a one-off), slot not locked | `hours` from now |
 
+To use another display, microphone or source instead, see [route around it](route-around.md).
+
 Over MCP, `run_without` with `action` `list` (View), `start`, `extend` or `end` (Operate), or `fix` for a one-off (Simulator). All but `list` need the "Allow AI testing (MCP)" rule. An assistant can't prepare or approve a mode there. None of this is on the internet tunnel.
 
 ## The engine
