@@ -60,7 +60,7 @@
     $("#trg-list").innerHTML = data.triggers.map(t => `<div class="trg-row" data-id="${esc(t.id)}">
       <span class="pill ${t.state === "off" || t.state === "expired" ? "off" : "ok"}">${esc(STATE[t.state] ?? t.state)}</span>
       <div class="trg-what"><b>${esc(t.name)}</b><br>When ${esc(t.whenText)}: ${esc(t.then.map(doing).join(", "))}.
-        ${t.offReason ? `<div class="trg-bad">Switched off by OpenVP. ${esc(t.offReason)}</div>` : ""}${t.problem ? `<div class="trg-bad">${esc(t.problem)}</div>` : ""}
+        ${t.offReason ? `<div class="trg-bad">Switched off by OpenVP. ${esc(t.offReason)} Look at it before you switch it on; then it runs for you.</div>` : ""}${t.problem ? `<div class="trg-bad">${esc(t.problem)}</div>` : ""}
         <div class="muted">${t.lastRun ? "Last run " + esc(when(t.lastRun)) : "Hasn't run yet"}${t.expires ? ", ends " + esc(when(t.expires)) : ""}. Saved by ${esc(t.by || "someone")}.</div></div>
       <button data-do="toggle" ${can ? "" : "disabled"}>${t.enabled ? "Switch off" : "Switch on"}</button><button data-do="edit" ${can ? "" : "disabled"}>Edit</button><button data-do="delete" ${can ? "" : "disabled"}>Delete</button></div>`).join("")
       || `<div class="muted" style="padding:6px 0">No triggers in this slot.</div>`;

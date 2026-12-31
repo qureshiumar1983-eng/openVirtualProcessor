@@ -27,7 +27,8 @@ public sealed class SelfHealService : IAutomaticGuard, IDisposable
     public static readonly TimeSpan GiveUp = TimeSpan.FromHours(12);
     private static readonly TimeSpan LookAgain = TimeSpan.FromSeconds(30);
     /// <summary>Alerts that are about people's work, or about this very thing.</summary>
-    private static readonly HashSet<string> NotForThis = [AlertKinds.SelfHealStopped, AlertKinds.PowerOwed, AlertKinds.Workaround, AlertKinds.CareOverdue, AlertKinds.TicketOpen, AlertKinds.WearLimit, AlertKinds.Test];
+    private static readonly HashSet<string> NotForThis = [AlertKinds.SelfHealStopped, AlertKinds.PowerOwed, AlertKinds.Workaround, AlertKinds.CareOverdue, AlertKinds.TicketOpen, AlertKinds.WearLimit, AlertKinds.AutomationOff, AlertKinds.Test, .. AlertKinds.FromPeople];
+    private static readonly Perm[] Needs = [Perm.Schedule, Perm.Operate, Perm.Signal];
 
     private static readonly PlaybookActor DryActor = PlaybookActor.Automatic with { Name = Actors.Auto + " (dry run)", DryRun = true };
 
@@ -53,7 +54,8 @@ public sealed class SelfHealService : IAutomaticGuard, IDisposable
     private sealed class SlotHeal
     {
         public SelfHealSettings Settings = new();
-        public Saved State = new();
+        public Saved State = new(); // its Tries are written from these
+        public List<SteadyMark> Tries = [];
         public readonly List<Incident> Waiting = [];
         public Incident? Running;
         public DateTimeOffset QuietUntil;
@@ -69,6 +71,8 @@ public sealed class SelfHealService : IAutomaticGuard, IDisposable
     private readonly Func<int, string>? _powerSetup;
     private readonly Func<PlaybookSituation, PlaybookSituation> _complete;
     private readonly Func<DateTimeOffset> _clock;
+    private readonly SteadyTime _time;
+    private readonly Authors? _authors;
     private readonly string _settingsFile, _stateFile;
     // Held for moments only. Never while calling the engine, whose own locks are held when it asks the guard.
     private readonly object _gate = new();
@@ -82,17 +86,22 @@ public sealed class SelfHealService : IAutomaticGuard, IDisposable
     public event Action<int, string, string, string?>? Noted;
     /// <summary>Why the settings couldn't be read, or null. Everything is off then.</summary>
     public string? LoadError { get; }
+    /// <summary>Why nobody could tell whether somebody is in a room, or null: then it takes no power there and restarts nothing. Slot, the broken device, and whether a program that is down is all right.</summary>
+    public Func<int, string?, bool, string?>? CantTell { get; set; }
 
     /// <param name="inUse">Why a room counts as in use: slot, how long it has to have been quiet, the device that is broken.</param>
     /// <param name="busy">Why a slot shouldn't be disturbed now, or null.</param>
     /// <param name="powerSetup">How a slot's devices are switched, as a text that changes when that does.</param>
+    /// <param name="authors">Whether whoever allowed it may still do that.</param>
+    /// <param name="uptime">For tests: how long OpenVP has been running, when that should differ from what <paramref name="clock"/> does.</param>
     /// <param name="autoTick">False: the caller calls <see cref="Tick"/> itself (tests).</param>
     public SelfHealService(Processor processor, PlaybookEngine engine, PlaybookStore store, AlertEngine alerts, SlotLocks? locks, Func<int, TimeSpan, string?, string?> inUse, Func<int, string?>? busy = null,
-        Func<int, string>? powerSetup = null, Func<PlaybookSituation, PlaybookSituation>? complete = null, Func<DateTimeOffset>? clock = null, bool autoTick = true)
+        Func<int, string>? powerSetup = null, Func<PlaybookSituation, PlaybookSituation>? complete = null, Func<DateTimeOffset>? clock = null, bool autoTick = true, Authors? authors = null, Func<TimeSpan>? uptime = null)
     {
         _processor = processor; _engine = engine; _store = store; _alerts = alerts; _locks = locks; _inUse = inUse; _busy = busy; _powerSetup = powerSetup;
         _complete = complete ?? (w => w);
         _clock = clock ?? (() => DateTimeOffset.UtcNow);
+        (_time, _authors) = (new SteadyTime(clock, uptime), authors);
         _settingsFile = Path.Combine(processor.DataDirectory, "selfheal", "settings.json");
         _stateFile = Path.Combine(processor.DataDirectory, "selfheal", "state.json");
         _slots = processor.Slots.Select(_ => new SlotHeal()).ToArray();
@@ -100,7 +109,9 @@ public sealed class SelfHealService : IAutomaticGuard, IDisposable
         if (bad != null) LoadError = $"The self-healing settings can't be read, so it is off everywhere: {bad}";
         foreach (var (n, s) in settings) if (processor.IsValidSlot(n) && s != null) try { _slots[n - 1].Settings = s.Checked() with { Playbooks = (s.Playbooks ?? []).Where(p => p?.Id != null && p.InUseSteps != null).ToList() }; } catch (ArgumentException) { /* stays off */ }
         var (state, lost) = Read<Saved>(_stateFile);
-        foreach (var (n, s) in state) if (processor.IsValidSlot(n) && s is { Tries: not null, History: not null }) _slots[n - 1].State = s;
+        foreach (var (n, s) in state) if (processor.IsValidSlot(n) && s is { Tries: not null, History: not null }) (_slots[n - 1].State, _slots[n - 1].Tries) = (s, s.Tries.Select(t => new SteadyMark(_time, t)).ToList());
+        // Written down as now, so that a time that can't be right ends like any other.
+        if (_slots.Any(s => s.State.Tries.Any(t => t > _clock()))) lock (_gate) TrySaveState();
         // Without the count the limits can't be kept.
         if (lost != null) foreach (var s in _slots.Where(s => s.Settings.Mode != SelfHealMode.Off)) s.State.Stopped = new(_clock(), "The record of what was done can't be read, so the limits can't be kept.");
         _engine.Guard = this;
@@ -125,7 +136,11 @@ public sealed class SelfHealService : IAutomaticGuard, IDisposable
     }
 
     // With the gate held.
-    private void SaveState() => IntegrationFiles.Save(_stateFile, _slots.Select((s, i) => (s, i)).Where(x => x.s.State.Tries.Count + x.s.State.History.Count > 0 || x.s.State.Stopped != null).ToDictionary(x => x.i + 1, x => x.s.State));
+    private void SaveState()
+    {
+        foreach (var s in _slots) s.State.Tries = s.Tries.Select(t => t.When).ToList();
+        IntegrationFiles.Save(_stateFile, _slots.Select((s, i) => (s, i)).Where(x => x.s.State.Tries.Count + x.s.State.History.Count > 0 || x.s.State.Stopped != null).ToDictionary(x => x.i + 1, x => x.s.State));
+    }
     private void TrySaveState() { try { SaveState(); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* in memory; the next one tries again */ } }
 
     private SlotHeal Of(int slot) => _slots[_processor.Slot(slot).Number - 1];
@@ -144,7 +159,7 @@ public sealed class SelfHealService : IAutomaticGuard, IDisposable
     /// Changes what a slot may do by itself. The caller makes sure that a person asks. Every playbook given is allowed as it is now; it must be the version they looked at.
     /// Throws <see cref="ArgumentException"/> for what can't be, and <see cref="PlaybookConflictException"/> for a playbook that changed meanwhile.
     /// </summary>
-    public SelfHealView Save(int slot, SelfHealSettings settings, IReadOnlyList<SelfHealChoice> playbooks, string by)
+    public SelfHealView Save(int slot, SelfHealSettings settings, IReadOnlyList<SelfHealChoice> playbooks, string by, Author? author = null)
     {
         var s = Of(slot);
         var now = _clock();
@@ -164,12 +179,12 @@ public sealed class SelfHealService : IAutomaticGuard, IDisposable
             allowed.Add(new(pb.Id, FingerprintOf(slot, pb), steps, by, now));
         }
         if (settings.Mode != SelfHealMode.Off && allowed.Count == 0) throw new ArgumentException("Choose at least one playbook, or switch it off.");
-        settings = settings with { Playbooks = allowed, By = by, At = now };
+        settings = settings with { Playbooks = allowed, By = by, At = now, Author = author, OffReason = null };
         string? running;
         lock (_gate)
         {
             // On disk first: what can't be saved isn't changed.
-            IntegrationFiles.Save(_settingsFile, _slots.Select((x, i) => (Settings: x == s ? settings : x.Settings, i)).Where(x => x.Settings.At != null).ToDictionary(x => x.i + 1, x => x.Settings));
+            SaveSettings(s, settings);
             s.Settings = settings;
             _any = _slots.Any(x => x.Settings.Mode != SelfHealMode.Off);
             if (settings.Mode == SelfHealMode.Off) s.Waiting.Clear();
@@ -180,6 +195,36 @@ public sealed class SelfHealService : IAutomaticGuard, IDisposable
         if (running != null) StopSession(running);
         if (settings.Mode == SelfHealMode.Off) _alerts.Resolve(KeyOf(slot), "Self-healing is off.");
         return View(slot);
+    }
+
+    // With the gate held.
+    private void SaveSettings(SlotHeal s, SelfHealSettings settings) =>
+        IntegrationFiles.Save(_settingsFile, _slots.Select((x, i) => (Settings: x == s ? settings : x.Settings, i)).Where(x => x.Settings.At != null).ToDictionary(x => x.i + 1, x => x.Settings));
+
+    /// <summary>The slots where it is on, and for whom.</summary>
+    public IReadOnlyList<(int Slot, Author? Author)> On() { lock (_gate) return _slots.Select((s, i) => (i + 1, s.Settings)).Where(x => x.Settings.Mode != SelfHealMode.Off).Select(x => (x.Item1, x.Settings.Author)).ToList(); }
+
+    /// <summary>Switches it off where whoever allowed it may not do that any more. Call it when accounts have changed; before it acts it looks by itself.</summary>
+    public void CheckAuthors() { foreach (var (n, author) in On()) if (_authors?.WhyNot(author, n, Needs) is { } why) SwitchOff(n, why); }
+
+    private void SwitchOff(int slot, string why)
+    {
+        var s = Of(slot);
+        string? running;
+        lock (_gate)
+        {
+            if (s.Settings.Mode == SelfHealMode.Off) return;
+            var off = s.Settings with { Mode = SelfHealMode.Off, OffReason = why };
+            try { SaveSettings(s, off); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* it must stop all the same; the next start finds the same */ }
+            s.Settings = off;
+            _any = _slots.Any(x => x.Settings.Mode != SelfHealMode.Off);
+            s.Waiting.Clear();
+            running = s.Running?.SessionId;
+        }
+        if (running != null) StopSession(running);
+        _alerts.Resolve(KeyOf(slot), "Self-healing is off.");
+        Tell(slot, "selfheal.stop", $"Self-healing in slot {slot} was switched off. {why}");
+        _alerts.Raise(Authors.Alert($"selfheal:{slot}", "Self-healing", why, slot));
     }
 
     /// <summary>Stops it now, and what it is doing, until someone starts it again.</summary>
@@ -221,9 +266,8 @@ public sealed class SelfHealService : IAutomaticGuard, IDisposable
         lock (_gate)
         {
             set = s.Settings;
-            var now = _clock();
             var list = (s.Running == null ? s.Waiting : s.Waiting.Prepend(s.Running)).Select(i => new SelfHealNow(i.Alert.Title, i.Title, i.Running, i.Dry, i.Since, i.VerifyUntil != null ? "It says that it is fixed. Waiting for the alert to end." : i.Waiting, i.SessionId)).ToList();
-            v = new(slot, set, s.State.Stopped, LoadError, Count(s, now, TimeSpan.FromHours(1)), Count(s, now, TimeSpan.FromDays(1)), list, s.State.History.ToList(), []);
+            v = new(slot, set, s.State.Stopped, LoadError, Count(s, TimeSpan.FromHours(1)), Count(s, TimeSpan.FromDays(1)), list, s.State.History.ToList(), []);
         }
         var could = new List<SelfHealCandidate>();
         foreach (var pb in _store.List().Select(p => p.Playbook))
@@ -234,11 +278,10 @@ public sealed class SelfHealService : IAutomaticGuard, IDisposable
             could.Add(new(pb.Id, pb.Title, pb.Version, pb.AppliesTo.AlertKinds, mine != null, mine != null && (!fits || mine.Fingerprint != FingerprintOf(slot, pb)), mine?.By,
                 AutomaticSteps(pb).Select(a => new SelfHealStep(a.Id, a.Text, a.Action.Do, a.Action.Control, Playbook.Name(a.Risk), MayInUse(a), mine?.InUseSteps.Contains(a.Id) == true)).ToList()));
         }
-        return v with { Playbooks = could };
+        return v with { Playbooks = could, CantTell = CantTell?.Invoke(slot, null, true) };
     }
 
-    // A clock that was set back must not open a limit: what lies in the future counts too.
-    private static int Count(SlotHeal s, DateTimeOffset now, TimeSpan within) => s.State.Tries.Count(t => now - t < within);
+    private static int Count(SlotHeal s, TimeSpan within) => s.Tries.Count(t => t.Age < within);
 
     // ------------------------------------------------------------------ alerts
 
@@ -269,6 +312,7 @@ public sealed class SelfHealService : IAutomaticGuard, IDisposable
                 var now = _clock();
                 lock (_gate)
                 {
+                    ClockSetBack(s, now);
                     run = s.Running;
                     next = run != null || now < s.QuietUntil ? null : s.Waiting.FirstOrDefault(i => i.Due <= now);
                 }
@@ -278,6 +322,18 @@ public sealed class SelfHealService : IAutomaticGuard, IDisposable
             lock (_gate) if (_slots.All(s => s.Running == null && s.Waiting.Count == 0)) _timer?.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         }
         finally { Volatile.Write(ref _ticking, 0); }
+    }
+
+    // Nothing waits longer than it would have, or for years.
+    private static void ClockSetBack(SlotHeal s, DateTimeOffset now)
+    {
+        if (s.QuietUntil - now > Quiet) s.QuietUntil = now + Quiet;
+        foreach (var i in s.Running == null ? s.Waiting : s.Waiting.Append(s.Running))
+        {
+            if (i.Since > now) i.Since = now;
+            if (i.Due - now > Settle) i.Due = now + Settle;
+            if (i.VerifyUntil - now > Verify) i.VerifyUntil = now + Verify;
+        }
     }
 
     private bool Still(Incident i) => i.Alert.Transient || _alerts.IsActive(i.Alert.Key);
@@ -291,6 +347,7 @@ public sealed class SelfHealService : IAutomaticGuard, IDisposable
             if (set.Mode == SelfHealMode.Off || s.State.Stopped != null) { s.Waiting.Clear(); return; }
         }
         if (!Still(i)) { lock (_gate) s.Waiting.Remove(i); return; } // it went away by itself
+        if (_authors?.WhyNot(set.Author, n, Needs) is { } gone) { SwitchOff(n, gone); return; }
         i.Dry = set.Mode == SelfHealMode.DryRun;
 
         var where = _complete(i.Where);
@@ -314,7 +371,7 @@ public sealed class SelfHealService : IAutomaticGuard, IDisposable
         // Something that only happened once is old news sooner.
         if (now - i.Since >= (i.Alert.Transient ? TimeSpan.FromHours(1) : GiveUp)) { Finish(n, s, i, "left", $"It waited too long for the room: {i.Waiting}", now); return; }
         if (InTheWay(n, set, where, ok.InUseSteps.Count > 0) is { } why) { Wait(n, i, why, now); return; }
-        if (!i.Dry && Limit(s, set, i, now) is { } limit) { Stop(n, s, i, limit, null, now); return; }
+        if (!i.Dry && Limit(s, set, i) is { } limit) { Stop(n, s, i, limit, null, now); return; }
 
         lock (_gate)
         {
@@ -349,13 +406,13 @@ public sealed class SelfHealService : IAutomaticGuard, IDisposable
         if (first) Tell(n, "selfheal.wait", $"Self-healing waits in slot {n}: {why}", i.Alert.Title);
     }
 
-    private string? Limit(SlotHeal s, SelfHealSettings set, Incident i, DateTimeOffset now)
+    private string? Limit(SlotHeal s, SelfHealSettings set, Incident i)
     {
         lock (_gate)
             return i.Acts >= set.MaxPerIncident ? $"It did {i.Acts} things for this alert, which is the limit."
                 : i.Dry ? null
-                : Count(s, now, TimeSpan.FromHours(1)) >= set.MaxPerHour ? $"It did {set.MaxPerHour} things in an hour, which is the limit."
-                : Count(s, now, TimeSpan.FromDays(1)) >= set.MaxPerDay ? $"It did {set.MaxPerDay} things in 24 hours, which is the limit." : null;
+                : Count(s, TimeSpan.FromHours(1)) >= set.MaxPerHour ? $"It did {set.MaxPerHour} things in an hour, which is the limit."
+                : Count(s, TimeSpan.FromDays(1)) >= set.MaxPerDay ? $"It did {set.MaxPerDay} things in 24 hours, which is the limit." : null;
     }
 
     private void Follow(int n, SlotHeal s, Incident i, DateTimeOffset now)
@@ -426,8 +483,11 @@ public sealed class SelfHealService : IAutomaticGuard, IDisposable
             if (set.Mode == SelfHealMode.Off || s.State.Stopped != null || (set.Mode == SelfHealMode.DryRun) != i.Dry) return "Self-healing was switched off.";
         }
         if (set.Playbooks.FirstOrDefault(p => p.Id == i.PlaybookId) is not { } ok) return "This playbook may not run by itself in this slot any more.";
+        // It waits again then, and is switched off when it is looked at next.
+        if (_authors?.WhyNot(set.Author, where.Slot, Needs) is { } gone) { lock (_gate) i.Interrupted = gone; return gone; }
+        if (!MayInUse(act) && CantTell?.Invoke(where.Slot, where.DeviceId, act.Action.Do == PlaybookAction.Restart) is { } blind) { lock (_gate) i.Halt = blind; return blind; }
         if (InTheWay(where.Slot, set, where, MayInUse(act) && ok.InUseSteps.Contains(act.Id)) is { } why) { lock (_gate) i.Interrupted = why; return why; }
-        if (Limit(s, set, i, _clock()) is { } limit) { lock (_gate) i.Halt = limit; return limit; }
+        if (Limit(s, set, i) is { } limit) { lock (_gate) i.Halt = limit; return limit; }
         return null;
     }
 
@@ -440,13 +500,12 @@ public sealed class SelfHealService : IAutomaticGuard, IDisposable
             if (s.Running is not { } i) return "Self-healing isn't at work in this slot.";
             if (!i.Dry)
             {
-                var now = _clock();
-                s.State.Tries.RemoveAll(t => now - t >= TimeSpan.FromDays(1));
-                s.State.Tries.Add(now);
+                s.Tries.RemoveAll(t => t.Age >= TimeSpan.FromDays(1));
+                s.Tries.Add(new SteadyMark(_time));
                 try { SaveState(); }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException)
                 {
-                    s.State.Tries.RemoveAt(s.State.Tries.Count - 1);
+                    s.Tries.RemoveAt(s.Tries.Count - 1);
                     return i.Halt = "What it does can't be written down, so the limits can't be kept.";
                 }
             }
@@ -464,5 +523,7 @@ public sealed class SelfHealService : IAutomaticGuard, IDisposable
         _alerts.Raised -= OnAlert;
         _timer?.Dispose();
         foreach (var id in _slots.Select(s => s.Running?.SessionId).OfType<string>()) StopSession(id);
+        // With the times as the computer's clock has them now.
+        lock (_gate) if (_slots.Any(s => s.Tries.Count > 0)) TrySaveState();
     }
 }

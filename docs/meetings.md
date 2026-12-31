@@ -30,6 +30,8 @@ A room gets one message per meeting, when all of this is true:
 
 The message goes through the [alert channels](../README.md) chosen for the room, outside the alert rules and quiet hours. It has the faults from the room status, the workaround of its [known issues](known-issues.md), the [next step](next-step.md), and the free rooms for each meeting. The desktop notification and the alert history only say that there is a room with a problem, because accounts that may see only some rooms read them too.
 
+A meeting also keeps OpenVP from restarting anything there [by itself](self-healing.md).
+
 A room that is repaired after that gets no second message.
 
 ## Which rooms are called free
@@ -47,7 +49,8 @@ Off. An Admin, signed in and not an API token, can turn on **Also write to the o
 | Entries | with an end or a duration; several in a row; whole days. Cancelled ones and those shown as free don't count |
 | Repeating | every so many days, weeks, months or years, with a count or an end; on weekdays, days of the month (also from the end), the first to fifth or last weekday (`BYDAY=2MO`, `BYSETPOS`), months; extra days (`RDATE`) and left-out ones (`EXDATE`) |
 | Changed instances | one of a series moved or cancelled |
-| Time zones | UTC; IANA names (`America/Toronto`); Windows names (`Eastern Standard Time`); zones described in the file. A time without a zone is the server's. Summer time is followed |
+| Limits | 5 MB, 20,000 entries, 200 time zones with 200 parts each, and 5 seconds to read it. A file with more in it is refused |
+| Time zones | UTC; IANA names (`America/Toronto`); Windows names (`Eastern Standard Time`); zones described in the file, whose clocks change by a yearly rule or on single days. A time without a zone is the server's. Summer time is followed |
 | Free/busy | `VFREEBUSY` with busy times |
 
 **Not supported:** repeating by the hour, minute or second, `BYWEEKNO`, `BYYEARDAY`, `BYHOUR` and the like, yearly on a weekday without a month, `EXRULE`, periods in `RDATE`, changes to "this and all following" (`RANGE`), and zones that are neither known nor described. Such an entry is left out and counted, the page says how many, and the room is never called free while there are any. Calendars that need a sign-in, CalDAV, and one calendar for several rooms aren't supported either.

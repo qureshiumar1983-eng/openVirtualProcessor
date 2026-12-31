@@ -18,7 +18,9 @@ public sealed record CalendarContent(IReadOnlyList<Meeting> Meetings, DateTimeOf
 /// </summary>
 public static class CalendarReader
 {
-    public const int MaxBytes = 5 * 1024 * 1024, MaxEntries = 20_000, MaxMeetings = 2000;
+    public const int MaxBytes = 5 * 1024 * 1024, MaxEntries = 20_000, MaxMeetings = 2000, MaxZones = 200, MaxZoneParts = 200;
+    /// <summary>How long one file may take, whatever is in it. A real calendar takes a small part of a second.</summary>
+    public static readonly TimeSpan MaxTime = TimeSpan.FromSeconds(5);
     private const int MaxLine = 64 * 1024;
     private static readonly Regex Mail = new(@"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+\z", RegexOptions.CultureInvariant);
 
@@ -39,11 +41,14 @@ public static class CalendarReader
 
     /// <summary>Reads the file. Throws <see cref="ArgumentException"/> with a sentence when it isn't a whole iCalendar file.</summary>
     /// <param name="local">The zone for times without one, and for whole days.</param>
-    public static CalendarContent Read(string text, DateTimeOffset from, DateTimeOffset to, TimeZoneInfo local, bool organizers = false)
+    /// <param name="cancel">Stops reading, with an <see cref="OperationCanceledException"/>.</param>
+    /// <param name="limit">Instead of <see cref="MaxTime"/>.</param>
+    public static CalendarContent Read(string text, DateTimeOffset from, DateTimeOffset to, TimeZoneInfo local, bool organizers = false, CancellationToken cancel = default, TimeSpan? limit = null)
     {
-        var (entries, zones, free) = Split(text, organizers);
-        var clock = new Zones(zones, local);
-        var budget = new Budget();
+        // One for the whole file: its lines, its zones and everything that repeats.
+        var budget = new Budget(limit ?? MaxTime, cancel);
+        var (entries, zones, free) = Split(text, organizers, budget);
+        var clock = new Zones(zones, local, budget);
         var found = new List<(Meeting M, string? Organizer)>();
         var unread = 0;
 
@@ -61,6 +66,7 @@ public static class CalendarReader
 
         foreach (var e in entries)
         {
+            budget.Look();
             if (Is(e, "STATUS", "CANCELLED") || Is(e, "TRANSP", "TRANSPARENT") || Is(e, "X-MICROSOFT-CDO-BUSYSTATUS", "FREE")) continue;
             try
             {
@@ -96,13 +102,14 @@ public static class CalendarReader
 
     // ------------------------------------------------------------------ the file
 
-    private static (List<Entry> Events, List<(string Kind, Entry Zone, string Id)> Zones, List<Line> Free) Split(string text, bool organizers)
+    private static (List<Entry> Events, List<(string Kind, Entry Zone, string Id)> Zones, List<Line> Free) Split(string text, bool organizers, Budget budget)
     {
         var events = new List<Entry>(); var zones = new List<(string, Entry, string)>(); var free = new List<Line>();
         var open = new List<string>(); var now = new List<Entry>();
         bool began = false, ended = false;
         foreach (var raw in Unfold(text))
         {
+            budget.Look();
             var colon = raw.IndexOf(':');
             if (raw.StartsWith("BEGIN:", StringComparison.OrdinalIgnoreCase))
             {
@@ -184,37 +191,58 @@ public static class CalendarReader
     }
 
     /// <summary>A zone as the file describes it: from when on which offset counts.</summary>
-    private sealed class FileZone(IReadOnlyList<(DateTime Start, TimeSpan From, TimeSpan To, Rule? Rule)> parts) : IZone
+    private sealed class FileZone : IZone
     {
+        private readonly List<(DateTime Start, TimeSpan From, TimeSpan To, Rule? Rule)> _parts; // by their beginning
+        private readonly Budget _budget;
         private readonly Dictionary<int, List<(DateTime At, TimeSpan To)>> _years = new();
+
+        public FileZone(IEnumerable<(DateTime Start, TimeSpan From, TimeSpan To, Rule? Rule)> parts, Budget budget) => (_parts, _budget) = (parts.OrderBy(p => p.Start).ToList(), budget);
 
         public DateTimeOffset At(DateTime t)
         {
-            var last = Year(t.Year).Concat(Year(t.Year - 1)).Where(o => o.At <= t).OrderByDescending(o => o.At).Select(o => (TimeSpan?)o.To).FirstOrDefault()
-                ?? parts.Where(p => p.Start <= t).OrderByDescending(p => p.Start).Select(p => (TimeSpan?)p.To).FirstOrDefault() ?? parts.OrderBy(p => p.Start).First().From;
-            return new DateTimeOffset(t - last, TimeSpan.Zero);
+            _budget.Take();
+            return new DateTimeOffset(t - (Last(Year(t.Year), t) ?? Last(Year(t.Year - 1), t) ?? _parts.Where(p => p.Start <= t).Select(p => (TimeSpan?)p.To).LastOrDefault() ?? _parts[0].From), TimeSpan.Zero);
+        }
+
+        private static TimeSpan? Last(List<(DateTime At, TimeSpan To)> year, DateTime t)
+        {
+            int low = 0, high = year.Count;
+            while (low < high) { var mid = (low + high) / 2; if (year[mid].At <= t) low = mid + 1; else high = mid; }
+            return low == 0 ? null : year[low - 1].To;
         }
 
         private List<(DateTime At, TimeSpan To)> Year(int y)
         {
             if (_years.TryGetValue(y, out var known)) return known;
-            var list = new List<(DateTime, TimeSpan)>();
+            var list = new List<(DateTime At, TimeSpan To)>();
             if (y is > 1600 and < 9000)
-                foreach (var p in parts)
-                    foreach (var at in p.Rule == null ? [p.Start] : p.Rule.From(p.Start, new DateTime(y, 1, 1), new DateTime(y, 12, 31, 23, 59, 59), t => new DateTimeOffset(t - p.From, TimeSpan.Zero), new Budget()))
-                        if (at.Year == y) list.Add((at, p.To));
-            return _years[y] = list;
+                foreach (var p in _parts)
+                {
+                    _budget.Take();
+                    if (p.Rule == null) { if (p.Start.Year == y) list.Add((p.Start, p.To)); continue; }
+                    var changes = 0;
+                    foreach (var at in p.Rule.From(p.Start, new DateTime(y, 1, 1), new DateTime(y, 12, 31, 23, 59, 59), t => new DateTimeOffset(t - p.From, TimeSpan.Zero), _budget))
+                    {
+                        if (at.Year != y) continue;
+                        if (++changes > 2) throw new Unreadable(); // clocks don't change like that
+                        list.Add((at, p.To));
+                    }
+                }
+            return _years[y] = list.OrderBy(o => o.At).ToList();
         }
     }
 
-    private sealed class Zones(List<(string Kind, Entry Zone, string Id)> described, TimeZoneInfo local)
+    private sealed class Zones(List<(string Kind, Entry Zone, string Id)> described, TimeZoneInfo local, Budget budget)
     {
+        private readonly ILookup<string, Entry> _described = described.ToLookup(d => d.Id, d => d.Zone, StringComparer.Ordinal);
         private readonly Dictionary<string, IZone?> _known = new(StringComparer.Ordinal);
         private readonly IZone _local = new SystemZone(local), _utc = new SystemZone(TimeZoneInfo.Utc);
 
         /// <summary>A date or a time as written in one of the entry's lines.</summary>
         public Moment At(Line l, string value)
         {
+            budget.Look();
             value = value.Trim();
             if (value.Length == 8 && DateTime.TryParseExact(value, "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)) return new(Sane(day), _local.At(day), _local, true);
             var utc = value.EndsWith('Z');
@@ -228,20 +256,22 @@ public static class CalendarReader
         private IZone? Find(string id)
         {
             if (_known.TryGetValue(id, out var z)) return z;
+            if (_known.Count >= MaxZones) throw new ArgumentException($"This calendar names more than {MaxZones} time zones, which is too many for OpenVP.");
             // As it is, and the end of names such as /example.org/America/Toronto.
             foreach (var name in new[] { id, string.Join('/', id.Split('/').TakeLast(2)) })
                 if (ZoneName.IsMatch(name) && !name.Contains("..") && TimeZoneInfo.TryFindSystemTimeZoneById(name, out var found)) return _known[id] = new SystemZone(found);
             var parts = new List<(DateTime, TimeSpan, TimeSpan, Rule?)>();
             try
             {
-                foreach (var (_, e, _) in described.Where(d => d.Id == id))
+                foreach (var e in _described[id])
                 {
+                    if (parts.Count == MaxZoneParts) throw new Unreadable();
                     if (e.One("RDATE") != null || !DateTime.TryParseExact(e.One("DTSTART")?.Value, "yyyyMMdd'T'HHmmss", CultureInfo.InvariantCulture, DateTimeStyles.None, out var start)) throw new Unreadable();
-                    parts.Add((start, Offset(e.One("TZOFFSETFROM")), Offset(e.One("TZOFFSETTO")), e.One("RRULE") is { } r ? Rule.Parse(r.Value, start, this) : null));
+                    parts.Add((start, Offset(e.One("TZOFFSETFROM")), Offset(e.One("TZOFFSETTO")), e.One("RRULE") is { } r ? Rule.Parse(r.Value, start, this, zone: true) : null));
                 }
             }
             catch (Unreadable) { parts.Clear(); }
-            return _known[id] = parts.Count is 0 or > 200 ? null : new FileZone(parts);
+            return _known[id] = parts.Count == 0 ? null : new FileZone(parts, budget);
         }
 
         private static TimeSpan Offset(Line? l)
@@ -313,10 +343,17 @@ public static class CalendarReader
 
     // ------------------------------------------------------------------ repeating
 
-    private sealed class Budget
+    /// <summary>What reading one file may cost: steps, and time, because a step can be small or large.</summary>
+    private sealed class Budget(TimeSpan limit, CancellationToken cancel)
     {
+        private readonly long _began = System.Diagnostics.Stopwatch.GetTimestamp();
         private int _left = 2_000_000;
-        public void Take() { if (--_left < 0) throw new ArgumentException("This calendar has too many repeating entries for OpenVP."); }
+        public void Take() { if (--_left < 0) throw new ArgumentException("This calendar has too many repeating entries for OpenVP."); Look(); }
+        public void Look()
+        {
+            cancel.ThrowIfCancellationRequested();
+            if (System.Diagnostics.Stopwatch.GetElapsedTime(_began) > limit) throw new ArgumentException("This calendar takes too long to read. Publish a shorter span of time.");
+        }
     }
 
     /// <summary>Every so many days, weeks, months or years. Anything it doesn't know makes the entry unreadable instead of wrong.</summary>
@@ -326,7 +363,8 @@ public static class CalendarReader
         private List<(int Nth, DayOfWeek Day)> _byDay = []; private List<int> _byMonthDay = [], _byMonth = [], _bySetPos = []; private DayOfWeek _week = DayOfWeek.Monday;
         private static readonly string[] Names = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 
-        public static Rule Parse(string text, DateTime start, Zones zones)
+        /// <param name="zone">For when the clocks change, which is once a year.</param>
+        public static Rule Parse(string text, DateTime start, Zones zones, bool zone = false)
         {
             var r = new Rule();
             foreach (var part in text.Split(';', StringSplitOptions.RemoveEmptyEntries))
@@ -364,6 +402,7 @@ public static class CalendarReader
             var nth = r._byDay.Any(d => d.Nth != 0);
             var ok = r._freq switch
             {
+                not "YEARLY" when zone => false,
                 "DAILY" => !nth && r._bySetPos.Count == 0,
                 "WEEKLY" => !nth && r._byMonthDay.Count == 0,
                 "MONTHLY" => true,

@@ -1,5 +1,7 @@
 using OpenVP.Core.Integrations;
 using OpenVP.Core.Ops;
+using OpenVP.Core.Security;
+using Role = OpenVP.Core.Security.Role;
 
 namespace OpenVP.Tests;
 
@@ -68,6 +70,30 @@ public static class DeployTests
         Assert.True(d.Rooms.All(x => x.State == "ok" && x.PreviousVersion == "old"), "all ok");
         Assert.True(Directory.GetFiles(Path.Combine(r.Dir, "deploys", id)).Length == 1, "the program's files are gone when it is over");
         Assert.Eventually(() => { lock (r.Said) return r.Said.Count == 5 && r.Said[0].StartsWith("Started") && r.Said[4].Contains("finished"); }, "each step is told");
+    }
+
+    [Test]
+    public static void A_deploy_whose_author_is_gone_pauses_before_the_next_room_until_somebody_takes_it_over()
+    {
+        using var r = new Rig("A", "B");
+        var accounts = Paths.TempData();
+        var users = new UserStore(accounts); var authors = new Authors(users, new TokenStore(accounts));
+        users.Create("boss", "correct horse battery", Role.Admin);
+        var sam = users.Create("sam", "correct horse battery", Role.Admin);
+        Author By(string id, string name) => new(Author.User, id, name);
+        void Guard(DeployService s, List<string> told) { s.WhyNot = a => authors.WhyNot(a, null, [Perm.Admin]); s.LostAuthor += (_, why) => { lock (told) told.Add(why); }; }
+        var told = new List<string>(); Guard(r.S, told);
+        r["A"].OnCheck = () => { if (users.Get(sam.Id) != null) users.Delete(sam.Id); };
+        var (d, _) = r.S.StartAsync(r.Request(), "sam", default, By(sam.Id, "sam")).GetAwaiter().GetResult();
+        var paused = r.Until(d!.Id, "paused");
+        Assert.True(paused.Rooms[0].State == "ok" && paused.Rooms[1].State == "queued" && r["B"].Loads == 0 && paused.Message.Contains("sam") && paused.Message.Contains("take it over"), "the room it worked on is finished, the next left alone: " + paused.Message);
+        Assert.Eventually(() => { lock (told) return told.Count == 1; }, "told");
+        // A restart, and somebody without the rights, don't get it going.
+        r.S.Dispose(); r.S = r.Make(); Guard(r.S, told); r.S.Start();
+        var kim = users.Create("kim", "correct horse battery", Role.Viewer);
+        r.S.Resume(d.Id, null, "kim", By(kim.Id, "kim")); Assert.True(r.Until(d.Id, "paused").Message.Contains("kim") && r["B"].Loads == 0, "not for kim");
+        r.S.Resume(d.Id, null, "boss", By(users.FindByName("boss")!.Id, "boss"));
+        Assert.True(r.Until(d.Id, "done").Author!.Name == "boss" && r["B"].Loads == 1, "for the boss it goes on");
     }
 
     [Test]

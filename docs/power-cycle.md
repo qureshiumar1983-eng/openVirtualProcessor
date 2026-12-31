@@ -27,13 +27,20 @@ The devices are in `devices/powercycle.json` in the slot's folder, so they go al
 
 - A device marked **do not cycle** is never switched, by anyone.
 - A projector gets a warning about its hot lamp, and is never restarted without a person.
-- At least 5 minutes between two restarts of one device, and at most 1 to 10 in 24 hours (3 unless you change it). The count is written down before the power goes, so restarting OpenVP doesn't reset it.
-- It is refused in a slot somebody else has locked, during a room check, reset, recording or debugging, and, unless you tick a box, while someone may be using the room.
+- At least 5 minutes between two restarts of one device, and at most 1 to 10 in 24 hours (3 unless you change it). The count is written down before the power goes, so restarting OpenVP doesn't reset it. Nor does a computer clock that is wrong or gets set: how long ago something was is measured without it, and a time in the future counts as now.
+- It is refused in a slot somebody else has locked, during a room check, reset, recording or debugging, and, unless you tick a box, while someone may be using the room: its own signal says so, its [calendar](meetings.md) has a meeting now or within 30 minutes, something in it is on, a source is chosen, there is a call, or a panel was touched in the last 15 minutes.
+- By itself OpenVP takes no power at all in a room where nothing **confirmed** tells whether somebody is there ([self-healing](self-healing.md#what-holds-it-back) says how to confirm it). A person is only asked.
 - Nothing is switched off when the command for *on* couldn't be sent: a wrong address, a missing password, a program that isn't running.
-- Power that was taken is given back. If *on* fails, OpenVP tries again for 30 minutes and raises the alert **A device was switched off and couldn't be switched on again**. If OpenVP stops meanwhile, it switches the device on before it ends, or when it starts again.
+- Power that was taken is given back. If *on* fails, OpenVP raises the alert **A device was switched off and couldn't be switched on again** and goes on trying: often for 30 minutes, then every 10 minutes for as long as it takes. If OpenVP stops meanwhile, it switches the device on before it ends, or when it starts again.
+- How to switch the device on is written down with the run (without the password), so this works even when the slot's files were lost or replaced. When nothing says how any more, the alert stays until a person says that the device **has power**.
+- A slot whose device may be without power can't be imported into or rolled back to a snapshot. The answer names the device.
 - If the answer to *off* got lost, *on* is sent all the same.
 
 Don't put OpenVP's own power, or the network it needs to reach the outlet, on something it switches.
+
+## The record
+
+What was switched is in `power/runs.json` in the data folder, with a second copy in `power/runs.copy.json` that is used when the first can't be read. If neither can, OpenVP doesn't know which devices it left without power: it raises a critical alert and switches nothing. Look whether every device has power, then an Admin chooses **I have looked** in *Restart a device*. Both files are kept, renamed.
 
 ## How it ends
 
@@ -51,6 +58,8 @@ A step can do it: `"do": "power-cycle", "control": "Codec"`, or `"control": "@de
 | `POST`, `PUT …/{id}`, `DELETE …/{id}` | Simulator |
 | `POST …/{id}/start` with `{ "confirm": true, "evenIfInUse": false }` | Operate |
 | `POST …/{id}/on` | Operate |
+| `POST …/{id}/has-power` with `{ "confirm": true }`: somebody has seen that it has power, so OpenVP stops trying | Operate |
+| `POST /api/power-cycle/looked` with `{ "confirm": true }`: after the record got lost | Admin, all slots |
 | `GET`, `PUT /api/power-cycle/allowed` | Admin, all slots |
 
 Setting up and switching take a person who is signed in (or the access key): API tokens and calls through the hub are refused. An AI assistant can read this with the `self_healing` tool and can't change or start any of it, also not as a playbook step.

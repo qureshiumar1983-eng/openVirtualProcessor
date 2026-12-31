@@ -27,6 +27,8 @@ public sealed record ScheduleAction
     [JsonIgnore] public bool NeedsSlot => Type != Backup;
     /// <summary>True for the actions <see cref="RoomCheckService.ExecuteScheduleAsync"/> runs.</summary>
     [JsonIgnore] public bool IsRoomCheck => Type is RunSuite or Replay;
+    /// <summary>False for a backup, which changes nothing in a room: it goes on whoever set it up.</summary>
+    [JsonIgnore] public bool Acts => Type != Backup;
 }
 
 /// <summary>
@@ -51,6 +53,11 @@ public sealed record ScheduleDef
     /// <summary>If OpenVP was not running at the scheduled time, run it once when OpenVP starts (within 24 hours of the missed time). Off: the missed run is skipped and noted in the history.</summary>
     public bool RunMissed { get; init; }
     public ScheduleAction Action { get; init; } = new();
+
+    /// <summary>Whose rights it uses, set by OpenVP; null when it was saved before that was kept.</summary>
+    public Security.Author? Author { get; init; }
+    /// <summary>Why OpenVP switched it off, until a person saves it again.</summary>
+    public string? OffReason { get; init; }
 
     // State, kept with the definition.
     public DateTimeOffset? NextDue { get; init; }
@@ -170,6 +177,11 @@ public sealed class Scheduler : IDisposable
 
     /// <summary>Raised (outside the lock) after a run finishes or is skipped.</summary>
     public event Action<ScheduleRun>? Ran;
+
+    /// <summary>Why whoever saved a schedule may not do any more what it does, or null. Asked when its time comes, not for "Run now".</summary>
+    public Func<ScheduleDef, string?>? WhyNot { get; set; }
+    /// <summary>Raised (outside the lock) after a schedule was switched off for that, with the reason.</summary>
+    public event Action<ScheduleDef, string>? SwitchedOff;
 
     /// <param name="execute">Does the action; returns a short result ("Restarted slot 1"). Throwing marks the run failed with the exception's message. The second argument is the trigger: <c>schedule</c>, <c>missed</c> or <c>manual</c>.</param>
     public Scheduler(string dataDirectory, Func<ScheduleDef, string, Task<string>> execute, TimeZoneInfo? zone = null, Func<DateTimeOffset>? clock = null, bool autoStart = true)
@@ -338,11 +350,32 @@ public sealed class Scheduler : IDisposable
         return d == null ? Task.FromResult<ScheduleRun?>(null) : RunAsync(d, "manual")!;
     }
 
+    // Why it is switched off now, or null.
+    private string? SwitchOff(ScheduleDef d)
+    {
+        if (!d.Action.Acts || WhyNot?.Invoke(d) is not { } why) return null;
+        lock (_gate)
+        {
+            var i = _defs.FindIndex(x => x.Id == d.Id);
+            if (i >= 0) { _defs[i] = _defs[i] with { Enabled = false, NextDue = null, OffReason = why }; Save(); }
+        }
+        try { SwitchedOff?.Invoke(d, why); } catch (Exception) { /* a listener can't stop it */ }
+        return why;
+    }
+
+    /// <summary>Switches off what runs for somebody who may not do it any more. Call it when accounts have changed; a run asks anyway.</summary>
+    public void CheckAuthors()
+    {
+        List<ScheduleDef> on;
+        lock (_gate) on = _defs.Where(d => d.Enabled).ToList();
+        foreach (var d in on) SwitchOff(d);
+    }
+
     private async Task<ScheduleRun?> RunAsync(ScheduleDef d, string trigger)
     {
         lock (_gate) { if (!_running.Add(d.Id)) return null; }
         string status, message;
-        try { message = await _execute(d, trigger); status = "ok"; }
+        try { if (trigger != "manual" && SwitchOff(d) is { } no) throw new ScheduleSkippedException(no + " The schedule was switched off."); message = await _execute(d, trigger); status = "ok"; }
         catch (ScheduleSkippedException e) { message = e.Message; status = "skipped"; }
         catch (Exception e) { message = e.Message; status = "failed"; }
         var now = _clock();

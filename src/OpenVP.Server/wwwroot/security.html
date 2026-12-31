@@ -238,6 +238,11 @@ $("#t-all").onchange = () => $("#t-slots").hidden = $("#t-all").checked;
 $("#u-role").onchange = () => { if ($("#u-role").value === "client") { $("#u-all").checked = false; $("#u-all").onchange(); } };
 $("#t-scope").onchange = () => { if ($("#t-scope").value === "client") { $("#t-all").checked = false; $("#t-all").onchange(); } };
 
+// What acts by itself for an account or token, for the question before it goes.
+async function stillRuns(path) {
+  try { const r = (await api(path + "/runs")).runs; return r.length ? ` This runs for it and is switched off until somebody takes it over: ${r.join("; ")}.` : ""; }
+  catch { return " OpenVP couldn't look up what runs for it."; }
+}
 // ---------------------------------------------------------------- users
 async function loadUsers() {
   try { users = await api("/api/users"); } catch (e) { users = []; if (e.status !== 403) fail(e.message); }
@@ -256,7 +261,7 @@ async function loadUsers() {
     tr.querySelector('[data-a="unlock"]')?.addEventListener("click", async () => { try { await api(`/api/users/${u.id}/unlock`, "POST", {}); flash("Unlocked"); loadUsers(); } catch (e) { fail(e.message); } });
     tr.querySelector('[data-a="out"]').onclick = async () => { try { const r = await api(`/api/users/${u.id}/signout`, "POST", {}); flash(`Ended ${r.ended} session${r.ended === 1 ? "" : "s"}`); } catch (e) { fail(e.message); } };
     tr.querySelector('[data-a="del"]').onclick = async () => {
-      if (!await confirmBox("Delete " + u.name + "?", "They can't sign in any more, and their sessions end. Their entries stay in the audit log.", "Delete", true)) return;
+      if (!await confirmBox("Delete " + u.name + "?", "They can't sign in any more, and their sessions end. Their entries stay in the audit log." + await stillRuns("/api/users/" + u.id), "Delete", true)) return;
       try { await api("/api/users/" + u.id, "DELETE"); flash("Deleted"); loadUsers(); openvpAuth.refreshChip(); } catch (e) { fail(e.message); }
     };
     tb.appendChild(tr);
@@ -300,7 +305,7 @@ async function loadTokens() {
       <td data-l="Status">${t.status === "active" ? pill("ok", "active") : pill("err", t.status)}</td>
       <td class="act"><button class="small danger" data-a="rev">${t.status === "active" ? "Revoke" : "Remove"}</button></td>`;
     tr.querySelector("button").onclick = async () => {
-      if (t.status === "active" && !await confirmBox("Revoke " + t.name + "?", "Anything using this token stops working at once.", "Revoke", true)) return;
+      if (t.status === "active" && !await confirmBox("Revoke " + t.name + "?", "Anything using this token stops working at once." + await stillRuns("/api/tokens/" + t.id), "Revoke", true)) return;
       try { await api("/api/tokens/" + t.id, "DELETE"); flash(t.status === "active" ? "Revoked" : "Removed"); loadTokens(); } catch (e) { fail(e.message); }
     };
     tb.appendChild(tr);

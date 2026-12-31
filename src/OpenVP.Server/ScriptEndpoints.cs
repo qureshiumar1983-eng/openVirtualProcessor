@@ -6,7 +6,7 @@ using OpenVP.Core.Security;
 namespace OpenVP.Server;
 
 /// <summary>Scripts for the REST API and the MCP tools (docs/scripts.md): who may save and run one, and the shapes both sides answer with. The engine is <see cref="ScriptRunner"/>.</summary>
-public sealed class ScriptsApi(Processor processor, ScriptRunner runner, ScriptStore store, SlotRecordings recordings, SlotLocks locks)
+public sealed class ScriptsApi(Processor processor, ScriptRunner runner, ScriptStore store, SlotRecordings recordings, SlotLocks locks, Authors? authors = null)
 {
     public ScriptRunner Runner => runner;
     public ScriptStore Store => store;
@@ -29,10 +29,13 @@ public sealed class ScriptsApi(Processor processor, ScriptRunner runner, ScriptS
     public ScriptRun Start(int slot, Script script, SavedScript? saved, ScriptVersion? version, JsonElement? vars, string who, string trigger, Func<string?>? stillAllowed = null)
     {
         var p = Principal.Current ?? throw new ScriptNotAllowedException(Perm.Signal);
+        var author = Author.Of(p);
+        // The rights they have now, not those they had when it began: it can run for a long time.
+        string? Gone() => authors?.WhyNot(author, slot, script.Needs);
         return runner.Start(script, slot, new ScriptRunOptions
         {
-            Allows = p.Has, Who = who, Trigger = trigger, ScriptId = saved?.Id, Version = version?.Version, Vars = Vars(vars),
-            MayAct = () => locks.Blocking(slot, p) is { } l ? SlotLocks.Message(l) : stillAllowed?.Invoke()
+            Allows = x => p.Has(x) && authors?.WhyNot(author, slot, [x]) == null, Who = who, Trigger = trigger, ScriptId = saved?.Id, Version = version?.Version, Vars = Vars(vars),
+            MayAct = () => locks.Blocking(slot, p) is { } l ? SlotLocks.Message(l) : Gone() ?? stillAllowed?.Invoke()
         });
     }
 

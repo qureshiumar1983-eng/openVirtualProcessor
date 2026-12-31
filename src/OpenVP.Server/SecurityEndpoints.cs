@@ -232,6 +232,7 @@ public static class SecurityEndpoints
                 if (id == p.UserId && (Bool(body, "disabled") == true)) return Error(400, "You can't disable your own account.");
                 var u = z.Users.Update(id, role, Has(body, "slots"), SlotsOf(body, "slots", processor), Bool(body, "disabled"), Str(body, "display"));
                 if (u.Disabled) z.Sessions.DestroyFor(id);
+                z.AccountsChanged();
                 var what = new List<string>();
                 if (before.Role != u.Role) what.Add($"role {Permissions.RoleName(before.Role)} to {Permissions.RoleName(u.Role)}");
                 if (!(before.Slots ?? []).SequenceEqual(u.Slots ?? [])) what.Add("slots " + (u.Slots == null ? "all" : string.Join(",", u.Slots)));
@@ -250,14 +251,18 @@ public static class SecurityEndpoints
             try
             {
                 var u = z.Users.Get(id);
+                var ran = z.RunsFor(Author.User, id);
                 z.Users.Delete(id);
                 z.Sessions.DestroyFor(id);
+                z.AccountsChanged();
                 z.Audit.Add("user.delete", $"Deleted the user {u?.Name}", p.ActivityUser ?? p.Name, p.Ip);
-                return Results.Ok(new { deleted = id });
+                return Results.Ok(new { deleted = id, stopped = ran });
             }
             catch (KeyNotFoundException e) { return Error(404, e.Message); }
             catch (InvalidOperationException e) { return Error(409, e.Message); }
         });
+        // What stops when the account goes: for the question before it is deleted.
+        app.MapGet("/api/users/{id}/runs", (string id) => z.Users.Get(id) == null ? Error(404, "There's no such user.") : Results.Ok(new { runs = z.RunsFor(Author.User, id) }));
         app.MapPost("/api/users/{id}/password", (HttpContext ctx, string id, JsonElement body) =>
         {
             var p = z.Resolve(ctx);
@@ -321,10 +326,13 @@ public static class SecurityEndpoints
                 z.Tokens.Remove(id);
                 return Results.Ok(new { removed = id });
             }
+            var ran = z.RunsFor(Author.Token, id);
             z.Tokens.Revoke(id);
+            z.AccountsChanged();
             z.Audit.Add("token.revoke", $"Revoked the token “{t.Name}”", p.ActivityUser ?? p.Name, p.Ip);
-            return Results.Ok(new { revoked = id });
+            return Results.Ok(new { revoked = id, stopped = ran });
         });
+        app.MapGet("/api/tokens/{id}/runs", (string id) => z.Tokens.Get(id) == null ? Error(404, "There's no such token.") : Results.Ok(new { runs = z.RunsFor(Author.Token, id) }));
 
         // ---------------------------------------------------------------- security settings
         app.MapGet("/api/security", () => SecurityStatus(z, https));
@@ -342,6 +350,7 @@ public static class SecurityEndpoints
                 if (Int(body, "auditMaxDays") is { } f) s.AuditMaxDays = f;
             });
             z.ApplySettings();
+            z.AccountsChanged();
             z.Audit.Add("settings.security", "Changed the security settings" + (Bool(body, "localExemption") is { } le2 ? $" (localhost without a login: {(le2 ? "on" : "off")})" : ""), p.ActivityUser ?? p.Name, p.Ip);
             return Results.Ok(SecurityStatus(z, https));
         });

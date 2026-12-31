@@ -9,7 +9,7 @@
 | `crash` | The running program faults; `contains` as above |
 | `deviceSilent` | A [watched device](device-watch.md) stops answering; `device`: only this one, by its whole name |
 | `deviceFault` | A device reports a [fault](error-codes.md) that its table raises an alert for; `device`, `code` |
-| `alert` | Any alert about this slot; `kinds`, `contains` |
+| `alert` | Any alert about this slot; `kinds`, `contains`. What people report (`problem.reported`), strangers with the room's QR code among them, only counts when you name that kind |
 
 The last three come from the alert engine, so they need `OpenVP:Alerts` on. No alert rule is needed.
 
@@ -24,7 +24,9 @@ The last three come from the alert engine, so they need `OpenVP:Alerts` on. No a
 
 A script that changes something in the room needs a `live` block, with its limits. Whoever saves the trigger needs the Schedule permission and everything the actions need, and the script runs with no more than that. It runs in the version it had then: after a change to the script, look at it and save the trigger again. A locked slot, a program that isn't running, or another script in the slot means that it isn't run. Changing or switching off the trigger, or locking the slot, stops it.
 
-An account that is deleted or loses permissions later doesn't take its triggers with it: look at who saved them.
+A trigger runs for the account or API token that saved it, and that is looked up before each run and before each step of its script. When the account was deleted or switched off, the token revoked or expired, or either lost the slot or a permission that the trigger needs, OpenVP switches the trigger off, writes the reason on it and raises the info alert **Something that ran by itself lost the person it ran for**. Somebody who may do what it does looks at it and switches it on: then it is theirs. Before an account is deleted, **Users** shows what still runs for it.
+
+The same holds for [schedules](../README.md) (all but backups), [self-healing](self-healing.md), [staged deploys](safe-deploy.md), which pause, and [scripts](scripts.md) that are running. What was saved before OpenVP kept this has nobody to look up: it goes on, and the [setup audit](setup-audit.md) lists it until somebody saves it again.
 
 ## Limits
 
@@ -32,12 +34,13 @@ An account that is deleted or loses permissions later doesn't take its triggers 
 |---|---|
 | `debounceSeconds` | 0 to 3600 (0). Wait after the event. An expression has to stay true, and an alert to stay active; other events in this time join the first. After a crash, this is the time to let the program come back |
 | `cooldownSeconds` | 5 to 86400 (60). Nothing for this long after a run ended |
-| `maxPerHour` | 1 to 60 (6), also across a restart of OpenVP |
+| `maxPerHour` | 1 to 60 (6), also across a restart of OpenVP, and when the computer's clock is set |
 | `expires` | Optional end date |
 
 - One run of a trigger at a time.
 - **Loops**: what happens during a trigger's script, or in the 10 seconds after it, is taken to be caused by it and doesn't fire that trigger again, nor through a second trigger that it set off. A room that takes longer to answer, or a loop through another slot, is only held back by the pause and the hourly limit.
 - Three failures in a row switch it off. Failed: the script failed or went wrong, was changed or deleted, its clean-up failed, or the capture or snapshot couldn't be made. A run that was only held back doesn't count.
+- A run is on disk before it does anything; if it can't be written, nothing is done. A run that OpenVP didn't outlive counts as failed, so a trigger that brings OpenVP down is off after three.
 - What is held back isn't made up for later.
 
 The last 100 entries of a slot say what happened and what was done, or why nothing was (the same reason again and again is one entry). They are kept in `triggers/slot01.json` in the data folder and aren't exported. Runs are in the activity feed.

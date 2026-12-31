@@ -159,6 +159,8 @@ public static class OpenVpServer
         var acmeTimer = new Timer(_ => { try { _ = acmeSvc.RenewIfDueAsync((a, t) => audit.Add(a, t, "auto", "")); } catch { } }, null, TimeSpan.FromMinutes(5), TimeSpan.FromHours(12));
         var authz = new Authz(auth, users, sessions, tokens, secSettings, slotLocks, audit);
         builder.Services.AddSingleton(authz);
+        // Whether whoever set up what acts by itself may still do that.
+        var authors = new Authors(users, tokens, () => auth.Enabled, () => authz.LocalExempt || (!auth.Enabled && !users.Any));
         builder.Services.AddSingleton(audit);
         builder.Services.AddSingleton(httpsMgr);
         builder.Services.AddSingleton(acmeSvc);
@@ -733,6 +735,7 @@ public static class OpenVpServer
                 return processor.WithSlotLocked(n, slot =>
                 {
                     if (snapshots.Get(n, id) == null) return Results.NotFound(new { error = "There's no such snapshot." });
+                    if (snapshots.WhyKeep?.Invoke(n) is { } keep) return Results.Conflict(new { error = "Nothing was rolled back. " + keep });
                     // The current state goes into a snapshot first, so a roll back can be undone. If that can't be done, stop here.
                     if (!TrySnapshot(slot, SlotSnapshots.BeforeRollBack, "before rolling back.", out _))
                         return Results.Json(new { error = "Couldn't save a snapshot of the current state, so nothing was rolled back. See the slot log." }, statusCode: 500);
@@ -929,7 +932,8 @@ public static class OpenVpServer
         SwapEndpoints.Map(slotApi, mcp.Swaps, (c, a, t, sl) => Note(c, a, t, sl));
         roomChecks.Finished += run => RoomCheckApi.Log(activity, run);
         roomChecks.DeviceFaults = deviceFaults.Lasting;
-        roomChecks.RoomInUse = n => rooms.InUse(n) ? "The room's own signal says that it is in use." : null;
+        var roomUse = new OpenVP.Core.Power.RoomUse(processor, rooms, meeting: (n, soon) => mcp.Meetings?.Taken(n, soon));
+        roomChecks.RoomInUse = roomUse.Booked;
         roomChecks.PartFinished += run => RoomCheckApi.Log(activity, run, part: true);
         roomChecks.TakePicture = SuitePictures.ByItself(processor, cfg["ScreenshotBrowser"], () => HubCalls.PickSelf(app.Urls, tunnelPort) is { } self && (!auth.Enabled || (authz.LocalExempt && self.IsLoopback)) ? self : null);
 
@@ -1032,6 +1036,8 @@ public static class OpenVpServer
         if (alerts != null) backups.Result += (ok, message, _) => alerts.Monitor.OnBackup(ok, message);
 
         Scheduler? schedules = null; // the one made below
+        RoomCheckApi? checksOf = null; // the same
+        Func<int?, IReadOnlyList<string>>? unowned = null; // set below, once everything that acts by itself is there
         async Task<string> ExecuteSchedule(ScheduleDef d, string trigger)
         {
             var a = d.Action;
@@ -1045,7 +1051,7 @@ public static class OpenVpServer
             if (!processor.IsValidSlot(n)) throw new InvalidOperationException($"Slot {n} doesn't exist.");
             // Before the locks: the check judges the slot lock itself (and records it), and its restart steps take the upload lock.
             if (a.IsRoomCheck) return await roomChecks.ExecuteScheduleAsync(d, trigger, trigger == "manual" ? Principal.Current : null,
-                wanted: () => schedules?.Get(d.Id) is { } still && still.Action == d.Action && (still.Enabled || still.Mode == "once")); // a one-off is switched off as it starts
+                wanted: () => schedules?.Get(d.Id) is { } still && still.Action == d.Action && still.OffReason == null && (still.Enabled || still.Mode == "once") && schedules.WhyNot?.Invoke(still) == null); // a one-off is switched off as it starts
             // A locked slot isn't changed by a schedule (a manual "Run now" by an Admin or the one who locked it still goes through).
             if (slotLocks.Blocking(n, trigger == "manual" ? Principal.Current : null) is { } held) throw new ScheduleSkippedException(SlotLocks.Message(held));
             await uploadLocks[n - 1].WaitAsync();
@@ -1094,12 +1100,27 @@ public static class OpenVpServer
             finally { uploadLocks[n - 1].Release(); }
         }
         var scheduler = schedules = new Scheduler(processor.DataDirectory, ExecuteSchedule);
+        // With the rights its author has now; a room check's steps may need others than when it was saved.
+        scheduler.WhyNot = d =>
+        {
+            if (d.Author == null) return null;
+            IReadOnlyList<Perm> needs = [];
+            try { if (d.Action.IsRoomCheck) needs = checksOf?.Needs(d.Action) ?? []; } catch (ArgumentException) { /* the check is gone; the run says so */ }
+            return authors.WhyNot(d.Author, d.Action.Slot, [Perm.Schedule, .. needs]);
+        };
+        scheduler.SwitchedOff += (d, why) =>
+        {
+            activity.Add("schedule.off", $"Switched off the schedule “{d.Name}”. {why}", d.Action.Slot, Actors.Auto);
+            alerts?.Engine.Raise(Authors.Alert("schedule:" + d.Id, $"The schedule “{d.Name}”", why, d.Action.Slot));
+        };
+        deploys.WhyNot = a => authors.WhyNot(a, null, [Perm.Admin]);
+        deploys.LostAuthor += (d, why) => alerts?.Engine.Raise(Authors.Alert("deploy:" + d.Id, $"The deploy of {d.Program}", why, null, "was paused"));
         roomChecks.Zone = scheduler.Zone;
         scheduler.Ran += run => activity.Add("schedule",
             run.Status == "ok" ? $"Schedule “{run.Name}” ran: {run.Message}" : run.Status == "failed" ? $"Schedule “{run.Name}” failed: {run.Message}" : $"Schedule “{run.Name}” skipped: {run.Message}",
             run.Slot, Actors.Auto, null, run.Trigger == "schedule" ? null : run.Trigger);
         if (alerts != null) scheduler.Ran += alerts.Monitor.OnScheduleRun;
-        var checksApi = new RoomCheckApi(processor, roomChecks, recordings, scheduler, rooms);
+        var checksApi = checksOf = new RoomCheckApi(processor, roomChecks, recordings, scheduler, rooms);
         mcp.RoomChecks = checksApi;
         RoomCheckEndpoints.Map(app, slotApi, processor, checksApi, recordings, scheduler.Zone, Who, (c, a, t, sl) => Note(c, a, t, sl));
         RoomCheckTemplateEndpoints.Map(slotApi, processor, rooms);
@@ -1169,7 +1190,7 @@ public static class OpenVpServer
         {
             Version = typeof(OpenVpServer).Assembly.GetName().Version?.ToString(3) ?? "", Rooms = rooms, KnownGood = knownGood, Flight = flight, Schedules = () => scheduler.List().Select(v => v.Def), Backups = () => backups.Settings,
             AlertConfig = alerts == null ? null : () => alerts.Config.Current, AlertHistory = alerts == null ? null : () => alerts.Engine.History(AlertEngine.MaxHistory),
-            Https = () => secSettings.Get().Https, FreeDiskMb = () => MonitorLoop.FreeMb(processor.DataDirectory), Name = roomStatus.NameOf
+            Https = () => secSettings.Get().Https, FreeDiskMb = () => MonitorLoop.FreeMb(processor.DataDirectory), Name = roomStatus.NameOf, Unowned = n => unowned?.Invoke(n) ?? []
         });
         mcp.Setup = setupAudit;
         app.MapGet("/api/health/setup", () => Results.Ok(setupAudit.Get(n => Principal.Current?.CanSlot(n) ?? true)));
@@ -1264,15 +1285,15 @@ public static class OpenVpServer
         // Fix playbooks (docs/playbooks.md). Names such as @display.on are answered by the slots' room models: pass the server's RoomModels as "rooms" where it is
         // built; with null those steps are passed over and the person is asked instead.
         // Restart a stuck device by its power (docs/power-cycle.md).
-        var roomUse = new OpenVP.Core.Power.RoomUse(processor, rooms);
         string? SlotBusy(int n) => roomChecks.Running(n) is { } r ? $"The room check “{r.Name}” is running in slot {n}." : roomReset?.Busy(n) ?? (recordings.Busy(n) != null ? $"A recording is being made or played back in slot {n}." : null)
             ?? (processor.Slot(n).Stepper is { } st && (st.IsPaused || st.Hold != null) ? $"Someone is debugging the program in slot {n}." : null);
         var power = new OpenVP.Core.Power.PowerCycleService(processor, secretStore, slotLocks, alerts?.Engine, SlotBusy)
         {
-            InUse = roomUse.Why,
+            InUse = roomUse.ForAPerson, InUseUnattended = roomUse.Why, CantTell = (n, device) => roomUse.CantTell(n, device),
             IsProjector = (n, name) => rooms.Get(n)?.DeviceList.Any(d => d.Kind == OpenVP.Core.Rooms.RoomKinds.Projector && (d.Id == name || d.Name.Equals(name, StringComparison.OrdinalIgnoreCase))) == true
         };
         power.Noted += (n, action, text, who) => activity.Add(action, text, n, who == null ? Actors.Auto : who == Actors.ThisComputer ? who : Actors.Unknown, who == Actors.ThisComputer ? null : who);
+        snapshots.WhyKeep = importer.WhyKeep = power.WhyKeep;
         gitQuiet.UnionWith(["power.cycle", "power.on", "power.allowed"]); // history, and a list that isn't in git (how devices are switched is)
         app.Lifetime.ApplicationStarted.Register(power.FinishOwed);
         mcp.Power = new PowerApi(processor, power);
@@ -1283,7 +1304,7 @@ public static class OpenVpServer
         mcp.Playbooks = playbooks;
         PlaybookEndpoints.Map(app, slotApi, playbooks, (c, a, t, sl) => Note(c, a, t, sl));
         // Self-healing (docs/self-healing.md): runs playbooks a person allowed in a slot when an alert is raised there.
-        var selfHealing = alerts == null ? null : new OpenVP.Core.SelfHealing.SelfHealService(processor, playbooks.Engine, playbooks.Store, alerts.Engine, slotLocks, roomUse.Why, SlotBusy, power.Fingerprint, playbooks.Fill);
+        var selfHealing = alerts == null ? null : new OpenVP.Core.SelfHealing.SelfHealService(processor, playbooks.Engine, playbooks.Store, alerts.Engine, slotLocks, roomUse.Why, SlotBusy, power.Fingerprint, playbooks.Fill, authors: authors) { CantTell = roomUse.CantTell };
         if (selfHealing != null)
         {
             selfHealing.Noted += (n, action, text, detail) => activity.Add(action, text, n, Actors.Auto, null, detail);
@@ -1405,7 +1426,7 @@ public static class OpenVpServer
         scripts.Finished += r => activity.Add("script.run", $"The script “{r.Name}” in slot {r.Slot} {OpenVP.Core.Scripting.ScriptRunner.Sentence(r)}", r.Slot, r.Who);
         slotLocks.Changed += (n, locked) => { if (locked) scripts.Recheck(n); };
         gitQuiet.Add("script.run"); // running one changes no settings (saving one does)
-        var scriptsApi = new ScriptsApi(processor, scripts, new OpenVP.Core.Scripting.ScriptStore(processor.DataDirectory), recordings, slotLocks);
+        var scriptsApi = new ScriptsApi(processor, scripts, new OpenVP.Core.Scripting.ScriptStore(processor.DataDirectory), recordings, slotLocks, authors);
         mcp.Scripts = scriptsApi;
         ScriptEndpoints.Map(slotApi, scriptsApi, Who, (c, a, t, sl) => Note(c, a, t, sl));
 
@@ -1424,12 +1445,17 @@ public static class OpenVpServer
                 });
             }
             finally { uploadLocks[n - 1].Release(); }
-        });
+        }, authors: authors);
         triggers.Noted += (n, action, text) => activity.Add(action, text, n, Actors.Auto);
         gitQuiet.Add("trigger.run"); // a run changes no settings
         reloadTriggers = triggers.Imported;
         mcp.Triggers = triggers;
         TriggerEndpoints.Map(slotApi, triggers, Who, (c, a, t, sl) => Note(c, a, t, sl));
+        // For whom all of this runs.
+        var automation = new Automation(triggers, scheduler, selfHealing, deploys);
+        authz.RunsFor = automation.Of;
+        unowned = automation.Unowned;
+        authz.AccountsChanged = () => { automation.CheckAuthors(); foreach (var s in processor.Slots) scripts.Recheck(s.Number); };
 
         // Test rigs (docs/test-rigs.md): a slot's whole test setup from one file, and back.
         var rigs = new RigApi(new OpenVP.Core.Rigs.RigBuilder(processor, versions, new OpenVP.Core.Rigs.RigHooks
@@ -1491,6 +1517,7 @@ public static class OpenVpServer
             new FleetReporter(processor, roomChecks, rooms, alerts?.Engine, setup: setupAudit) { WorkingAround = workarounds.Summary }.Build);   // docs/fleet-health.md
         hubLink.Fixes = shared => fixes.Outgoing(shared, [hubLink.Status().Settings?.Name]);
         hubLink.OtherFixes = fixes.Incoming;
+        authors.Hub = () => hubLink.Status().Settings is { Enabled: true } h && Permissions.TryParseScope(h.Scope, out var sc) ? (sc, h.Slots) : null;
         HubLinkEndpoints.Map(app, hubLink, processor, (c, a, t) => Note(c, a, t));
         app.Lifetime.ApplicationStarted.Register(hubLink.Start);
         var plugins = new PluginHost(processor, processor.DataDirectory, () => labs.IsOn(LabsCatalog.Plugins), (a, t) => activity.Add(a, t, null, Actors.Auto));
