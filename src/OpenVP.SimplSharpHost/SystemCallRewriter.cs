@@ -441,6 +441,7 @@ public static class SystemCallRewriter
             if (!isNet)
             {
                 if (t != typeof(string)) continue;
+                if (owner == "System.IO.DirectoryInfo" && target.Name == "CreateSubdirectory") continue; // relative to that folder, and .NET keeps it inside
                 if (name == "pathToTarget") maps.Add(new Mapping(Kind.GuardLink, i));
                 else if (isFile && PathNames.Contains(name)) maps.Add(new Mapping(Kind.Path, i));
                 else if (NamesFile(name)) maps.Add(new Mapping(Kind.GuardPath, i));

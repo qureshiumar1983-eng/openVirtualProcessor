@@ -91,7 +91,7 @@ public static class ProgramBarrier
     // Of these only the named members are harmless.
     private static readonly Dictionary<string, string[]> Only = new(StringComparer.Ordinal)
     {
-        ["System.Diagnostics.Process"] = ["GetCurrentProcess", "get_*", "add_*", "remove_*", "Dispose", "Close", "Refresh", "ToString", ".ctor", "set_StartInfo", "set_EnableRaisingEvents"],
+        ["System.Diagnostics.Process"] = ["GetCurrentProcess", "get_*", "add_*", "remove_*", "Dispose", "Close", "Refresh", "WaitForExit*", "ToString", ".ctor", "set_StartInfo", "set_EnableRaisingEvents"],
     };
 
     // Namespaces whose calls are looked at one by one and are harmless when nothing above names them. Everything here that takes a path or a member is mapped by the rewriter.
@@ -173,7 +173,7 @@ public static class ProgramBarrier
 
     /// <summary>The type isn't .NET's or OpenVP's, but the program's own or a library's that was loaded (and looked at) with it.</summary>
     private static bool Own(Type t, string name) =>
-        name.StartsWith("Crestron.", StringComparison.Ordinal) || AssemblyLoadContext.GetLoadContext(t.Assembly) != AssemblyLoadContext.Default && !name.StartsWith("OpenVP.", StringComparison.Ordinal);
+        name.StartsWith("Crestron.", StringComparison.Ordinal) || AssemblyLoadContext.GetLoadContext(t.Assembly) != AssemblyLoadContext.Default && t.Assembly.GetName().Name?.StartsWith("OpenVP", StringComparison.OrdinalIgnoreCase) != true;
 
     /// <summary>Why a program that is kept in may not make one of these by reflection, or call it by name; null when it may.</summary>
     public static string? WhyNotType(Type? t)

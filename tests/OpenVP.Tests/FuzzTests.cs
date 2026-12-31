@@ -131,22 +131,24 @@ public static class FuzzTests
     }
 
     [Test]
-    public static void The_fence_lets_only_this_computer_through()
+    public static void The_fence_lets_only_the_slots_simulators_through()
     {
         using var rig = new Rig();
         var red = rig.Slot.Io.Redirects;
+        var sim = rig.Slot.Io.Simulators.Add(new SimDef { Name = "Web", Kind = "tcp" }).ListenPort;
         Assert.Equal("10.9.9.9", red.Resolve("10.9.9.9", 23).Host, "down: as ever");
         using (red.Fence.Raise())
         {
             var r = red.Resolve("10.9.9.9", 23, "udp");
             Assert.True(r is { Host: "127.0.0.1", Port: 1, Redirected: true }, "sent nowhere");
-            Assert.Equal("localhost", red.Resolve("localhost", 9000).Host, "this computer");
+            Assert.True(red.Resolve("localhost", sim) is { Host: "localhost", Redirected: false } && red.Resolve("localhost", 9000).Port == 1 && red.Resolve("127.0.0.1", sim, "udp").Port == 1, "a simulator, and nothing else on this computer");
             red.Add(new RedirectEntry { From = "proj.local:4352", To = "10.1.1.1:4352" });
-            red.Add(new RedirectEntry { From = "dsp.local", To = "127.0.0.1:5000" });
+            red.Add(new RedirectEntry { From = "dsp.local", To = $"127.0.0.1:{sim}" });
+            red.Add(new RedirectEntry { From = "web.local", To = "127.0.0.1:5000" });
             Assert.Equal(1, red.Resolve("proj.local", 4352).Port, "a redirect to a real device is no way out");
-            Assert.Equal(5000, red.Resolve("dsp.local", 23).Port, "one to this computer is");
-            Assert.True(red.Fence.Refuse("::1", 1) == null && red.Fence.Refuse("::ffff:127.0.0.1", 1) == null && red.Fence.Refuse("255.255.255.255", 1) != null && red.Fence.Refuse("127.0.0.1.evil.com", 1) != null, "spellings");
-            Assert.True(red.Fence.Blocked.Contains("10.9.9.9:23") && red.Fence.Blocked.Contains("10.1.1.1:4352"), "remembered: " + string.Join(",", red.Fence.Blocked));
+            Assert.True(red.Resolve("dsp.local", 23).Port == sim && red.Resolve("web.local", 80).Port == 1, "one to a simulator is, one to something else here isn't");
+            Assert.True(red.Fence.Refuse("localhost", sim) == null && red.Fence.Refuse("::1", sim) != null && red.Fence.Refuse("255.255.255.255", 1) != null && red.Fence.Refuse("127.0.0.1.evil.com", 1) != null, "spellings");
+            Assert.True(red.Fence.Blocked.Contains("10.9.9.9:23") && red.Fence.Blocked.Contains("10.1.1.1:4352") && red.Fence.Blocked.Contains("localhost:9000"), "remembered: " + string.Join(",", red.Fence.Blocked));
         }
         Assert.True(!red.Fence.IsUp && red.Resolve("10.9.9.9", 23).Host == "10.9.9.9", "down again");
     }
@@ -170,15 +172,18 @@ public static class FuzzTests
         No("tried to talk to 10.0.0.5:23");
         P_Restart(rig);
         Assert.True(Check().Safe, "an earlier program's sockets don't count");
-        slot.Io.Sockets.Open("TCPClient", "client", "tcp", "", "10.0.0.5:23").RedirectedTo = "127.0.0.1:4001";
-        Assert.True(Check().Safe, "redirected to this computer");
+        slot.Io.Sockets.Open("TCPClient", "client", "tcp", "", "10.0.0.5:23").RedirectedTo = $"127.0.0.1:{slot.Io.Simulators.Add(new SimDef { Name = "Device server", Kind = "tcp" }).ListenPort}";
+        Assert.True(Check().Safe, "redirected to a simulator");
+        slot.Io.Sockets.Open("TCPClient", "client", "tcp", "", "127.0.0.1:4002"); No("127.0.0.1:4002"); // another slot's program, or OpenVP itself
+        P_Restart(rig);
         var peer = slot.Io.Sockets.Open("TCPServer connection", "server", "tcp", "0.0.0.0:50", "10.0.0.8:4000");
         No("connected to the program's own server"); peer.Close();
 
         slot.Io.Ports.Open("COM-01", "COM port 1", _ => { });
         Assert.True(Check() is { Safe: true } c && c.Notes.Any(n => n.Contains("Nothing answers on COM port 1")), "a port that goes nowhere is only noted");
         File.WriteAllText(Path.Combine(rig.Dir, "comports.json"), """{"COM-01":"10.0.0.9:4001"}"""); No("10.0.0.9:4001");
-        File.WriteAllText(Path.Combine(rig.Dir, "comports.json"), """{"COM-01":"127.0.0.1:4001"}"""); Assert.True(Check().Safe, "a serial server here");
+        File.WriteAllText(Path.Combine(rig.Dir, "comports.json"), """{"COM-01":"127.0.0.1:4001"}"""); No("127.0.0.1:4001"); // a serial server here has real ports
+        File.WriteAllText(Path.Combine(rig.Dir, "comports.json"), $$"""{"COM-01":"127.0.0.1:{{slot.Io.Simulators.All.First(s => s.Def.Name == "Device server").ListenPort}}"}"""); Assert.True(Check().Safe, "a simulator");
 
         var dev = slot.RegisterDevice(3, "Tsw1070", "");
         foreach (var (transport, address, word) in new[] { ("CIP", "10.0.0.7", "connected at IP ID 03"), (RemoteEiscSession.Transport, "10.0.0.6", "another processor"), ("EISC", "127.0.0.2", "would react") })

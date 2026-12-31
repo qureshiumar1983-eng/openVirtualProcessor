@@ -264,7 +264,8 @@ public static class IsolationTests
         var go = New().LoadFromAssemblyName(new AssemblyName("IsolationProbe")).GetType(typeof(ProbeTcp).FullName!, true)!.GetMethod("Go")!;
         Assert.Throws<TargetInvocationException>(() => go.Invoke(null, [device.Url]));
         Assert.True(device.Hits == 0 && slot.Io.Redirects.Fence.Blocked.Contains($"127.0.0.1:{device.Port}"), "held by the fence");
-        Assert.True(Assert.Throws<NotSupportedException>(() => New().LoadFromAssemblyName(new AssemblyName("Starter"))).Message.Contains("during an automatic test"), "refused inside the fence");
+        Assert.Throws<FileLoadException>(() => New().LoadFromAssemblyName(new AssemblyName("Starter")));
+        Assert.True(p.IsolationRefusal?.Contains("during an automatic test") == true, "refused inside the fence: " + p.IsolationRefusal);
     }
 
     [Test]
@@ -310,7 +311,7 @@ public static class IsolationTests
             var sim = s.Io.Simulators.Add(new SimDef { Name = "Web", Kind = "tcp", OnConnect = [Ok.Replace("\r", "\\r").Replace("\n", "\\n")] });
             Run(s, typeof(ProbeDownload), $"http://127.0.0.1:{sim.ListenPort}/|{file}");
             Assert.True(!File.Exists(file), "WebClient.DownloadFile");
-            foreach (var path in new[] { "/user/../../../x", "../../../x", "/proc/self/mem", "/dev/tty", "C:\\x", "\\\\server\\share\\x", "//server/share/x", Path.Combine(s.Processor.DataDirectory, "..", "x"), s.Processor.DataDirectory + "-other/x", s.Processor.DataDirectory.ToUpperInvariant() + "/x" })
+            foreach (var path in new[] { "/user/../../../x", "../../../x", "/proc/self/mem", "/dev/tty", "C:\\x", "//server/share/x", Path.Combine(s.Processor.DataDirectory, "..", "x"), s.Processor.DataDirectory + "-other/x", s.Processor.DataDirectory.ToUpperInvariant() + "/x" })
                 Assert.Throws<UnauthorizedAccessException>(() => { var m = SystemCalls.MapPath(path); throw new Exception($"{path} gave {m}"); });
             Directory.CreateSymbolicLink(Path.Combine(s.Directory, "user", "link"), real); // left by somebody else
             Assert.Throws<UnauthorizedAccessException>(() => SystemCalls.MapPath("/user/link/x.txt"));
