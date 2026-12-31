@@ -292,7 +292,7 @@ document.addEventListener("openvp-me", () => { if (data && $("#pane-list").class
     data = await api("/api/problems?max=1");
     const options = data.rooms.map(r => `<option value="${r.slot}">${esc(r.name)}${r.name === "Slot " + r.slot ? "" : ` (slot ${r.slot})`}</option>`).join("");
     $("#room").innerHTML = $("#x-room").innerHTML = $("#q-room").innerHTML = options; $("#f-room").innerHTML = `<option value="">All rooms</option>` + options;
-    const want = Number(params.get("slot")); if (room(want)) for (const id of ["#room", "#x-room", "#q-room", "#f-room"]) $(id).value = want;
+    const want = Number(params.get("slot")); if (room(want)) { $("#room").value = $("#x-room").value = $("#q-room").value = want; $("#f-room").value = want; }
     $("#choices").innerHTML = data.choices.map(c => `<label><input type="radio" name="what" value="${esc(c.id)}">${esc(c.label)}</label>`).join("") + `<label><input type="radio" name="what" value="" checked>Something else</label>`;
     drawRoom(); if (first === "list") loadList(); if (first === "reset") loadReset(true); if (first === "qr") loadQr();
   } catch (e) { fail(e.message); }
