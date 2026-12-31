@@ -1173,6 +1173,24 @@ public static class OpenVpServer
         mcp.Triggers = triggers;
         TriggerEndpoints.Map(slotApi, triggers, Who, (c, a, t, sl) => Note(c, a, t, sl));
 
+        // Test rigs (docs/test-rigs.md): a slot's whole test setup from one file, and back.
+        var rigs = new RigApi(new OpenVP.Core.Rigs.RigBuilder(processor, versions, new OpenVP.Core.Rigs.RigHooks
+        {
+            Changing = n => { StopWatching(n); crash.ClearHistory(n); },
+            FilesPutBack = n => { integrations.Store.ReloadSlot(n); flight.Reload(n); problems.Reload(n); },
+            PutBack = (n, m) =>
+            {
+                if (m is not { Source: ProgramMemory.Path, Watch: true, FilePath: { } file } || !File.Exists(file)) return;
+                var chosen = (m.Files ?? []).Where(File.Exists).ToArray();
+                var w = new SourceWatch(file, () => ProgramSource.Companions(file, chosen).Select(f => f.Source));
+                w.Changed += () => _ = ReloadAsync(n, w, chosen);
+                lock (watches) { watches[n - 1]?.Dispose(); watches[n - 1] = w; }
+            }
+        }), uploadLocks, slot => TrySnapshot(slot, "before taking a test rig down", "before taking the test rig down.", out _));
+        gitQuiet.UnionWith(["rig.build", "rig.down", "rig.keep"]); // a test setup isn't the config
+        mcp.Rigs = rigs;
+        RigEndpoints.Map(slotApi, rigs, Who, (c, a, t, sl) => Note(c, a, t, sl));
+
         // Community and Labs: experimental switches, remote EISC links, plugins, the compatibility dashboard with its issue report, and the example library.
         var labs = new LabsStore(processor.DataDirectory, key => cfg.GetValue<bool?>(key));
         var eiscLinks = new RemoteEiscStore(processor.DataDirectory);

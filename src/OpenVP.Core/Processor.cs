@@ -75,6 +75,9 @@ public sealed class Processor : IDisposable
         }
     }
 
+    /// <summary>Whether some runtime loads files with this name's extension.</summary>
+    public bool CanLoad(string path) => _loaders.Any(l => l.CanLoad(path));
+
     /// <summary>Load the slot's program again from the file it was loaded from, and start it. Throws if the slot has none.</summary>
     public void Restart(int slotNumber)
     {

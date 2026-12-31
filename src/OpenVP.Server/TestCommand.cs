@@ -1,5 +1,6 @@
 using OpenVP.Core;
 using OpenVP.Core.Reports;
+using OpenVP.Core.Rigs;
 using OpenVP.Core.Testing;
 using OpenVP.Lpz;
 using OpenVP.Simpl;
@@ -17,8 +18,11 @@ public static class TestCommand
 {
     public const string Usage = """
         Usage: openvp test <suite.openvp-test.json> [options]
+               openvp test --rig <file> [options]      only see whether the rig can be set up
 
           --program <file>   The program to test (.cpz, .dll, .lpz, .smw). Default: "program" in the suite, relative to the suite file.
+          --rig <file>       Set up this test rig first: its program, simulators, redirects, clock, saved state and faults (docs/test-rigs.md).
+                             Files it names are looked for next to it. --program wins over the rig's program, which wins over the suite's.
           --slot <n>         The slot to load it into. Default: "slot" in the suite, else 1.
           --filter <text>    Only tests whose name contains this.
           --tag <tag>        Only tests with this tag. Repeat it, or use commas, for any of several.
@@ -40,7 +44,7 @@ public static class TestCommand
 
     public static async Task<int> RunAsync(string[] args, TextWriter o)
     {
-        string? suitePath = null, program = null, junit = null, report = null, filter = null, data = null;
+        string? suitePath = null, program = null, junit = null, report = null, filter = null, data = null, rigPath = null;
         string tags = "", exclude = "";
         int? slotArg = null;
         var timeout = 600;
@@ -54,6 +58,7 @@ public static class TestCommand
                 switch (a)
                 {
                     case "--program": program = Next(); break;
+                    case "--rig": rigPath = Next(); break;
                     case "--slot": slotArg = int.TryParse(Next(), out var s) && s is >= 1 and <= 99 ? s : throw new ArgumentException("--slot is a number from 1 to 99."); break;
                     case "--junit": junit = Next(); break;
                     case "--report": report = Next(); break;
@@ -71,14 +76,20 @@ public static class TestCommand
             }
             catch (ArgumentException e) { o.WriteLine(e.Message); o.WriteLine(Usage); return 2; }
         }
-        if (suitePath == null) { o.WriteLine(Usage); return 2; }
+        if (suitePath == null && rigPath == null) { o.WriteLine(Usage); return 2; }
 
-        TestSuite suite;
+        TestRig? rig = null;
+        if (rigPath != null)
+            try { rig = TestRig.Parse(File.ReadAllText(rigPath = Path.GetFullPath(rigPath))); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or RigException) { o.WriteLine(e.Message); return 2; }
+
+        TestSuite? suite = null;
+        if (suitePath != null)
         try { suite = TestSuite.Load(Path.GetFullPath(suitePath)); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or TestSuiteFormatException) { o.WriteLine(e.Message); return 2; }
 
-        var check = TestSuiteValidator.Validate(suite, null);
-        if (!check.Valid)
+        var check = suite == null ? null : TestSuiteValidator.Validate(suite, null);
+        if (suite != null && check is { Valid: false })
         {
             o.WriteLine($"The suite \"{suite.Name}\" has problems:");
             foreach (var p in check.Problems) o.WriteLine($"  {p.Where}{(p.Step is { } n ? $", step {n}" : "")}: {p.Message}");
@@ -86,16 +97,17 @@ public static class TestCommand
         }
 
         var selection = new TestSelection(filter, TestSelection.ParseTags(tags), TestSelection.ParseTags(exclude));
-        if (selection.Problem(suite) is { } none) { o.WriteLine(none); return 2; }
+        if (suite != null && selection.Problem(suite) is { } none) { o.WriteLine(none); return 2; }
 
-        program = program != null ? Path.GetFullPath(program) : suite.Program != null ? Path.GetFullPath(Path.Combine(suite.BaseDirectory ?? ".", suite.Program)) : null;
-        if (program == null) { o.WriteLine("Say which program to test: --program <file>, or \"program\" in the suite."); return 2; }
-        if (!File.Exists(program)) { o.WriteLine($"There's no program at {program}."); return 2; }
-        var slotNumber = slotArg ?? suite.Slot ?? 1;
+        program = program != null ? Path.GetFullPath(program) : rig is { Program: { Version: not null } or { File: not null } } ? null : suite?.Program != null ? Path.GetFullPath(Path.Combine(suite.BaseDirectory ?? ".", suite.Program)) : null;
+        if (program == null && rig?.Program is { Version: null, File: null } or null) { o.WriteLine("Say which program to test: --program <file>, or \"program\" in the suite."); return 2; }
+        if (program != null && !File.Exists(program)) { o.WriteLine($"There's no program at {program}."); return 2; }
+        var slotNumber = slotArg ?? suite?.Slot ?? 1;
 
         var temp = data == null;
         var dataDir = data ?? Directory.CreateTempSubdirectory("openvp-test-run").FullName;
         var processor = new Processor(dataDir, slotNumber);
+        Action? takeDown = null; // a folder that is kept gets back what was in it
         var recordings = new SlotRecordings(processor, new RecordingStore(processor.DataDirectory));
         try
         {
@@ -104,6 +116,23 @@ public static class TestCommand
             processor.AddLoader(new LpzLoader(Path.Combine(processor.DataDirectory, "primitives.json")));
             if (verbose) processor.LogWritten += e => o.WriteLine($"  {e.Time:HH:mm:ss.fff} [slot {e.Slot:00}] {e.Level,-7} {e.Message}");
 
+            if (rig != null)
+            {
+                if (program != null) rig = rig with { Program = new RigProgram { File = program, Start = rig.Program?.Start ?? true } };
+                var builder = new RigBuilder(processor);
+                try
+                {
+                    o.WriteLine($"Setting up the rig \"{rig.Name}\" in slot {slotNumber}...");
+                    var up = builder.Build(slotNumber, rig, new RigBuildOptions { Files = new DiskRigFiles(Path.GetDirectoryName(rigPath)), Who = Environment.UserName, Replace = true });
+                    foreach (var c in up.Changes) o.WriteLine($"  {c}");
+                    foreach (var w in up.Warnings) o.WriteLine($"  note: {w}");
+                    if (!temp) takeDown = () => builder.TakeDown(slotNumber);
+                }
+                catch (RigException e) { foreach (var p in e.Problems) o.WriteLine(p); return 2; }
+                if (suite == null) { o.WriteLine("The rig can be set up."); return 0; }
+            }
+            else
+            {
             // Copy the program and its companions (.sig, sidecars, .pdb) the way the server does, so the original folder is never written to.
             var dir = Path.Combine(processor.DataDirectory, "uploads", $"slot{slotNumber:00}");
             Directory.CreateDirectory(dir);
@@ -111,6 +140,7 @@ public static class TestCommand
             o.WriteLine($"Loading {Path.GetFileName(program)} into slot {slotNumber}...");
             try { processor.LoadProgram(slotNumber, Path.Combine(dir, Path.GetFileName(program)), true); }
             catch (Exception e) { o.WriteLine($"Couldn't load {Path.GetFileName(program)}: {Readiness.Explain(e)}"); return 2; }
+            }
 
             var result = await TestSuiteRunner.RunAsync(suite, processor.Slot(slotNumber), new TestRunOptions
             {
@@ -154,6 +184,7 @@ public static class TestCommand
         }
         finally
         {
+            try { takeDown?.Invoke(); } catch (RigException e) { o.WriteLine(e.Message); }
             recordings.Dispose();
             processor.Dispose();
             if (temp) { try { Directory.Delete(dataDir, true); } catch (Exception) { /* a file still held open; the temp folder is cleaned up eventually */ } }

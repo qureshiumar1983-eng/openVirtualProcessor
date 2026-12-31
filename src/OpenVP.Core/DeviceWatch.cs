@@ -408,7 +408,7 @@ public sealed class DeviceWatches
             throw new ArgumentException($"{def.Target} is already watched as \"{other.Name}\".");
     }
 
-    private static DeviceWatchDef Prepare(DeviceWatchDef def)
+    internal static DeviceWatchDef Prepare(DeviceWatchDef def)
     {
         var d = def with { Name = (def.Name ?? "").Trim(), Kind = (def.Kind ?? "").Trim().ToLowerInvariant(), Target = (def.Target ?? "").Trim(), Id = def.Id ?? "" };
         if (d.Kind is not ("com" or "tcp" or "udp")) throw new ArgumentException("Kind must be com, tcp or udp.");

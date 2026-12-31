@@ -95,6 +95,9 @@ public static class McpInstructions
         Doing something by itself when something happens (an expression comes true, an exception, a crash, a silent device, a fault, an alert): list_triggers, save_trigger.
         Agree it with the user first. A trigger whose script acts on the room is saved switched off, and a person switches it on in the console.
 
+        A whole test setup at once (program, simulators, redirects, clock, saved state, faults, watches): test_rig with action plan, then build, and take_down when
+        done, which puts back what was there. export writes down the slot as it is. Only on a slot marked for AI testing.
+
         Known-good programs: get_known_good says which version of a slot's program last passed a room check or was approved by a person, whether the slot would
         go back to it when it keeps crashing, and the last time it did. mark_known_good marks one: only a version that is known to work.
 

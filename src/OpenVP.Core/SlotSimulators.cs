@@ -415,7 +415,7 @@ public sealed class SlotSimulators : IDisposable
         return true;
     }
 
-    private static void Prepare(SimDef def)
+    internal static void Prepare(SimDef def)
     {
         def.Name = (def.Name ?? "").Trim();
         if (def.Name.Length == 0) def.Name = "Simulator";
