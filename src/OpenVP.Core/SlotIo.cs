@@ -27,6 +27,8 @@ public sealed class SlotIo : IDisposable
     }
 
     public ProgramSlot Slot { get; }
+    /// <summary>The sockets opened since then are the loaded program's.</summary>
+    public DateTimeOffset Since { get; private set; } = DateTimeOffset.MinValue;
     /// <summary>The slot's <c>devices</c> folder.</summary>
     public string Folder => Path.Combine(Slot.Directory, "devices");
     public PortHub Ports { get; }
@@ -64,6 +66,7 @@ public sealed class SlotIo : IDisposable
     /// <summary>The program was unloaded: its ports and sockets are gone. Simulators and redirects stay.</summary>
     public void ProgramUnloaded()
     {
+        Since = DateTimeOffset.Now;
         Ports.Clear();
         Sockets.CloseAll();
         DeviceWatches.ProgramUnloaded();

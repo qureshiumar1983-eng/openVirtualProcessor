@@ -446,6 +446,7 @@ namespace Crestron.SimplSharp.CrestronSockets
             {
                 _rec?.Close("closed");
                 _rec = OpenVPBridge.Sock("SecureTCPClient", "client", "tcp", "", $"{AddressClientConnectedTo}:{PortNumber}");
+                OpenVPBridge.Fenced(AddressClientConnectedTo, PortNumber);
                 _tcp = new TcpClient();
                 var to = OpenVPBridge.Reach(AddressClientConnectedTo, PortNumber);
                 var connect = _tcp.ConnectAsync(to.Host, to.Port);
@@ -583,6 +584,7 @@ namespace Crestron.SimplSharp.CrestronWebSocketClient
                 if (!VerifyServerCertificate) _ws.Options.RemoteCertificateValidationCallback = (_, _, _, _) => true;
                 var target = Target();
                 if (OpenVPBridge.Isolated) target = OpenVP.SimplSharp.Interop.SystemCalls.MapUri(target);
+                OpenVPBridge.Fenced(target.Host, target.Port);
                 _ws.ConnectAsync(target, CancellationToken.None).GetAwaiter().GetResult();
                 return WEBSOCKET_RESULT_CODES.WEBSOCKET_CLIENT_SUCCESS;
             }

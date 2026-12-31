@@ -322,6 +322,13 @@
     <dt>Scripts that act on the room</dt><dd>They need a <code>live</code> block, because nobody may be watching, and you need the permission for everything they do. A locked slot stops them. If you change the script, save the trigger again: OpenVP doesn't run a version you haven't agreed to.</dd>
     <dt>Limits</dt><dd>A trigger waits after each run, runs only so many times an hour and never twice at once. It ignores what its own script causes, and is switched off after three failures in a row. <b>What happened</b> shows each time, and why nothing was done.</dd>
   </dl>
+  <h3 id="random-test">Random test</h3>
+  <dl>
+    <dt><b>Random test</b>, at the bottom of the Scripts tab</dt><dd>Presses buttons, moves sliders and sends good and broken replies at random, with time running fast, and stops at the first thing that goes wrong: an error in the program, a program that hangs, a signal that flickers without end, or one of your rules. It then looks for the shortest way to the same fault and offers it as a test suite.</dd>
+    <dt>Which slots</dt><dd>Only a slot marked <span class="b">Allow AI testing (MCP)</span>, not locked, whose devices are all simulators. If something stands in the way, the list says what. The program is restarted before and after, and its NVRAM and User files are put back.</dd>
+    <dt>Rules</dt><dd><code>never A=1 &amp;&amp; B=1</code>, <code>always Volume &lt;= 80%</code>, <code>when Power_On then Power_fb=1 within 5s</code>, <code>Busy=0 within 30s</code>.</dd>
+    <dt>Seed</dt><dd>The same seed does the same things to the same program, so a fault can be looked at again.</dd>
+  </dl>
   <h3 id="recordings">Recordings</h3>
   <p class="muted">Record what a person does to a room, then replay it after loading a new program version and get a PASS or FAIL: does the program still answer the same way? It captures everything coming into the program (panel presses, levels and text, EISC inputs, and signals you force in the <a href="#debugger">Debugger</a>) and the feedback the program sends back.</p>
   <dl>

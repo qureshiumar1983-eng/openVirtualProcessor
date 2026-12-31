@@ -236,6 +236,7 @@ namespace Crestron.SimplSharp.Ssh
             conn.Closed += e => OnError(e);
             try
             {
+                OpenVP.SimplSharp.OpenVPBridge.Fenced(info.Host, info.Port);
                 conn.Open(info.Host, info.Port, info.Timeout);
                 info.ServerVersion = conn.ServerVersion;
                 var tried = new List<string>();

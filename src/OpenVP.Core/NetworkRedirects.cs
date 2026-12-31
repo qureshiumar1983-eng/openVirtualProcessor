@@ -122,8 +122,20 @@ public sealed class NetworkRedirects
         }
     }
 
+    /// <summary>Keeps the program away from real devices while a test runs in the slot.</summary>
+    public Fuzzing.NetworkFence Fence { get; } = new();
+
+    // Nothing listens there, so a connection fails as if the device were off.
+    private static readonly RedirectEntry Blocked = new() { To = "127.0.0.1:1", Note = "kept away from real devices during a test" };
+
     /// <summary>Where should a connection to host:port really go? Entries are tried most specific first (a port beats "any port").</summary>
     public RedirectResult Resolve(string host, int port, string proto = "tcp")
+    {
+        var r = Find(host, port, proto);
+        return Fence.Refuse(r.Host, r.Port) == null ? r : new RedirectResult("127.0.0.1", 1, Blocked);
+    }
+
+    private RedirectResult Find(string host, int port, string proto)
     {
         host = (host ?? "").Trim();
         List<RedirectEntry> candidates;

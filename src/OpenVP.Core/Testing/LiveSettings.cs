@@ -38,13 +38,14 @@ public sealed class LiveSettings
     private static readonly HashSet<string> SafeKinds = new(StringComparer.Ordinal)
     {
         "press", "set", "pressPanel", "setPanel", "wait", "replay", "expect", "expectLog", "expectNoExceptions", "expectPortTx", "expectPortRx",
-        "expectPanel", "expectPanelPage", "capture", "snapshotState", "restoreState", "clearFaults", ScreenshotStep.KindName
+        "expectPanel", "expectPanelPage", "capture", "snapshotState", "restoreState", "clearFaults", "expectTrue", "expectSteady", ScreenshotStep.KindName
     };
 
     private static readonly Dictionary<string, string> Why = new(StringComparer.Ordinal)
     {
         ["restart"] = "it restarts the room's program", ["injectFault"] = "it breaks a device or link on purpose",
         ["setClock"] = "it changes the program's clock", ["advanceClock"] = "it jumps the program's clock and fires its timers",
+        ["panelLink"] = "it makes the program think a panel came or went",
         ["sendPortRx"] = "it feeds the program replies the device never sent"
     };
 

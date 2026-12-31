@@ -15,7 +15,7 @@ internal sealed class SuiteRun : IDisposable
     /// <summary>How long a step may take to notice that the run was stopped before it is left behind and the teardown begins.</summary>
     private static readonly TimeSpan Grace = TimeSpan.FromSeconds(2);
 
-    private sealed class Users { public int Runs; public bool Live; }
+    private sealed class Users { public int Runs; public bool Live; public string What = ""; }
     private static readonly ConditionalWeakTable<ProgramSlot, Users> InUse = new();
 
     private readonly TestSuite _suite;
@@ -53,7 +53,7 @@ internal sealed class SuiteRun : IDisposable
     {
         if (!Enter())
         {
-            if (_live == null) { _result.Error = $"A live test suite is running in slot {_slot.Number}. Wait for it to finish."; return; }
+            if (_live == null) { _result.Error = $"{InUse.GetOrCreateValue(_slot).What} is running in slot {_slot.Number}. Wait for it to finish."; return; }
             Abort($"Another test suite is running in slot {_slot.Number}.");
         }
         else if (_live != null)
@@ -103,6 +103,24 @@ internal sealed class SuiteRun : IDisposable
 
     // ------------------------------------------------------------------ one run at a time in a live room, and stopping
 
+    /// <summary>Keeps test suites out of a slot while something else tests it. Null when one is running there.</summary>
+    internal static IDisposable? Claim(ProgramSlot slot, string what)
+    {
+        var u = InUse.GetOrCreateValue(slot);
+        lock (u)
+        {
+            if (u.Runs > 0) return null;
+            (u.Runs, u.Live, u.What) = (1, true, what);
+        }
+        return new Claimed(u);
+    }
+
+    private sealed class Claimed(Users u) : IDisposable
+    {
+        private int _done;
+        public void Dispose() { if (Interlocked.Exchange(ref _done, 1) == 0) lock (u) { u.Runs--; u.Live = false; } }
+    }
+
     private bool Enter()
     {
         var u = InUse.GetOrCreateValue(_slot);
@@ -111,6 +129,7 @@ internal sealed class SuiteRun : IDisposable
             if (u.Live || (_live != null && u.Runs > 0)) return false;
             u.Runs++;
             u.Live = _live != null;
+            u.What = "A live test suite";
             return _entered = true;
         }
     }

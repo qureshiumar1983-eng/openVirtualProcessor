@@ -73,6 +73,12 @@ namespace OpenVP.SimplSharp
         /// <summary><see cref="SlotIo.Listen"/>, on every address.</summary>
         internal static System.Net.IPEndPoint Listen(int port) => Slot?.Io.Listen(System.Net.IPAddress.Any, port) ?? new System.Net.IPEndPoint(System.Net.IPAddress.Any, port);
 
+        /// <summary>For a connection redirects don't apply to: throws when a test keeps the slot away from real devices.</summary>
+        internal static void Fenced(string host, int port)
+        {
+            if (Slot?.Io.Redirects.Fence.Refuse(host, port) is { } why) throw new System.IO.IOException(why);
+        }
+
         /// <summary>List a socket the program opened, for the socket sniffer (null outside a slot).</summary>
         internal static SocketRecord Sock(string kind, string role, string protocol, string local, string remote) =>
             Slot?.Io.Sockets.Open(kind, role, protocol, local, remote);

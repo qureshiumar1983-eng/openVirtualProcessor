@@ -389,6 +389,7 @@ public sealed partial class LpzRuntime
                 {
                     Status(1, false);
                     var to = Runtime._slot.Io.Reach(host, port);
+                    if (Runtime._slot.Io.Redirects.Fence.Refuse(to.Host, to.Port) is { } fenced) throw new IOException(fenced);
                     await client.ConnectAsync(to.Host, to.Port, ct);
                     rec.Connected(client.Client.LocalEndPoint?.ToString());
                     _stream = client.GetStream();
@@ -440,6 +441,7 @@ public sealed partial class LpzRuntime
             {
                 var host = Address(Symbol.IpId ?? 0);
                 var bytes = Encoding.Latin1.GetBytes(s);
+                if (Runtime._slot.Io.Redirects.Fence.Refuse(host, Port) is { } fenced) { Log("Warning", fenced); return; }
                 _rec?.Sent(bytes, 0, bytes.Length);
                 try { var to = Runtime._slot.Io.Reach(host, Port, "udp"); _udp.SendAsync(bytes, bytes.Length, to.Host, to.Port); } catch (Exception e) { Log("Warning", e.Message); }
             }
@@ -620,6 +622,7 @@ public sealed partial class LpzRuntime
                 try
                 {
                     var to = Runtime._slot.Io.Reach(host, port);
+                    if (Runtime._slot.Io.Redirects.Fence.Refuse(to.Host, to.Port) is { } fenced) throw new IOException(fenced);
                     await client.ConnectAsync(to.Host, to.Port, ct);
                     _stream = client.GetStream();
                     Log("Info", $"bridged to {host}:{port}");
