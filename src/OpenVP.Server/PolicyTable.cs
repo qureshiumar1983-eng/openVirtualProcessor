@@ -163,6 +163,16 @@ public static class PolicyTable
         View GET /api/slots/{n:int}/wear
         View GET /api/slots/{n:int}/wear/export
         LoadProgram PUT /api/slots/{n:int}/wear/{device} +lock
+        # Commissioning. Nothing here touches the room. Deciding and signing also take a person (CommissioningEndpoints).
+        View GET /api/health/commissioning
+        View GET /api/slots/{n:int}/commissioning
+        View GET /api/slots/{n:int}/commissioning/report
+        LoadProgram POST /api/slots/{n:int}/commissioning/start +lock
+        LoadProgram POST /api/slots/{n:int}/commissioning/stop +lock
+        LoadProgram PUT /api/slots/{n:int}/commissioning/settings +lock
+        LoadProgram PUT /api/slots/{n:int}/commissioning/items/{item} +lock
+        LoadProgram DELETE /api/slots/{n:int}/commissioning/items/{item} +lock
+        LoadProgram POST /api/slots/{n:int}/commissioning/sign +lock
         # The room status in plain words, and its morning message (about every room, so RoomStatusEndpoints refuses an account limited to some slots).
         View GET /api/status/rooms
         Admin GET /api/status/settings
