@@ -68,7 +68,7 @@ public sealed partial class OpenVpTools
         var result = await TestSuiteRunner.RunAsync(s0, s, new TestRunOptions
         {
             Recordings = bridge.Recordings, BaseDirectory = s0.BaseDirectory, AllowFiles = local,
-            CollectEvidence = true, TakePicture = Pictures(),
+            CollectEvidence = true, TakePicture = Pictures(), DeviceFaults = bridge.DeviceFaults == null ? null : bridge.DeviceFaults.Lasting,
             TeardownPermissionsChecked = true, Restart = bridge.Restart, Timeout = TimeSpan.FromSeconds(Math.Clamp(timeoutSeconds, 1, 1800))
         });
         bridge.Note?.Invoke("test", $"Ran the test suite \"{s0.Name}\" in slot {n} (MCP): {result.Outcome}, {result.PassedCount} passed, {result.Failed} failed, {result.Errors} errors"

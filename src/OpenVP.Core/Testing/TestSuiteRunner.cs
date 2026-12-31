@@ -32,6 +32,10 @@ public sealed class TestRunOptions
     public bool CollectEvidence { get; init; }
     /// <summary>Takes the pictures of screenshot steps. Without it they only leave a note.</summary>
     public Func<PictureRequest, CancellationToken, Task<PictureResult>>? TakePicture { get; init; }
+    /// <summary>The faults the slot's devices report now, in words, for expectHealthy. Null, or a null answer: no device's replies are read for faults.</summary>
+    public Func<int, IReadOnlyList<string>?>? DeviceFaults { get; init; }
+    /// <summary>Stop the run when a person touches a panel, for a suite without a "live" block (which says it itself). It ends as aborted, and its teardowns run.</summary>
+    public bool AbortOnTouch { get; init; }
     /// <summary>Called as each test finishes (the CLI prints progress with it).</summary>
     public Action<TestResult>? TestFinished { get; init; }
 

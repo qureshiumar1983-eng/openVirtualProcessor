@@ -55,6 +55,9 @@ public sealed record RoomCheckRun
     public int Skipped { get; init; }
     public IReadOnlyList<RoomCheckTest> Tests { get; init; } = [];
 
+    /// <summary>Amber because the room was in use or something else was in the way that passes. Only known right after the run.</summary>
+    [JsonIgnore] public bool Blocked { get; init; }
+
     /// <summary>True when the room was tested (green or red), false when it couldn't be.</summary>
     [JsonIgnore] public bool Tested => Status != RoomHealth.Amber;
 }

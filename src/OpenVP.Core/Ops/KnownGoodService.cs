@@ -141,6 +141,8 @@ public sealed class KnownGoodService : ICrashFallback, IDisposable
             slot.Log("Info", $"“{run.Name}” passed, but the program isn't marked known-good: “{red.Name}” is still failing.");
             return;
         }
+        // One that only looks proves less than the full check the room has, so it leaves the mark to that.
+        if (run.Depth == RoomCheck.Quiet && _checks.Store.List(run.Slot).Any(c => c is { Enabled: true, Depth: RoomCheck.Full })) return;
         var (v, whyNot) = LoadedVersion(run.Slot, run.Started);
         if (v != null && _versions.FolderOf(run.Slot, v.Id) == null) (v, whyNot) = (null, "OpenVP no longer has its files");
         if (v == null) { slot.Log("Info", $"“{run.Name}” passed, but the program isn't marked known-good: {whyNot}."); return; }

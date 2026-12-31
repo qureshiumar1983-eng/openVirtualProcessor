@@ -27,7 +27,7 @@ public sealed partial class OpenVpTools
     }
 
     [McpServerTool(Name = "get_room_model", Title = "Get the room model", ReadOnly = true, Idempotent = true)]
-    [Description("The slot's room model: what the program's signals mean in the room. It has the room's name, type and roles (power, source, volume, mute, error) and its devices with theirs (power, input, volume, mute, online, position, error), each feedback (read) or command (done), with the signal or named values, and origin: confirmed by whom, or the confidence and evidence of a suggestion. Also returns revision (needed to save a change), unconfirmed (how many items wait for a person), actions (what plan_room_action can do now) and loadError. model is null when the slot has none: propose_room_model suggests one.")]
+    [Description("The slot's room model: what the program's signals mean in the room. It has the room's name, type and roles (power, source, volume, mute, error, occupied) and its devices with theirs (power, input, volume, mute, online, position, error), each feedback (read) or command (done), with the signal or named values, and origin: confirmed by whom, or the confidence and evidence of a suggestion. Also returns revision (needed to save a change), unconfirmed (how many items wait for a person), actions (what plan_room_action can do now) and loadError. model is null when the slot has none: propose_room_model suggests one.")]
     public object GetRoomModel([Description("Slot number, 1-based.")] int slot)
     {
         bridge.Require(Perm.View, slot);

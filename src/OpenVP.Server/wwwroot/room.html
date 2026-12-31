@@ -123,7 +123,7 @@
 "use strict";
 let slot = Number(new URLSearchParams(location.search).get("slot")) || 1, slots = [], data = null, editing = null, seq = 0;
 const S = p => `/api/slots/${slot}/room-model${p || ""}`;
-const MEAN = { power: "Power", source: "Source", input: "Input", volume: "Volume", mute: "Mute", online: "Online", position: "Up or down", error: "Error" };
+const MEAN = { power: "Power", source: "Source", input: "Input", volume: "Volume", mute: "Mute", online: "Online", position: "Up or down", error: "Error", occupied: "In use" };
 const clone = o => JSON.parse(JSON.stringify(o));
 const model = () => data?.model || { name: "", type: "", roles: [], devices: [] };
 const canEdit = () => openvpAuth.can("LoadProgram");
@@ -271,11 +271,11 @@ function row(v = {}) {
 }
 const rowsNow = () => [...document.querySelectorAll("#r-rows .vrow")].map(el => { const v = {}; for (const i of el.querySelectorAll("[data-k]")) if (i.value !== "") v[i.dataset.k] = i.value; return v; }).filter(v => Object.keys(v).length);
 function roleShape() {
-  const vol = $("#r-meaning").value === "volume", cmd = $("#r-dir").value === "command", ro = ["online", "error"].includes($("#r-meaning").value);
+  const vol = $("#r-meaning").value === "volume", cmd = $("#r-dir").value === "command", ro = ["online", "error", "occupied"].includes($("#r-meaning").value);
   if (ro) $("#r-dir").value = "feedback"; $("#r-dir").disabled = ro;
   $("#r-range").hidden = !vol; $("#r-values").hidden = vol && !cmd;
   $("#r-hint").textContent = vol ? (cmd ? "Give the level signal, or values called up and down, or both." : "Give the signal that carries the level.")
-    : !cmd && ["power", "mute", "online", "error"].includes($("#r-meaning").value) ? "One on/off signal is enough: high means yes. Add values only when it works differently."
+    : !cmd && ["power", "mute", "online", "error", "occupied"].includes($("#r-meaning").value) ? "One on/off signal is enough: high means yes. Add values only when it works differently."
     : "Add one value for each choice, such as on and off, or HDMI 1 and HDMI 2.";
 }
 function openRole(i, j) {

@@ -23,7 +23,7 @@ public static class DeviceSteps
     {
         new TestStepKind
         {
-            Name = "expectPortTx", Options = new[] { "text", "regex", "ignoreCase", "timeoutMs" },
+            Name = "expectPortTx", OnlyLooks = true, Options = new[] { "text", "regex", "ignoreCase", "timeoutMs" },
             Description = "Wait until the program sends text on a COM port or socket since the test started (or since this port's last expectPortTx match): " +
                 "{ \"expectPortTx\": \"COM-01\", \"text\": \"INPUT HDMI2\\\\r\", \"timeoutMs\": 2000 }. Escapes \\r \\n \\xNN work; \"regex\": true for a regular expression.",
             Validate = c => CheckExpect(c, "what the program should send"),
@@ -31,7 +31,7 @@ public static class DeviceSteps
         },
         new TestStepKind
         {
-            Name = "expectPortRx", Options = new[] { "text", "regex", "ignoreCase", "timeoutMs", "maxReplyMs", "real" },
+            Name = "expectPortRx", OnlyLooks = true, Options = new[] { "text", "regex", "ignoreCase", "timeoutMs", "maxReplyMs", "real" },
             Description = "Wait until the device replies on a COM port or socket since the test started (or since this port's last expectPortTx or expectPortRx match): " +
                 "{ \"expectPortRx\": \"COM-01\", \"text\": \"PWR=1\\r\", \"maxReplyMs\": 500 }. maxReplyMs: the reply must come this soon after the command expectPortTx matched (or the last one sent). " +
                 "\"real\": true doesn't count sendPortRx, the COM terminal or a simulator. The notes say where the reply came from and how long it took.",

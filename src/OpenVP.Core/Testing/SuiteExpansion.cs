@@ -353,7 +353,7 @@ public static class CaptureStep
 
     public static TestStepKind Kind { get; } = new()
     {
-        Name = KindName, Options = new[] { "as" },
+        Name = KindName, OnlyLooks = true, Options = new[] { "as" },
         Description = "Remember what a signal is now, for the rest of the test and its teardown: { \"capture\": \"Volume\", \"as\": \"before\" }, then { \"set\": \"Volume\", \"value\": \"${before}\" }. "
             + "A captured value can only be a value a step sends or compares, never a control's name.",
         Validate = c =>

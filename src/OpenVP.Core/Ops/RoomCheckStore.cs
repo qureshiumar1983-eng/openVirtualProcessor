@@ -11,13 +11,13 @@ namespace OpenVP.Core.Ops;
 /// <summary>A named test suite kept for one slot, to run by hand or from a schedule (docs/room-checks.md).</summary>
 public sealed record RoomCheck
 {
-    /// <summary><see cref="Depth"/>: <c>quiet</c> is meant to be safe while nobody watches, <c>full</c> exercises the room. A label for people; OpenVP doesn't check it against the steps.</summary>
+    /// <summary><see cref="Depth"/>: <c>quiet</c> only looks, so it is safe on any night: a suite with a step that sends or changes anything is refused. <c>full</c> may exercise the room. Empty when saving: by its steps.</summary>
     public const string Quiet = "quiet", Full = "full";
-    public const int DefaultTimeoutSeconds = 300, MaxTimeoutSeconds = 1800, MaxStaleHours = 8760;
+    public const int DefaultTimeoutSeconds = 300, MaxTimeoutSeconds = 1800, MaxStaleHours = 8760, MaxIdleMinutes = 1440;
 
     public string Id { get; init; } = "";
     public string Name { get; init; } = "";
-    public string Depth { get; init; } = Quiet;
+    public string Depth { get; init; } = "";
     /// <summary>Off: schedules skip it and it doesn't count towards the slot's health. It can still be run by hand.</summary>
     public bool Enabled { get; init; } = true;
     /// <summary>The suite's JSON as written (the <c>*.openvp-test.json</c> format).</summary>
@@ -30,6 +30,10 @@ public sealed record RoomCheck
     public int TimeoutSeconds { get; init; } = DefaultTimeoutSeconds;
     /// <summary>A result older than this no longer counts. Null uses <see cref="RoomCheckSettings.StaleAfterHours"/>.</summary>
     public int? StaleAfterHours { get; init; }
+    /// <summary>When a schedule may run it, if it does something: "22:00-06:00" (<see cref="QuietWindow"/>), or "any". Null uses <see cref="RoomCheckSettings.Window"/>.</summary>
+    public string? Window { get; init; }
+    /// <summary>A schedule only runs it once no panel was touched for this long, if it does something. Null uses <see cref="RoomCheckSettings.IdleMinutes"/>.</summary>
+    public int? IdleMinutes { get; init; }
     public DateTimeOffset Created { get; init; }
     /// <summary>When <see cref="Suite"/>, or which of its tests to run, last changed. A result from before it says nothing about the suite as it is now.</summary>
     public DateTimeOffset SuiteChanged { get; init; }
@@ -44,12 +48,17 @@ public sealed record RoomCheckSettings
     public int StaleAfterHours { get; init; } = 36;
     /// <summary>How long results are kept.</summary>
     public int KeepDays { get; init; } = 90;
+    /// <summary>The quiet window for scheduled checks that do something, "22:00-06:00". Null: they run at their schedule's time, once.</summary>
+    public string? Window { get; init; }
+    /// <summary>How long no panel may have been touched before a scheduled check that does something. 0: it doesn't matter.</summary>
+    public int IdleMinutes { get; init; }
 
     public RoomCheckSettings Validated()
     {
         if (StaleAfterHours is < 1 or > RoomCheck.MaxStaleHours) throw new ArgumentException($"A result can count for 1 to {RoomCheck.MaxStaleHours} hours.");
         if (KeepDays is < 1 or > 3650) throw new ArgumentException("Results can be kept for 1 to 3650 days.");
-        return this;
+        if (IdleMinutes is < 0 or > RoomCheck.MaxIdleMinutes) throw new ArgumentException($"The idle time is 0 to {RoomCheck.MaxIdleMinutes} minutes.");
+        return this with { Window = QuietWindow.Tidy(Window) is { } w && w != QuietWindow.Any ? w : null };
     }
 }
 
@@ -66,6 +75,7 @@ public sealed class RoomCheckStore
     private readonly Func<DateTimeOffset> _clock;
     private readonly object _gate = new();
     private RoomCheckSettings _settings;
+    private readonly Dictionary<(int, string), (string Suite, string Tags, bool Looks)> _looks = new(); // under _gate
 
     /// <summary>Raised (outside the lock) after a check is saved, or deleted (null), with the slot and the id.</summary>
     public event Action<int, string, RoomCheck?>? Changed;
@@ -165,6 +175,7 @@ public sealed class RoomCheckStore
             var path = FileOf(slot, id!);
             if (!File.Exists(path)) return false;
             File.Delete(path);
+            _looks.Remove((slot, id!));
         }
         Raise(slot, id!, null);
         return true;
@@ -213,12 +224,17 @@ public sealed class RoomCheckStore
         if (name.Length > 80) throw new ArgumentException("The name can be at most 80 characters.");
         if (name.Any(char.IsControl)) throw new ArgumentException("The name can't contain control characters.");
         var depth = (c.Depth ?? "").Trim().ToLowerInvariant();
-        if (depth is not (RoomCheck.Quiet or RoomCheck.Full)) throw new ArgumentException("The depth is quiet or full.");
+        if (depth is not ("" or RoomCheck.Quiet or RoomCheck.Full)) throw new ArgumentException("The depth is quiet or full.");
         if (c.TimeoutSeconds is < 1 or > RoomCheck.MaxTimeoutSeconds) throw new ArgumentException($"The time limit is 1 to {RoomCheck.MaxTimeoutSeconds} seconds.");
         if (c.StaleAfterHours is < 1 or > RoomCheck.MaxStaleHours) throw new ArgumentException($"A result can count for 1 to {RoomCheck.MaxStaleHours} hours.");
+        if (c.IdleMinutes is < 0 or > RoomCheck.MaxIdleMinutes) throw new ArgumentException($"The idle time is 0 to {RoomCheck.MaxIdleMinutes} minutes.");
+        c = c with { Window = QuietWindow.Tidy(c.Window) };
         IReadOnlyList<string> Tags(IReadOnlyList<string>? t) => TestSelection.ParseTags(string.Join(',', t ?? []));
         c = c with { Tags = Tags(c.Tags), ExcludeTags = Tags(c.ExcludeTags) };
         var suite = SuiteOf(c);
+        var acts = QuietCheck.WhyNotQuiet(suite);
+        if (depth == RoomCheck.Quiet && acts != null) throw new ArgumentException(acts);
+        if (depth.Length == 0) depth = acts == null ? RoomCheck.Quiet : RoomCheck.Full;
         var warnings = new List<string>();
         if (suite.Slot is { } n && n != slot) warnings.Add($"The suite says slot {n}; as a room check it runs in slot {slot}.");
         if (suite.Program != null) warnings.Add("The suite names a program; a room check tests what is loaded and doesn't load it.");
@@ -247,9 +263,24 @@ public sealed class RoomCheckStore
             if (!File.Exists(path) || new FileInfo(path).Length > 6L * MaxSuiteBytes + 4096) return null;
             var c = JsonSerializer.Deserialize<RoomCheck>(File.ReadAllText(path), IntegrationFiles.Json);
             return c is { Name.Length: > 0, Suite.Length: > 0 }
-                ? c with { Id = id, Tags = c.Tags ?? [], ExcludeTags = c.ExcludeTags ?? [], Depth = c.Depth == RoomCheck.Full ? RoomCheck.Full : RoomCheck.Quiet, TimeoutSeconds = Math.Clamp(c.TimeoutSeconds, 1, RoomCheck.MaxTimeoutSeconds), StaleAfterHours = c.StaleAfterHours is { } h ? Math.Clamp(h, 1, RoomCheck.MaxStaleHours) : null } : null;
+                ? c with { Id = id, Tags = c.Tags ?? [], ExcludeTags = c.ExcludeTags ?? [], Depth = c.Depth != RoomCheck.Full && Looks(slot, id, c) ? RoomCheck.Quiet : RoomCheck.Full, TimeoutSeconds = Math.Clamp(c.TimeoutSeconds, 1, RoomCheck.MaxTimeoutSeconds), StaleAfterHours = c.StaleAfterHours is { } h ? Math.Clamp(h, 1, RoomCheck.MaxStaleHours) : null, IdleMinutes = c.IdleMinutes is { } m ? Math.Clamp(m, 0, RoomCheck.MaxIdleMinutes) : null } : null;
         }
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    /// <summary>
+    /// Whether the suite of a check that was saved as quiet only looks. Before the depth meant anything, quiet was what every check was called: one that presses
+    /// is a full one, whatever its file says. The answer is kept, since checks are read often.
+    /// </summary>
+    private bool Looks(int slot, string id, RoomCheck c)
+    {
+        var tags = string.Join(',', c.Tags ?? []) + "|" + string.Join(',', c.ExcludeTags ?? []);
+        if (_looks.TryGetValue((slot, id), out var was) && was.Suite == c.Suite && was.Tags == tags) return was.Looks;
+        bool looks;
+        try { looks = QuietCheck.WhyNotQuiet(SuiteOf(c with { Tags = c.Tags ?? [], ExcludeTags = c.ExcludeTags ?? [] })) == null; }
+        catch (ArgumentException) { looks = true; } // it can't run at all
+        _looks[(slot, id)] = (c.Suite, tags, looks);
+        return looks;
     }
 
     private void Raise(int slot, string id, RoomCheck? c) { try { Changed?.Invoke(slot, id, c); } catch { } }

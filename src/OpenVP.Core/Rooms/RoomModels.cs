@@ -71,6 +71,10 @@ public sealed class RoomModels : IDisposable
         return RoomStateReader.Read(e.Slot, model, RoomSignals.Read(e.Slot, e.Memory, RoomStateReader.SignalNames(model)), includeUnconfirmed);
     }
 
+    /// <summary>The room's confirmed "in use" feedback says somebody is there. False when it says nobody is, when it can't be read and when the model has none.</summary>
+    public bool InUse(int slot) => Get(slot) is { } m && m.RoleList.Any(r => r.Meaning == RoomMeaning.Occupied && r.Origin.Confirmed)
+        && State(slot).Room.Any(i => i is { Meaning: RoomMeaning.Occupied, Known: true, Value: "occupied" });
+
     /// <summary>The exact signal changes a request comes down to; nothing is carried out.</summary>
     public RoomPlan Plan(int slot, RoomActionRequest request)
     {

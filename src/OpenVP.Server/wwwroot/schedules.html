@@ -105,7 +105,7 @@ async function load() {
     const tr = document.createElement("tr");
     const last = s.lastRun ? `${s.lastOk === false ? pill("err", "failed", s.lastResult) : s.lastOk ? pill("ok", "ok", s.lastResult) : pill("warn", "skipped", s.lastResult)} <span class="muted">${esc(s.lastRunLocal)}</span>` : `<span class="muted">never</span>`;
     tr.innerHTML = `<td data-l="On"><input type="checkbox" ${s.enabled ? "checked" : ""} ${s.done ? "disabled" : ""} aria-label="Turn ${esc(s.name)} on or off" title="${s.done ? "A one-off that has run" : "Turn this schedule on or off"}"></td>
-      <td class="wrap" data-l="Name"><b>${esc(s.name)}</b>${s.runMissed ? ` <span class="muted" title="Runs once at start-up if its time was missed">· catches up</span>` : ""}${s.running ? " " + pill("info", "running") : ""}</td>
+      <td class="wrap" data-l="Name"><b>${esc(s.name)}</b>${s.runMissed ? ` <span class="muted" title="Runs once at start-up if its time was missed">· catches up</span>` : ""}${s.waiting ? ` ${pill("info", "waiting")}<div class="muted" style="font-size:12px">${esc(s.waiting.reason)} Next try ${esc(s.waiting.nextTryLocal)}, until ${esc(s.waiting.untilLocal)}.</div>` : s.running ? " " + pill("info", "running") : ""}</td>
       <td class="wrap" data-l="What">${esc(actionText(s.action, s.actionText))}${s.warning ? ` <span class="pill warn" title="${esc(s.warning)}">presses with nobody watching</span>` : ""}</td><td class="wrap" data-l="When">${esc(s.summary)}</td>
       <td data-l="Next run">${s.done ? pill("", "done") : s.enabled && s.nextRunLocal ? esc(s.nextRunLocal) : `<span class="muted">${s.enabled ? "none" : "off"}</span>`}</td>
       <td class="wrap" data-l="Last run">${last}</td><td class="act"></td>`;
@@ -157,6 +157,7 @@ async function fillChecks(sel) {
 function warnCheck() {
   const t = $("#ed-type").value, c = checkList.find(x => x.id === $("#ed-chk").value), w = $("#ed-warn");
   const text = t === "replay" ? "A replay sends every recorded press again, whoever is in the room. It doesn't wait for an empty room, doesn't stop when someone touches a panel, and has no volume limit."
+    : t === "runSuite" && c && c.presses && c.careful && !c.live ? "This check presses things in the room and has no \"live\" block, so nothing limits the volume or names what must not be pressed. On a schedule it stays out of people's way, as set on the Room health page."
     : t === "runSuite" && c && c.presses && !c.live ? "This check presses things in the room and has no \"live\" block. On a schedule it won't wait for an empty room, won't stop when someone touches a panel, and has no volume limit. Add a \"live\" block on the Room health page first."
     : t === "runSuite" && c && c.presses && !c.teardown ? "This check has no teardown, so whatever it turns on stays on." : "";
   w.textContent = text; w.hidden = !text;

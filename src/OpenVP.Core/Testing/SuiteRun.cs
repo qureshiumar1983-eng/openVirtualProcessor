@@ -26,7 +26,7 @@ internal sealed class SuiteRun : IDisposable
     private readonly CancellationToken _outer;
     private readonly LiveSettings? _live;
     private readonly LiveGuard? _guard;
-    private readonly bool _managed;
+    private readonly bool _managed, _abortOnTouch;
     private readonly List<SuiteInput> _phases = new();
     private volatile SuiteInput? _body; // the phase a touch cuts off; never a teardown
     private volatile string? _aborted;
@@ -44,7 +44,8 @@ internal sealed class SuiteRun : IDisposable
         _live = suite.Live;
         _guard = _live == null ? null : new LiveGuard(slot, _live);
         if (options.CollectEvidence) slot.Traced += OnTrace;
-        _managed = _live != null || suite.Teardown.Count > 0 || suite.Matching(options.Filter).Any(t => t.Teardown.Count > 0);
+        _abortOnTouch = _live?.AbortOnTouch ?? options.AbortOnTouch;
+        _managed = _live != null || _abortOnTouch || suite.Teardown.Count > 0 || suite.Matching(options.Filter).Any(t => t.Teardown.Count > 0);
     }
 
     private CancellationToken Cancel => _cts.Token;
@@ -60,11 +61,12 @@ internal sealed class SuiteRun : IDisposable
         {
             if (RefusedAnywhere() is { } refused) { _result.Error = refused; return; }
             // Listen first, then look: a touch in between is caught by one or the other.
-            if (_live.AbortOnTouch) _slot.Touches.Touched += OnTouch;
+            if (_abortOnTouch) _slot.Touches.Touched += OnTouch;
             var idle = _slot.Touches.IdleFor;
             if (idle < TimeSpan.FromMinutes(_live.RequireIdleMinutes))
                 Abort($"The room isn't idle: {(_slot.Touches.Last is { } last ? $"a panel was touched {Minutes(idle)} ago ({last}, at {last.Time:HH:mm})" : $"OpenVP has only watched its panels for {Minutes(idle)}")}, and the suite needs {_live.RequireIdleMinutes:0.##} idle minutes. Nothing was run.");
         }
+        else if (_abortOnTouch) _slot.Touches.Touched += OnTouch;
         if (_aborted == null)
         {
             if (TestSuiteRunner.LoadPanels(_suite, _slot, _options) is { } panelError) { _result.Error = panelError; return; }
@@ -78,7 +80,7 @@ internal sealed class SuiteRun : IDisposable
             TestResult r;
             if (test.Skip) r = new TestResult { Name = test.Name, Status = TestStatus.Skipped, Steps = test.Steps.Count };
             else if (_aborted is { } why) r = Stopped(test, TestStatus.Aborted, why);
-            else if (Cancel.IsCancellationRequested) r = Stopped(test, TestStatus.Error, Cancelled());
+            else if (Cancel.IsCancellationRequested || _outer.IsCancellationRequested) r = Stopped(test, TestStatus.Error, Cancelled());
             else r = await RunTest(test);
             if (test.Tags.Count > 0) r.Tags = test.Tags;
             _result.Tests.Add(r);
@@ -137,7 +139,7 @@ internal sealed class SuiteRun : IDisposable
     public void Dispose()
     {
         if (_options.CollectEvidence) _slot.Traced -= OnTrace;
-        if (_live is { AbortOnTouch: true }) _slot.Touches.Touched -= OnTouch;
+        if (_abortOnTouch) _slot.Touches.Touched -= OnTouch;
         foreach (var p in _phases) p.End();
         if (!_entered) return;
         var u = InUse.GetOrCreateValue(_slot);
@@ -251,6 +253,8 @@ internal sealed class SuiteRun : IDisposable
         var sw = Stopwatch.StartNew();
         foreach (var (phase, index, step) in steps)
         {
+            // Whoever stops a run doesn't wait until this one hears of it, so look before every step.
+            if (_managed && _outer.IsCancellationRequested) _cts.Cancel();
             var (status, failure) = await Step(step, phase, index, started, input, r.Notes, Cancel, Cancelled);
             if (failure == null) { r.StepsRun++; continue; }
             r.Status = _aborted != null ? TestStatus.Aborted : status;
@@ -309,6 +313,7 @@ internal sealed class SuiteRun : IDisposable
             return input.Refused is { } no ? Failed(TestStatus.Error, "Refused. " + no) : (TestStatus.Pass, Keep(TestStatus.Pass, null));
         }
         catch (Exception) when (input.Refused != null) { return Failed(TestStatus.Error, "Refused. " + input.Refused); }
+        catch (CannotTellException e) { return Failed(TestStatus.Skipped, e.Message); }
         catch (TestStepFailedException e) { return Failed(TestStatus.Fail, e.Message, e.Expected, e.Actual); }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested || input.IsCut) { return Failed(TestStatus.Error, stopped()); }
         catch (Exception e) { return Failed(TestStatus.Error, e is TestSuiteFormatException ? e.Message : $"{e.GetType().Name}: {e.Message}"); }

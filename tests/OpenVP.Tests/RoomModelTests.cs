@@ -81,6 +81,23 @@ public static class RoomModelTests
     // ---------------------------------------------------------------- state
 
     [Test]
+    public static void The_rooms_own_signal_says_it_is_in_use_once_a_person_confirmed_it()
+    {
+        using var f = new Fixture(("Occ_Fb", false));
+        Assert.True(!f.Rooms.InUse(1), "no model");
+        f.Rooms.Save(1, new RoomModel("Boardroom", "boardroom", [Fb("occupied", "Occ_Fb")]));
+        f.Rt.Set("Occ_Fb", true);
+        Assert.True(!f.Rooms.InUse(1), "a suggestion doesn't count");
+        f.Rooms.Confirm(1, ["room/occupied-feedback"], "Sam");
+        Assert.True(f.Rooms.InUse(1) && f.Rooms.State(1).Text == "The room is occupied.", f.Rooms.State(1).Text);
+        f.Rt.Set("Occ_Fb", false);
+        Assert.True(!f.Rooms.InUse(1) && f.Rooms.State(1).Text == "The room is empty.", f.Rooms.State(1).Text);
+        f.Slot.Stop();
+        Assert.True(!f.Rooms.InUse(1), "can't be read: doesn't hold a check back");
+        Assert.Throws<ArgumentException>(() => f.Rooms.Save(1, new RoomModel("a", "b", [Cmd("occupied", "Occ_Fb")])));
+    }
+
+    [Test]
     public static void State_is_unknown_until_the_program_sets_a_signal_and_then_plain_words()
     {
         using var f = new Fixture(RoomSignals);
