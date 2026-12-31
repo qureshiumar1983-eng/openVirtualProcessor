@@ -70,6 +70,10 @@ public sealed class SlotDispatcher : IDisposable
     private struct PaddedCounter { [System.Runtime.InteropServices.FieldOffset(64)] public long Value; }
     private volatile object? _current, _longest;
 
+    public const int SlowMs = 10;
+    /// <summary>For a soak test: told on the slot thread of each event that took <see cref="SlowMs"/> or more (name, real ms).</summary>
+    public volatile Action<string, long>? SlowEvent;
+
     /// <summary>What the slot thread is doing, for the metrics page.</summary>
     public sealed record Snapshot(
         int QueueLength, long Processed, double BusySeconds,
@@ -178,6 +182,7 @@ public sealed class SlotDispatcher : IDisposable
                 var end = Environment.TickCount64;
                 Volatile.Write(ref _currentStart, 0);
                 Volatile.Write(ref _processed, _processed + 1);
+                if (end - start >= SlowMs && SlowEvent is { } slow) try { slow(Describe(_current) ?? "an event", end - start); } catch (Exception) { /* a listener's trouble */ }
                 if (end - start > _longestMs) { _longest = _current; Volatile.Write(ref _longestMs, end - start); }
                 start = end;
                 if (end - booked >= 100)

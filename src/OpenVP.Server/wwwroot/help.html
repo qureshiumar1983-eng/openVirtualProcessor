@@ -329,6 +329,12 @@
     <dt>Rules</dt><dd><code>never A=1 &amp;&amp; B=1</code>, <code>always Volume &lt;= 80%</code>, <code>when Power_On then Power_fb=1 within 5s</code>, <code>Busy=0 within 30s</code>.</dd>
     <dt>Seed</dt><dd>The same seed does the same things to the same program, so a fault can be looked at again.</dd>
   </dl>
+  <h3 id="soak-test">Soak test</h3>
+  <dl>
+    <dt><b>Soak test</b>, at the bottom of the Scripts tab</dt><dd>Uses the panels as people do, busy in working hours and quiet outside them, for days of the program's time in minutes. It measures memory, handles, threads and timers as it goes and says whether they keep growing, how many events were ever waiting, which event was slowest, and what went wrong. The same kind of slot as for a <a href="#random-test">random test</a>.</dd>
+    <dt>Scenario file</dt><dd>Working hours, how often panels and devices drop off, controls, rules, limits and the seed, as JSON. Save it to use it again or in another room.</dd>
+    <dt>Memory</dt><dd>It is the whole OpenVP process that is measured, and measuring makes every slot wait for a moment. Run it on a computer whose other slots aren't in use.</dd>
+  </dl>
   <h3 id="recordings">Recordings</h3>
   <p class="muted">Record what a person does to a room, then replay it after loading a new program version and get a PASS or FAIL: does the program still answer the same way? It captures everything coming into the program (panel presses, levels and text, EISC inputs, and signals you force in the <a href="#debugger">Debugger</a>) and the feedback the program sends back.</p>
   <dl>

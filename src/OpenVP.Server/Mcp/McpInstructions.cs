@@ -100,6 +100,7 @@ public static class McpInstructions
 
         Looking for faults nobody thought of: random_test presses, sends and breaks things at random on a test slot whose devices are all simulators, checks your
         rules after each action, and turns what it finds into a short test suite. action=status says what still stands in the way.
+        Looking for leaks and what goes wrong only after days: stability_test with test=soak, on the same kind of slot.
 
         Known-good programs: get_known_good says which version of a slot's program last passed a room check or was approved by a person, whether the slot would
         go back to it when it keeps crashing, and the last time it did. mark_known_good marks one: only a version that is known to work.
