@@ -185,6 +185,11 @@ public static class PolicyTable
         Admin PUT /api/tickets/settings +all
         Admin GET /api/tickets/preview +all
         Admin POST /api/tickets/test +all
+        # Early warnings. Saying "this is usual now" touches nothing in the room.
+        View GET /api/health/trends
+        View GET /api/slots/{n:int}/trends
+        Schedule POST /api/slots/{n:int}/trends/accept
+        Schedule POST /api/health/trends/accept +all
         # Commissioning. Nothing here touches the room. Deciding and signing also take a person (CommissioningEndpoints).
         View GET /api/health/commissioning
         View GET /api/slots/{n:int}/commissioning
