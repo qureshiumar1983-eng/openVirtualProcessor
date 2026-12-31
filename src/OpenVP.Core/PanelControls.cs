@@ -56,6 +56,9 @@ public static class PanelControls
         if (hit != null) return new ResolvedControl(hit.Id, hit.Label, hit.Kind, KindOf(hit.Kind), hit.DriveName, hit.FeedbackName, hit.Device);
         var sig = s.Runtime!.GetSignals().FirstOrDefault(x => x.Name.Equals(q, StringComparison.OrdinalIgnoreCase));
         if (sig != null) return new ResolvedControl(sig.Name, sig.Name, AutoPanel.KindName(sig.Kind), sig.Kind, sig.Name, sig.Name, null);
+        // A SIMPL# program lists a join only once it has been used; a panel can press it before that.
+        if (s.Runtime is not IProgramGraphSource && Testing.LiveGuard.TryJoinName(q, out var ip, out var key) && s.FindDevice(ip) != null)
+            return new ResolvedControl($"IPID{ip:X2}.{key}", $"IP ID {ip:X2} {key}", AutoPanel.KindName(key.Kind), key.Kind, $"IPID{ip:X2}.out.{key}", $"IPID{ip:X2}.in.{key}", $"IPID{ip:X2}");
         var near = all.Where(c => c.Id.Contains(q, StringComparison.OrdinalIgnoreCase) || c.Label.Contains(q, StringComparison.OrdinalIgnoreCase)).Take(8).Select(c => c.Id).ToList();
         throw new ControlNotFoundException($"Slot {s.Number} has no control or signal \"{q}\".{(near.Count > 0 ? " Did you mean: " + string.Join(", ", near) + "?" : " See list_controls.")}");
     }

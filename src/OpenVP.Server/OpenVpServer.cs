@@ -1129,6 +1129,18 @@ public static class OpenVpServer
         mcp.Scripts = scriptsApi;
         ScriptEndpoints.Map(slotApi, scriptsApi, Who, (c, a, t, sl) => Note(c, a, t, sl));
 
+        // Random testing (docs/random-testing.md): only slots marked for testing, unlocked and with no path to a real device.
+        var fuzz = new OpenVP.Core.Fuzzing.FuzzService(processor, new OpenVP.Core.Fuzzing.SlotSafetyOptions
+        {
+            Locked = n => slotLocks.Get(n) is { } l ? SlotLocks.Message(l) : null, Integrations = integrations.Store,
+            OtherWaysOut = _ => OpenVP.Lpz.LpzRuntime.PortBridgeFactory == null ? [] : ["The programs' COM and IR ports are bridged to real hardware."],
+            Reload = async (n, between) => { await uploadLocks[n - 1].WaitAsync(); try { crash.ClearHistory(n); SlotStateStore.Reload(processor, n, between); } finally { uploadLocks[n - 1].Release(); } }
+        });
+        fuzz.Finished += r => activity.Add("fuzz", FuzzApi.Sentence(r), r.Slot, r.Who);
+        gitQuiet.Add("fuzz"); // it changes no settings
+        mcp.Fuzz = fuzz;
+        FuzzEndpoints.Map(slotApi, fuzz, Who, (c, a, t, sl) => Note(c, a, t, sl));
+
         // Community and Labs: experimental switches, remote EISC links, plugins, the compatibility dashboard with its issue report, and the example library.
         var labs = new LabsStore(processor.DataDirectory, key => cfg.GetValue<bool?>(key));
         var eiscLinks = new RemoteEiscStore(processor.DataDirectory);
@@ -2051,7 +2063,7 @@ public static class OpenVpServer
         }, (c, a, t, sl) => Note(c, a, t, sl));
 
         app.Lifetime.ApplicationStarted.Register(() => { try { integrations.Start(); } catch (Exception e) { Console.WriteLine("Integrations not started: " + e.Message); } });
-        app.Lifetime.ApplicationStopping.Register(() => { hubLink.Dispose(); scripts.Dispose(); deploys.Dispose(); problems.Dispose(); playbooks.Dispose(); roomStatus.Dispose(); scheduler.Dispose(); crash.Dispose(); knownGood.Dispose(); roomChecks.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); rooms.Dispose(); processor.Dispose(); logs?.Dispose(); });
+        app.Lifetime.ApplicationStopping.Register(() => { hubLink.Dispose(); fuzz.Dispose(); scripts.Dispose(); deploys.Dispose(); problems.Dispose(); playbooks.Dispose(); roomStatus.Dispose(); scheduler.Dispose(); crash.Dispose(); knownGood.Dispose(); roomChecks.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); rooms.Dispose(); processor.Dispose(); logs?.Dispose(); });
         // If the process ends some other way (not a clean stop), still take cloudflared down with it.
         AppDomain.CurrentDomain.ProcessExit += (_, _) => tunnel?.Stop();
         return app;

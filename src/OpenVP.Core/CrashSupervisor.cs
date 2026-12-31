@@ -174,7 +174,7 @@ public sealed class CrashSupervisor : IDisposable
         if (!d.Restart || path == null)
         {
             if (d.Restart) { lock (st) st.LastAction = "stopped"; slot.Log("Error", "Crash policy: there is no program file to restart from; the slot stays stopped."); }
-            StopRuntime(slot);
+            if (slot.Generation == generation) StopRuntime(slot); // not a program loaded since
             return;
         }
         if (_restartDelay > TimeSpan.Zero) Thread.Sleep(_restartDelay);

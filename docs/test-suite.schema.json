@@ -118,6 +118,7 @@
         { "$ref": "#/$defs/expectLog" }, { "$ref": "#/$defs/expectNoExceptions" }, { "$ref": "#/$defs/restart" }, { "$ref": "#/$defs/replay" },
         { "$ref": "#/$defs/expectPortTx" }, { "$ref": "#/$defs/expectPortRx" }, { "$ref": "#/$defs/sendPortRx" }, { "$ref": "#/$defs/injectFault" }, { "$ref": "#/$defs/clearFaults" }, { "$ref": "#/$defs/setClock" }, { "$ref": "#/$defs/advanceClock" }, { "$ref": "#/$defs/snapshotState" }, { "$ref": "#/$defs/restoreState" },
         { "$ref": "#/$defs/pressPanel" }, { "$ref": "#/$defs/setPanel" }, { "$ref": "#/$defs/expectPanel" }, { "$ref": "#/$defs/expectPanelPage" }, { "$ref": "#/$defs/screenshot" },
+        { "$ref": "#/$defs/expectTrue" }, { "$ref": "#/$defs/expectSteady" }, { "$ref": "#/$defs/panelLink" },
         { "$ref": "#/$defs/capture" }, { "$ref": "#/$defs/repeat" }, { "$ref": "#/$defs/forEach" },
         { "$ref": "#/$defs/otherKind" }
       ]
@@ -171,6 +172,21 @@
       "description": "Fail if the program threw an uncaught exception since the test started.",
       "type": "object", "required": ["expectNoExceptions"], "additionalProperties": false,
       "properties": { "expectNoExceptions": { "const": true }, "name": { "type": "string" }, "comment": { "type": "string" } }
+    },
+    "expectTrue": {
+      "description": "Wait until a condition on signals is true, written as for a watch.",
+      "type": "object", "required": ["expectTrue"], "additionalProperties": false,
+      "properties": { "expectTrue": { "type": "string" }, "timeoutMs": { "type": "integer", "minimum": 0, "maximum": 60000 }, "name": { "type": "string" }, "comment": { "type": "string" } }
+    },
+    "expectSteady": {
+      "description": "Watch for this many ms and fail if the program stops, throws, oscillates or falls behind.",
+      "type": "object", "required": ["expectSteady"], "additionalProperties": false,
+      "properties": { "expectSteady": { "type": "integer", "minimum": 100, "maximum": 60000 }, "name": { "type": "string" }, "comment": { "type": "string" } }
+    },
+    "panelLink": {
+      "description": "Connect a test panel to an IP ID (hex), or let it drop off.",
+      "type": "object", "required": ["panelLink"], "additionalProperties": false,
+      "properties": { "panelLink": { "type": "string" }, "online": { "type": "boolean" }, "name": { "type": "string" }, "comment": { "type": "string" } }
     },
     "restart": {
       "description": "Reload the program from its file and start it.",
@@ -333,6 +349,7 @@
         { "required": ["expectLog"] }, { "required": ["expectNoExceptions"] }, { "required": ["restart"] }, { "required": ["replay"] },
         { "required": ["expectPortTx"] }, { "required": ["expectPortRx"] }, { "required": ["sendPortRx"] }, { "required": ["injectFault"] }, { "required": ["clearFaults"] }, { "required": ["setClock"] }, { "required": ["advanceClock"] }, { "required": ["snapshotState"] }, { "required": ["restoreState"] },
         { "required": ["pressPanel"] }, { "required": ["setPanel"] }, { "required": ["expectPanel"] }, { "required": ["expectPanelPage"] }, { "required": ["screenshot"] },
+        { "required": ["expectTrue"] }, { "required": ["expectSteady"] }, { "required": ["panelLink"] },
         { "required": ["capture"] }, { "required": ["repeat"] }, { "required": ["forEach"] }
       ] }
     }

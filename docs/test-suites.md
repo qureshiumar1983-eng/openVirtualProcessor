@@ -48,6 +48,9 @@ A step is one object. Its kind is the one property named after a step kind; the 
 | `{ "expect": "<signal>", "value": … }` | `timeoutMs` (2000) | Wait until the signal has the value; fail with the actual value when time runs out |
 | `{ "expectLog": "<text>" }` | `level`, `timeoutMs` (1000) | Wait for a log line containing the text (ignoring case), or matching `/regex/`, written since the test started. `level` means that level or worse |
 | `{ "expectNoExceptions": true }` | | Fail if the program threw an exception nothing caught since the test started |
+| `{ "expectTrue": "<condition>" }` | `timeoutMs` (2000) | Wait until a condition on signals is true, written as for a watch: `"Room_On=1 && Volume <= 50%"` |
+| `{ "expectSteady": 2000 }` | | Watch for this many ms: fail if the program stops, throws an exception, has a signal that oscillates or doesn't get through its work |
+| `{ "panelLink": "03" }` | `online` (true) | Connect a test panel to an IP ID, or let it drop off (`false`), so the program sees it come and go |
 | `{ "restart": true }` | | Reload the program from its file and start it |
 | `{ "replay": "<recording>" }` | `fast` (true), `includeEisc` (true), `timeoutSeconds` (120) | Replay a [recording](../README.md#record-and-replay) and fail on any difference. The recording is an id or name in the slot, or a `.json` file relative to the suite |
 | `{ "expectPortTx": "<port>", "text": "…" }` | `regex` (false), `ignoreCase` (false), `timeoutMs` (2000) | Wait until the program sends the text on a COM port (`COM-01`, `IP-ID-11/Slot-08/COM-01`) or socket (`socket:3`) since the test started. Escapes `\r \n \xNN` work. A second `expectPortTx` on the same port only looks at what was sent after the first one matched |

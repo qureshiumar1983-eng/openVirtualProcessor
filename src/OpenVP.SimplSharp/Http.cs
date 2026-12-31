@@ -200,6 +200,7 @@ namespace Crestron.SimplSharp.Net.Http
                 var go = OpenVPBridge.Redirect(uri.Host, uri.Port);
                 if (go.Redirected) { hostHeader = uri.Authority; uri = new UriBuilder(uri) { Host = go.Host, Port = go.Port }.Uri; }
             }
+            try { OpenVPBridge.Fenced(uri.Host, uri.Port); } catch (System.IO.IOException e) { throw new HttpException(e.Message); }
             var client = Client(j, uri);
             var msg = new NetHttp.HttpRequestMessage(new NetHttp.HttpMethod(j.Method), uri);
             if (hostHeader != null) msg.Headers.Host = hostHeader;

@@ -52,7 +52,7 @@ internal sealed class NamePattern
 internal sealed class LiveGuard
 {
     /// <summary>From here up a panel's joins are reserved ones, wired to device extenders the wiring list doesn't cover.</summary>
-    private const uint ReservedJoins = 17000;
+    internal const uint ReservedJoins = 17000;
 
     private sealed record Rule(string? Never, LiveLimit? Limit);
 

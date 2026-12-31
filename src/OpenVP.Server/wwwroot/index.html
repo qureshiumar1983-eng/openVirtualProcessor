@@ -440,6 +440,7 @@
   #workspace .ws-head { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; padding:10px 12px; border-bottom:1px solid var(--line); background:var(--head, transparent); }
   #scr-text { width:100%; box-sizing:border-box; padding:10px 12px; font-size:13px; line-height:1.45; background:var(--well); color:var(--text); height:min(46vh, 420px); resize:vertical; white-space:pre; overflow:auto; tab-size:2; }
   #scr-status, #scr-clean { font-size:13px; } #scr-pick, #scr-ver { max-width:min(100%, 280px); } #scr-problems ul { margin:4px 0 8px; padding-left:20px; } #scr-problems li, #scr-status, #scr-clean { overflow-wrap:anywhere; }
+  #fuzz-det { margin-top:12px; } #fuzz-det summary { cursor:pointer; font-weight:600; } #fuzz-rules { width:100%; box-sizing:border-box; padding:8px 10px; font-size:13px; background:var(--well); color:var(--text); resize:vertical; } #fuzz-runs { max-width:min(100%, 340px); } #fuzz-out, #fuzz-ready { font-size:13px; overflow-wrap:anywhere; }
   .scr-bad, .scr-error { color:var(--err-fg, var(--bad, #c33)); } #scr-log { max-height:300px; overflow:auto; margin-top:6px; font-size:12px; } #scr-log > div { white-space:pre-wrap; overflow-wrap:anywhere; } .scr-log { font-weight:600; }
   #workspace .ws-tabs { display:flex; flex-wrap:wrap; gap:2px; padding:3px; background:var(--chip); border:1px solid var(--line); border-radius:var(--r-btn, 8px); }
   #workspace .ws-tabs button { border:0; background:transparent; min-height:34px; padding:0 14px; font-weight:500; display:inline-flex; align-items:center; gap:6px; }
@@ -701,6 +702,20 @@
       <div id="scr-status" role="status" aria-live="polite"></div>
       <div id="scr-clean" class="scr-bad" role="alert"></div>
       <div id="scr-log" class="mono" tabindex="0" role="log" aria-label="What the script did" hidden></div>
+      <details id="fuzz-det" data-help="random-test"><summary>Random test</summary>
+        <p class="muted">Presses, sliders, texts and broken replies at random, with time running fast. What breaks is boiled down to a few steps.</p>
+        <div id="fuzz-ready" role="status"></div>
+        <label for="fuzz-rules">What must always hold, one rule a line (optional)</label>
+        <textarea id="fuzz-rules" class="mono" rows="3" spellcheck="false" placeholder="never Room_On=0 &amp;&amp; Mic_Live=1&#10;when Power_On then Power_fb=1 within 5s"></textarea>
+        <div class="bar">
+          <label>Actions <input id="fuzz-actions" type="number" min="1" max="10000" value="200" style="width:90px"></label>
+          <label>Seed <input id="fuzz-seed" type="number" min="0" placeholder="new" title="Give the seed of an earlier test to do the same again" style="width:120px"></label>
+          <button id="fuzz-start" class="primary" title="Restarts the program, tests it and restarts it again">Start</button>
+          <button id="fuzz-stop" title="Stop and put the slot back">Stop</button>
+          <select id="fuzz-runs" aria-label="Earlier random tests" hidden></select>
+        </div>
+        <div id="fuzz-out" role="status" aria-live="polite"></div>
+      </details>
     </section>
     <section class="wpanel" role="tabpanel" aria-labelledby="wt-shares" id="shares-sec" data-help="shared-panels">
       <h2 class="sec-t" title="Links you have given out. Revoke one and it stops working at once.">Shared panels</h2>
@@ -3062,5 +3077,6 @@ refreshActivity(); setInterval(() => { if (!document.hidden) refreshActivity(); 
 setInterval(() => { if (!document.hidden) refreshIpTable(); }, 2000);
 </script>
 <script src="openvp-scripts.js"></script>
+<script src="openvp-fuzz.js"></script>
 </body>
 </html>

@@ -215,6 +215,13 @@ public static class PolicyTable
         Signal POST /api/slots/{n:int}/scripts/{id}/run +lock
         Signal POST /api/slots/{n:int}/scripts/stop
 
+        # Random testing. Starting one also needs Signal and Simulator (FuzzEndpoints), and a slot marked for testing with no path to a real device (SlotSafety).
+        View GET /api/slots/{n:int}/fuzz
+        View GET /api/slots/{n:int}/fuzz/{id}
+        View GET /api/slots/{n:int}/fuzz/{id}/suite
+        Operate POST /api/slots/{n:int}/fuzz +lock
+        Operate POST /api/slots/{n:int}/fuzz/stop
+
         # Set or pulse signals (a panel, the debugger force, the REST API).
         Signal POST /api/slots/{n:int}/signals +lock
         Signal PUT /api/slots/{n:int}/signals/{name} +lock

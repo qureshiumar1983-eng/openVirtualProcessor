@@ -39,6 +39,8 @@ public sealed class McpBridge(Processor processor, Authz authz)
     public PlaybooksHost? Playbooks { get; set; }
     /// <summary>Saved scripts and their runs (OpenVpTools.Scripts.cs).</summary>
     public ScriptsApi? Scripts { get; set; }
+    /// <summary>Random testing (OpenVpTools.Fuzz.cs).</summary>
+    public OpenVP.Core.Fuzzing.FuzzService? Fuzz { get; set; }
     /// <summary>What is wrong in a room, by symptom (OpenVpTools.Troubleshoot.cs), and the feed its fixes are noted in.</summary>
     public OpenVP.Core.Troubleshooting.Troubleshooter? Troubleshooter { get; set; }
     public ActivityLog? Activity { get; set; }

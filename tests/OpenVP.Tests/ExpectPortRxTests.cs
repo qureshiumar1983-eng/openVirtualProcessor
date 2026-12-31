@@ -13,7 +13,7 @@ namespace OpenVP.Tests;
 public static class ExpectPortRxTests
 {
     // Processor COM port 1: setting "tx" sends, what arrives is on "rx".
-    private const string Program =
+    internal const string Program =
         "[\nObjTp=Hd\nPgmNm=Ports\n]\n[\nObjTp=Sg\nH=1\nNm=0\n]\n[\nObjTp=Sg\nH=2\nNm=1\n]\n[\nObjTp=Sg\nH=20\nNm=tx\n]\n[\nObjTp=Sg\nH=21\nNm=rx\n]\n" +
         "[\nObjTp=Sm\nH=8\nSmC=6581\nNm=CP4 COM\nDvH=516\nPrH=1\n]\n" +
         "[\nObjTp=Sm\nH=9\nSmC=6301\nNm=COM 2-Way Serial Driver\nDvH=518\nPrH=8\nn1I=5\nn1O=3\nmI=5\nmO=3\nI1=20\nO1=21\n]\n" +

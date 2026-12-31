@@ -445,6 +445,7 @@ namespace Crestron.SimplSharp.CrestronSockets
             {
                 _rec?.Close("closed");
                 _rec = OpenVPBridge.Sock("SecureTCPClient", "client", "tcp", "", $"{AddressClientConnectedTo}:{PortNumber}");
+                OpenVPBridge.Fenced(AddressClientConnectedTo, PortNumber);
                 _tcp = new TcpClient();
                 var connect = _tcp.ConnectAsync(AddressClientConnectedTo, PortNumber);
                 if (SocketSendOrReceiveTimeOutInMs > 0 && !connect.Wait(SocketSendOrReceiveTimeOutInMs)) throw new TimeoutException();
@@ -579,6 +580,7 @@ namespace Crestron.SimplSharp.CrestronWebSocketClient
             {
                 _ws = new System.Net.WebSockets.ClientWebSocket();
                 if (!VerifyServerCertificate) _ws.Options.RemoteCertificateValidationCallback = (_, _, _, _) => true;
+                OpenVPBridge.Fenced(Target().Host, Target().Port);
                 _ws.ConnectAsync(Target(), CancellationToken.None).GetAwaiter().GetResult();
                 return WEBSOCKET_RESULT_CODES.WEBSOCKET_CLIENT_SUCCESS;
             }

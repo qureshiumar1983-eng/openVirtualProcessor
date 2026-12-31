@@ -43,6 +43,7 @@ public sealed class TestStepRegistry
         foreach (var k in BuiltInSteps.All) r.Register(k);
         foreach (var k in DeviceSteps.All) r.Register(k);
         foreach (var k in PanelSteps.All) r.Register(k);
+        foreach (var k in FuzzSteps.All) r.Register(k);
         r.Register(CaptureStep.Kind);
         r.Register(ScreenshotStep.Kind);
         return r;
