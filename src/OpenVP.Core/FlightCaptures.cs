@@ -182,7 +182,7 @@ public sealed class FlightStore
         }
     }
 
-    private static void MakePrivate(string dir)
+    internal static void MakePrivate(string dir)
     {
         if (OperatingSystem.IsWindows()) { Directory.CreateDirectory(dir); return; }
         const UnixFileMode owner = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;

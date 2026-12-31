@@ -52,6 +52,10 @@ public sealed class McpBridge(Processor processor, Authz authz)
     public SideBySideApi? SideBySide { get; set; }
     /// <summary>What a test suite misses (OpenVpTools.Mutation.cs).</summary>
     public MutationApi? Mutation { get; set; }
+    /// <summary>Simulators proposed from recorded traffic (OpenVpTools.Learn.cs).</summary>
+    public SimLearning? Learning { get; set; }
+    /// <summary>Failed room checks played again (OpenVpTools.Repro.cs).</summary>
+    public ReproApi? Repro { get; set; }
 
     /// <summary>The slots' known-good program versions (OpenVpTools.KnownGood.cs).</summary>
     public OpenVP.Core.Ops.KnownGoodService? KnownGood { get; set; }

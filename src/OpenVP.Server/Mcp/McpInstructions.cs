@@ -35,6 +35,7 @@ public static class McpInstructions
         expect_port_rx asserts the device's reply and says whether a real device
         sent it; read_port_traffic shows TX/RX. With no real device, create_simulator from a profile (projector, display, dsp, switcher) or JSON rules and
         attach_simulator to the program's COM port; for a program that connects to a device's IP, a tcp simulator plus add_redirect to sim:<id>.
+        When a real device's traffic was recorded, learn_simulator proposes the rules from it and tests rules you write from the device's protocol document.
         send_port_rx fakes a device reply on a COM port. get_simulator_state / set_simulator_state read and change what the fake device holds.
         list_watched_devices says whether each watched device answers the program (NoData means nobody asked it lately, not that it works); watch_device adds
         one, so an alert goes out when it stops answering.
@@ -106,6 +107,7 @@ public static class McpInstructions
         A test that used to pass: bisect_versions finds the version that broke it, in throwaway processors away from the room, and shows what changed.
         After a change: run_side_by_side gives two versions the same suite or recording, away from the room, and lists what they do differently.
         Is a suite any good? mutate_suite makes small changes in copies of a SIMPL Windows program and lists the ones no test noticed: write tests for those that matter.
+        A room check that failed at night: reproduce_failure plays it again away from the room, with simulators made from what the devices answered.
 
         Someone says a room has no picture, no sound and so on: troubleshoot_room names the likely cause and may offer one fix; ask the person before
         apply_room_fix. When it can't tell, go on with a playbook.

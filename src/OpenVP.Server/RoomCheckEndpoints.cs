@@ -326,7 +326,7 @@ internal static class RoomCheckEndpoints
             {
                 int Whole(string k, int old) => body.ValueKind != JsonValueKind.Object || !body.TryGetProperty(k, out var v) ? old : v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var i) ? i : throw new ArgumentException($"\"{k}\" must be a whole number.");
                 var old = service.Store.Settings;
-                var s = service.Store.UpdateSettings(new RoomCheckSettings { StaleAfterHours = Whole("staleAfterHours", old.StaleAfterHours), KeepDays = Whole("keepDays", old.KeepDays), IdleMinutes = Whole("idleMinutes", old.IdleMinutes),
+                var s = service.Store.UpdateSettings(new RoomCheckSettings { StaleAfterHours = Whole("staleAfterHours", old.StaleAfterHours), KeepDays = Whole("keepDays", old.KeepDays), IdleMinutes = Whole("idleMinutes", old.IdleMinutes), KeepFailures = Whole("keepFailures", old.KeepFailures),
                     Window = body.ValueKind != JsonValueKind.Object || !body.TryGetProperty("window", out var w) ? old.Window : w.ValueKind == JsonValueKind.Null ? null : w.ValueKind == JsonValueKind.String ? w.GetString() : throw new ArgumentException("\"window\" must be text, for example 22:00-06:00.") });
                 note(ctx, "settings", $"Changed the room check settings (a result counts for {s.StaleAfterHours} hours, kept for {s.KeepDays} days; scheduled checks: {(s.Window is { } win ? $"quiet window {win}" : "no quiet window")}, {s.IdleMinutes} idle minutes)", null);
                 return Results.Ok(s);

@@ -101,6 +101,10 @@ Two more things a schedule can do: **run a room check** (`runSuite`, with the ch
 
 A locked slot isn't tested. Locking a slot also stops the check that is running in it. **Run now** on the Schedules page starts it and answers at once (`202`), since a check can take half an hour. When a check stops half way through a `press`, that button is released. Teardown steps still run; without them, anything else it changed stays as it was at that moment.
 
+## Failures to play again
+
+The last failed checks of each slot are kept with the room as it was and the device traffic, so they can be [played again](reproduce.md) away from the room.
+
 ## Alerts
 
 A check that goes red raises a **check.failed** alert ("A room check failed", a warning). It clears when the same check is green again, or is switched off or deleted. An amber result neither raises nor clears it. As with any warning, a rule's quiet hours hold it back.
@@ -140,4 +144,4 @@ The `write_room_check` prompt has the assistant look at the room without pressin
 | `POST /api/slots/{n}/checks/run` | Run all that are turned on, one after the other (`202`). `?failedFirst=true`: [what failed last time first](next-step.md) |
 | `POST /api/slots/{n}/checks/cancel` | Stop, or stop waiting for the room |
 | `GET /api/slots/{n}/checks/history` | Results: `limit`, `check`, `status`, `before`; `/history/{run}` for one with its tests |
-| `GET`, `PUT /api/checks/settings` | `staleAfterHours`, `keepDays`, `window`, `idleMinutes` (changing them is for Admins) |
+| `GET`, `PUT /api/checks/settings` | `staleAfterHours`, `keepDays`, `window`, `idleMinutes`, `keepFailures` (changing them is for Admins) |

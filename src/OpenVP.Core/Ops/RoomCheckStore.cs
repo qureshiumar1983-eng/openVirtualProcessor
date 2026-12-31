@@ -52,11 +52,14 @@ public sealed record RoomCheckSettings
     public string? Window { get; init; }
     /// <summary>How long no panel may have been touched before a scheduled check that does something. 0: it doesn't matter.</summary>
     public int IdleMinutes { get; init; }
+    /// <summary>How many failed checks each slot keeps with the room as it was and the device traffic, to play again (docs/reproduce.md). 0: none.</summary>
+    public int KeepFailures { get; init; } = 5;
 
     public RoomCheckSettings Validated()
     {
         if (StaleAfterHours is < 1 or > RoomCheck.MaxStaleHours) throw new ArgumentException($"A result can count for 1 to {RoomCheck.MaxStaleHours} hours.");
         if (KeepDays is < 1 or > 3650) throw new ArgumentException("Results can be kept for 1 to 3650 days.");
+        if (KeepFailures is < 0 or > 50) throw new ArgumentException("0 to 50 failed checks can be kept to play again.");
         if (IdleMinutes is < 0 or > RoomCheck.MaxIdleMinutes) throw new ArgumentException($"The idle time is 0 to {RoomCheck.MaxIdleMinutes} minutes.");
         return this with { Window = QuietWindow.Tidy(Window) is { } w && w != QuietWindow.Any ? w : null };
     }

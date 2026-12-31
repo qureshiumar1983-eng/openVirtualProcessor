@@ -447,6 +447,9 @@ public static class OpenVpServer
         flight.Saved += i => activity.Add("flight", $"The flight recorder saved a capture in slot {i.Slot}: {i.Reason}", i.Slot, Actors.Auto);
         FlightEndpoints.Map(slotApi, flight, (c, a, t, sl) => Note(c, a, t, sl), Who);
         mcp.Flight = flight;
+        // Simulators proposed from recorded traffic (docs/learned-simulators.md).
+        mcp.Learning = new SimLearning(processor, flight);
+        SimLearning.Map(slotApi, mcp.Learning);
         // One press followed through the program, live or from a capture (docs/press-timeline.md).
         var presses = new PressApi(processor, flight, rooms);
         PressEndpoints.Map(slotApi, presses, (c, a, t, sl) => Note(c, a, t, sl), Who);
@@ -1132,6 +1135,11 @@ public static class OpenVpServer
         }, scheduler.Zone);
         mcp.Commissioning = commissioning;
         CommissioningEndpoints.Map(app, slotApi, processor, commissioning, (c, a, t, sl) => Note(c, a, t, sl));
+        // A failed check played again, away from the room (docs/reproduce.md).
+        var repro = new OpenVP.Core.Repro.ReproService(processor, versions, roomChecks.Repros, flight, ServerThrowaway.Options(processor.DataDirectory));
+        repro.Finished += r => activity.Add("repro", $"Played the failed check “{r.Name}” again: {r.Result?.Headline ?? r.Error}", r.Slot, r.Who);
+        mcp.Repro = new ReproApi(repro, roomChecks);
+        ReproApi.Map(slotApi, mcp.Repro, Who, (c, a, t, sl) => Note(c, a, t, sl));
 
         var git = new GitConfigSync(processor.DataDirectory, processor.Slots.Count, () => secretStore.Snapshot().Values.Append(auth.Key ?? ""));
         var gitQuiet = new HashSet<string> { "git", "flight", "press", "backup", "backup.delete", "check", "report", "start", "stop", "restart", "crash", "export", "push", "internet.on", "internet.off", "undo" };
@@ -1142,6 +1150,7 @@ public static class OpenVpServer
         gitQuiet.Add("version.bisect"); // only looks
         gitQuiet.Add("version.sidebyside"); // the same
         gitQuiet.Add("test.mutation"); // the same
+        gitQuiet.Add("repro"); // changes nothing
         gitQuiet.Add("room.reset"); // changes no settings (its settings have an action of their own)
         gitQuiet.UnionWith(["wear.set", "wear.limit"]); // kept with the history, which isn't in git
         gitQuiet.UnionWith(["commission.start", "commission.stop", "commission.settings", "commission.decide", "commission.sign"]); // the same
@@ -2215,7 +2224,7 @@ public static class OpenVpServer
         }, (c, a, t, sl) => Note(c, a, t, sl));
 
         app.Lifetime.ApplicationStarted.Register(() => { try { integrations.Start(); } catch (Exception e) { Console.WriteLine("Integrations not started: " + e.Message); } });
-        app.Lifetime.ApplicationStopping.Register(() => { care.Dispose(); commissioning.Dispose(); workarounds.Dispose(); wear.Dispose(); hubLink.Dispose(); triggers.Dispose(); presses.Dispose(); fuzz.Dispose(); scripts.Dispose(); deploys.Dispose(); problems.Dispose(); playbooks.Dispose(); roomStatus.Dispose(); bisect.Dispose(); sideBySide.Dispose(); mutation.Dispose(); roomReset.Dispose(); scheduler.Dispose(); crash.Dispose(); knownGood.Dispose(); roomChecks.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); logpoints.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); rooms.Dispose(); processor.Dispose(); logs?.Dispose(); });
+        app.Lifetime.ApplicationStopping.Register(() => { care.Dispose(); commissioning.Dispose(); workarounds.Dispose(); wear.Dispose(); hubLink.Dispose(); triggers.Dispose(); presses.Dispose(); fuzz.Dispose(); scripts.Dispose(); deploys.Dispose(); problems.Dispose(); playbooks.Dispose(); roomStatus.Dispose(); bisect.Dispose(); sideBySide.Dispose(); mutation.Dispose(); repro.Dispose(); roomReset.Dispose(); scheduler.Dispose(); crash.Dispose(); knownGood.Dispose(); roomChecks.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); logpoints.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); rooms.Dispose(); processor.Dispose(); logs?.Dispose(); });
         // If the process ends some other way (not a clean stop), still take cloudflared down with it.
         AppDomain.CurrentDomain.ProcessExit += (_, _) => tunnel?.Stop();
         return app;

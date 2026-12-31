@@ -166,6 +166,7 @@
   <label>Quiet window: scheduled checks that press things only run between these times, and try again when the room is in use. Empty: they run at their schedule's time, once.<input id="opt-window" maxlength="20" placeholder="22:00-06:00" autocapitalize="off" spellcheck="false"></label>
   <label>Scheduled checks that press things wait until no panel was touched for (minutes)<input id="opt-idle" type="number" min="0" max="1440"></label>
   <label>Keep results for (days)<input id="opt-keep" type="number" min="1" max="3650"></label>
+  <label>Failed checks kept per slot to play again, with the device traffic (0: none)<input id="opt-fails" type="number" min="0" max="50"></label>
   <div class="err" id="opt-err" role="alert"></div>
   <div class="row"><button type="button" data-close>Cancel</button><button type="button" class="primary" id="opt-save">Save</button></div>
 </form></dialog>
@@ -176,6 +177,7 @@
 <script src="openvp-auth.js"></script>
 <script src="openvp-ops.js"></script>
 <script src="openvp-next.js"></script>
+<script src="openvp-repro.js"></script>
 <script>
 openvpAuth.init();
 const WORD = { green: "OK", amber: "Not known", red: "Problem" }, KIND = { green: "ok", amber: "warn", red: "err" };
@@ -383,10 +385,12 @@ async function results(slot, c) {
     const flaky = c.kind === "suite" && c.flaky ? (await api(`/api/slots/${slot}/checks/${encodeURIComponent(c.checkId)}`)).flaky : [];
     $("#res-body").innerHTML = l.length ? "" : `<p class="muted">It has never run.</p>`;
     if (flaky.length) $("#res-body").innerHTML = `<div class="note"><b>Flaky: ${flaky.length === 1 ? "this test passes" : "these tests pass"} one time and ${flaky.length === 1 ? "fails" : "fail"} another</b>, though the check and the program stayed the same.${flaky.map(f => `<div><b>${esc(f.name)}</b>: failed ${f.failed} of ${f.runs} times${f.retried ? `, needed a second try ${f.retried} times` : ""}. Last ${esc(when(f.lastTrouble))}: ${esc(f.message || "")}</div>`).join("")}</div>`;
+    const again = c.kind === "suite" ? await openvpRepro.kept(slot) : new Set();
+    if (c.kind === "suite") { const f = document.createElement("div"); act(f, "Play a failure from a file…", "A failed check that was downloaded here or on another OpenVP", () => openvpRepro.open(slot), "LoadProgram"); $("#res-body").append(f); }
     for (const r of l) {
       const d = document.createElement("div"); d.className = "test";
       d.innerHTML = `${state(r.status)} <b>${esc(when(r.finished))}</b> <span class="muted">${esc(r.who)}</span><div>${esc(r.reason)}</div>`;
-      act(d, "Tests…", "Every test of this run", () => one(slot, c, r.id)); act(d, "Report", REPORT, () => report(slot, r.id)); $("#res-body").append(d);
+      act(d, "Tests…", "Every test of this run", () => one(slot, c, r.id)); act(d, "Report", REPORT, () => report(slot, r.id)); if (again.has(r.id)) openvpRepro.button(d, slot, r.id); $("#res-body").append(d);
     }
   } catch (e) { $("#res-body").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
 }
@@ -433,8 +437,8 @@ $("#ed-quiet").onclick = async () => {
   try { const q = await api(`/api/slots/${editing?.slot ?? Number($("#ed-slot").value)}/checks/quiet-suite`); $("#ed-suite").value = q.suite; $("#ed-depth").value = "quiet"; if (!$("#ed-name").value) $("#ed-name").value = "Quiet check"; } catch (e) { $("#ed-err").textContent = e.message; }
 };
 $("#add").onclick = () => edit();
-$("#opts").onclick = async () => { try { const s = await api("/api/checks/settings"); $("#opt-stale").value = s.staleAfterHours; $("#opt-keep").value = s.keepDays; $("#opt-window").value = s.window || ""; $("#opt-idle").value = s.idleMinutes; $("#opt-err").textContent = ""; $("#opt-dlg").showModal(); } catch (e) { fail(e.message); } };
-$("#opt-save").onclick = async () => { try { await api("/api/checks/settings", "PUT", { staleAfterHours: Number($("#opt-stale").value), keepDays: Number($("#opt-keep").value), window: $("#opt-window").value, idleMinutes: Number($("#opt-idle").value) }); $("#opt-dlg").close(); flash(); load(); } catch (e) { $("#opt-err").textContent = e.message; } };
+$("#opts").onclick = async () => { try { const s = await api("/api/checks/settings"); $("#opt-stale").value = s.staleAfterHours; $("#opt-keep").value = s.keepDays; $("#opt-window").value = s.window || ""; $("#opt-idle").value = s.idleMinutes; $("#opt-fails").value = s.keepFailures; $("#opt-err").textContent = ""; $("#opt-dlg").showModal(); } catch (e) { fail(e.message); } };
+$("#opt-save").onclick = async () => { try { await api("/api/checks/settings", "PUT", { staleAfterHours: Number($("#opt-stale").value), keepDays: Number($("#opt-keep").value), window: $("#opt-window").value, idleMinutes: Number($("#opt-idle").value), keepFailures: Number($("#opt-fails").value) }); $("#opt-dlg").close(); flash(); load(); } catch (e) { $("#opt-err").textContent = e.message; } };
 
 // ---- history and wear
 const FAULT = { error: "reported an error", offline: "was offline", silent: "stopped answering" };
