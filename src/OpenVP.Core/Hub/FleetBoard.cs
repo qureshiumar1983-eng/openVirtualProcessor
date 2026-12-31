@@ -1,11 +1,12 @@
 using OpenVP.Core.Ops;
+using OpenVP.Core.Setup;
 
 namespace OpenVP.Core.Hub;
 
 /// <summary>What to show of the board.</summary>
 /// <param name="Search">Every word must be in the row: site, room, program, reason, device or version.</param>
 /// <param name="Status">red, unknown, amber or green; null for all.</param>
-/// <param name="Only"><c>drift</c> (another program version), <c>devices</c> (a device isn't answering) or <c>oldversion</c> (an older OpenVP); null for all.</param>
+/// <param name="Only"><c>drift</c> (another program version), <c>devices</c> (a device isn't answering), <c>oldversion</c> (an older OpenVP) or <c>setup</c> (the setup audit found something missing); null for all.</param>
 public sealed record FleetQuery(string? Search = null, string? Status = null, string? Only = null, int Limit = 200)
 {
     public const int MaxLimit = 500;
@@ -17,31 +18,41 @@ public sealed record FleetQuery(string? Search = null, string? Status = null, st
 /// <param name="Drift">Why the program's version stands out, or null.</param>
 /// <param name="OldVersion">Another site of the fleet runs a newer OpenVP.</param>
 /// <param name="NotAnswering">The devices that aren't answering.</param>
+/// <param name="Lacks">What isn't set up for the room, by the ids in <see cref="FleetBoard.Setup"/>; null when nothing is missing or the site doesn't say.</param>
 public sealed record FleetRow(string Site, string SiteName, bool Online, DateTimeOffset? LastSeen, int? Slot, string? Room, string? Program, string? ProgramId, string Status, string Reason,
-    string? Before, DateTimeOffset? LastChecked, string? Version, bool OldVersion, string? Drift, IReadOnlyList<FleetDevice>? NotAnswering);
+    string? Before, DateTimeOffset? LastChecked, string? Version, bool OldVersion, string? Drift, IReadOnlyList<FleetDevice>? NotAnswering, IReadOnlyList<string>? Lacks = null);
 
-/// <summary>A device model across the fleet, from the sites that are reporting now.</summary>
+/// <summary>A device model across the fleet, from the sites that are online.</summary>
 /// <param name="Failures">Times one stopped answering in the last 30 days.</param>
 public sealed record FleetModel(string Model, int Total, int NotAnswering, int Unknown, int Failures, IReadOnlyList<string> Rooms);
 
-public sealed record FleetSummary(int Sites, int Online, int Rooms, int Red, int Unknown, int Amber, int Green, int Drift, int OldVersion, int DevicesNotAnswering);
+/// <summary>Something that isn't set up, across the fleet, from the sites that are online. The words are the hub's own.</summary>
+/// <param name="Count">How many rooms lack it, or how many sites when it is about OpenVP as a whole (<paramref name="Sites"/>).</param>
+/// <param name="Where">The first of them.</param>
+public sealed record FleetGap(string Id, string Severity, string Title, string Why, bool Sites, int Count, IReadOnlyList<string> Where);
 
+/// <param name="Lacking">Rooms for which something isn't set up.</param>
+public sealed record FleetSummary(int Sites, int Online, int Rooms, int Red, int Unknown, int Amber, int Green, int Drift, int OldVersion, int DevicesNotAnswering, int Lacking = 0);
+
+/// <param name="Setup">What isn't set up, the worst first.</param>
+/// <param name="SetupUnknown">Rooms of which the hub doesn't know: their site is offline, or its OpenVP too old to say.</param>
 /// <param name="Matching">Rows that fit the query; <paramref name="Rows"/> has the first of them, worst first.</param>
-public sealed record FleetBoard(DateTimeOffset Time, FleetSummary Summary, int Matching, IReadOnlyList<FleetRow> Rows, IReadOnlyList<FleetModel> Models)
+public sealed record FleetBoard(DateTimeOffset Time, FleetSummary Summary, int Matching, IReadOnlyList<FleetRow> Rows, IReadOnlyList<FleetModel> Models, IReadOnlyList<FleetGap> Setup, int SetupUnknown)
 {
     public const string Unknown = "unknown";
     /// <summary>A connected site sends its report at least every 5 minutes, so an older one says nothing any more.</summary>
     public static readonly TimeSpan OldAfter = TimeSpan.FromMinutes(15), FirstReport = TimeSpan.FromMinutes(2);
-    private const int MaxModels = 20, MaxModelRooms = 10;
+    private const int MaxModels = 20, MaxModelRooms = 10, MaxGapRooms = 30;
 
     /// <summary>The board for these sites. The summary, drift and models are worked out from these sites only, so pass just the ones the person may see.</summary>
     public static FleetBoard Build(IEnumerable<HubSite> sites, Func<string, HubSiteReport?> online, Func<string, FleetHeard?> heard, FleetQuery q, DateTimeOffset now)
     {
         var status = Pick(q.Status, "status", RoomHealth.Red, Unknown, RoomHealth.Amber, RoomHealth.Green);
-        var only = Pick(q.Only, "only", "drift", "devices", "oldversion");
+        var only = Pick(q.Only, "only", "drift", "devices", "oldversion", "setup");
         var all = new List<FleetRow>();
         var devices = new List<(FleetDevice Device, string Room)>();
-        int count = 0, up = 0, down = 0;
+        var lacking = new List<(string Id, string Where)>();
+        int count = 0, up = 0, down = 0, said = 0;
         foreach (var s in sites)
         {
             count++;
@@ -67,23 +78,29 @@ public sealed record FleetBoard(DateTimeOffset Time, FleetSummary Summary, int M
                 continue;
             }
             if (had!.Report!.Rooms is not { Count: > 0 } rooms) { all.Add(Row(null, null, null, RoomHealth.Amber, "No program is loaded in the slots this site shares.")); continue; }
+            lacking.AddRange((had.Report.Lacks ?? []).Select(id => (id, s.Name)));
             foreach (var r in rooms)
             {
+                if (r.Lacks != null) said++;
+                lacking.AddRange((r.Lacks ?? []).Select(id => (id, $"{s.Name}: {r.Name ?? (r.Program == null ? "" : r.Program + ", ") + "slot " + r.Slot}")));
                 var (st, reason) = Judge(r);
                 var silent = (r.Devices ?? []).Where(d => d.State == FleetDevice.NotAnswering).ToList();
                 down += silent.Count;
                 devices.AddRange((r.Devices ?? []).Select(d => (d, $"{s.Name}: {r.Name ?? r.Program ?? "slot " + r.Slot}")));
-                all.Add(Row(r.Slot, r.Name, r.Program, st, reason) with { ProgramId = r.ProgramId, LastChecked = r.LastChecked, NotAnswering = silent.Count > 0 ? silent : null });
+                all.Add(Row(r.Slot, r.Name, r.Program, st, reason) with { ProgramId = r.ProgramId, LastChecked = r.LastChecked, NotAnswering = silent.Count > 0 ? silent : null, Lacks = r.Lacks is { Count: > 0 } ? r.Lacks : null });
             }
         }
         all = Versions(Drifted(all));
+        lacking.AddRange(all.Where(r => r.OldVersion && r.Online).DistinctBy(r => r.Site).Select(r => (SetupTopic.OldVersion, r.SiteName)));
         var words = (q.Search ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(10).ToArray();
-        var fit = all.Where(r => (status == null || r.Status == status) && (only == null || only == "drift" && r.Drift != null || only == "devices" && r.NotAnswering != null || only == "oldversion" && r.OldVersion) && words.All(w => Has(r, w)))
+        var fit = all.Where(r => (status == null || r.Status == status) && (only == null || only == "drift" && r.Drift != null || only == "devices" && r.NotAnswering != null || only == "oldversion" && r.OldVersion || only == "setup" && r.Lacks != null) && words.All(w => Has(r, w)))
             .OrderBy(r => Rank(r.Status)).ThenByDescending(r => r.NotAnswering?.Count ?? 0).ThenBy(r => r.Drift == null).ThenBy(r => !r.OldVersion).ThenBy(r => r.LastChecked ?? DateTimeOffset.MinValue)
             .ThenBy(r => r.SiteName, StringComparer.OrdinalIgnoreCase).ThenBy(r => r.Slot ?? 0).ToList();
         int N(string st) => all.Count(r => r.Status == st);
         return new FleetBoard(now, new FleetSummary(count, up, all.Count(r => r.Slot != null), N(RoomHealth.Red), N(Unknown), N(RoomHealth.Amber), N(RoomHealth.Green), all.Count(r => r.Drift != null),
-            all.Where(r => r.OldVersion).Select(r => r.Site).Distinct().Count(), down), fit.Count, fit.Take(Math.Clamp(q.Limit, 1, FleetQuery.MaxLimit)).ToList(), ModelsOf(devices));
+            all.Where(r => r.OldVersion).Select(r => r.Site).Distinct().Count(), down, all.Count(r => r.Lacks != null)), fit.Count, fit.Take(Math.Clamp(q.Limit, 1, FleetQuery.MaxLimit)).ToList(), ModelsOf(devices),
+            SetupTopic.All.Select(t => (Topic: t, Where: lacking.Where(l => l.Id == t.Id).Select(l => l.Where).ToList())).Where(t => t.Where.Count > 0)
+                .Select(t => new FleetGap(t.Topic.Id, t.Topic.Severity, t.Topic.Title, t.Topic.Why, t.Topic.Whole, t.Where.Count, t.Where.Take(MaxGapRooms).ToList())).ToList(), all.Count(r => r.Slot != null) - said);
     }
 
     private static string? Pick(string? value, string name, params string[] known)

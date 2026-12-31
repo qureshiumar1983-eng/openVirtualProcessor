@@ -29,6 +29,10 @@ Devices come from a slot's [watched devices](device-watch.md) and the confirmed 
 
 **Device models failing most** needs the model filled in in the room model. It lists models with a device that isn't answering now, or that stopped answering in the last 30 days. That count is from each site's alert history, which keeps the last 500 alerts, so it can be low at a busy site.
 
+## What isn't set up
+
+Under the board: what rooms and sites lack, from each site's [setup audit](setup-audit.md), the most important first. **Setup incomplete** shows only those rooms.
+
 ## What a site sends
 
 Over the link it already has, a message of type `health`: right after connecting, within 20 seconds of a change, and at least every 5 minutes.
@@ -36,7 +40,8 @@ Over the link it already has, a message of type `health`: right after connecting
 ```json
 { "v": 1, "rooms": [ { "slot": 1, "name": "Boardroom 6A", "program": "Boardroom", "programId": "1a2b3c4d5e6f", "state": "Running", "status": "red",
   "reason": "“Morning”: 1 of 4 tests failed: “Display turns on”.", "lastChecked": "2026-03-04T03:30:12+00:00",
-  "devices": [ { "name": "Main display", "state": "notAnswering", "kind": "display", "maker": "Acme", "model": "X1", "since": "2026-03-04T02:10:00+00:00", "failures": 3 } ] } ] }
+  "devices": [ { "name": "Main display", "state": "notAnswering", "kind": "display", "maker": "Acme", "model": "X1", "since": "2026-03-04T02:10:00+00:00", "failures": 3 } ],
+  "lacks": [ "nightly-check" ] } ], "lacks": [ "backups" ] }
 ```
 
 - Only the slots the site shares with the hub. No addresses, ports, logs, signal values, steps or file paths. A reason or a test's name that mentions one of the program's signals is replaced by plain words. The other names are sent as people at the site wrote them.
@@ -50,4 +55,4 @@ The hub keeps the last report of each site in `hub-data/fleet/`, and deletes it 
 
 The hub page is for the hub's admin and shows every site. With `get_fleet_health` a person gets only the sites they may use, and the counts, version comparison and models are worked out from those alone.
 
-`GET /admin/api/fleet` (admin key) and the tool take `search`, `status` (`red`, `unknown`, `amber`, `green`), `only` (`drift`, `devices`, `oldversion`) and `limit` (up to 500). The answer has `summary`, `matching`, `rows` and `models`.
+`GET /admin/api/fleet` (admin key) and the tool take `search`, `status` (`red`, `unknown`, `amber`, `green`), `only` (`drift`, `devices`, `oldversion`, `setup`) and `limit` (up to 500). The answer has `summary`, `matching`, `rows`, `models`, `setup` and `setupUnknown`.
