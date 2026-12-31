@@ -9,7 +9,7 @@ namespace OpenVP.Server.Mcp;
 /// <summary>Runtime-state snapshots: put a running slot back to a known point between tests (see <see cref="SlotStateStore"/>).</summary>
 public sealed partial class OpenVpTools
 {
-    [McpServerTool(Name = "snapshot_state", Title = "Snapshot the running state")]
+    [McpServerTool(Name = "snapshot_state", Title = "Snapshot the running state", Destructive = true)]
     [Description("Saves the slot's running state under a name, so restore_state can put it back before each test: every device input join (what panels and EISCs last sent), every named signal value, the NVRAM and User files (plus nvram.json, where SIMPL Windows keeps permanent values), and each device simulator's state. Kept in memory until OpenVP restarts; save=true also writes it to data/programNN/state/<name>.json. This is not the console's program-file Snapshot (that is for roll back).")]
     public object SnapshotState(
         [Description("Slot number, 1-based.")] int slot,

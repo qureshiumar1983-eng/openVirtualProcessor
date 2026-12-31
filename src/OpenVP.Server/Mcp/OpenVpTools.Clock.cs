@@ -20,7 +20,7 @@ public sealed partial class OpenVpTools
         return ClockDto(P.Slot(slot));
     }
 
-    [McpServerTool(Name = "set_clock", Title = "Set the slot's clock")]
+    [McpServerTool(Name = "set_clock", Title = "Set the slot's clock", Destructive = true)]
     [Description("Changes the slot's clock so long waits and time-of-day logic can be tested quickly. scale runs it faster (10 = a 90 s projector warm-up delay takes 9 s; 0.1-1000); timers already waiting keep their place and speed up too. dateTime sets the local date and time the program sees (e.g. 2030-06-21T05:30:00), which then runs on at the clock's speed: Clock Driver, SIMPL+ Date/Time/GetHourNum, SIMPL# CrestronEnvironment.GetLocalTime. reset=true goes back to real time and the real date. The clock belongs to the slot and stays set across program reloads until reset. Use advance_clock to jump ahead at once.")]
     public object SetClock(
         [Description("Slot number, 1-based.")] int slot,
@@ -50,7 +50,7 @@ public sealed partial class OpenVpTools
         return ClockDto(s);
     }
 
-    [McpServerTool(Name = "advance_clock", Title = "Jump the slot's clock ahead")]
+    [McpServerTool(Name = "advance_clock", Title = "Jump the slot's clock ahead", Destructive = true)]
     [Description("Jumps the slot's clock forward by a number of milliseconds at once, firing every timer that comes due on the way in order (a delay that ends, the one-shot it starts, a SIMPL+ WAIT, a CTimer), letting the program run each before the next. The date moves forward too. Use it to skip a long warm-up or cool-down instead of waiting. An oscillator or fast repeating timer can make a long jump slow: it stops after 100000 steps or 30 s and says so.")]
     public async Task<object> AdvanceClock(
         [Description("Slot number, 1-based.")] int slot,

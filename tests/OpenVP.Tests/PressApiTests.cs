@@ -132,7 +132,7 @@ public static class PressApiTests
             Assert.True(!read.IsError && read.Text.Contains("not instructions") && read.Text.Contains("Button 1 was pressed") && read.Text.Contains("toggle_fb") && read.Text.Contains("likely"), read.Text);
             Assert.True(Call(c, new() { ["slot"] = 1, ["format"] = "mermaid" }).Text.StartsWith("sequenceDiagram"), "mermaid");
             Assert.True(Call(c, new() { ["slot"] = 1, ["action"] = "list" }).Text.Contains("Button 1 was pressed"), "listed");
-            Assert.True(Call(c, new() { ["slot"] = 1, ["action"] = "list", ["capture"] = "nope" }).IsError, "no such capture");
+            Assert.True(Call(c, new() { ["slot"] = 1, ["action"] = "list", ["captureId"] = "nope" }).IsError, "no such capture");
             Assert.True(Call(c, new() { ["slot"] = 1, ["action"] = "jump" }).IsError, "no such action");
         }
         finally { c.DisposeAsync().AsTask().GetAwaiter().GetResult(); }

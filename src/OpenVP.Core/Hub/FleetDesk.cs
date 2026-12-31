@@ -20,13 +20,13 @@ public sealed record FleetDeskView(DateTimeOffset Time, int Sites, int Asked, in
 public sealed class FleetDesk(HubStore store, HubSessions sessions)
 {
     public const string Tool = "service_desk";
-    public const int MaxItems = 500, AtOnce = 10;
+    public const int MaxItems = 500, PerSite = 200, AtOnce = 10;
     public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(20);
 
     public async Task<FleetDeskView> ListAsync(HubPerson who, bool all, int limit, CancellationToken ct)
     {
         var sites = store.Sites().Where(s => all || who.CanUse(s.Id)).ToList();
-        var (items, missing) = (new List<FleetDeskItem>(), new List<FleetDeskGap>());
+        var (items, missing, left) = (new List<FleetDeskItem>(), new List<FleetDeskGap>(), 0);
         using var turn = new SemaphoreSlim(AtOnce);
         await Task.WhenAll(sites.Select(async s =>
         {
@@ -37,8 +37,10 @@ public sealed class FleetDesk(HubStore store, HubSessions sessions)
                 List<FleetDeskItem>? got = null;
                 if (why == null)
                 {
-                    var (json, error) = await CallAsync(s, who, Tool, new { action = "list" }, ct);
+                    var (json, error) = await CallAsync(s, who, Tool, new { action = "list", max = PerSite }, ct);
                     got = json == null ? null : Read(s, json.Value);
+                    // The least urgent ones a very full site left out still count in the total.
+                    if (got != null && Obj(json!.Value, "total") is { ValueKind: JsonValueKind.Number } n && n.TryGetInt32(out var all1) && all1 > got.Count) Interlocked.Add(ref left, Math.Min(all1, 10_000) - got.Count);
                     why = got != null ? null : error ?? "The site's answer can't be read.";
                 }
                 lock (items) if (got != null) items.AddRange(got); else missing.Add(new(s.Id, s.Name, FleetReport.Text(why, FleetReport.MaxReason) ?? "No answer."));
@@ -46,7 +48,7 @@ public sealed class FleetDesk(HubStore store, HubSessions sessions)
             finally { turn.Release(); }
         }));
         var order = items.OrderBy(i => i.Fixed).ThenBy(i => i.Rank).ThenBy(i => i.Since ?? DateTimeOffset.MinValue).ThenBy(i => i.Site, StringComparer.Ordinal).ThenBy(i => i.Id, StringComparer.Ordinal).ToList();
-        return new(DateTimeOffset.UtcNow, sites.Count, sites.Count - missing.Count, order.Count, order.Take(Math.Clamp(limit, 1, MaxItems)).ToList(), missing.OrderBy(m => m.SiteName, StringComparer.OrdinalIgnoreCase).ToList());
+        return new(DateTimeOffset.UtcNow, sites.Count, sites.Count - missing.Count, order.Count + left, order.Take(Math.Clamp(limit, 1, MaxItems)).ToList(), missing.OrderBy(m => m.SiteName, StringComparer.OrdinalIgnoreCase).ToList());
     }
 
     /// <summary>One tool call at a site: its answer as JSON, or why there is none.</summary>

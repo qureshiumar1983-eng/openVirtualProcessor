@@ -183,6 +183,7 @@ public static class OpenVpServer
                 .WithPrompts<OpenVP.Server.Mcp.OpenVpPrompts>()
                 .WithResources<OpenVP.Server.Mcp.OpenVpResources>()
                 .WithSubscriptionsListenHandler(OpenVP.Server.Mcp.McpNotifications.ListenAsync)
+                .WithRequestFilters(f => f.AddCallToolFilter(OpenVP.Server.Mcp.McpOutput.Limit))
                 .WithMessageFilters(f => f.AddOutgoingFilter(OpenVP.Server.Mcp.McpNotifications.Advertise));
         }
 

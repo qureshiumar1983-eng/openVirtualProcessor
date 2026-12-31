@@ -73,6 +73,37 @@ public sealed class OpenVpPrompts(McpBridge bridge)
         [Description("The panel's IP ID (two hex digits, e.g. 03); leave out when the slot has only one panel project.")] string? ipId = null) =>
         Plan(slot, McpPromptText.PanelTestPlan(slot, Ip(ipId)));
 
+    // ------------------------------------------------------------------ looking after rooms
+
+    [McpServerPrompt(Name = "diagnose_room", Title = "Find out what is wrong in a room")]
+    [Description("Someone says a room doesn't work: finds the likely cause with its evidence, offers a fix or a guided playbook, and asks before anything in the room changes.")]
+    public string DiagnoseRoom(
+        [Description("Slot number of the room, 1-based.")] int slot,
+        [Description("What the person says, e.g. \"there's no picture on the display\"; leave out to go by what OpenVP knows.")] string? problem = null) =>
+        Plan(slot, McpPromptText.DiagnoseRoom(slot, string.IsNullOrWhiteSpace(problem) ? null : problem.Trim()));
+
+    [McpServerPrompt(Name = "morning_review", Title = "Morning review")]
+    [Description("Are the rooms ready for today? Goes through the night's checks, alerts, silent devices, today's meetings and overdue upkeep, and ends in a short list of what to do first. Changes nothing.")]
+    public string MorningReview([Description("Only this slot, 1-based; leave out for every room you may see.")] int? slot = null)
+    {
+        bridge.Require(Perm.View, slot);
+        return McpPromptText.MorningReview(slot);
+    }
+
+    [McpServerPrompt(Name = "commission_room", Title = "Get a room ready for handover")]
+    [Description("Goes through a room's commissioning list: what is proven, what is still open and how to prove it, and what only a person can confirm. Asks before anything is pressed or saved.")]
+    public string CommissionRoom([Description("Slot number of the room, 1-based.")] int slot) => Plan(slot, McpPromptText.CommissionRoom(slot));
+
+    [McpServerPrompt(Name = "investigate_overnight", Title = "What happened overnight?")]
+    [Description("Works out what went wrong while nobody was watching: a timeline from the room checks, alerts, log, uptime and flight recorder, with the likely cause and how sure it is. Only reads, unless you agree to play the failure again away from the room.")]
+    public string InvestigateOvernight(
+        [Description("Slot number, 1-based; leave out to look for the rooms that had trouble.")] int? slot = null,
+        [Description("How far back: an ISO time, or how long ago (12h, 2d). Default 16h.")] string? from = null)
+    {
+        bridge.Require(Perm.View, slot);
+        return McpPromptText.InvestigateOvernight(slot, string.IsNullOrWhiteSpace(from) ? "16h" : from.Trim());
+    }
+
     private static string? Ip(string? ipId) => string.IsNullOrWhiteSpace(ipId) ? null : ipId.Trim();
 
     /// <summary>The plan, after the same View check as the read tools, with a warning first when the slot can't be changed over MCP yet.</summary>
@@ -90,6 +121,92 @@ internal static class McpPromptText
         $"Note: slot {slot} isn't marked for AI testing on this OpenVP, so tools that press, set, load or restart will be refused there. " +
         $"Before anything else, ask the user to tick \"Allow AI testing (MCP)\" in slot {slot}'s settings in the web console (only if the slot is safe to test on: presses are real). " +
         "You can't change that setting yourself. Reading still works meanwhile.";
+
+    public static string DiagnoseRoom(int slot, string? problem) => $"""
+        Find out what is wrong in the room in OpenVP slot {slot}.{(problem == null ? "" : $" What the person says: \"{problem}\".")}
+        People may be in this room. Look first; don't press, set or restart anything to try it out. Whatever changes the room needs a yes from the person to exactly that.
+
+        1. get_room_health {slot} with plain: true, and get_room_state {slot}: how the room is and what it is doing now. known_issues {slot}: a fault people already know about has its
+           workaround and expected day there. run_without {slot}: whether the room runs with something broken left out. If either explains it, say so and stop.
+        2. troubleshoot_room {slot} with the symptom that fits what the person says: no-picture, no-sound, cant-be-heard, cant-share, no-control, panel-offline,
+           device-not-answering, wont-turn-on or program-stopped. {(problem == null ? "If nobody named a symptom, take it from step 1 or ask." : "If none fits, ask one question.")} If the answer has a question, put it to the person and call again with their choice.
+        3. If it offers a fix: tell the person what it does, ask, and only after a yes apply_room_fix {slot} with the same symptom, device and want. Then ask whether the problem is gone.
+        4. known=false, or the fix didn't help: find_playbooks {slot} with the symptom, start_playbook {slot} (as: user when the person is just someone in the room), then playbook_step,
+           one step at a time. Pass on what they answer; never answer for them.
+        5. A device doesn't answer: list_watched_devices {slot} and list_device_faults {slot}. check_device_network {slot} says whether it is likelier the device or the network
+           (it makes a few connections from OpenVP's computer; without target it only lists what can be checked).
+        6. It looks like the program: get_exceptions {slot}, summarize_log {slot} with level Warning, flight_recorder_status {slot} and read_flight_capture {slot} for the minutes before.
+        7. fix_memory with the symptom and the kind of device: what helped before. Quote the counts as they are.
+
+        Report in plain words: the likely cause and what it rests on, what you couldn't tell, what was done, and the next step with who can do it (anyone in the room, a technician,
+        a programmer). Offer, and do only when the user says so: fix_memory with action add once something fixed it, or known_issues with action save when the repair will take a while.
+        """;
+
+    public static string MorningReview(int? slot) => $"""
+        Review {(slot is { } n ? $"the room in OpenVP slot {n}" : "the rooms on this OpenVP")} before the day starts. Only look: don't press anything, run a check, restart or acknowledge something.
+
+        1. get_room_health{Arg(slot)} with plain: true: which rooms are OK, which have a problem, and which nobody knows about. An amber room isn't OK: say why it couldn't be tested.
+        2. For each room that isn't green: get_health_run with its slot, to see since when and which test failed; get_room_state for what it is doing now.
+        3. service_desk{Arg(slot)}: open reports, tickets, faults and silent devices, with what fixed it before. list_alerts{Arg(slot)}: what is active, and what came and went in the night.
+        4. list_schedules: did last night's checks and backups run? A check that didn't run is a finding.
+        5. room_meetings{Arg(slot)}: which rooms with a problem are taken today, and when first. For the most urgent ones call it with start and end: free lists rooms people can use instead.
+        6. known_issues{Arg(slot)} and run_without for the rooms with a problem: what people already know, and workarounds that end today.
+        7. get_room_health{Arg(slot)} with trends: true: what is getting worse. care_tasks{Arg(slot)}: what is overdue.
+
+        Report, short enough to read on a phone:
+        - one line: how many rooms are OK, have a problem, or are unknown;
+        - rooms to look at first, those with a meeting soonest at the top: what is wrong in plain words, since when, the next step and who can do it;
+        - what couldn't be checked and why;
+        - what can wait: early warnings, overdue upkeep, known issues with their expected day.
+        If everything is fine, say so in one sentence. Leave out a source that isn't available, and name it.
+        """;
+
+    public static string CommissionRoom(int slot) => $"""
+        Help get the room in OpenVP slot {slot} ready for handover. OpenVP proves most of the list itself; you find what is open and help to close it. You can't confirm, waive or sign
+        anything: a person does that under Monitor, Room health, Commissioning. Never call an item done because it probably is.
+
+        1. get_room_health {slot} with commissioning: true: each item is proven, open, waived or for a person to say. If it hasn't been started, ask the user to start it in the console.
+        2. The program and panel: get_slot {slot}, get_unsupported {slot}, check_panel_wiring {slot}, and check_room_model {slot} (get_room_model {slot} says how many items a person still has to confirm).
+        3. For what is open, propose the step that proves it:
+           - No room check that passes: list_room_checks {slot}; with template it makes one from the confirmed room model. The write_room_check prompt is the full plan.
+           - Panel buttons nobody pressed: ask whether the room is free, then start_coverage {slot} and the walk_the_panel prompt; get_coverage {slot} lists what is left.
+           - Devices that aren't watched: list_watched_devices {slot} suggests them, watch_device {slot} adds one.
+           - Devices that must drop off and come back, or a restart: a person does it in the room, or agrees to it first.
+           - No known-good version: mark_known_good {slot}, only after the checks passed and the user agrees.
+        4. get_room_health {slot} with setup: true: backups, alerts that reach somebody, a nightly check. Say on which page each is set up.
+        5. The papers: room_assets with slot {slot} (serial numbers and warranties that are missing), room_guide {slot}, care_tasks with slot {slot}, and room_paperwork with slot {slot} and action status: what the handover pack lacks.
+        6. On a test slot with simulators only, never in the room itself: stability_test with test grade shows how the program copes when devices fail.
+
+        Presses are real. Ask before each step that presses, restarts or saves something, naming what it does.
+
+        Report a table: item, state, evidence, what closes it, who. Then the shortest way to a complete list, and what only a person can confirm.
+        """;
+
+    public static string InvestigateOvernight(int? slot, string from) => $"""
+        Find out what went wrong on this OpenVP {(slot is { } n ? $"in slot {n} " : "")}since {from} (an ISO time, or that long ago). Only read. Nothing here needs a press or a restart.
+
+        1. {(slot == null ? "get_room_health and list_alerts with history 100: which slots had trouble. Do the rest for each of them, the worst first." : $"get_room_health {slot} and list_alerts with slot {slot} and history 50: what was raised, when, and whether it cleared by itself.")}
+        2. get_health_run{Slot(slot)}: the results of that night; with runId, each test and why it failed. Note the last run that passed: the cause lies after it.
+        3. list_schedules: what ran by itself (a restart, a load, a backup). get_metrics{Arg(slot)} with view uptime and range 24h: when the slot or a device dropped, and for how long.
+        4. summarize_log{Arg(slot)} with from {from} and level Warning, then query_log{Arg(slot)} for the lines around the first failure, oldestFirst: true.
+        5. flight_recorder_status{Slot(slot)}: captures from that time. read_flight_capture{Slot(slot)} with kinds "touch,rx,tx,log,exception,state,trigger" first, then a few seconds with signals.
+           follow_press{Slot(slot)} with action list and captureId lists the presses in one. If the recorder was off, say so and suggest it for the next night.
+        6. Devices: list_watched_devices{Slot(slot)}, list_device_faults{Arg(slot)}, device_fault_history{Slot(slot)}. Several devices silent at once point at the network or the power, not at one device.
+        7. What OpenVP did by itself: self_healing{Slot(slot)}, list_triggers{Slot(slot)}, get_known_good{Slot(slot)} (did it go back to an older version?).
+        8. What changed before it: program_versions{Slot(slot)}, and room_assets{Arg(slot)} for firmware. Something that changed just before is a lead, not proof.
+        9. People: list_problem_reports{Arg(slot)} with status all.
+
+        Put it on one timeline with times and where each entry comes from. Then the likely cause, what speaks for it and against it, how sure you are, and what you couldn't tell because
+        nothing recorded it. "I don't know" is a good answer when the evidence isn't there.
+
+        If a room check failed, offer reproduce_failure{Slot(slot)}: it plays that run again away from the room. If a check used to pass, offer bisect_versions{Slot(slot)}: it finds the program version
+        that broke it. Start either only after a yes. For the room as it is now, use the diagnose_room prompt.
+        """;
+
+    /// <summary>" with slot N" for a tool whose slot may be left out, else nothing.</summary>
+    private static string Arg(int? slot) => slot == null ? "" : $" with slot {slot}";
+    /// <summary>" N" for a tool that needs a slot, or that it takes each slot that had trouble.</summary>
+    private static string Slot(int? slot) => slot == null ? " with the slot" : $" {slot}";
 
     /// <summary>" ipId XX" for a tool call when an IP ID was given, else nothing.</summary>
     private static string IpArg(string? ipId) => ipId == null ? "" : $" ipId {ipId}";

@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
 using OpenVP.Core.Paperwork;
@@ -22,6 +23,7 @@ public sealed partial class OpenVpTools
         [Description("fixed: a note, optional.")] string? note = null)
     {
         var paper = bridge.Paperwork ?? throw new McpException("Paperwork isn't available.");
+        action = Act(action, "service", "status", "fixed");
         try
         {
             if (action == "fixed")
@@ -39,7 +41,7 @@ public sealed partial class OpenVpTools
             {
                 "service" => PaperworkEndpoints.Service(paper, paper.Month(month), slots),
                 "status" => new { rooms = slots.Select(n => PaperworkEndpoints.Room(paper, n, bridge.RoomStatus?.NameOf(n) ?? $"Slot {n}")).ToList() },
-                _ => throw new McpException("The action is service, status or fixed.")
+                _ => throw new UnreachableException()
             };
         }
         catch (Exception e) when (e is ArgumentException or KeyNotFoundException or InvalidOperationException) { throw new McpException(e.Message); }

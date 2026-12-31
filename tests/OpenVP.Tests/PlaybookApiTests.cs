@@ -176,20 +176,20 @@ public static class PlaybookApiTests
         using var s = new OpsTestServer(more: "--OpenVP:McpRequireTestSlot=true");
         s.LoadSample(1); s.LoadSample(2);
         var key = Mcp(s, s.Key);
-        Assert.True(!Call(key, "check_playbook", new() { ["json"] = Book }).Error, "check");
-        var r = Call(key, "save_playbook", new() { ["json"] = Book });
+        Assert.True(!Call(key, "check_playbook", new() { ["playbook"] = Book }).Error, "check");
+        var r = Call(key, "save_playbook", new() { ["playbook"] = Book });
         Assert.True(r.Error && r.Text.Contains("Allow AI testing"), "not while a slot isn't marked for testing: " + r.Text);
         s.Put("/api/slots/1/settings", new { mcpTesting = true }); s.Put("/api/slots/2/settings", new { mcpTesting = true });
-        r = Call(key, "save_playbook", new() { ["json"] = Book, ["expectedVersion"] = 0 });
+        r = Call(key, "save_playbook", new() { ["playbook"] = Book, ["expectedVersion"] = 0 });
         Assert.True(!r.Error && S(r.Json, "version") == "1", "saved: " + r.Text);
-        r = Call(key, "save_playbook", new() { ["json"] = Book.Replace("House", "Our"), ["expectedVersion"] = 0 });
+        r = Call(key, "save_playbook", new() { ["playbook"] = Book.Replace("House", "Our"), ["expectedVersion"] = 0 });
         Assert.True(r.Error && r.Text.Contains("already is"), "a conflict: " + r.Text);
         Assert.True(Call(key, "list_playbooks", new()).Text.Contains("house-book") && Call(key, "get_playbook", new() { ["id"] = "house-book" }).Text.Contains("Measure the cable."), "list and read");
         s.Put("/api/slots/1/settings", new { mcpTesting = false });
 
         string TokenOf(string scope, int[]? slots = null) => S(s.Post("/api/tokens", new { name = "t-" + scope + slots?.Length, scope, slots }).Json, "token");
         var viewer = Mcp(s, TokenOf("read-only")); var tech = Mcp(s, TokenOf("operator")); var limited = Mcp(s, TokenOf("programmer", [2]));
-        Assert.True(Call(viewer, "save_playbook", new() { ["json"] = Book }).Error && Call(limited, "save_playbook", new() { ["json"] = Book }).Text.Contains("limited to some slots"), "who may save");
+        Assert.True(Call(viewer, "save_playbook", new() { ["playbook"] = Book }).Error && Call(limited, "save_playbook", new() { ["playbook"] = Book }).Text.Contains("limited to some slots"), "who may save");
         Assert.True(Call(limited, "find_playbooks", new() { ["slot"] = 1, ["symptom"] = "no-picture" }).Text.Contains("slot 1"), "another slot is refused");
         Assert.True(Call(viewer, "find_playbooks", new() { ["slot"] = 1, ["symptom"] = "no-picture" }).Text.Contains("house-book"), "find");
         r = Call(viewer, "start_playbook", new() { ["slot"] = 1, ["id"] = "house-book", ["as"] = "technician" });

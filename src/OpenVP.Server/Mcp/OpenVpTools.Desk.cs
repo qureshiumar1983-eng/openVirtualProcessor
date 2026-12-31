@@ -21,15 +21,16 @@ public sealed partial class OpenVpTools
         [Description("note: up to 1000 characters. close: up to 300 about the fix, without names, addresses and passwords.")] string? text = null,
         [Description("close: the cause, as in fix_memory.")] string? cause = null,
         [Description("close: the fix, as in fix_memory.")] string? fix = null,
-        [Description("close: false when it was tried and didn't help.")] bool? worked = null)
+        [Description("close: false when it was tried and didn't help.")] bool? worked = null,
+        [Description("list: at most this many items (default 50, up to 200). total says how many there are.")] int max = 50)
     {
         var api = bridge.Desk ?? throw new McpException("The service desk isn't available.");
+        action = Act(action, "list", "assign", "note", "close");
         if (action == "list")
         {
             var p = bridge.Require(Perm.View, slot);
-            return api.List(n => slot is { } one ? n == one : p.CanSlot(n));
+            return api.List(n => slot is { } one ? n == one : p.CanSlot(n), Math.Clamp(max, 1, 200));
         }
-        if (action is not ("assign" or "note" or "close")) throw new McpException("The action is list, assign, note or close.");
         if (slot is not { } at) throw new McpException("Say which slot.");
         var by = bridge.Require(Perm.AlertAck, at).Display + " (MCP)";
         try

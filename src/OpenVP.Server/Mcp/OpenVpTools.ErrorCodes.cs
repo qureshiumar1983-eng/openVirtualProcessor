@@ -34,12 +34,12 @@ public sealed partial class OpenVpTools
     [Description("The faults one decoded device reported since OpenVP started, newest first: active, cleared (when, and by what) and once (a reply that nothing ever clears), with how often and the device's own reply. At most the last 200 are kept.")]
     public object DeviceFaultHistory(
         [Description("Slot number, 1-based.")] int slot,
-        [Description("The device's id or name from list_device_faults.")] string deviceId,
-        [Description("At most this many (default 20).")] int limit = 20)
+        [Description("The device's id or name from list_device_faults.")] string device,
+        [Description("At most this many (default 20).")] int max = 20)
     {
         bridge.Require(Perm.View, slot);
-        var l = DecodedDevice(slot, deviceId);
-        return ErrorJson(new { slot, id = l.Id, name = l.Name, faults = DeviceFaults.History(slot, l.Id, limit) });
+        var l = DecodedDevice(slot, device);
+        return ErrorJson(new { slot, id = l.Id, name = l.Name, faults = DeviceFaults.History(slot, l.Id, max) });
     }
 
     [McpServerTool(Name = "list_error_tables", Title = "List error tables", ReadOnly = true, Idempotent = true)]
@@ -59,25 +59,25 @@ public sealed partial class OpenVpTools
     }
 
     [McpServerTool(Name = "try_error_table", Title = "Try an error table", ReadOnly = true, Idempotent = true)]
-    [Description("Decodes pasted device replies without touching anything live. Gives, for each reply, the faults it reports and those it clears, and what would be active at the end. Use a saved table (tableId) or one you are writing (tableJson).")]
+    [Description("Decodes pasted device replies without touching anything live. Gives, for each reply, the faults it reports and those it clears, and what would be active at the end. Use a saved table (tableId) or one you are writing (table).")]
     public object TryErrorTable(
         [Description("What the device sent; escapes \\r, \\n and \\xNN work, and a line break ends a reply too. E.g. %1ERST=000010\\r.")] string text,
         [Description("The id of a saved table.")] string? tableId = null,
-        [Description("Instead of tableId: a whole table as JSON (see get_error_table).")] string? tableJson = null)
+        [Description("Instead of tableId: a whole table as JSON (see get_error_table).")] string? table = null)
     {
         bridge.Require(Perm.View);
-        return ErrorCall(() => ErrorJson(ErrorCodeEndpoints.Try(ErrorTables, tableId, string.IsNullOrWhiteSpace(tableJson) ? null : ErrorTableFormat.Parse(tableJson), text, null)));
+        return ErrorCall(() => ErrorJson(ErrorCodeEndpoints.Try(ErrorTables, tableId, string.IsNullOrWhiteSpace(table) ? null : ErrorTableFormat.Parse(table), text, null)));
     }
 
     [McpServerTool(Name = "save_error_table", Title = "Save an error table", Destructive = true)]
     [Description("Saves a decoder table for every slot to use, or replaces the one with the same id (which starts the devices that use it afresh). Take the codes only from the device's manual or from what the user gives you; never guess a manufacturer's codes. Put the source in notes. Needs an Admin. Example: {\"name\":\"Example projector\",\"notes\":\"User manual rev. C, page 61\",\"terminators\":[\"\\\\r\"],\"rules\":[{\"code\":\"ERR 04\",\"match\":\"ERR 04\",\"title\":\"Filter clogged\",\"action\":\"Clean the filter.\",\"audience\":\"user\",\"severity\":\"warning\",\"clearedBy\":[{\"match\":\"ERR 00\"}]}]}. Returns the id and warnings about anything odd.")]
-    public object SaveErrorTable([Description("The whole table as JSON. Leave the id out for a new table.")] string tableJson)
+    public object SaveErrorTable([Description("The whole table as JSON. Leave the id out for a new table.")] string table)
     {
         var p = bridge.Require(Perm.Admin);
         if (!p.AllSlots) throw new McpException("Your account is limited to some slots, so it can't change a table that every slot shares.");
         return ErrorCall(() =>
         {
-            var t = ErrorTableFormat.Parse(tableJson ?? "");
+            var t = ErrorTableFormat.Parse(table ?? "");
             var replaces = t.Id.Length > 0 && ErrorTables.Get(t.Id) != null;
             // Replacing a table changes the slots that use it, so each of them must allow it.
             foreach (var n in DeviceFaults.UsedBy(t.Id).Select(u => u.Slot).Distinct().ToList()) bridge.Require(Perm.Admin, n, changes: true);
@@ -112,10 +112,10 @@ public sealed partial class OpenVpTools
 
     [McpServerTool(Name = "stop_decoding_port", Title = "Stop decoding a port's error replies", Destructive = true)]
     [Description("Stops decoding a device's error replies and forgets its faults and their history. The table stays, and nothing is sent to the device.")]
-    public object StopDecodingPort([Description("Slot number, 1-based.")] int slot, [Description("The device's id or name from list_device_faults.")] string deviceId)
+    public object StopDecodingPort([Description("Slot number, 1-based.")] int slot, [Description("The device's id or name from list_device_faults.")] string device)
     {
         bridge.Require(Perm.Simulator, slot);
-        var l = DecodedDevice(slot, deviceId);
+        var l = DecodedDevice(slot, device);
         if (!ErrorCall(() => P.Slot(slot).Io.ErrorTables.Remove(l.Id))) throw new McpException("That device is already gone.");
         bridge.Note?.Invoke("errorcodes.remove", $"Slot {slot}: error replies of “{l.Name}” are no longer decoded (MCP)", slot);
         return new { removed = l.Id, name = l.Name };
