@@ -39,7 +39,8 @@ public sealed class FixMemoryService : IDisposable
     /// <param name="complete">Fills in a device's kind, maker and model from the room model.</param>
     public FixMemoryService(Processor processor, ProblemReportService? problems = null, TicketService? tickets = null, PlaybookEngine? playbooks = null, Func<PlaybookSituation, PlaybookSituation>? complete = null, Func<DateTimeOffset>? clock = null)
     {
-        _processor = processor; _problems = problems; _tickets = tickets; _playbooks = playbooks; _complete = complete ?? (w => w); _clock = clock ?? (() => DateTimeOffset.UtcNow);
+        _processor = processor; _problems = problems; _tickets = tickets; _playbooks = playbooks; _complete = w => complete != null && _processor.IsValidSlot(w.Slot) ? complete(w) : w; // asked without a room, there is none to look in
+        _clock = clock ?? (() => DateTimeOffset.UtcNow);
         Reload();
         _sharing = IntegrationFiles.Load<SharingFile>(SharingPath) is var s ? new(s.On, s.Words, s.Name) : new();
         if (problems != null) problems.Settled += OnReport;

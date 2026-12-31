@@ -67,8 +67,8 @@ public sealed record FixShare(int V, bool On, bool Name = false, IReadOnlyList<F
             var done = N(fixes.Sum(f => f.Fixed)); var (not, unknown) = (N(r.NotFixed), N(r.Unknown));
             return new FixRow { Symptom = Symptom(r.Symptom), Alert = Id(r.Alert, AlertKinds.All.Select(x => x.Id)), Kind = Kind(r.Kind), Maker = T(r.Maker), Model = T(r.Model), Fixed = done, NotFixed = not, Unknown = unknown, Seen = done + not + unknown, Fixes = fixes, Sites = Math.Clamp(r.Sites, 0, MaxSites) };
         }).Where(r => r.Seen > 0 && (r.Symptom ?? r.Alert ?? r.Kind ?? r.Model) != null);
-        return new(Version, On, Name, On ? Merge(rows).Take(MaxRows).ToList() : null, !On ? null : (Words ?? []).Where(w => w != null).Take(MaxWords)
-            .Select(w => new SharedWords(FleetReport.Text(w.Text, MaxText) ?? "", Symptom(w.Symptom), Kind(w.Kind), T(w.Maker), T(w.Model), FixWords.IsFix(w.Fix) ? w.Fix : null, FixWords.IsCause(w.Cause) ? w.Cause : null, w.Worked, T(w.Site))).Where(w => w.Text.Length > 0).ToList(), Math.Clamp(Sites, 0, MaxSites));
+        return new(Version, On, Name, On ? Merge(rows).Take(MaxRows).ToList() : null, (On ? Words ?? [] : []).Where(w => w != null).Take(MaxWords)
+            .Select(w => new SharedWords(FleetReport.Text(w.Text, MaxText) ?? "", Symptom(w.Symptom), Kind(w.Kind), T(w.Maker), T(w.Model), FixWords.IsFix(w.Fix) ? w.Fix : null, FixWords.IsCause(w.Cause) ? w.Cause : null, w.Worked, T(w.Site))).Where(w => w.Text.Length > 0).ToList() is { Count: > 0 } said ? said : null, Math.Clamp(Sites, 0, MaxSites));
     }
 
     /// <summary>Rows about the same thing as one, the most seen first.</summary>
