@@ -19,6 +19,8 @@
   .ends { display:flex; justify-content:space-between; gap:8px; font-size:11px; color:var(--muted); }
   .ends span:nth-child(2) { text-align:center; overflow-wrap:anywhere; min-width:0; color:var(--text2); }
   .checks-t { margin-top:8px; }
+  .depths { display:grid; grid-template-columns:auto auto 1fr; gap:3px 8px; align-items:baseline; margin:6px 0; overflow-wrap:anywhere; } .depths b { font-weight:600; }
+  .offer { display:flex; flex-wrap:wrap; gap:4px 8px; align-items:center; margin-top:6px; color:var(--text2); }
   .checks-t .note { margin-top:4px; }
   .test { padding:5px 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere; } .test:last-child { border-bottom:0; }
   .nx { margin-top:8px; padding-top:8px; border-top:1px solid var(--line); overflow-wrap:anywhere; } .nx-why { margin:2px 0; padding-left:20px; color:var(--text2); }
@@ -53,7 +55,7 @@
   <div class="tabs" role="tablist" aria-label="Room health"><button type="button" role="tab" id="tab-now" aria-controls="pane-now" aria-selected="true" class="active">Checks</button><button type="button" role="tab" id="tab-wear" aria-controls="pane-wear" aria-selected="false">History and wear</button></div>
   <div id="pane-now" class="stack" role="tabpanel" aria-labelledby="tab-now">
   <div class="bar">
-    <span class="muted" style="flex:1 1 320px">Does every room still work? A room check is a saved test that presses a few things in a room and looks at the answer. Put it on a <a href="schedules.html">schedule</a> to know every morning. <b>Green</b>: it passed recently. <b>Amber</b>: nobody knows, because it couldn't be tested or not lately. <b>Red</b>: something failed.</span>
+    <span class="muted" style="flex:1 1 320px">Does every room still work? A <b>quiet</b> check only looks, so it can run every night. A <b>full</b> check presses a few things and looks at the answer. Put them on a <a href="schedules.html">schedule</a> to know every morning. <b>Green</b>: it passed recently. <b>Amber</b>: nobody knows, because it couldn't be tested or not lately. <b>Red</b>: something failed.</span>
     <button class="small" id="opts" data-perm="Admin" data-perm-hide>Settings…</button>
     <button class="primary small" id="add" data-perm="Schedule">New room check…</button>
   </div>
@@ -84,13 +86,14 @@
   <div class="form">
     <label>Name<input id="ed-name" maxlength="80" placeholder="Boardroom every night"></label>
     <label>Slot<select id="ed-slot"></select></label>
-    <label>Depth<select id="ed-depth"><option value="quiet">Quiet: safe while nobody watches</option><option value="full">Full: exercises the room</option></select></label>
+    <label>Depth<select id="ed-depth"><option value="">Decide by its steps</option><option value="quiet">Quiet: only looks</option><option value="full">Full: may press things</option></select></label>
     <label>Stop and fail after (seconds)<input id="ed-time" type="number" min="1" max="1800" value="300"></label>
     <label>A result counts for (hours; empty: the general setting)<input id="ed-stale" type="number" min="1" max="8760"></label>
     <label>Only tests tagged (empty: all)<input id="ed-tags" maxlength="400" placeholder="night, smoke" autocapitalize="off" spellcheck="false"></label>
     <label>Leave out tests tagged<input id="ed-notags" maxlength="400" placeholder="loud" autocapitalize="off" spellcheck="false"></label>
   </div>
-  <div class="muted" style="font-size:12px">The depth is a label, not a safeguard: OpenVP doesn't compare it with the steps. What keeps a room safe is the <code>"live"</code> block in the test: <code>requireIdleMinutes</code> waits for an empty room, <code>limits</code> caps volume, <code>neverPress</code> names what must not be touched. The <code>"teardown"</code> steps turn the room off again.</div>
+  <div class="muted" style="font-size:12px">A quiet check is refused when one of its steps presses, sends or changes anything. What keeps a room safe during a full check is the <code>"live"</code> block in the test: <code>requireIdleMinutes</code> waits for an empty room, <code>limits</code> caps volume, <code>neverPress</code> names what must not be touched. The <code>"teardown"</code> steps turn the room off again.</div>
+  <div><button type="button" class="small" id="ed-quiet" title="Replaces the test below with one made from this room's panels and devices">Fill in a quiet check for this slot</button></div>
   <label>Test suite (JSON)<textarea id="ed-suite" spellcheck="false" wrap="off"></textarea></label>
   <label class="inline"><input type="checkbox" id="ed-on" checked> Turned on (off: schedules skip it and it doesn't count towards the room)</label>
   <div class="err" id="ed-err" role="alert"></div>
@@ -173,6 +176,11 @@ function draw() {
     if (r.busy) act(a, "Stop", "Stop the check. Its clean-up steps still run", () => go(`/api/slots/${r.slot}/checks/cancel`, "Stopping"), "Signal");
     else if (on) act(a, "Check now", "Run what failed last time, then every check of this room that is turned on. Presses are real", () => checkAll(r), "Signal", "primary");
     act(a, "Reports…", "Reports of the last runs, to print and sign, also of test suites an assistant ran", () => reports(r));
+    if (r.quiet && r.full) el.insertAdjacentHTML("beforeend", `<div class="depths">${[["Quiet", r.quiet], ["Full", r.full]].map(([n, d]) => `<b>${n}</b><span>${state(d.status)}</span><span class="muted">${esc(d.reason)} ${d.lastTested ? `<span title="${esc(when(d.lastTested))}">Last checked ${esc(ago(d.lastTested))}.</span>` : ""}</span>`).join("")}</div>`);
+    if (openvpAuth.can("Schedule")) for (const o of r.offers) {
+      const d = document.createElement("div"); d.className = "offer"; d.append(o.depth === "quiet" ? "No quiet check looks after this room at night." : `The full check “${o.name}” only runs by hand.`);
+      act(d, o.depth === "quiet" ? "Look every night…" : "Run it every week…", `Run it ${o.when}`, () => accept(r, o), "Schedule"); el.append(d);
+    }
     const nx = next[r.slot];
     if (nx) { el.insertAdjacentHTML("beforeend", nextHtml(nx)); nextButtons(el, nx, load, false); }
     if (r.checks.length) strip(el, r);
@@ -204,7 +212,7 @@ function table(el, r) {
   for (const c of r.checks) {
     const tr = document.createElement("tr"), suite = c.kind === "suite";
     const runs = c.schedules.map(s => `${esc(s.when)}${s.enabled ? "" : " (off)"}`).join("<br>") || `<span class="muted">only by hand</span>`;
-    tr.innerHTML = `<td class="wrap" data-l="Check"><b>${esc(c.name)}</b> ${suite ? (c.depth === "full" ? pill("", "full") : "") : pill("", "replay")}${c.enabled ? "" : " " + pill("", "off")}${c.flaky ? ` <span title="These tests pass one time and fail another. See Results.">${pill("warn", c.flaky === 1 ? "1 flaky test" : `${c.flaky} flaky tests`)}</span>` : ""}${c.warning ? `<div class="note" role="note">⚠ ${esc(c.warning)}</div>` : ""}</td>
+    tr.innerHTML = `<td class="wrap" data-l="Check"><b>${esc(c.name)}</b> ${suite ? pill("", c.depth) : pill("", "replay")}${c.enabled ? "" : " " + pill("", "off")}${c.flaky ? ` <span title="These tests pass one time and fail another. See Results.">${pill("warn", c.flaky === 1 ? "1 flaky test" : `${c.flaky} flaky tests`)}</span>` : ""}${c.warning ? `<div class="note" role="note">⚠ ${esc(c.warning)}</div>` : ""}</td>
       <td class="wrap" data-l="Now">${c.enabled ? state(c.status) : ""} ${r.checks.length > 1 || !c.enabled ? `<span class="muted">${esc(c.reason)}</span>` : ""}</td>
       <td data-l="Last run">${c.latest ? `<span title="${esc(when(c.latest.finished))}">${esc(ago(c.latest.finished))}</span>` : `<span class="muted">never</span>`}</td>
       <td class="wrap" data-l="Runs">${runs}</td><td class="act"></td>`;
@@ -228,6 +236,22 @@ async function checkAll(r) {
   const c = r.checks.filter(x => x.enabled && x.kind === "suite"), warn = c.filter(x => x.warning).map(x => `“${x.name}”`);
   if (!await confirmBox(`Check ${title(r)} now?`, `Runs ${c.map(x => `“${x.name}”`).join(", ")}. What failed last time runs first. What it presses is real.${warn.length ? `\n\n${warn.join(", ")} will press things even if someone is in the room, because there is no "live" block.` : ""}`, "Check now")) return;
   go(`/api/slots/${r.slot}/checks/run?failedFirst=true`);
+}
+// What OpenVP suggests: a quiet check every night, a full one every week.
+async function accept(r, o) {
+  const at = `/api/slots/${r.slot}/checks`; let id = o.checkId, text;
+  try {
+    if (!id) {
+      const q = await api(at + "/quiet-suite");
+      text = `Makes the room check “${o.name}” and runs it ${o.when}. It only looks and presses nothing:\n\n• the program is running\n${q.panels.length ? `• the panels that are online now stay online (IP ID ${q.panels.join(", ")})\n` : ""}• the watched devices answer (${q.watched || "none"} watched now)\n• no device reports a fault${q.leftOut.length ? `\n\nOffline now, so left out: IP ID ${q.leftOut.join(", ")}. To add one, connect it and fill in the check again under Edit.` : ""}`;
+    } else text = `“${o.name}” will run ${o.when}.${o.depth === "full" ? " What it presses is real." : ""}${o.staleAfterHours ? " Its result will count for 8 days." : ""}${o.warning ? "\n\n" + o.warning : ""}`;
+    if (!await confirmBox(o.depth === "quiet" ? "Look at this room every night?" : "Run this check every week?", text, "Set it up")) return;
+    if (!id) id = (await api(at, "POST", { name: o.name, depth: "quiet" })).check.id;
+    await api("/api/schedules", "POST", { name: `${o.name}, slot ${r.slot}`.slice(0, 80), enabled: true, ...o.schedule, action: { type: "runSuite", slot: r.slot, checkId: id } });
+    if (o.staleAfterHours) await api(`${at}/${id}`, "PUT", { staleAfterHours: o.staleAfterHours });
+    flash("Set up");
+  } catch (e) { fail(e.message); }
+  load();
 }
 async function remove(slot, c) {
   const s = c.schedules.map(x => `“${x.name}”`);
@@ -287,7 +311,7 @@ async function edit(slot, id) {
     editing = c ? { slot, id } : null;
     $("#ed-title").textContent = c ? "Edit room check" : "New room check"; $("#ed-err").textContent = "";
     $("#ed-slot").innerHTML = slots.map(x => `<option value="${x.number}">${esc(slotLabel(x))}</option>`).join(""); $("#ed-slot").value = slot || slots[0]?.number; $("#ed-slot").disabled = !!c;
-    $("#ed-name").value = c?.name || ""; $("#ed-depth").value = c?.depth || "quiet"; $("#ed-time").value = c?.timeoutSeconds ?? 300; $("#ed-stale").value = c?.staleAfterHours ?? "";
+    $("#ed-name").value = c?.name || ""; $("#ed-depth").value = c?.depth || ""; $("#ed-time").value = c?.timeoutSeconds ?? 300; $("#ed-stale").value = c?.staleAfterHours ?? "";
     $("#ed-tags").value = (c?.tags || []).join(", "); $("#ed-notags").value = (c?.excludeTags || []).join(", ");
     $("#ed-on").checked = c ? c.enabled : true; $("#ed-suite").value = c ? c.suite : TEMPLATE;
     const w = [c?.problem, c?.warning].filter(Boolean).join(" "); $("#ed-warn").textContent = w; $("#ed-warn").hidden = !w;
@@ -306,6 +330,10 @@ $("#ed-save").onclick = async () => {
     if (r.warnings.length) { $("#ed-warn").textContent = "Saved, but read this first: " + r.warnings.join(" "); $("#ed-warn").hidden = false; $("#ed-dlg").scrollTop = 0; }
     else $("#ed-dlg").close();
   } catch (e) { $("#ed-err").textContent = e.message; }
+};
+$("#ed-quiet").onclick = async () => {
+  $("#ed-err").textContent = "";
+  try { const q = await api(`/api/slots/${editing?.slot ?? Number($("#ed-slot").value)}/checks/quiet-suite`); $("#ed-suite").value = q.suite; $("#ed-depth").value = "quiet"; if (!$("#ed-name").value) $("#ed-name").value = "Quiet check"; } catch (e) { $("#ed-err").textContent = e.message; }
 };
 $("#add").onclick = () => edit();
 $("#opts").onclick = async () => { try { const s = await api("/api/checks/settings"); $("#opt-stale").value = s.staleAfterHours; $("#opt-keep").value = s.keepDays; $("#opt-err").textContent = ""; $("#opt-dlg").showModal(); } catch (e) { fail(e.message); } };

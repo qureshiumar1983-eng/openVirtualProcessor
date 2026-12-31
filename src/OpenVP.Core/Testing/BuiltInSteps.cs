@@ -48,14 +48,14 @@ public static class BuiltInSteps
         },
         new TestStepKind
         {
-            Name = "wait",
+            Name = "wait", OnlyLooks = true,
             Description = "Wait a fixed time, in ms: { \"wait\": 500 }. Prefer \"expect\" with a timeout, which waits only as long as needed.",
             Validate = c => c.Args.MainInt(0, 600_000),
             Run = c => Task.Delay(c.Args.MainInt(0, 600_000), c.Cancel)
         },
         new TestStepKind
         {
-            Name = "expect", Options = new[] { "value", "timeoutMs" },
+            Name = "expect", OnlyLooks = true, Options = new[] { "value", "timeoutMs" },
             Description = "Wait until a signal has a value, or fail with the actual value: { \"expect\": \"power_fb\", \"value\": true, \"timeoutMs\": 2000 }. A control id or label checks its feedback signal.",
             Validate = c =>
             {
@@ -84,7 +84,7 @@ public static class BuiltInSteps
         },
         new TestStepKind
         {
-            Name = "expectLog", Options = new[] { "level", "timeoutMs" },
+            Name = "expectLog", OnlyLooks = true, Options = new[] { "level", "timeoutMs" },
             Description = "Wait until the slot's log has a line containing this text (or matching /regex/) since the test started: { \"expectLog\": \"Projector on\", \"level\": \"Notice\" }. level means that level or worse.",
             Validate = c => { LogMatcher(c.Args.MainText("text or /regex/"), c.Args.Kind); Rank(c.Args.String("level"), c.Args.Kind); c.Args.Int("timeoutMs", 1000, 0, 60_000); },
             Run = async c =>
@@ -107,7 +107,7 @@ public static class BuiltInSteps
         },
         new TestStepKind
         {
-            Name = "expectNoExceptions",
+            Name = "expectNoExceptions", OnlyLooks = true,
             Description = "Fail if the program threw an exception nothing caught since the test started: { \"expectNoExceptions\": true }.",
             Run = c =>
             {

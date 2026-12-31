@@ -310,6 +310,10 @@ public sealed class DeviceFaultEngine : IDisposable
     public IReadOnlyList<FaultDeviceView> Devices(int? slot = null) =>
         _processor.Slots.Where(s => slot == null || s.Number == slot).SelectMany(s => s.Io.ErrorTables.All.Select(l => View(s, l))).ToList();
 
+    /// <summary>The slot's faults that haven't gone away, in words ("Boardroom projector: Filter clogged. Clean the filter."), without those a simulator made up. Null when no reply was read, so nobody knows.</summary>
+    public IReadOnlyList<string>? Lasting(int slot) => Devices(slot).Where(d => d is { LastReply: not null, Simulated: false }).ToList() is { Count: > 0 } heard
+        ? heard.SelectMany(d => d.Active.Where(f => f is { Lasting: true, FromSimulator: false }).Select(f => $"{d.Link.Name}: {f.Summary}")).ToList() : null;
+
     public FaultDeviceView? Find(int slot, string linkId) =>
         _processor.IsValidSlot(slot) && _processor.Slot(slot).Io.ErrorTables.Find(linkId) is { } l ? View(_processor.Slot(slot), l) : null;
 

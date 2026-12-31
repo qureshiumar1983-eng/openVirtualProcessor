@@ -20,6 +20,11 @@ public sealed class TestStepKind
     public IReadOnlyList<string> Options { get; init; } = Array.Empty<string>();
     /// <summary>A permission the caller needs for this step, beyond <see cref="Perm.Signal"/> (e.g. Operate for restart). Null for none.</summary>
     public Perm? Permission { get; init; }
+    /// <summary>
+    /// The step sends nothing and changes nothing, in the room or in OpenVP, so a quiet room check may have it (docs/room-checks.md). Leave it false when in doubt.
+    /// A screenshot isn't one: it opens a panel, which the program sees come online.
+    /// </summary>
+    public bool OnlyLooks { get; init; }
     /// <summary>Checks the step without running it. The slot may be null (no program to check names against).</summary>
     public Action<TestStepCheck>? Validate { get; init; }
     public required Func<TestStepContext, Task> Run { get; init; }
@@ -45,6 +50,7 @@ public sealed class TestStepRegistry
         foreach (var k in PanelSteps.All) r.Register(k);
         r.Register(CaptureStep.Kind);
         r.Register(ScreenshotStep.Kind);
+        r.Register(HealthStep.Kind);
         return r;
     }
 

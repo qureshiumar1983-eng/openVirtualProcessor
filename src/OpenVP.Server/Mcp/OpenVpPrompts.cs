@@ -242,7 +242,7 @@ internal static class McpPromptText
         - the volume limit, the idle time, and how long the check takes;
         - what it doesn't cover.
 
-        Only after a clear yes to this suite: save_room_check {{slot}} (depth quiet unless it exercises the whole room), and pass on its warnings. Offer to run it once
+        Only after a clear yes to this suite: save_room_check {{slot}} (depth full when it presses or sets anything, else quiet), and pass on its warnings. Offer to run it once
         while somebody is in the room to watch (run_room_check). The user puts it on a schedule on the Schedules page ("Run a room check"); you can't.
         If the user changes the suite, show it again before saving.
         """;

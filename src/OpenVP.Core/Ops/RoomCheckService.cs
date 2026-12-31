@@ -23,7 +23,15 @@ public sealed record RoomCheckProgress(string Kind, string CheckId, string Name,
 public sealed record RoomCheckHealth(string Kind, string CheckId, string Name, string? Depth, bool Enabled, string Status, string Reason, RoomCheckRun? Latest, RoomCheckRun? LastTested);
 
 /// <summary>A slot's health: as bad as its worst check that is switched on. Green only when every one of them passed recently.</summary>
-public sealed record SlotHealth(int Slot, string Status, string Reason, DateTimeOffset? LastTested, RoomCheckProgress? Running, IReadOnlyList<RoomCheckHealth> Checks);
+public sealed record SlotHealth(int Slot, string Status, string Reason, DateTimeOffset? LastTested, RoomCheckProgress? Running, IReadOnlyList<RoomCheckHealth> Checks)
+{
+    /// <summary>The same for the quiet checks alone, and for the full ones. Null when none is switched on.</summary>
+    public DepthHealth? Quiet { get; init; }
+    public DepthHealth? Full { get; init; }
+}
+
+/// <summary>How the slot's checks of one depth are.</summary>
+public sealed record DepthHealth(string Status, string Reason, DateTimeOffset? LastTested, int Checks);
 
 /// <summary>Thrown to the scheduler when a check found something wrong, so the schedule's history says failed.</summary>
 public sealed class RoomCheckFailedException(string message) : Exception(message);
@@ -73,6 +81,9 @@ public sealed class RoomCheckService : IDisposable
     public ReportStore Reports { get; }
     /// <summary>Takes the pictures of a check's screenshot steps. Null: they only leave a note.</summary>
     public Func<PictureRequest, CancellationToken, Task<PictureResult>>? TakePicture { get; set; }
+
+    /// <summary>The faults a slot's devices report, for quiet checks. See <see cref="TestRunOptions.DeviceFaults"/>.</summary>
+    public Func<int, IReadOnlyList<string>?>? DeviceFaults { get; set; }
 
     /// <summary>Raised after a run is recorded, also one that couldn't be done.</summary>
     public event Action<RoomCheckRun>? Finished;
@@ -149,13 +160,27 @@ public sealed class RoomCheckService : IDisposable
             run = run with { ProgramSha256 = ProgramHash.Of(slot.ProgramPath) };
             try
             {
-                o = WhyNot(req, slot, check) is { } why ? Outcome.CouldNot(why)
+                o = check != null && ProgramDown(req, slot, check) is { } down ? down : WhyNot(req, slot, check) is { } why ? Outcome.CouldNot(why)
                     : check != null ? await RunCheckAsync(check, slot, active, req.OnlyTests) : await RunReplayAsync(slot, req.RecordingId!, run.Name, active);
             }
             catch (Exception e) { o = Outcome.CouldNot($"The check couldn't be done: {e.Message}"); }
             return Record(run, o, req.OnlyTests != null);
         }
         finally { lock (_gate) _active.Remove(req.Slot); }
+    }
+
+    /// <summary>A program that has stopped or faulted is what a check that looks at the program is there to find: that is red, not "couldn't be tested". Else null.</summary>
+    private Outcome? ProgramDown(RoomCheckRequest req, ProgramSlot slot, RoomCheck check)
+    {
+        if (slot.State is not (SlotState.Stopped or SlotState.Error) || _locks?.Blocking(slot.Number, req.By) != null || (!check.Enabled && req.Trigger == RoomCheckRequest.Schedule)) return null;
+        if (_inUse?.Invoke(slot.Number) != null) return null; // it is being restarted on purpose
+        TestSuite suite;
+        try { suite = RoomCheckStore.SuiteOf(check); } catch (ArgumentException) { return null; }
+        var i = suite.Tests.ToList().FindIndex(t => !t.Skip && t.Steps.Any(HealthStep.LooksAtProgram));
+        if (i < 0) return null;
+        var what = slot.State == SlotState.Error ? "The program has faulted and isn't running." : "The program isn't running.";
+        return new Outcome(RoomHealth.Red, what, suite.Tests.Select((t, n) => n == i ? new RoomCheckTest(Cut(t.Name, 120), TestStatus.Fail, 0, what)
+            : new RoomCheckTest(Cut(t.Name, 120), TestStatus.Skipped, 0, "Not looked at: the program isn't running.")).ToList());
     }
 
     /// <summary>Why the slot can't be tested now, or null.</summary>
@@ -185,6 +210,7 @@ public sealed class RoomCheckService : IDisposable
         TestSuite suite;
         try { suite = RoomCheckStore.SuiteOf(check); }
         catch (ArgumentException e) { return Outcome.CouldNot(e.Message); }
+        if (check.Depth == RoomCheck.Quiet && QuietCheck.WhyNotQuiet(suite) is { } acts) return Outcome.CouldNot(acts);
         if (only != null)
         {
             suite = suite.Only(new TestSelection { Names = suite.Tests.Select(t => t.Name).Where(n => only.Contains(Cut(n, 120))).ToList() });
@@ -204,7 +230,7 @@ public sealed class RoomCheckService : IDisposable
         {
             r = await RunSuiteAsync(suite, check, slot, new TestRunOptions
             {
-                CollectEvidence = true, TakePicture = TakePicture,
+                CollectEvidence = true, TakePicture = TakePicture, DeviceFaults = DeviceFaults,
                 Recordings = _recordings, AllowFiles = false, TeardownPermissionsChecked = true, // the host checks RoomCheckStore.RequiredPermissions, teardowns included
                 Timeout = TimeSpan.FromSeconds(check.TimeoutSeconds),
                 Restart = async n =>
@@ -264,7 +290,7 @@ public sealed class RoomCheckService : IDisposable
         catch (Exception e) when (e is System.Text.Json.JsonException or ControlNotFoundException or TestSuiteFormatException) { return default; } // a very long step is cut short
     }
 
-    private static string Where(FailedStep f) => $"{(f.Phase == "setup" ? "setup step" : "step")} {f.Index}{(f.Kind.Length > 0 ? $" ({f.Kind})" : "")}: ";
+    private static string Where(FailedStep f) => f.Kind == HealthStep.KindName ? "" : $"{(f.Phase == "setup" ? "setup step" : "step")} {f.Index}{(f.Kind.Length > 0 ? $" ({f.Kind})" : "")}: ";
     private static string Tests(int n) => n == 1 ? "1 test" : $"{n} tests";
     private static string Stopped(Active a) => a.CancelReason is { } why ? $"The check was stopped: {why}" : "The check was cancelled.";
 
@@ -419,12 +445,21 @@ public sealed class RoomCheckService : IDisposable
             var (status, reason) = Now(latest, tested, now, settings.StaleAfterHours, null);
             list.Add(new RoomCheckHealth(RoomCheckRun.Replay, latest.CheckId, latest.Name, null, true, status, reason, latest, tested));
         }
-        var on = list.Where(c => c.Enabled).ToList();
+        var all = Together(list);
+        return new SlotHealth(slot, all?.Status ?? RoomHealth.Amber, all?.Reason ?? $"No room check is set up for slot {slot}.", all?.LastTested, Running(slot), list)
+        {
+            Quiet = Together(list.Where(c => c.Depth == RoomCheck.Quiet)), Full = Together(list.Where(c => c.Depth == RoomCheck.Full))
+        };
+    }
+
+    /// <summary>As bad as the worst of these that is switched on; null when none is.</summary>
+    private static DepthHealth? Together(IEnumerable<RoomCheckHealth> checks)
+    {
+        var on = checks.Where(c => c.Enabled).ToList();
+        if (on.Count == 0) return null;
         var worst = on.FirstOrDefault(c => c.Status == RoomHealth.Red) ?? on.FirstOrDefault(c => c.Status == RoomHealth.Amber);
-        var lastTested = on.Select(c => c.LastTested?.Finished).Max();
-        return new SlotHealth(slot, worst?.Status ?? (on.Count > 0 ? RoomHealth.Green : RoomHealth.Amber),
-            on.Count == 0 ? $"No room check is set up for slot {slot}." : worst != null ? $"“{worst.Name}”: {worst.Reason}" : on.Count == 1 ? $"“{on[0].Name}”: {on[0].Reason}" : $"All {on.Count} room checks passed.",
-            lastTested, Running(slot), list);
+        return new DepthHealth(worst?.Status ?? RoomHealth.Green,
+            worst != null ? $"“{worst.Name}”: {worst.Reason}" : on.Count == 1 ? $"“{on[0].Name}”: {on[0].Reason}" : $"All {on.Count} room checks passed.", on.Select(c => c.LastTested?.Finished).Max(), on.Count);
     }
 
     /// <summary>The health of every slot that has a program, a check or a result.</summary>

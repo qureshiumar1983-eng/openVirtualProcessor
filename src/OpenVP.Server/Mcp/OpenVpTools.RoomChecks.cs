@@ -25,7 +25,7 @@ public sealed partial class OpenVpTools
     }
 
     [McpServerTool(Name = "get_room_health", Title = "How the rooms are", ReadOnly = true, Idempotent = true)]
-    [Description("How the rooms are according to their saved room checks: green (every check passed recently), amber (couldn't be tested, or out of date: nobody knows) or red (something failed), each with the reason in one sentence, when it was last tested, which check is running now, and how long no panel has been touched (idleMinutes). Start here for \"are my rooms OK?\". Use get_health_run for the tests of one result. With plain: true, what the Room status page and the morning message say: room names and what is wrong in everyday words, for someone who doesn't know the program; if you may run checks also next: what to do, the playbook to start (start_playbook with its facts), and how a failedFirst check went (recheck). With historyDays, instead of the checks: how much of the time each room's program ran, and for each device its hours on, times turned on, movements, sources, service life and faults, from the feedback a person confirmed. gapHours is time nobody watched: it is in no count, so say so and don't estimate it.")]
+    [Description("How the rooms are according to their saved room checks: green (every check passed recently), amber (couldn't be tested, or out of date: nobody knows) or red (something failed), each with the reason in one sentence, when it was last tested, which check is running now, how the quiet (only looking) and the full checks are apart, which schedules are worth offering to the user (offers), and how long no panel has been touched (idleMinutes). Start here for \"are my rooms OK?\". Use get_health_run for the tests of one result. With plain: true, what the Room status page and the morning message say: room names and what is wrong in everyday words, for someone who doesn't know the program; if you may run checks also next: what to do, the playbook to start (start_playbook with its facts), and how a failedFirst check went (recheck). With historyDays, instead of the checks: how much of the time each room's program ran, and for each device its hours on, times turned on, movements, sources, service life and faults, from the feedback a person confirmed. gapHours is time nobody watched: it is in no count, so say so and don't estimate it.")]
     public object GetRoomHealth([Description("Only this slot, 1-based. Default: every slot that has a program or a check.")] int? slot = null,
         [Description("In everyday words, without the checks behind it. Default false.")] bool plain = false,
         [Description("History and wear over this many days (1 to 400) instead of the room checks.")] int? historyDays = null)
@@ -60,7 +60,7 @@ public sealed partial class OpenVpTools
     }
 
     [McpServerTool(Name = "list_room_checks", Title = "List room checks", ReadOnly = true, Idempotent = true)]
-    [Description("The slot's saved room checks: id, name, depth, on or off, whether the suite has a \"live\" block and a teardown, the schedules that run it, a warning when it presses things without a live block, and its flaky tests (passing one time and failing another over the kept runs: look at the test before you blame the room). With checkId also the suite's JSON, to read or change it.")]
+    [Description("The slot's saved room checks: id, name, depth (quiet only looks, full may press), on or off, whether the suite has a \"live\" block and a teardown, the schedules that run it, a warning when it presses things without a live block, and its flaky tests (passing one time and failing another over the kept runs: look at the test before you blame the room). With checkId also the suite's JSON, to read or change it.")]
     public object ListRoomChecks([Description("Slot number, 1-based.")] int slot, [Description("Only this check, with its suite.")] string? checkId = null)
     {
         bridge.Require(Perm.View, slot);
@@ -74,9 +74,9 @@ public sealed partial class OpenVpTools
         + "and show the user the suite, with every risky control named, and get their yes before you save it. The write_room_check prompt is the full plan. Needs the Schedule permission and whatever the suite's steps need. Saving doesn't run it and doesn't schedule it: the user does that on the Schedules page. But a schedule that already runs the check uses the new suite from then on. Read the warnings in the result and pass them on.")]
     public object SaveRoomCheck(
         [Description("Slot number, 1-based.")] int slot,
-        [Description("The check's name, e.g. Boardroom every night. Needed for a new check.")] string? name = null,
-        [Description("The suite as JSON text. Needed for a new check. \"program\" and \"slot\" in it are ignored; \"panels\" and files aren't allowed.")] string? suite = null,
-        [Description("quiet (meant to be safe while nobody watches) or full (exercises the room). Only a label; OpenVP doesn't compare it with the steps. Default quiet.")] string? depth = null,
+        [Description("The check's name, e.g. Boardroom every night. Needed for a new check, except a quiet one without a suite.")] string? name = null,
+        [Description("The suite as JSON text. Needed for a new check; with depth quiet you may leave it out, and OpenVP makes a check that the program runs, the panels that are online now stay online, the watched devices answer and no device reports a fault. \"program\" and \"slot\" in it are ignored; \"panels\" and files aren't allowed.")] string? suite = null,
+        [Description("quiet (only looks; refused when a step sends or changes anything) or full (may press). Default: by its steps.")] string? depth = null,
         [Description("The id of the check to change. Leave out to add one.")] string? id = null,
         [Description("Off: schedules skip it and it doesn't count towards the room's health. Default true.")] bool? enabled = null,
         [Description("Stop the run, and call it failed, after this many seconds (1 to 1800, default 300).")] int? timeoutSeconds = null,
@@ -89,7 +89,7 @@ public sealed partial class OpenVpTools
         {
             c = c with
             {
-                Name = name ?? c.Name, Suite = suite ?? c.Suite, Depth = depth ?? c.Depth, Enabled = enabled ?? c.Enabled, TimeoutSeconds = timeoutSeconds ?? c.TimeoutSeconds,
+                Name = string.IsNullOrWhiteSpace(name) ? c.Name : name, Suite = suite ?? c.Suite, Depth = depth ?? c.Depth, Enabled = enabled ?? c.Enabled, TimeoutSeconds = timeoutSeconds ?? c.TimeoutSeconds,
                 Tags = tags == null ? c.Tags : TestSelection.ParseTags(tags), ExcludeTags = excludeTags == null ? c.ExcludeTags : TestSelection.ParseTags(excludeTags),
                 StaleAfterHours = staleAfterHours is { } h ? h == 0 ? null : h : c.StaleAfterHours
             };
@@ -98,7 +98,7 @@ public sealed partial class OpenVpTools
         }
         try
         {
-            var saved = string.IsNullOrWhiteSpace(id) ? Checks.Store.Add(slot, Apply(new RoomCheck()), P.Slot(slot), bridge.Recordings)
+            var saved = string.IsNullOrWhiteSpace(id) ? Checks.Store.Add(slot, Apply(Checks.Filled(slot, new RoomCheck { Name = name ?? "", Depth = depth ?? "", Suite = suite ?? "" })), P.Slot(slot), bridge.Recordings)
                 : Checks.Store.Update(slot, id.Trim(), Apply, P.Slot(slot), bridge.Recordings) ?? throw new McpException($"Slot {slot} has no room check \"{id}\". list_room_checks shows them.");
             bridge.Note?.Invoke("check.save", $"{(string.IsNullOrWhiteSpace(id) ? "Added" : "Changed")} the room check “{saved.Check.Name}” in slot {slot} (MCP)", slot);
             return Checks.Saved(slot, saved);

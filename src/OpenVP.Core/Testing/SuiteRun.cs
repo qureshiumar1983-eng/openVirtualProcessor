@@ -290,6 +290,7 @@ internal sealed class SuiteRun : IDisposable
             return input.Refused is { } no ? Failed(TestStatus.Error, "Refused. " + no) : (TestStatus.Pass, Keep(TestStatus.Pass, null));
         }
         catch (Exception) when (input.Refused != null) { return Failed(TestStatus.Error, "Refused. " + input.Refused); }
+        catch (CannotTellException e) { return Failed(TestStatus.Skipped, e.Message); }
         catch (TestStepFailedException e) { return Failed(TestStatus.Fail, e.Message, e.Expected, e.Actual); }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested || input.IsCut) { return Failed(TestStatus.Error, stopped()); }
         catch (Exception e) { return Failed(TestStatus.Error, e is TestSuiteFormatException ? e.Message : $"{e.GetType().Name}: {e.Message}"); }

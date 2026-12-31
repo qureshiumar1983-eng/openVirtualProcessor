@@ -172,6 +172,34 @@ public sealed class RoomCheckApi(Processor processor, RoomCheckService service, 
     private object[] Schedules(int slot, string kind, string id) =>
         SchedulesOf(slot, kind, id).Select(v => (object)new { id = v.Def.Id, name = v.Def.Name, enabled = v.Def.Enabled, when = v.Summary, nextRun = v.NextRun }).ToArray();
 
+    /// <summary>The checks a room should have on a schedule and hasn't: a quiet one every night, a full one every week. Nothing is set up until a person says so.</summary>
+    private List<object> Offers(int slot, IReadOnlyList<RoomCheck> checks)
+    {
+        var res = new List<object>();
+        if (processor.Slot(slot).Runtime == null) return res;
+        bool Scheduled(RoomCheck c) => SchedulesOf(slot, RoomCheckRun.Suite, c.Id).Any(v => v.Def.Enabled);
+        foreach (var depth in new[] { RoomCheck.Quiet, RoomCheck.Full })
+        {
+            var on = checks.Where(c => c.Enabled && c.Depth == depth).ToList();
+            if (on.Any(Scheduled) || (on.Count == 0 && depth == RoomCheck.Full)) continue; // only a person can say what a full check presses
+            var quiet = depth == RoomCheck.Quiet;
+            var c = on.FirstOrDefault();
+            res.Add(new
+            {
+                depth, checkId = c?.Id, name = c?.Name ?? QuietCheck.Name, warning = c == null ? null : Unattended(slot, c),
+                staleAfterHours = quiet || c!.StaleAfterHours != null ? (int?)null : QuietCheck.WeeklyStaleHours, // else a weekly result is out of date most of the week
+                schedule = new { mode = quiet ? "daily" : "weekly", time = quiet ? "02:30" : "03:30", days = quiet ? null : new[] { 0 } }, when = quiet ? "every night at 02:30" : "every Sunday at 03:30"
+            });
+        }
+        return res;
+    }
+
+    private static object? Depth(DepthHealth? d) => d == null ? null : new { status = d.Status, reason = d.Reason, lastTested = d.LastTested, checks = d.Checks };
+
+    /// <summary>A quiet check asked for without a suite gets the one made for the room. Throws <see cref="ArgumentException"/> while the program isn't running.</summary>
+    public RoomCheck Filled(int slot, RoomCheck c) =>
+        c.Suite.Length > 0 || c.Depth.Trim().ToLowerInvariant() != RoomCheck.Quiet ? c : c with { Suite = QuietCheck.For(processor.Slot(slot)).Suite, Name = c.Name.Trim().Length > 0 ? c.Name : QuietCheck.Name };
+
     /// <summary>A slot's health. Only this knows what is out of date: the last result alone may be old.</summary>
     public object Health(SlotHealth h)
     {
@@ -180,6 +208,7 @@ public sealed class RoomCheckApi(Processor processor, RoomCheckService service, 
         {
             slot = h.Slot, slotName = s.Settings.Name, program = s.Runtime?.ProgramName, status = h.Status, reason = h.Reason, lastTested = h.LastTested,
             running = h.Running is { } r ? new { name = r.Name, kind = r.Kind, checkId = r.CheckId, started = r.Started, trigger = r.Trigger, who = r.Who } : null, busy = Busy(h.Slot),
+            quiet = Depth(h.Quiet), full = Depth(h.Full), offers = Offers(h.Slot, Store.List(h.Slot)),
             idleMinutes = Math.Floor(s.Touches.IdleFor.TotalMinutes), lastTouch = s.Touches.Last?.Time,
             checks = h.Checks.Select(c => new
             {
@@ -282,13 +311,20 @@ internal static class RoomCheckEndpoints
 
         slotApi.MapGet("/checks", (int n) => new { health = api.Health(service.Health(n)), checks = service.Store.List(n).Select(c => api.Check(n, c)), max = RoomCheckStore.MaxPerSlot });
 
+        // The quiet check OpenVP would make for the room as it is now. Nothing is saved.
+        slotApi.MapGet("/checks/quiet-suite", (int n) =>
+        {
+            try { return Results.Ok(QuietCheck.For(processor.Slot(n))); }
+            catch (ArgumentException e) { return Error(409, e.Message); }
+        });
+
         slotApi.MapGet("/checks/{id}", (int n, string id) => service.Store.Get(n, id) is { } c ? Results.Ok(api.Check(n, c, suite: true)) : Error(404, "There's no such room check."));
 
         slotApi.MapPost("/checks", (int n, HttpContext ctx, JsonElement body) =>
         {
             try
             {
-                var c = Apply(new RoomCheck(), body);
+                var c = api.Filled(n, Apply(new RoomCheck(), body));
                 if (Refuse(RoomCheckApi.Needs(c), "save this room check") is { } no) return no;
                 var saved = service.Store.Add(n, c, processor.Slot(n), recordings);
                 note(ctx, "check.save", $"Added the room check “{saved.Check.Name}” to slot {n}", n);

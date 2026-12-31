@@ -898,6 +898,7 @@ public static class OpenVpServer
         var roomChecks = new RoomCheckService(processor, slotLocks, recordings, alerts?.Engine,
             restart: async n => { await uploadLocks[n - 1].WaitAsync(); try { RestartSlot(n); } finally { uploadLocks[n - 1].Release(); } }, inUse: n => roomReset?.Busy(n));
         roomChecks.Finished += run => RoomCheckApi.Log(activity, run);
+        roomChecks.DeviceFaults = deviceFaults.Lasting;
         roomChecks.PartFinished += run => RoomCheckApi.Log(activity, run, part: true);
         roomChecks.TakePicture = SuitePictures.ByItself(processor, cfg["ScreenshotBrowser"], () => HubCalls.PickSelf(app.Urls, tunnelPort) is { } self && (!auth.Enabled || (authz.LocalExempt && self.IsLoopback)) ? self : null);
 

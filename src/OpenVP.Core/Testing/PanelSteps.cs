@@ -72,7 +72,7 @@ public static class PanelSteps
         },
         new TestStepKind
         {
-            Name = "expectPanel", Options = new[] { "page", "ipId", "on", "level", "text", "textContains", "visible", "timeoutMs" },
+            Name = "expectPanel", OnlyLooks = true, Options = new[] { "page", "ipId", "on", "level", "text", "textContains", "visible", "timeoutMs" },
             Description = "Wait until a control of the loaded panel project shows what is given, or fail saying what it shows instead: " +
                 "{ \"expectPanel\": \"Projector On\", \"on\": true }. Give any of on (feedback), level (0-65535 or \"50%\"), text, textContains, visible.",
             Validate = c =>
@@ -106,7 +106,7 @@ public static class PanelSteps
         },
         new TestStepKind
         {
-            Name = "expectPanelPage", Options = new[] { "ipId", "timeoutMs" },
+            Name = "expectPanelPage", OnlyLooks = true, Options = new[] { "ipId", "timeoutMs" },
             Description = "Wait until a page (its page join high) or subpage (its visibility join high) of the loaded panel project shows: { \"expectPanelPage\": \"Sources\" }. Page is a name or number.",
             Validate = c =>
             {
