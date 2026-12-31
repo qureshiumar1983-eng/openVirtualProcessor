@@ -175,6 +175,14 @@ public static class PolicyTable
         Schedule DELETE /api/slots/{n:int}/care/{id}
         AlertAck POST /api/slots/{n:int}/care/{id}/done
         Schedule DELETE /api/slots/{n:int}/care/done/{id}
+        # Tickets of rooms that keep failing. Nothing here touches the room. The settings hold an address and keys, and are about every slot.
+        View GET /api/tickets
+        View GET /api/slots/{n:int}/tickets/{id}
+        AlertAck POST /api/slots/{n:int}/tickets/{id}/send
+        Admin GET /api/tickets/settings +all
+        Admin PUT /api/tickets/settings +all
+        Admin GET /api/tickets/preview +all
+        Admin POST /api/tickets/test +all
         # Commissioning. Nothing here touches the room. Deciding and signing also take a person (CommissioningEndpoints).
         View GET /api/health/commissioning
         View GET /api/slots/{n:int}/commissioning

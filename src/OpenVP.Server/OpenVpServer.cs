@@ -1165,12 +1165,13 @@ public static class OpenVpServer
                         case "alerts": alerts?.Config.Reload(); break;
                         case "schedules": scheduler.Reload(); break;
                         case "error tables": errorTables.Reload(); break;
-                        case "history": wear.Reload(); ratings.Reload(); care.Reload(); commissioning.Reload(); break;
+                        case "history": wear.Reload(); ratings.Reload(); care.Reload(); commissioning.Reload(); reloaders["tickets"](); break;
+                        case "tickets": reloaders["tickets"](); break;
                         case "targets": pushTargets.Reload(); break;
                         case "backups": backups.Reload(); break;
                         case "versions": versions.ReloadSettings(); break;
                         case "hooks": integrations.Hooks.Reload(); break;
-                        case "secrets": secretStore.Reload(); reloaders["room help"](); break;
+                        case "secrets": secretStore.Reload(); reloaders["room help"](); reloaders["tickets"](); break;
                         case "playbooks": reloaders["playbooks"](); break;
                         case "shares": if (reloaders.TryGetValue("shares", out var rs)) rs(); break;
                     }
@@ -1214,6 +1215,14 @@ public static class OpenVpServer
         gitQuiet.Add("troubleshoot.fix");
         mcp.Troubleshooter = new OpenVP.Core.Troubleshooting.Troubleshooter(processor, rooms, playbooks.Engine, deviceFaults);
         mcp.NextSteps = new NextSteps(processor, roomChecks, rooms, playbooks.Engine, mcp.Troubleshooter);   // docs/next-step.md
+        // Tickets for rooms that keep failing (docs/tickets.md).
+        var tickets = new OpenVP.Core.Tickets.TicketService(processor, roomChecks, secretStore, OpenVP.Core.Tickets.TicketService.FromRoom(roomStatus, mcp.NextSteps, n => problems.Store.List(n, OpenVP.Core.Problems.ProblemReport.Open).Select(r => r.Id).ToList()),
+            alerts?.Engine, flight, () => alerts?.Config.Current.Settings.ConsoleUrl?.TrimEnd('/'), scheduler.Zone);
+        tickets.Happened += (action, text, n) => activity.Add(action, text, n, Actors.Auto);
+        gitQuiet.UnionWith(["ticket.open", "ticket.resolve", "ticket.failed", "ticket.note", "ticket.send", "ticket.test"]); // history, which isn't in git (the settings are)
+        reloaders["tickets"] = tickets.Reload;
+        mcp.Tickets = new TicketApi(tickets, roomChecks);
+        TicketEndpoints.Map(app, slotApi, mcp.Tickets, (c, a, t, sl) => Note(c, a, t, sl));
         mcp.Activity = activity;
         TroubleshootEndpoints.Map(slotApi, mcp.Troubleshooter, activity);
 
@@ -2215,7 +2224,7 @@ public static class OpenVpServer
         }, (c, a, t, sl) => Note(c, a, t, sl));
 
         app.Lifetime.ApplicationStarted.Register(() => { try { integrations.Start(); } catch (Exception e) { Console.WriteLine("Integrations not started: " + e.Message); } });
-        app.Lifetime.ApplicationStopping.Register(() => { care.Dispose(); commissioning.Dispose(); workarounds.Dispose(); wear.Dispose(); hubLink.Dispose(); triggers.Dispose(); presses.Dispose(); fuzz.Dispose(); scripts.Dispose(); deploys.Dispose(); problems.Dispose(); playbooks.Dispose(); roomStatus.Dispose(); bisect.Dispose(); sideBySide.Dispose(); mutation.Dispose(); roomReset.Dispose(); scheduler.Dispose(); crash.Dispose(); knownGood.Dispose(); roomChecks.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); logpoints.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); rooms.Dispose(); processor.Dispose(); logs?.Dispose(); });
+        app.Lifetime.ApplicationStopping.Register(() => { tickets.Dispose(); care.Dispose(); commissioning.Dispose(); workarounds.Dispose(); wear.Dispose(); hubLink.Dispose(); triggers.Dispose(); presses.Dispose(); fuzz.Dispose(); scripts.Dispose(); deploys.Dispose(); problems.Dispose(); playbooks.Dispose(); roomStatus.Dispose(); bisect.Dispose(); sideBySide.Dispose(); mutation.Dispose(); roomReset.Dispose(); scheduler.Dispose(); crash.Dispose(); knownGood.Dispose(); roomChecks.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); logpoints.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); rooms.Dispose(); processor.Dispose(); logs?.Dispose(); });
         // If the process ends some other way (not a clean stop), still take cloudflared down with it.
         AppDomain.CurrentDomain.ProcessExit += (_, _) => tunnel?.Stop();
         return app;
