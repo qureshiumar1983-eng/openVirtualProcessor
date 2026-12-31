@@ -49,6 +49,25 @@ In a room that has a full check, only that one marks a program [known-good](last
 
 The page shows quiet and full apart when a room has both. The slot itself is as bad as the worse of them.
 
+## Never in the way
+
+Two settings keep a **scheduled** check that presses things out of people's way. Set them for all checks under **Settings…**, or for one check in its editor; the check's own wins.
+
+| | |
+|---|---|
+| Quiet window | `22:00-06:00`, in the time zone of the schedules; it may cross midnight. A schedule that comes earlier waits for the window. `any` on one check: no window |
+| Idle minutes | No panel may have been touched for this long. After OpenVP starts it counts from then |
+
+Neither is set at first, so the schedules you have keep their times. **Run it every week…** sets `01:00-05:00` and 30 minutes for the check, unless something is set already.
+
+**When something is in the way** (a panel was used too recently, the slot is locked, recording or being debugged, another check is running) the check waits and tries again: as soon as the idle time can be over, otherwise after 5 minutes. It gives up when no try fits in the window any more; that is one amber result, and its reason says what was in the way last. Without a window there is one try. Meanwhile the page shows what it waits for and the next try, as the Schedules page does. **Don't wait** leaves it out this time; changing, deleting or switching off its schedule does the same.
+
+**When someone touches a panel during the check** it stops at once, a held button is let go, the teardown runs, and the result is amber with the panel and the time. It tries again in the same window, at most 3 starts a night. A test that had already failed keeps the result red. For a suite with a live block, `requireIdleMinutes` counts too (the longer of the two) and its own `abortOnTouch` decides. When the window ends during a check, it is stopped the same way.
+
+**The room's own signal.** When the program knows whether someone is there (an occupancy sensor, a booking, "meeting in progress"), add it to the [room model](room-model.md) as the room's `occupied` feedback and confirm it. A scheduled check that presses things doesn't start while it says so. When it can't be read, it doesn't hold a check back; the idle time still does. It is only asked before the start, because the check itself may turn it on.
+
+What this doesn't cover: a quiet check, which bothers nobody and never waits, and a check that a person or an assistant starts, which runs at once (its live block still counts). OpenVP only knows about touches on panels that go through it. If OpenVP stops while a check waits, that is an amber result; the check runs again at its next time.
+
 ## Flaky tests
 
 A test that passes one time and fails another, though nothing changed, says little about the room and hides real faults. OpenVP looks for them in the last 50 kept runs of a check, since its suite or tags last changed. A test is **flaky** when at least two of these happened: it went from passing to failing or back, or it needed a retry. Failing from one night on isn't flaky: something broke. A change between two runs with different programs (by name or file name) doesn't count; a new version under the same name isn't noticed.
@@ -66,10 +85,11 @@ Room health marks the check, and **Results…** lists the tests with how often t
 | Enabled | Off: schedules skip it and it doesn't count towards the slot |
 | Time limit | 1 to 1800 seconds (300) |
 | Counts for | Hours until a result is out of date (the general setting) |
+| Quiet window, idle minutes | [When a schedule may run it](#never-in-the-way), if it presses things (the general settings) |
 
 A slot holds up to 20 checks. The suite is checked when it is saved, and a suite with mistakes is refused. A signal or control the loaded program doesn't have is only a warning, since another program may be loaded by the time the check runs.
 
-**Nobody is watching.** Presses are real, on real devices if the slot has them. A check that presses things without a [`"live"` block](test-suites.md#testing-a-real-room-live-suites) carries a warning wherever it is shown, and when it is saved or put on a schedule: it won't wait for an empty room, won't stop when someone touches a panel and has no volume limit. OpenVP warns; it doesn't refuse. Add teardown steps too, so the room is off again afterwards.
+**Nobody is watching.** Presses are real, on real devices if the slot has them. A check that presses things without a [`"live"` block](test-suites.md#testing-a-real-room-live-suites) carries a warning wherever it is shown, and when it is saved or put on a schedule: it has no volume limit and, unless you set a [quiet window or idle time](#never-in-the-way), won't wait for an empty room or stop when someone touches a panel. OpenVP warns; it doesn't refuse. Add teardown steps too, so the room is off again afterwards.
 
 **Permissions.** Saving, running and scheduling a check needs what its steps need, teardown included: Signal to press, Operate for `restart`, Recording for `replay`, Simulator for `sendPortRx` and `restoreState`, Snapshot for `snapshotState`. Saving, changing and deleting also need Schedule. A schedule runs with nobody's rights, so this is checked when it is set up.
 
@@ -87,7 +107,7 @@ A check that goes red raises a **check.failed** alert ("A room check failed", a 
 
 ## Where it is kept
 
-Checks are in the slot's folder, `data/program01/checks/`, and go along with a processor export and import. The two settings are in `data/roomchecks.json`. Results are in `data/history/roomchecks/`, one file per slot, for 90 days by default, and never more than 5000 results or about 4 MB per slot; they are exported with the rest of the history. Results don't include log lines or the steps' text, but the message of a failed step does show the value the signal had. The newest runs also have their steps, for a [report](evidence-reports.md) to print and sign.
+Checks are in the slot's folder, `data/program01/checks/`, and go along with a processor export and import. The settings are in `data/roomchecks.json`. Results are in `data/history/roomchecks/`, one file per slot, for 90 days by default, and never more than 5000 results or about 4 MB per slot; they are exported with the rest of the history. Results don't include log lines or the steps' text, but the message of a failed step does show the value the signal had. The newest runs also have their steps, for a [report](evidence-reports.md) to print and sign.
 
 
 They are also copied by [Git-backed config](../README.md#git-backed-config), without the results.
@@ -101,7 +121,7 @@ They are also copied by [Git-backed config](../README.md#git-backed-config), wit
 | `list_room_checks` | The slot's checks and their `flaky` tests; with `checkId` also the suite |
 | `save_room_check`, `delete_room_check` | Add, change or delete a check |
 | `run_room_check` | Run a check, or replay a recording as one; `failedFirst` begins with what failed last time. After `waitSeconds` it goes on by itself |
-| `cancel_room_check` | Stop it |
+| `cancel_room_check` | Stop it, or stop it waiting for the room |
 
 The permissions are the ones above, and the tools that change anything (saving, deleting, running, stopping) follow the rule for [test slots](../README.md#testing-with-an-ai-assistant-mcp): where MCP may only change slots marked **Allow AI testing (MCP)**, that goes for saved checks too. No MCP tool makes a schedule; a person decides what runs at night. If a schedule already runs a check, a change made over MCP counts from the next run.
 
@@ -111,13 +131,13 @@ The `write_room_check` prompt has the assistant look at the room without pressin
 
 | | |
 |---|---|
-| `GET /api/health/rooms` | Every slot's health |
+| `GET /api/health/rooms` | Every slot's health, with `waiting` (scheduled checks that wait for the room: reason, next try, until) and `next` |
 | `GET /api/health/rooms/days?days=90` | The days on which something ran, per slot |
-| `GET`, `POST /api/slots/{n}/checks` | The slot's checks; add one (`name`, `suite`, `depth`, `enabled`, `timeoutSeconds`, `staleAfterHours`, `tags`, `excludeTags`) |
+| `GET`, `POST /api/slots/{n}/checks` | The slot's checks; add one (`name`, `suite`, `depth`, `enabled`, `timeoutSeconds`, `staleAfterHours`, `window`, `idleMinutes`, `tags`, `excludeTags`) |
 | `GET /api/slots/{n}/checks/quiet-suite` | The quiet check OpenVP would make now. `POST` with `"depth": "quiet"` and no suite saves it |
 | `GET`, `PUT`, `DELETE /api/slots/{n}/checks/{id}` | One check, with its suite and `flaky` tests. A PUT changes only the fields it has |
 | `POST /api/slots/{n}/checks/{id}/run` | Run one; `?kind=replay` with a recording's id. `200` with the result if it was over at once, else `202` |
 | `POST /api/slots/{n}/checks/run` | Run all that are turned on, one after the other (`202`). `?failedFirst=true`: [what failed last time first](next-step.md) |
-| `POST /api/slots/{n}/checks/cancel` | Stop |
+| `POST /api/slots/{n}/checks/cancel` | Stop, or stop waiting for the room |
 | `GET /api/slots/{n}/checks/history` | Results: `limit`, `check`, `status`, `before`; `/history/{run}` for one with its tests |
-| `GET`, `PUT /api/checks/settings` | `staleAfterHours`, `keepDays` (changing them is for Admins) |
+| `GET`, `PUT /api/checks/settings` | `staleAfterHours`, `keepDays`, `window`, `idleMinutes` (changing them is for Admins) |

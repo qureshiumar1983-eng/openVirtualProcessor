@@ -20,20 +20,21 @@ public static class RoomKinds
 /// <summary>What a role says about the room or a device.</summary>
 public static class RoomMeaning
 {
-    public const string Power = "power", Input = "input", Source = "source", Volume = "volume", Mute = "mute", Online = "online", Position = "position", Error = "error";
+    public const string Power = "power", Input = "input", Source = "source", Volume = "volume", Mute = "mute", Online = "online", Position = "position", Error = "error", Occupied = "occupied";
 
     /// <summary>Meanings the room itself can have.</summary>
-    public static readonly IReadOnlyList<string> ForRoom = [Power, Source, Volume, Mute, Error];
+    public static readonly IReadOnlyList<string> ForRoom = [Power, Source, Volume, Mute, Error, Occupied];
     /// <summary>Meanings a device can have.</summary>
     public static readonly IReadOnlyList<string> ForDevice = [Power, Input, Volume, Mute, Online, Position, Error];
     /// <summary>Meanings that can only be read.</summary>
-    public static bool ReadOnly(string meaning) => meaning is Online or Error;
+    public static bool ReadOnly(string meaning) => meaning is Online or Error or Occupied;
 
     /// <summary>For a meaning with two states, what a high signal and a low signal mean when the role names no values; null for the others.</summary>
     public static (string High, string Low)? Pair(string meaning) => meaning switch
     {
         Power or Mute => ("on", "off"),
         Online => ("online", "offline"),
+        Occupied => ("occupied", "empty"),
         _ => null
     };
 }

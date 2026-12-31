@@ -899,6 +899,7 @@ public static class OpenVpServer
             restart: async n => { await uploadLocks[n - 1].WaitAsync(); try { RestartSlot(n); } finally { uploadLocks[n - 1].Release(); } }, inUse: n => roomReset?.Busy(n));
         roomChecks.Finished += run => RoomCheckApi.Log(activity, run);
         roomChecks.DeviceFaults = deviceFaults.Lasting;
+        roomChecks.RoomInUse = n => rooms.InUse(n) ? "The room's own signal says that it is in use." : null;
         roomChecks.PartFinished += run => RoomCheckApi.Log(activity, run, part: true);
         roomChecks.TakePicture = SuitePictures.ByItself(processor, cfg["ScreenshotBrowser"], () => HubCalls.PickSelf(app.Urls, tunnelPort) is { } self && (!auth.Enabled || (authz.LocalExempt && self.IsLoopback)) ? self : null);
 
@@ -1000,6 +1001,7 @@ public static class OpenVpServer
         backups.Result += (ok, message, reason) => { if (!ok || reason != "manual") activity.Add("backup", ok ? "Backed up the processor: " + message : "Backup failed: " + message, null, Actors.Auto); };
         if (alerts != null) backups.Result += (ok, message, _) => alerts.Monitor.OnBackup(ok, message);
 
+        Scheduler? schedules = null; // the one made below
         async Task<string> ExecuteSchedule(ScheduleDef d, string trigger)
         {
             var a = d.Action;
@@ -1012,7 +1014,8 @@ public static class OpenVpServer
             var n = a.Slot ?? 0;
             if (!processor.IsValidSlot(n)) throw new InvalidOperationException($"Slot {n} doesn't exist.");
             // Before the locks: the check judges the slot lock itself (and records it), and its restart steps take the upload lock.
-            if (a.IsRoomCheck) return await roomChecks.ExecuteScheduleAsync(d, trigger, trigger == "manual" ? Principal.Current : null);
+            if (a.IsRoomCheck) return await roomChecks.ExecuteScheduleAsync(d, trigger, trigger == "manual" ? Principal.Current : null,
+                wanted: () => schedules?.Get(d.Id) is { } still && still.Action == d.Action && (still.Enabled || still.Mode == "once")); // a one-off is switched off as it starts
             // A locked slot isn't changed by a schedule (a manual "Run now" by an Admin or the one who locked it still goes through).
             if (slotLocks.Blocking(n, trigger == "manual" ? Principal.Current : null) is { } held) throw new ScheduleSkippedException(SlotLocks.Message(held));
             await uploadLocks[n - 1].WaitAsync();
@@ -1060,7 +1063,8 @@ public static class OpenVpServer
             }
             finally { uploadLocks[n - 1].Release(); }
         }
-        var scheduler = new Scheduler(processor.DataDirectory, ExecuteSchedule);
+        var scheduler = schedules = new Scheduler(processor.DataDirectory, ExecuteSchedule);
+        roomChecks.Zone = scheduler.Zone;
         scheduler.Ran += run => activity.Add("schedule",
             run.Status == "ok" ? $"Schedule “{run.Name}” ran: {run.Message}" : run.Status == "failed" ? $"Schedule “{run.Name}” failed: {run.Message}" : $"Schedule “{run.Name}” skipped: {run.Message}",
             run.Slot, Actors.Auto, null, run.Trigger == "schedule" ? null : run.Trigger);

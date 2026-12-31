@@ -25,7 +25,7 @@ public sealed partial class OpenVpTools
     }
 
     [McpServerTool(Name = "get_room_health", Title = "How the rooms are", ReadOnly = true, Idempotent = true)]
-    [Description("How the rooms are according to their saved room checks: green (every check passed recently), amber (couldn't be tested, or out of date: nobody knows) or red (something failed), each with the reason in one sentence, when it was last tested, which check is running now, how the quiet (only looking) and the full checks are apart, which schedules are worth offering to the user (offers), and how long no panel has been touched (idleMinutes). Start here for \"are my rooms OK?\". Use get_health_run for the tests of one result. With plain: true, what the Room status page and the morning message say: room names and what is wrong in everyday words, for someone who doesn't know the program; if you may run checks also next: what to do, the playbook to start (start_playbook with its facts), and how a failedFirst check went (recheck). With historyDays, instead of the checks: how much of the time each room's program ran, and for each device its hours on, times turned on, movements, sources, service life and faults, from the feedback a person confirmed. gapHours is time nobody watched: it is in no count, so say so and don't estimate it.")]
+    [Description("How the rooms are according to their saved room checks: green (every check passed recently), amber (couldn't be tested, or out of date: nobody knows) or red (something failed), each with the reason in one sentence, when it was last tested, which check is running now, how the quiet (only looking) and the full checks are apart, which schedules are worth offering to the user (offers), which scheduled check waits for the room, why and when it tries again (waiting, next), and how long no panel has been touched (idleMinutes). Start here for \"are my rooms OK?\". Use get_health_run for the tests of one result. With plain: true, what the Room status page and the morning message say: room names and what is wrong in everyday words, for someone who doesn't know the program; if you may run checks also next: what to do, the playbook to start (start_playbook with its facts), and how a failedFirst check went (recheck). With historyDays, instead of the checks: how much of the time each room's program ran, and for each device its hours on, times turned on, movements, sources, service life and faults, from the feedback a person confirmed. gapHours is time nobody watched: it is in no count, so say so and don't estimate it.")]
     public object GetRoomHealth([Description("Only this slot, 1-based. Default: every slot that has a program or a check.")] int? slot = null,
         [Description("In everyday words, without the checks behind it. Default false.")] bool plain = false,
         [Description("History and wear over this many days (1 to 400) instead of the room checks.")] int? historyDays = null)
@@ -80,6 +80,8 @@ public sealed partial class OpenVpTools
         [Description("The id of the check to change. Leave out to add one.")] string? id = null,
         [Description("Off: schedules skip it and it doesn't count towards the room's health. Default true.")] bool? enabled = null,
         [Description("Stop the run, and call it failed, after this many seconds (1 to 1800, default 300).")] int? timeoutSeconds = null,
+        [Description("When a schedule may run it, if it presses things: e.g. 22:00-06:00 (the room's time zone); in it OpenVP tries again when the room is in use. any: no window. Empty text: the general setting.")] string? window = null,
+        [Description("On a schedule, wait until no panel was touched for this many minutes (0 to 1440). -1: the general setting.")] int? idleMinutes = null,
         [Description("Hours until a result is out of date (default: the general setting, 36). 0 goes back to the general setting.")] int? staleAfterHours = null,
         [Description("Only the suite's tests with one of these tags, comma-separated (e.g. night). Empty text: all.")] string? tags = null,
         [Description("Leave out the tests with one of these tags, comma-separated. Empty text: none.")] string? excludeTags = null)
@@ -91,6 +93,7 @@ public sealed partial class OpenVpTools
             {
                 Name = string.IsNullOrWhiteSpace(name) ? c.Name : name, Suite = suite ?? c.Suite, Depth = depth ?? c.Depth, Enabled = enabled ?? c.Enabled, TimeoutSeconds = timeoutSeconds ?? c.TimeoutSeconds,
                 Tags = tags == null ? c.Tags : TestSelection.ParseTags(tags), ExcludeTags = excludeTags == null ? c.ExcludeTags : TestSelection.ParseTags(excludeTags),
+                Window = window == null ? c.Window : window.Trim().Length == 0 ? null : window, IdleMinutes = idleMinutes is { } m ? m == -1 ? null : m : c.IdleMinutes,
                 StaleAfterHours = staleAfterHours is { } h ? h == 0 ? null : h : c.StaleAfterHours
             };
             RequireAll(slot, c);
@@ -164,11 +167,11 @@ public sealed partial class OpenVpTools
     }
 
     [McpServerTool(Name = "cancel_room_check", Title = "Stop a room check")]
-    [Description("Stops the room check running in a slot. Its teardown still runs, so the room is put back, and the result is amber.")]
+    [Description("Stops the room check running in a slot, or one of a schedule that waits for the room. Its teardown still runs, so the room is put back, and the result is amber.")]
     public object CancelRoomCheck([Description("Slot number, 1-based.")] int slot)
     {
         var p = bridge.Require(Perm.Signal, slot);
-        if (!Checks.Cancel(slot, (p.ActivityUser ?? bridge.Who(http.HttpContext)) + " (MCP)")) throw new McpException($"No room check is running in slot {slot}.");
+        if (!Checks.Cancel(slot, (p.ActivityUser ?? bridge.Who(http.HttpContext)) + " (MCP)")) throw new McpException($"No room check is running or waiting in slot {slot}.");
         return new { slot, cancelled = true };
     }
 }

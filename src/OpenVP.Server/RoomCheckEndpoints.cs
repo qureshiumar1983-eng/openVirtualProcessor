@@ -66,15 +66,28 @@ public sealed class RoomCheckApi(Processor processor, RoomCheckService service, 
         TestSuite s;
         try { s = RoomCheckStore.SuiteOf(c); } catch (ArgumentException) { return null; }
         if (s.Live != null || !Acts(s)) return null;
+        if (Careful(c))
+            return "This check presses things in the room, and its suite has no \"live\" block, so nothing limits the volume or names what must not be pressed. "
+                + $"On a schedule it {Manner(c)} and stops when someone touches a panel; when a person starts it, it does neither.";
         var on = SchedulesOf(slot, RoomCheckRun.Suite, c.Id).Where(v => v.Def.Enabled).Select(v => $"“{v.Def.Name}”").ToList();
         return $"{(on.Count > 0 ? $"This check presses things in the room by itself (schedule {string.Join(", ", on)})" : "This check presses things in the room")}, and its suite has no \"live\" block. "
             + "It won't wait for an empty room, won't stop when someone touches a panel, and has no volume limit. Add a \"live\" block" + (on.Count > 0 ? "." : " before a schedule runs it.");
+    }
+
+    /// <summary>A schedule that runs this (null: a replay) stays out of people's way: a quiet window or an idle time is set for it.</summary>
+    private bool Careful(RoomCheck? c) => service.Manners(c) is var (window, idle) && (window != null || idle > 0);
+
+    private string Manner(RoomCheck? c)
+    {
+        var (window, idle) = service.Manners(c);
+        return string.Join(" and ", new[] { window == null ? null : $"only runs from {window}", idle > 0 ? $"waits until no panel was touched for {idle} minutes" : null }.OfType<string>());
     }
 
     /// <summary>The same for a schedule's action; a replay never has a live block.</summary>
     public string? Unattended(ScheduleAction a) => a.Type switch
     {
         ScheduleAction.RunSuite when Store.Get(a.Slot ?? 0, a.CheckId) is { } c => Unattended(a.Slot ?? 0, c),
+        ScheduleAction.Replay when Careful(null) => $"A replay sends every recorded press again, with no volume limit. On a schedule it {Manner(null)} and stops when someone touches a panel.",
         ScheduleAction.Replay => "A replay sends every recorded press again, whoever is in the room: it doesn't wait for an empty room, doesn't stop when someone touches a panel, and has no volume limit. For a room people use, run a room check with a \"live\" block instead.",
         _ => null
     };
@@ -116,12 +129,13 @@ public sealed class RoomCheckApi(Processor processor, RoomCheckService service, 
         }));
     }
 
-    /// <summary>Stops what runs in the slot, and what waits behind it. False when nothing does.</summary>
+    /// <summary>Stops what runs in the slot, what waits behind it and scheduled checks that wait for the room. False when nothing does.</summary>
     public bool Cancel(int slot, string who)
     {
         var batch = _batches.TryGetValue(slot, out var cts);
         if (batch) cts!.Cancel();
-        return service.Cancel(slot, $"cancelled by {who}.") || batch;
+        var waited = service.CancelWaiting(slot, $"cancelled by {who}.");
+        return service.Cancel(slot, $"cancelled by {who}.") || batch || waited;
     }
 
     public bool Busy(int slot) => service.Running(slot) != null || _batches.ContainsKey(slot);
@@ -161,7 +175,7 @@ public sealed class RoomCheckApi(Processor processor, RoomCheckService service, 
         try { s = RoomCheckStore.SuiteOf(c); } catch (ArgumentException e) { problem = e.Message; }
         return new
         {
-            id = c.Id, name = c.Name, depth = c.Depth, enabled = c.Enabled, tags = c.Tags, excludeTags = c.ExcludeTags, timeoutSeconds = c.TimeoutSeconds, staleAfterHours = c.StaleAfterHours, created = c.Created, suiteChanged = c.SuiteChanged,
+            id = c.Id, name = c.Name, depth = c.Depth, enabled = c.Enabled, tags = c.Tags, excludeTags = c.ExcludeTags, timeoutSeconds = c.TimeoutSeconds, staleAfterHours = c.StaleAfterHours, window = c.Window, idleMinutes = c.IdleMinutes, careful = Careful(c), created = c.Created, suiteChanged = c.SuiteChanged,
             tests = s?.Tests.Count, problem, presses = s != null && Acts(s), needs = s == null ? [] : RoomCheckStore.RequiredPermissions(s).Select(p => p.ToString()).ToArray(),
             live = s?.Live is { } l ? new { requireIdleMinutes = l.RequireIdleMinutes, abortOnTouch = l.AbortOnTouch, limits = l.Limits.Count, neverPress = l.NeverPress.Count } : null,
             teardown = s != null && (s.Teardown.Count > 0 || s.Tests.Any(t => t.Teardown.Count > 0)),
@@ -188,6 +202,8 @@ public sealed class RoomCheckApi(Processor processor, RoomCheckService service, 
             {
                 depth, checkId = c?.Id, name = c?.Name ?? QuietCheck.Name, warning = c == null ? null : Unattended(slot, c),
                 staleAfterHours = quiet || c!.StaleAfterHours != null ? (int?)null : QuietCheck.WeeklyStaleHours, // else a weekly result is out of date most of the week
+                // So that it is out of the way from the start, unless somebody has already said when.
+                window = quiet || service.Manners(c).Window != null || c!.Window != null ? null : "01:00-05:00", idleMinutes = quiet || service.Manners(c).IdleMinutes > 0 || c!.IdleMinutes != null ? (int?)null : 30,
                 schedule = new { mode = quiet ? "daily" : "weekly", time = quiet ? "02:30" : "03:30", days = quiet ? null : new[] { 0 } }, when = quiet ? "every night at 02:30" : "every Sunday at 03:30"
             });
         }
@@ -204,8 +220,13 @@ public sealed class RoomCheckApi(Processor processor, RoomCheckService service, 
     public object Health(SlotHealth h)
     {
         var s = processor.Slot(h.Slot);
+        // What comes next: a try of a check that waits for the room, or the first schedule.
+        var next = h.Waiting.Select(w => (Time: w.NextTry, w.Name, Waits: (string?)w.Reason))
+            .Concat(h.Checks.Where(c => c.Enabled).SelectMany(c => SchedulesOf(h.Slot, c.Kind, c.CheckId).Where(v => v is { Running: false, NextRun: not null }).Select(v => (Time: v.NextRun!.Value, c.Name, Waits: (string?)null))))
+            .OrderBy(x => x.Time).Take(1).Select(x => new { time = x.Time, name = x.Name, waitsFor = x.Waits }).FirstOrDefault();
         return new
         {
+            next, waiting = h.Waiting.Select(Wait).ToList(),
             slot = h.Slot, slotName = s.Settings.Name, program = s.Runtime?.ProgramName, status = h.Status, reason = h.Reason, lastTested = h.LastTested,
             running = h.Running is { } r ? new { name = r.Name, kind = r.Kind, checkId = r.CheckId, started = r.Started, trigger = r.Trigger, who = r.Who } : null, busy = Busy(h.Slot),
             quiet = Depth(h.Quiet), full = Depth(h.Full), offers = Offers(h.Slot, Store.List(h.Slot)),
@@ -219,6 +240,8 @@ public sealed class RoomCheckApi(Processor processor, RoomCheckService service, 
             })
         };
     }
+
+    public static object Wait(RoomCheckWait w) => new { kind = w.Kind, checkId = w.CheckId, name = w.Name, reason = w.Reason, since = w.Since, nextTry = w.NextTry, until = w.Until, who = w.Who };
 
     /// <summary>After a save: the check, and everything a person should read about it, the missing live block first.</summary>
     public object Saved(int slot, RoomCheckSaved saved) => new
@@ -265,6 +288,7 @@ internal static class RoomCheckEndpoints
         {
             Tags = Tags("tags", c.Tags), ExcludeTags = Tags("excludeTags", c.ExcludeTags),
             Name = Text("name") ?? c.Name, Depth = Text("depth") ?? c.Depth, Suite = suite, Enabled = enabled, TimeoutSeconds = Whole("timeoutSeconds") ?? c.TimeoutSeconds,
+            Window = b.TryGetProperty("window", out var win) ? win.ValueKind == JsonValueKind.Null ? null : Text("window") : c.Window, IdleMinutes = b.TryGetProperty("idleMinutes", out _) ? Whole("idleMinutes") : c.IdleMinutes,
             StaleAfterHours = b.TryGetProperty("staleAfterHours", out _) ? Whole("staleAfterHours") : c.StaleAfterHours
         };
     }
@@ -302,8 +326,9 @@ internal static class RoomCheckEndpoints
             {
                 int Whole(string k, int old) => body.ValueKind != JsonValueKind.Object || !body.TryGetProperty(k, out var v) ? old : v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var i) ? i : throw new ArgumentException($"\"{k}\" must be a whole number.");
                 var old = service.Store.Settings;
-                var s = service.Store.UpdateSettings(new RoomCheckSettings { StaleAfterHours = Whole("staleAfterHours", old.StaleAfterHours), KeepDays = Whole("keepDays", old.KeepDays) });
-                note(ctx, "settings", $"Changed the room check settings (a result counts for {s.StaleAfterHours} hours, kept for {s.KeepDays} days)", null);
+                var s = service.Store.UpdateSettings(new RoomCheckSettings { StaleAfterHours = Whole("staleAfterHours", old.StaleAfterHours), KeepDays = Whole("keepDays", old.KeepDays), IdleMinutes = Whole("idleMinutes", old.IdleMinutes),
+                    Window = body.ValueKind != JsonValueKind.Object || !body.TryGetProperty("window", out var w) ? old.Window : w.ValueKind == JsonValueKind.Null ? null : w.ValueKind == JsonValueKind.String ? w.GetString() : throw new ArgumentException("\"window\" must be text, for example 22:00-06:00.") });
+                note(ctx, "settings", $"Changed the room check settings (a result counts for {s.StaleAfterHours} hours, kept for {s.KeepDays} days; scheduled checks: {(s.Window is { } win ? $"quiet window {win}" : "no quiet window")}, {s.IdleMinutes} idle minutes)", null);
                 return Results.Ok(s);
             }
             catch (ArgumentException e) { return Error(400, e.Message); }
@@ -395,7 +420,7 @@ internal static class RoomCheckEndpoints
         });
 
         slotApi.MapPost("/checks/cancel", (int n, HttpContext ctx) =>
-            api.Cancel(n, Person(ctx)) ? Results.Ok(new { cancelled = true }) : Error(409, $"No room check is running in slot {n}."));
+            api.Cancel(n, Person(ctx)) ? Results.Ok(new { cancelled = true }) : Error(409, $"No room check is running or waiting in slot {n}."));
 
         ReportEndpoints.Map(slotApi, service, zone);
 

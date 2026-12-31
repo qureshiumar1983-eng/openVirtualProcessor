@@ -433,11 +433,13 @@ public static class ErrorCodeTests
         Assert.True(r.E.Find(1, l.Id) is { Replies: 0, Simulated: false }, "not a device");
         port.RecordRx("ERR 04\r", TrafficOrigin.Simulator); r.Done();
         Assert.True(r.E.Find(1, l.Id) is { Replies: 1, Simulated: true } && r.Active(l).Single().FromSimulator, "a simulator, and marked as one");
+        Assert.True(r.E.Lasting(1) == null, "a quiet check learns nothing from it");
         foreach (var o in new[] { TrafficOrigin.Device, TrafficOrigin.Remote, TrafficOrigin.SerialServer })
         {
             port.RecordRx("ERR 04\r", o); r.Done();
             Assert.True(r.E.Find(1, l.Id) is { Simulated: false } && !r.Active(l).Single().FromSimulator, "the real device: " + o);
         }
+        Assert.True(r.E.Lasting(1) is { Count: 1 } said && said[0].StartsWith("Projector: "), "what a quiet check says");
     }
 
     [Test]

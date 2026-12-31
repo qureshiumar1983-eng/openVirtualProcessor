@@ -483,12 +483,15 @@ public static class OpsEndpoints
     private static void MapSchedules(WebApplication app, OpsServices s)
     {
         string Local(DateTimeOffset? t) => t == null ? "" : TimeZoneInfo.ConvertTime(t.Value, s.Scheduler.Zone).ToString("yyyy-MM-dd HH:mm");
+        // The check of this schedule that waits for the room, if it does.
+        RoomCheckWait? Waits(ScheduleView v) => !v.Running || v.Def.Action is not { IsRoomCheck: true, Slot: { } n } a ? null
+            : s.RoomChecks.Service.WaitingIn(n).FirstOrDefault(w => w.CheckId == (a.Type == ScheduleAction.RunSuite ? a.CheckId : a.RecordingId));
         object Dto(ScheduleView v) => new
         {
             id = v.Def.Id, name = v.Def.Name, enabled = v.Def.Enabled, mode = v.Def.Mode, time = v.Def.Time, days = v.Def.Days, cron = v.Def.Cron, at = v.Def.At, runMissed = v.Def.RunMissed,
             action = new { type = v.Def.Action.Type, slot = v.Def.Action.Slot, versionId = v.Def.Action.VersionId, path = v.Def.Action.Path, signal = v.Def.Action.Signal, value = v.Def.Action.Value, startAfter = v.Def.Action.StartAfter, checkId = v.Def.Action.CheckId, recordingId = v.Def.Action.RecordingId },
             actionText = v.Def.Action.IsRoomCheck ? s.RoomChecks.Service.DescribeAction(v.Def.Action) : null, warning = s.RoomChecks.Unattended(v.Def.Action),
-            summary = v.Summary, nextRun = v.NextRun, nextRunLocal = Local(v.NextRun), running = v.Running,
+            summary = v.Summary, nextRun = v.NextRun, nextRunLocal = Local(v.NextRun), running = v.Running, waiting = Waits(v) is { } w ? new { reason = w.Reason, nextTryLocal = Local(w.NextTry), untilLocal = Local(w.Until) } : null,
             lastRun = v.Def.LastRun, lastRunLocal = Local(v.Def.LastRun), lastResult = v.Def.LastResult, lastOk = v.Def.LastOk, runs = v.Def.Runs,
             done = v.Def.Mode == "once" && !v.Def.Enabled && v.Def.Runs > 0
         };
@@ -563,7 +566,8 @@ public static class OpsEndpoints
                 // A check can take half an hour: start it, and let the page ask how it went.
                 try { if (RoomCheckEndpoints.Refuse(s.RoomChecks.Needs(d.Action), "run this") is { } no) return no; }
                 catch (ArgumentException) { /* the check is gone; the run says so in the history */ }
-                if (s.Scheduler.List().FirstOrDefault(v => v.Def.Id == id) is { Running: true }) return Error(409, "That schedule is already running.");
+                if (s.Scheduler.List().FirstOrDefault(v => v.Def.Id == id) is { Running: true } on)
+                    return Error(409, Waits(on) == null ? "That schedule is already running." : "Its check is waiting for the room to be free. To run it anyway, choose Check now on the Room health page.");
                 _ = s.Scheduler.RunNowAsync(id);
                 return Results.Json(new { running = true, state = State() }, statusCode: 202);
             }
