@@ -195,6 +195,13 @@ public static class PolicyTable
         Admin DELETE /api/slots/{n:int}/calendar
         Admin POST /api/slots/{n:int}/calendar/file
         Admin POST /api/slots/{n:int}/calendar/refresh
+        # What fixed what. Writing it down changes nothing in the room; what leaves for other sites is an Admin's choice.
+        View GET /api/fixes
+        View GET /api/fixes/choices
+        Admin GET /api/fixes/sharing +all
+        Admin PUT /api/fixes/sharing +all
+        AlertAck POST /api/slots/{n:int}/fixes
+        AlertAck DELETE /api/slots/{n:int}/fixes/{id}
         # Tickets of rooms that keep failing. Nothing here touches the room. The settings hold an address and keys, and are about every slot.
         View GET /api/tickets
         View GET /api/slots/{n:int}/tickets/{id}

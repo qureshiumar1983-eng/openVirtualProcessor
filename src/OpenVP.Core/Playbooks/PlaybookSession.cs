@@ -67,6 +67,10 @@ public sealed record PlaybookSessionView(string Id, string PlaybookId, string Ti
 {
     /// <summary>Nothing was done; it only said what it would do.</summary>
     public bool DryRun { get; init; }
+    /// <summary>It is over because it came to one of the playbook's own ends, not because it was stopped, left alone or needed somebody else.</summary>
+    public bool ReachedEnd { get; init; }
+    /// <summary>The last action that was done: press, set, show, restart, reconnect or power-cycle.</summary>
+    public string? LastDone { get; init; }
 }
 
 /// <summary>Watches over actions nobody is present for (self-healing). Asked with the session locked: it must not call the engine.</summary>

@@ -16,7 +16,10 @@ public sealed record TicketCause(string Text, string By, DateTimeOffset Time)
 }
 
 /// <summary>What the room says about itself when a ticket is opened or updated, in plain words.</summary>
-public sealed record TicketFacts(string Room, string Reason, string? NextStep = null, string? PlaybookId = null, string? PlaybookTitle = null, IReadOnlyList<string>? Problems = null);
+public sealed record TicketFacts(string Room, string Reason, string? NextStep = null, string? PlaybookId = null, string? PlaybookTitle = null, IReadOnlyList<string>? Problems = null, TicketAbout? About = null);
+
+/// <summary>The trouble a ticket is about, as far as the failed test tells: for the fix memory (docs/fix-memory.md). Not sent to the ticket system.</summary>
+public sealed record TicketAbout(string? Symptom, string? DeviceId, string? DeviceKind, string? Maker, string? Model);
 
 /// <summary>What the ticket system knows of a ticket. What has to be sent next follows from it, so nothing is lost by a restart or a system that is down.</summary>
 public sealed record TicketDelivery
@@ -68,6 +71,7 @@ public sealed record Ticket
     public string? PlaybookId { get; init; }
     public string? PlaybookTitle { get; init; }
     public TicketCause? Cause { get; init; }
+    public TicketAbout? About { get; init; }
     /// <summary>The number the ticket system gave it.</summary>
     public string? ExternalId { get; init; }
     public TicketDelivery Delivery { get; init; } = new();

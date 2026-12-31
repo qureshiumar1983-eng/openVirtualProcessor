@@ -47,6 +47,7 @@
       <div class="bar"><button class="primary" id="go">Connect</button></div>
     </div>
   </div>
+  <div class="card" id="fixes" hidden></div>
 </main>
 <dialog id="cf-dlg" aria-labelledby="cf-title"><form method="dialog" id="cf-form">
   <h2 id="cf-title"></h2><div id="cf-text" style="white-space:pre-wrap"></div>
@@ -54,12 +55,14 @@
 </form></dialog>
 <script src="openvp-auth.js"></script>
 <script src="openvp-ops.js"></script>
+<script src="openvp-fixes.js"></script>
 <script>
 openvpAuth.init();
 let link = null, filled = false;
 const kinds = { connected: ["ok", "connected"], connecting: ["info", "connecting"], reconnecting: ["warn", "reconnecting"], refused: ["err", "refused"], off: ["", "off"] };
 function show(l) {
   link = l; const s = l.settings;
+  if (s && $("#fixes").hidden) { $("#fixes").hidden = false; openvpFixes.sharing($("#fixes")).catch(e => { $("#fixes").hidden = true; fail(e.message); }); } else if (!s) $("#fixes").hidden = true;
   $("#now").hidden = !s; $("#enroll").hidden = !!s; $("#ftitle").textContent = s ? "What the hub may do here" : "Connect to a hub"; $("#go").textContent = s ? "Save" : "Connect";
   if (!s) return;
   const [k, t] = kinds[l.state] || ["", l.state];

@@ -1205,7 +1205,7 @@ public static class OpenVpServer
                         case "alerts": alerts?.Config.Reload(); break;
                         case "schedules": scheduler.Reload(); break;
                         case "error tables": errorTables.Reload(); break;
-                        case "history": wear.Reload(); ratings.Reload(); care.Reload(); commissioning.Reload(); trends.Reload(); knownIssues.Reload(); reloaders["tickets"](); reloaders["calendars"](); break;
+                        case "history": wear.Reload(); ratings.Reload(); care.Reload(); commissioning.Reload(); trends.Reload(); knownIssues.Reload(); reloaders["tickets"](); reloaders["calendars"](); reloaders["fixes"](); break;
                         case "calendars": reloaders["calendars"](); break;
                         case "tickets": reloaders["tickets"](); break;
                         case "targets": pushTargets.Reload(); break;
@@ -1314,6 +1314,14 @@ public static class OpenVpServer
         reloaders["tickets"] = tickets.Reload;
         mcp.Tickets = new TicketApi(tickets, roomChecks);
         TicketEndpoints.Map(app, slotApi, mcp.Tickets, (c, a, t, sl) => Note(c, a, t, sl));
+        // What fixed what (docs/fix-memory.md): learned from playbooks, reports and tickets, and used in the order of the playbooks.
+        var fixes = new OpenVP.Core.FixMemory.FixMemoryService(processor, problems, tickets, playbooks.Engine, playbooks.Fill);
+        playbooks.Engine.Memory = where => fixes.Past(where, FixApi.Counted(where.Slot));
+        reloaders["fixes"] = fixes.Reload;
+        gitQuiet.UnionWith(["fix.save", "fix.delete", "fix.sharing"]); // history, and a setting that isn't in git
+        mcp.Fixes = new FixApi(processor, fixes, problemApi);
+        playbooks.Before = mcp.Fixes.Before;
+        FixEndpoints.Map(app, slotApi, mcp.Fixes, Who, (c, a, t, sl) => Note(c, a, t, sl));
         mcp.ClientRooms = new OpenVP.Core.RoomHelp.ClientRooms(roomStatus, rooms, problems, mcp.NextSteps, mcp.Troubleshooter, id => playbooks.Store.Get(id)?.Playbook);   // docs/client-access.md
         ClientEndpoints.Map(slotApi, mcp.ClientRooms);
         mcp.Activity = activity;
@@ -1444,6 +1452,8 @@ public static class OpenVpServer
             () => processor.Slots.Select(s => new HubProgram(s.Number, s.Settings.Name, s.Runtime?.ProgramName, s.State.ToString())).ToList(),
             (a, t) => activity.Add(a, t, null, Actors.Auto),
             new FleetReporter(processor, roomChecks, rooms, alerts?.Engine, setup: setupAudit) { WorkingAround = workarounds.Summary }.Build);   // docs/fleet-health.md
+        hubLink.Fixes = shared => fixes.Outgoing(shared, [hubLink.Status().Settings?.Name]);
+        hubLink.OtherFixes = fixes.Incoming;
         HubLinkEndpoints.Map(app, hubLink, processor, (c, a, t) => Note(c, a, t));
         app.Lifetime.ApplicationStarted.Register(hubLink.Start);
         var plugins = new PluginHost(processor, processor.DataDirectory, () => labs.IsOn(LabsCatalog.Plugins), (a, t) => activity.Add(a, t, null, Actors.Auto));
@@ -2350,7 +2360,7 @@ public static class OpenVpServer
         }, (c, a, t, sl) => Note(c, a, t, sl));
 
         app.Lifetime.ApplicationStarted.Register(() => { try { integrations.Start(); } catch (Exception e) { Console.WriteLine("Integrations not started: " + e.Message); } });
-        app.Lifetime.ApplicationStopping.Register(() => { liveHelp.Dispose(); backupPanels.Dispose(); selfHealing?.Dispose(); power.Dispose(); meetings.Dispose(); knownIssues.Dispose(); tickets.Dispose(); trends.Dispose(); care.Dispose(); commissioning.Dispose(); workarounds.Dispose(); wear.Dispose(); hubLink.Dispose(); triggers.Dispose(); presses.Dispose(); fuzz.Dispose(); soak.Dispose(); grade.Dispose(); scripts.Dispose(); deploys.Dispose(); problems.Dispose(); playbooks.Dispose(); roomStatus.Dispose(); bisect.Dispose(); sideBySide.Dispose(); mutation.Dispose(); repro.Dispose(); roomReset.Dispose(); scheduler.Dispose(); crash.Dispose(); knownGood.Dispose(); roomChecks.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); logpoints.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); rooms.Dispose(); processor.Dispose(); logs?.Dispose(); });
+        app.Lifetime.ApplicationStopping.Register(() => { fixes.Dispose(); liveHelp.Dispose(); backupPanels.Dispose(); selfHealing?.Dispose(); power.Dispose(); meetings.Dispose(); knownIssues.Dispose(); tickets.Dispose(); trends.Dispose(); care.Dispose(); commissioning.Dispose(); workarounds.Dispose(); wear.Dispose(); hubLink.Dispose(); triggers.Dispose(); presses.Dispose(); fuzz.Dispose(); soak.Dispose(); grade.Dispose(); scripts.Dispose(); deploys.Dispose(); problems.Dispose(); playbooks.Dispose(); roomStatus.Dispose(); bisect.Dispose(); sideBySide.Dispose(); mutation.Dispose(); repro.Dispose(); roomReset.Dispose(); scheduler.Dispose(); crash.Dispose(); knownGood.Dispose(); roomChecks.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); logpoints.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); rooms.Dispose(); processor.Dispose(); logs?.Dispose(); });
         // If the process ends some other way (not a clean stop), still take cloudflared down with it.
         EventHandler atExit = (_, _) => tunnel?.Stop();
         AppDomain.CurrentDomain.ProcessExit += atExit;
