@@ -2352,7 +2352,9 @@ public static class OpenVpServer
         app.Lifetime.ApplicationStarted.Register(() => { try { integrations.Start(); } catch (Exception e) { Console.WriteLine("Integrations not started: " + e.Message); } });
         app.Lifetime.ApplicationStopping.Register(() => { liveHelp.Dispose(); backupPanels.Dispose(); selfHealing?.Dispose(); power.Dispose(); meetings.Dispose(); knownIssues.Dispose(); tickets.Dispose(); trends.Dispose(); care.Dispose(); commissioning.Dispose(); workarounds.Dispose(); wear.Dispose(); hubLink.Dispose(); triggers.Dispose(); presses.Dispose(); fuzz.Dispose(); soak.Dispose(); grade.Dispose(); scripts.Dispose(); deploys.Dispose(); problems.Dispose(); playbooks.Dispose(); roomStatus.Dispose(); bisect.Dispose(); sideBySide.Dispose(); mutation.Dispose(); repro.Dispose(); roomReset.Dispose(); scheduler.Dispose(); crash.Dispose(); knownGood.Dispose(); roomChecks.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); logpoints.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); rooms.Dispose(); processor.Dispose(); logs?.Dispose(); });
         // If the process ends some other way (not a clean stop), still take cloudflared down with it.
-        AppDomain.CurrentDomain.ProcessExit += (_, _) => tunnel?.Stop();
+        EventHandler atExit = (_, _) => tunnel?.Stop();
+        AppDomain.CurrentDomain.ProcessExit += atExit;
+        app.Lifetime.ApplicationStopped.Register(() => AppDomain.CurrentDomain.ProcessExit -= atExit); // or a closed server stays in memory
         return app;
     }
 
