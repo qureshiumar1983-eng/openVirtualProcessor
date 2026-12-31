@@ -20,6 +20,7 @@ public static class RouteAroundTests
         public readonly List<string> Set = new();
         public required ProgramSlot Slot;
         public bool Deaf;
+        public string? Refuses;
         public string Kind => "fake";
         public string ProgramName => "Fake";
         public void Start() { } public void Stop() { } public void Dispose() { }
@@ -32,7 +33,7 @@ public static class RouteAroundTests
         };
         public bool TrySetSignal(string name, object value)
         {
-            lock (Values) { if (!Values.ContainsKey(name)) return false; Values[name] = value; Set.Add(name); }
+            lock (Values) { if (!Values.ContainsKey(name) || name == Refuses) return false; Values[name] = value; Set.Add(name); }
             Slot.Trace(name, KindOf(value), value, "logic");
             if (!Deaf && value is true && Does.TryGetValue(name, out var d)) TrySetSignal(d.Item1, d.Item2);
             return true;
@@ -138,7 +139,8 @@ public static class RouteAroundTests
         Assert.Equal(PlaybookRefusal.Stale, Refused(() => r.Fix("device-not-answering", "guess")), "only what was shown");
         Assert.Equal(PlaybookRefusal.Forbidden, Refused(() => r.Fix("device-not-answering", d.Fix.Id, PlaybookActor.Automatic)), "never by itself");
         r.Locks.Lock(1, Principal.ForRole(OpenVP.Core.Security.Role.Admin, "Kim", ""), "gala", null);
-        Assert.Equal(PlaybookRefusal.Forbidden, Refused(() => r.Fix("device-not-answering", d.Fix.Id)), "locked");
+        Assert.Equal(PlaybookRefusal.Forbidden, Refused(() => r.Fix("device-not-answering", d.Fix.Id, PlaybookActor.InTheRoom)), "locked");
+        Assert.True(r.R.Set.Count == 0 && r.Marks.List().Count == 0, "still nothing");
     }
 
     [Test]
@@ -248,6 +250,21 @@ public static class RouteAroundTests
         Assert.True(r.Routes.Alternatives(1) is { List.Count: 0, Error: not null }, "one nobody confirmed isn't used");
         File.WriteAllText(file, "nonsense");
         Assert.True(r.Routes.Alternatives(1) is { List.Count: 0, Error: not null }, "a damaged file");
+    }
+
+    [Test]
+    public static void A_step_that_fails_stops_it_and_what_was_done_can_be_undone()
+    {
+        using var r = new Room();
+        r.Routes.Save(1, Side, "Sam");
+        r.With(("Proj_Online", false));
+        r.R.Refuses = "Side_On";
+        var f = r.Fix("device-not-answering", r.Ask("device-not-answering").Fix!.Id);
+        Assert.True(f.Outcome == FixOutcome.Failed && f.Text.Contains("nothing was switched") && r.Marks.List().Count == 0 && r.Routes.Back(1, Room.Sam).Count == 0, "the first: " + f.Text);
+        r.R.Refuses = "Side_H1";
+        f = r.Fix("device-not-answering", r.Ask("device-not-answering").Fix!.Id);
+        Assert.True(f.Outcome == FixOutcome.Failed && f.Text.StartsWith("Only a part could be done: Turn the side display on.") && !f.Text.Contains("Side_"), "the second: " + f.Text);
+        Assert.True(r.Marks.List().Count == 1 && r.GoBack(r.Back()).Outcome == FixOutcome.Worked && r.R.Values["Side_Fb"] is false && r.Marks.List().Count == 0, "undone");
     }
 
     // ------------------------------------------------------------------ REST and MCP
