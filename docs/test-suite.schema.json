@@ -29,6 +29,26 @@
     "setup": { "type": "array", "items": { "$ref": "#/$defs/step" }, "description": "Steps run before every test, usually [{ \"restart\": true }]." },
     "teardown": { "type": "array", "items": { "$ref": "#/$defs/step" }, "description": "Steps run once after all tests, whatever happened: a failure, a timeout, a cancel or an aborted live run. All of them run, even when one fails." },
     "teardownTimeoutSeconds": { "type": "integer", "minimum": 1, "maximum": 600, "default": 30, "description": "How long each teardown (the suite's, and each test's) may take. Separate from the run's own time limit." },
+    "environments": {
+      "type": "object",
+      "description": "One file for two places (docs/suite-environments.md). Instead of a \"live\" block by itself.",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "sim": {
+          "type": "object",
+          "description": "What stands in for the devices in `openvp test`. Never used in a room. What is left out isn't there.",
+          "additionalProperties": false,
+          "properties": {
+            "simulators": { "type": "array", "items": { "type": "object" }, "description": "As in a test rig (docs/test-rigs.md): { \"name\", \"kind\", \"profile\", \"com\", \"rules\" }." },
+            "redirects": { "type": "array", "items": { "type": "object", "required": ["from", "to"], "properties": { "from": { "type": "string" }, "to": { "type": "string", "pattern": "^[sS][iI][mM]:" } } }, "description": "{ \"from\": \"192.168.1.50:23\", \"to\": \"sim:Display\" }" },
+            "clock": { "type": "object", "additionalProperties": false, "properties": { "speed": { "type": "number" }, "dateTime": { "type": "string" } } },
+            "faults": { "type": "array", "items": { "type": "object", "required": ["simulator", "kind"] } }
+          }
+        },
+        "live": { "$ref": "#/properties/live" }
+      }
+    },
     "live": {
       "type": "object",
       "description": "The suite runs against a real room: check that nobody is using it, stop when somebody does, keep to limits and refuse unsafe steps. Use {} for the defaults.",
