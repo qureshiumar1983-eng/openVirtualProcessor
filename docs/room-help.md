@@ -10,6 +10,7 @@ Make it in **Monitor → Report a problem → QR code for the room**: choose the
 - **What is wrong?**: the [troubleshooter](troubleshooter.md)'s likely causes, then a [playbook](playbooks.md) with the steps for users.
 - **Rate this room**: [good or not good](room-ratings.md), without a name.
 - **Looking after this room**: the [care tasks](care-tasks.md) you allowed here, while they are due. Ticking one off asks for a name.
+- **How to use this room**: the room's [guide](room-guide.md), once a person turned it on.
 - **Report a problem**: a [report](problem-reports.md) like any other, marked as coming from the QR code.
 
 It shows no signal names, network addresses, program names or people's names. OpenVP replaces what looks like an address or a signal name in its own sentences, but the names you give rooms, devices, inputs and playbook steps are shown as you wrote them, so write them for a guest.
@@ -50,6 +51,7 @@ Over plain http, as on most local networks, others on the same network could rea
 | `PUT /api/slots/{n}/help-page` | Share | `{"internet": false, "actions": false, "address": "http://192.168.1.20:8080"}`, each optional |
 | `DELETE /api/slots/{n}/help-page` | Share | Turns the page off |
 | `GET /r/{token}`, `GET /r/{token}/now`, `POST /r/{token}/{section}/{action}` | the code | The page, its data and its calls |
+| `GET /r/{token}/photo/{id}` | the code | A [photo](photos.md) of this room, only while the page shows it to this visitor |
 
 The codes are kept with the other secrets (`data/integrations/secrets.json`): only in the encrypted part of an export, never in Git.
 
@@ -59,4 +61,4 @@ The codes are kept with the other secrets (`data/integrations/secrets.json`): on
 2. `roomHelp.Add(new ...)` in `OpenVpServer.cs`.
 3. An entry with the same id in `parts` in `wwwroot/share/room-help.html`, with a `title` and `draw(box, data, first)`.
 
-Routes, permissions, the tunnel, the token and the limits are then taken care of. Everything `Read` and `Do` return is seen by strangers. A part that serves files, such as photos, needs a route of its own next to `/r/{token}/now`.
+Routes, permissions, the tunnel, the token and the limits are then taken care of. Everything `Read` and `Do` return is seen by strangers. A part that shows photos also implements `IRoomHelpPictures`: `Shows` says which ids this visitor sees now, and `/r/{token}/photo/{id}` serves only those. On the page, `photo(p)` draws one. Anything else that serves files needs a route of its own next to `/r/{token}/now`.

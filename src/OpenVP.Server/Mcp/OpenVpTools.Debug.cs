@@ -386,21 +386,7 @@ public sealed partial class OpenVpTools
     /// loads the page from the address the MCP request arrived at (loopback when it came from this computer, so the localhost rule applies
     /// as it did to the caller), with the caller's Authorization, key header or cookies. It never gets more access than the caller has.
     /// </summary>
-    private (string BaseUrl, Dictionary<string, string> Headers) BrowserAccess()
-    {
-        var ctx = http.HttpContext ?? throw new McpException("No request to take the address from.");
-        var local = ctx.Connection.LocalIpAddress ?? IPAddress.Loopback;
-        if (local.IsIPv4MappedToIPv6) local = local.MapToIPv4();
-        var host = IPAddress.IsLoopback(local) ? (local.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6 ? "[::1]" : "127.0.0.1")
-            : local.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6 ? $"[{local}]" : local.ToString();
-        var baseUrl = $"{ctx.Request.Scheme}://{host}:{ctx.Connection.LocalPort}";
-        var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        var h = ctx.Request.Headers;
-        if (h.Authorization.ToString() is { Length: > 0 } a) headers["Authorization"] = a;
-        if (h[ApiAuth.HeaderName].ToString() is { Length: > 0 } k) headers[ApiAuth.HeaderName] = k;
-        if (h.Cookie.ToString() is { Length: > 0 } c) headers["Cookie"] = c;
-        return (baseUrl, headers);
-    }
+    private (string BaseUrl, Dictionary<string, string> Headers) BrowserAccess() => SuitePictures.Access(http.HttpContext ?? throw new McpException("No request to take the address from."));
 
     /// <summary>The exact signal name: as given, ignoring case, or the feedback signal of a control id or label.</summary>
     private static string SignalName(ProgramSlot s, string signal)

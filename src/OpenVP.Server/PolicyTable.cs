@@ -25,6 +25,7 @@ public static class PolicyTable
         public GET /r/{token}
         public GET /r/{token}/now
         public POST /r/{token}/{section}/{action}
+        public GET /r/{token}/photo/{id}
 
         # Browser panels: open unless OpenVP:PanelsRequireKey, then they need Signal.
         panel * /ws/panel
@@ -241,6 +242,25 @@ public static class PolicyTable
         View POST /api/slots/{n:int}/playbooks/sessions/{sid}/answer
         View POST /api/slots/{n:int}/playbooks/sessions/{sid}/decline
         View POST /api/slots/{n:int}/playbooks/sessions/{sid}/stop
+        # Photos for playbook steps and room guides. They touch nothing in the room.
+        View GET /api/photos
+        View GET /api/photos/{id}/image
+        LoadProgram PUT /api/photos/{id} +all
+        LoadProgram PUT /api/photos/{id}/caption +all
+        LoadProgram DELETE /api/photos/{id} +all
+        View GET /api/slots/{n:int}/photos
+        View GET /api/slots/{n:int}/photos/{id}
+        View GET /api/slots/{n:int}/photos/{id}/image
+        LoadProgram PUT /api/slots/{n:int}/photos/{id} +lock
+        LoadProgram PUT /api/slots/{n:int}/photos/{id}/caption +lock
+        LoadProgram DELETE /api/slots/{n:int}/photos/{id} +lock
+        # The room's how-to guide. Making one opens the panel as the browser does. Turning it on for strangers also takes a person (GuideEndpoints).
+        View GET /api/slots/{n:int}/guide
+        View GET /api/slots/{n:int}/guide/print
+        LoadProgram POST /api/slots/{n:int}/guide +lock
+        LoadProgram PUT /api/slots/{n:int}/guide +lock
+        LoadProgram DELETE /api/slots/{n:int}/guide +lock
+        Share PUT /api/slots/{n:int}/guide/shown
         # Symptom troubleshooter. Looking changes nothing; the offered fix presses or sets one confirmed control.
         View POST /api/slots/{n:int}/troubleshoot
         Signal POST /api/slots/{n:int}/troubleshoot/fix +lock

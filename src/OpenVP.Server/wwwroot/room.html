@@ -20,6 +20,7 @@
   .owner h2 .sp { flex:1; }
   .vals { margin-top:3px; font-size:13px; }
   .vrow { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)) auto; gap:4px; margin-bottom:4px; align-items:end; }
+  .g-part { border-top:1px solid var(--line); padding:12px 0; margin-top:10px; } .g-part h3 { margin:0; } .g-part img { display:block; max-width:min(100%, 480px); height:auto; border:1px solid var(--line); border-radius:8px; } .g-part textarea { font:inherit; font-size:15px; } .g-part input { font-size:15px; } #guide .g-show { display:flex; gap:8px; align-items:center; margin-top:10px; } #guide .bar { margin:8px 0; } #guide .btn { align-self:center; }
   @media (max-width: 700px) { .vrow { grid-template-columns:1fr 1fr; border:1px solid var(--line); border-radius:6px; padding:6px; } .item .acts button { min-height:34px; } }
 </style>
 </head>
@@ -73,6 +74,7 @@
     </form>
     <div id="plan-out" role="status" style="margin-top:8px"></div>
   </div>
+  <div class="card" id="guide"></div>
 </main>
 
 <dialog id="role-dlg" class="wide" aria-labelledby="role-title"><form method="dialog" id="role-form" onsubmit="return false" class="stack" autocomplete="off">
@@ -119,6 +121,8 @@
 </form></dialog>
 <script src="openvp-auth.js"></script>
 <script src="openvp-ops.js"></script>
+<script src="openvp-photos.js"></script>
+<script src="openvp-guide.js"></script>
 <script>
 "use strict";
 let slot = Number(new URLSearchParams(location.search).get("slot")) || 1, slots = [], data = null, editing = null, seq = 0;
@@ -325,8 +329,8 @@ $("#now-all").onchange = loadState;
   try { slots = await api("/api/slots"); } catch (e) { fail(e.message); return; }
   $("#slot").innerHTML = slots.map(s => `<option value="${s.number}">${esc(slotLabel(s))}</option>`).join("");
   if (!slots.some(s => s.number === slot)) slot = slots[0]?.number || 1;
-  $("#slot").value = slot; $("#slot").onchange = () => { slot = Number($("#slot").value); data = null; $("#owners").innerHTML = ""; history.replaceState(null, "", "?slot=" + slot); load(); };
-  await load(); setInterval(() => { if (!document.hidden && data) loadState(); }, 2000);
+  $("#slot").value = slot; $("#slot").onchange = () => { slot = Number($("#slot").value); data = null; $("#owners").innerHTML = ""; history.replaceState(null, "", "?slot=" + slot); load(); openvpGuide.load(slot); };
+  await load(); openvpGuide.load(slot).then(() => { if (location.hash === "#guide") $("#guide").scrollIntoView(); }); setInterval(() => { if (!document.hidden && data) loadState(); }, 2000);
 })();
 document.addEventListener("openvp-me", () => openvpAuth.apply());
 </script>

@@ -61,6 +61,13 @@ internal static class RoomHelpEndpoints
             catch (RoomHelpRefused e) { return Refused(ctx, e); }
         });
 
+        // Only a picture that the page shows to this visitor now; the room comes from the token.
+        app.MapGet("/r/{token}/photo/{id}", (HttpContext ctx, string token, string id) =>
+        {
+            try { var p = help.Picture(Enter(ctx, token), id); return PhotoEndpoints.Image(ctx, p.Data, p.Photo.Type); }
+            catch (RoomHelpRefused e) { return Refused(ctx, e); }
+        });
+
         app.MapPost("/r/{token}/{section}/{action}", async (HttpContext ctx, string token, string section, string action) =>
         {
             try

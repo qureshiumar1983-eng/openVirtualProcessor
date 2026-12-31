@@ -127,6 +127,9 @@ public static class McpInstructions
         Fixing a known fault with someone in the room: find_playbooks for the symptom, alert or failed test, start_playbook, then playbook_step one step at a
         time. You are the go-between: ask the person each question and pass on what they answer; continue on a step in phase agree presses a real control.
 
+        A guide for the people in a room: room_guide writes one from the confirmed room model with pictures of the panel, and lets you improve its words. Only a
+        person puts it on the room's QR page.
+
         Another machine's rooms: get_deploys lists the push targets and staged deploys, deploy_program plans or starts one (snapshot, load, room check, back on
         red, room by room). Plan first and show the user the plan; start only when they say so. When a room needs a person, only the user can decide, in the console.
 

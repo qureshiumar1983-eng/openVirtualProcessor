@@ -1,6 +1,7 @@
 using System.Text.Json;
 using OpenVP.Core.Alerts;
 using OpenVP.Core.Ops;
+using OpenVP.Core.Photos;
 using OpenVP.Core.Playbooks;
 using OpenVP.Core.Problems;
 using OpenVP.Core.Rooms;
@@ -58,13 +59,15 @@ public sealed class RoomHelpStatus(RoomStatusService status, RoomModels rooms) :
 /// "What is wrong?": the troubleshooter's likely causes, then a playbook step by step, as the person in the room. The troubleshooter's own fix isn't offered here: the only
 /// things that can be done are playbook steps approved for users, and only when that is turned on for the room. A slot lock stops them, as it does for anyone without a name.
 /// </summary>
-public sealed class RoomHelpTrouble : IRoomHelpSection
+public sealed class RoomHelpTrouble : IRoomHelpSection, IRoomHelpPictures
 {
     /// <summary>How many fixes the page may have open in a room, so that strangers can't use up the room's five.</summary>
     public const int MaxOpen = 2;
     /// <summary>Things done in the room, for all phones together.</summary>
     public static readonly RoomHelpLimit Acts = new(5, TimeSpan.FromMinutes(10));
     public const string Who = "someone with the room's QR code";
+
+    public PhotoLibrary? Photos { get; init; }
 
     private readonly Troubleshooter _shooter;
     private readonly PlaybookEngine _books;
@@ -100,9 +103,9 @@ public sealed class RoomHelpTrouble : IRoomHelpSection
             return action switch
             {
                 "look" => Shown(Look(visit, body)),
-                "start" => Shown(Start(visit, body)),
-                "at" => Shown(Mine(visit, body)),
-                _ => Shown(Step(visit, body))
+                "start" => Shown(visit, Start(visit, body)),
+                "at" => Shown(visit, Mine(visit, body)),
+                _ => Shown(visit, Step(visit, body))
             };
         }
         // The reasons may name people (who locked the room) or permissions.
@@ -152,6 +155,14 @@ public sealed class RoomHelpTrouble : IRoomHelpSection
         return _books.Get(id) ?? throw Over();
     }
 
+    /// <summary>Only the photo of the step that one of this link's own fixes is at.</summary>
+    public bool Shows(RoomHelpVisit visit, string id)
+    {
+        List<string> mine;
+        lock (_gate) mine = _mine.Where(m => m.Link == visit.Link.Id).Select(m => m.Session).ToList();
+        return mine.Any(s => _books.Get(s) is { Phase: not PlaybookPhase.Over } v && v.Step?.Photo == id);
+    }
+
     private PlaybookSessionView Step(RoomHelpVisit v, JsonElement body)
     {
         var s = Mine(v, body);
@@ -193,10 +204,10 @@ public sealed class RoomHelpTrouble : IRoomHelpSection
     };
 
     /// <summary>The step, without the history: its details name conditions and controls.</summary>
-    private static object Shown(PlaybookSessionView s) => new
+    private object Shown(RoomHelpVisit v, PlaybookSessionView s) => new
     {
         session = s.Id, title = s.Title, seq = s.Seq, phase = s.Phase.ToString().ToLowerInvariant(),
-        step = s.Phase == PlaybookPhase.Over || s.Step is not { } x ? null : new { text = x.Text, answers = x.Answers.Select(a => new { id = a.Id, text = a.Text }).ToList(), secondsLeft = x.SecondsLeft },
+        step = s.Phase == PlaybookPhase.Over || s.Step is not { } x ? null : new { text = x.Text, answers = x.Answers.Select(a => new { id = a.Id, text = a.Text }).ToList(), secondsLeft = x.SecondsLeft, photo = Photos?.Find(v.Slot, x.Photo) is { } p ? new { id = p.Id, caption = p.Caption, width = p.Width, height = p.Height } : null },
         result = s.Result switch { null => null, PlaybookResult.Fixed => "fixed", PlaybookResult.NotFixed => "not-fixed", _ => "escalate" }, message = s.Message?.StartsWith("Stopped by ", StringComparison.Ordinal) == true ? "Stopped." : s.Message
     };
 }

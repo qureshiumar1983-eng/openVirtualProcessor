@@ -49,6 +49,9 @@ public sealed class ArchiveManifest
     /// <summary>Which processor-wide settings are in the file (<c>integrations</c>, <c>alerts</c>, <c>schedules</c> ...).</summary>
     public List<string> Settings { get; set; } = new();
     public int RecentPrograms { get; set; }
+    /// <summary>Photos in the file, and those that were left out because it takes <see cref="DataLayout.MaxPhotoBytes"/> at most.</summary>
+    public int Photos { get; set; }
+    public int PhotosLeftOut { get; set; }
 }
 
 /// <summary>What goes into an export. Everything defaults to the safe choice: no history, no snapshots, no secrets.</summary>
@@ -84,6 +87,9 @@ public static class DataLayout
         var dir = Path.Combine(data, "playbooks");
         return Directory.Exists(dir) ? Directory.EnumerateFiles(dir, "*.json").Where(f => f.EndsWith(".json", StringComparison.Ordinal)).Order(StringComparer.Ordinal).ToList() : [];
     }
+
+    /// <summary>What all photos of an export (<c>photos</c> in the data folder and in each slot's folder) may take together.</summary>
+    public const long MaxPhotoBytes = 200L * 1024 * 1024;
 
     /// <summary>Files that hold credentials of their own (share-link tokens, incoming-webhook tokens). Exported only inside the encrypted secrets.</summary>
     public static readonly string[] SecretFiles = ["shares.json", "integrations/hooks.json"];
@@ -169,6 +175,9 @@ public sealed class ProcessorExporter
                 if (ms != null) manifest.Slots.Add(ms);
             }
             ExportSettings(zip, manifest, options, secretFiles);
+            var room = DataLayout.MaxPhotoBytes;
+            if (AddPhotos(zip, manifest, Path.Combine(_data, "photos"), "processor/photos/", ref room)) manifest.Settings.Add("photos");
+            foreach (var s in manifest.Slots) AddPhotos(zip, manifest, Path.Combine(DataLayout.SlotFolder(_data, s.Slot), "photos"), $"slots/{s.Slot:00}/data/photos/", ref room);
             if (options.IncludeSecrets)
             {
                 var secrets = _secrets?.Snapshot() ?? new Dictionary<string, string>();
@@ -226,6 +235,7 @@ public sealed class ProcessorExporter
             var rel = Rel(slotDir, f);
             var top = rel.Split('/')[0];
             if (rel.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)) continue;
+            if (top == "photos") continue; // AddPhotos, within a limit
             if (rel == "logpoints.json") continue; // temporary: they belong to someone debugging this machine
             if (top == "nvram") ms.NvramFiles++;
             else if (top == "user") ms.UserFiles++;
@@ -327,6 +337,23 @@ public sealed class ProcessorExporter
     }
 
     // ---------------------------------------------------------------- helpers
+
+    /// <summary>Adds a folder's photos with their captions while they fit in <paramref name="room"/> bytes, and counts the rest.</summary>
+    private static bool AddPhotos(ZipArchive zip, ArchiveManifest manifest, string folder, string prefix, ref long room)
+    {
+        var any = false;
+        foreach (var f in Photos.PhotoStore.Files(folder).ToList())
+        {
+            var size = new FileInfo(f).Length;
+            if (size > room) { manifest.PhotosLeftOut++; continue; }
+            room -= size;
+            Add(zip, prefix + Path.GetFileName(f), f);
+            Add(zip, prefix + Path.GetFileNameWithoutExtension(f) + ".json", Path.ChangeExtension(f, ".json"));
+            manifest.Photos++;
+            any = true;
+        }
+        return any;
+    }
 
     private static bool HasFiles(string dir) => Directory.Exists(dir) && Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories).Any();
 

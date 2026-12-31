@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using OpenVP.Core.Photos;
 
 namespace OpenVP.Core.RoomHelp;
 
@@ -52,6 +53,13 @@ public interface IRoomHelpSection
     object Do(RoomHelpVisit visit, string action, JsonElement body);
 }
 
+/// <summary>A part of the page that shows pictures. Its data names them by id, and the page asks for <c>/r/{token}/photo/{id}</c>.</summary>
+public interface IRoomHelpPictures
+{
+    /// <summary>Whether this visitor is shown the picture with this id now. Any other id is refused, whether there is such a photo or not.</summary>
+    bool Shows(RoomHelpVisit visit, string id);
+}
+
 /// <summary>
 /// The page behind the QR code on a room's wall (docs/room-help.md): a narrow front to the room status, the troubleshooter, the playbooks and problem reports for people
 /// who don't sign in. A token opens one slot and the listed actions of the page's sections; everything is counted and limited per phone and per link.
@@ -66,6 +74,7 @@ public sealed class RoomHelpService(RoomHelpLinks links, Func<int, string> roomN
     private volatile IRoomHelpSection[] _sections = [];
 
     public RoomHelpLinks Links { get; } = links;
+    public PhotoLibrary? Photos { get; init; }
 
     public void Add(IRoomHelpSection section) => _sections = [.. _sections.Append(section).OrderBy(s => s.Order)];
 
@@ -88,6 +97,9 @@ public sealed class RoomHelpService(RoomHelpLinks links, Func<int, string> roomN
         room = NameOf(visit.Slot),
         sections = _sections.Select(s => (s.Id, Data: s.Read(visit))).Where(s => s.Data != null).Select(s => new { id = s.Id, data = s.Data }).ToList()
     };
+
+    public (Photo Photo, byte[] Data) Picture(RoomHelpVisit visit, string id) =>
+        PhotoStore.IsValidId(id) && _sections.OfType<IRoomHelpPictures>().Any(s => s.Shows(visit, id)) && Photos?.Read(visit.Slot, id) is { } p ? p : throw new RoomHelpRefused(404, "There's no such picture here.");
 
     public object Do(RoomHelpVisit visit, string section, string action, JsonElement body)
     {

@@ -33,6 +33,8 @@
   textarea { min-height:96px; resize:vertical; }
   .big { font-size:19px; } .lines { white-space:pre-wrap; } .task + .task { border-top:1px solid var(--line); margin-top:14px; padding-top:14px; }
   .pair { display:flex; flex-wrap:wrap; gap:10px; } .pair button { flex:1 1 150px; text-align:center; } .pair svg { width:22px; height:22px; vertical-align:-4px; margin-right:8px; } .turn { transform:rotate(180deg); }
+  details { border-top:1px solid var(--line); } summary { min-height:48px; display:flex; align-items:center; cursor:pointer; font-weight:600; } summary::after { content:"+"; margin-left:auto; color:var(--muted); font-size:22px; } details[open] summary::after { content:"−"; }
+  figure { margin:0 0 12px; } figure img { display:block; max-width:100%; height:auto; border-radius:10px; border:1px solid var(--line); } figcaption { color:var(--muted); font-size:15px; margin-top:4px; }
 </style>
 </head>
 <body>
@@ -55,6 +57,9 @@ async function call(path, body) {
   const e = new Error(d.error || "That didn't work. Try again in a moment."); e.status = r.status; throw e;
 }
 const say = (box, e) => { const p = el("p", "bad", e.message); p.setAttribute("role", "alert"); box.append(p); };
+
+/* A photo of this room, or none when it can't be loaded: the text always says enough. */
+function photo(p) { const f = el("figure"), i = el("img"); i.width = p.width; i.height = p.height; i.alt = p.caption || "Photo for this step"; i.onerror = () => f.remove(); i.src = base + "/photo/" + encodeURIComponent(p.id); f.append(i); if (p.caption) f.append(el("figcaption", "", p.caption)); return f; }
 
 /* The parts of the page. The server says which ones this room has, and gives each its data; a new part is an entry here with the id of its section.
    draw(box, data, first): first is true once, the later calls bring fresh data every half minute. */
@@ -117,7 +122,7 @@ const parts = {
           poll();
         }
         c.append(go("Stop", "link", { do: "stop" }));
-        show(text, c);
+        show(text, s.step.photo ? photo(s.step.photo) : null, c);
       }
       start();
     }
@@ -165,6 +170,17 @@ const parts = {
           done.replaceWith(f); name.focus();
         });
         row.append(el("h3", "", t.title), el("p", t.late ? "bad" : "muted", t.when)); if (t.instructions) row.append(el("p", "lines", t.instructions)); row.append(done); box.append(row);
+      }
+    }
+  },
+  guide: {
+    title: "How to use this room",
+    draw(box, d) {
+      const now = JSON.stringify(d); if (box.dataset.was === now) return; box.dataset.was = now;
+      box.replaceChildren(); if (d.note) box.append(el("p", "muted", d.note));
+      for (const p of d.parts) {
+        const x = el("details"), s = el("summary", "", p.title), t = el("p", "lines", p.text); x.append(s, t); box.append(x);
+        if (p.photo) x.append(photo(p.photo));
       }
     }
   },

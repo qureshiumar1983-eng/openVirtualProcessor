@@ -81,7 +81,7 @@ public static class SecurityApiTests
     private static readonly string[] ExpectedPublic =
     [
         "* /hooks/{token}", "POST /hooks/{token}", "* /s/{token}/ws", "GET /s/{token}", "GET /s/{token}/app", "GET /s/{token}/app/{**path}", "GET /s/{token}/openvp-crcomlib.js",
-        "GET /s/{token}/status", "GET /r/{token}", "GET /r/{token}/now", "POST /r/{token}/{section}/{action}", "POST /s/{token}/pin", "GET /healthz", "GET /api/info", "POST /api/login", "POST /api/logout", "GET /api/login/oidc", "GET /api/login/oidc/done",
+        "GET /s/{token}/status", "GET /r/{token}", "GET /r/{token}/now", "POST /r/{token}/{section}/{action}", "GET /r/{token}/photo/{id}", "POST /s/{token}/pin", "GET /healthz", "GET /api/info", "POST /api/login", "POST /api/logout", "GET /api/login/oidc", "GET /api/login/oidc/done",
         "GET /.well-known/acme-challenge/{token}"
     ];
 
