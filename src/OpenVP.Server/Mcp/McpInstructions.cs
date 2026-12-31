@@ -112,7 +112,8 @@ public static class McpInstructions
         A room check that failed at night: reproduce_failure plays it again away from the room, with simulators made from what the devices answered.
 
         Someone says a room has no picture, no sound and so on: troubleshoot_room names the likely cause and may offer one fix; ask the person before
-        apply_room_fix. When it can't tell, go on with a playbook.
+        apply_room_fix. When it can't tell, go on with a playbook. For a device that doesn't answer the fix can be to use another display, microphone or source
+        that an integrator confirmed: read its steps and note to the person. run_without lists it under switchBack; action=switch-back undoes it, again only after they agree.
 
         Starting a room fresh: reset_room turns everything off, restarts the program, waits for panels and devices and gives a verdict. It interrupts whoever is
         in the room, so start one only when the user asks, and pass on its warnings before you use evenIfInUse.

@@ -123,7 +123,7 @@ public sealed class WorkaroundService : IDisposable
             WorkaroundAction.StandIn => $"The simulator “{a.Simulator!.Name}” answers on {a.Target}",
             WorkaroundAction.Redirect => $"Connections to {a.Target} go to {a.To}",
             _ => $"{a.Signal} is held at {a.Value}"
-        }).ToList();
+        }).Concat(p.Switched).ToList();
         var notes = new List<string>();
         var problems = l.Failed.ToList();
         if (l.Hold is { } h) problems.AddRange(h.Problems);
@@ -139,6 +139,7 @@ public sealed class WorkaroundService : IDisposable
             else if (open.RedirectedTo == d.Endpoint) notes.Add(d.Simulator != null ? "The program is using the stand-in." : "The program is using the spare address.");
             else problems.Add("The program is still connected to the device itself. This kind of connection can't be sent elsewhere, or the program has to be restarted.");
         }
+        if (p.Switched.Count > 0) notes.Add("Ending this leaves the room as it is. To put it back, choose Switch back under Fix a problem.");
         if (l.Waiting is { } wait) notes.Add(wait);
         if (p.EndWhenBack) notes.Add(l.UpAllAlong && !l.Missed ? "The device accepted connections all along, so OpenVP can't tell when it is repaired. End this yourself."
             : l.Seen > 0 ? "The device seems to be back. Making sure." : "Ends by itself when the device is back.");
@@ -148,7 +149,7 @@ public sealed class WorkaroundService : IDisposable
 
     /// <summary>What happens at the end, and what to do about it.</summary>
     private static string Then(WorkaroundPlan p) =>
-        (p.Actions.Count > 0 ? $"Then everything it changed is undone{(p.Actions.Any(a => a.Do != WorkaroundAction.Hold) ? ", and the program talks to the device itself again" : "")}. " : "") + "If it isn't repaired by then, give it another end.";
+        (p.Actions.Count > 0 ? $"Then everything it changed is undone{(p.Actions.Any(a => a.Do != WorkaroundAction.Hold) ? ", and the program talks to the device itself again" : "")}. " : p.Switched.Count > 0 ? "The room stays as it is until somebody switches it back. " : "") + "If it isn't repaired by then, give it another end.";
 
     // ------------------------------------------------------------------ starting
 
@@ -215,7 +216,8 @@ public sealed class WorkaroundService : IDisposable
         if (left > Longest) throw new ArgumentException($"A workaround can last at most {Longest.TotalDays:0} days. Something that is needed longer belongs in the program or the slot's settings.");
     }
 
-    private void MayChange(int slot, Principal? by)
+    /// <summary>Throws <see cref="WorkaroundException"/> when the slot is locked by somebody else or something is going on in it.</summary>
+    internal void MayChange(int slot, Principal? by)
     {
         if (_locks?.Blocking(slot, by) is { } held) throw new WorkaroundException(WorkaroundRefusal.Locked, SlotLocks.Message(held));
         if (_busy?.Invoke(slot) is { } busy) throw new WorkaroundException(WorkaroundRefusal.Busy, busy);

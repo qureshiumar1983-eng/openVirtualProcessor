@@ -65,6 +65,8 @@ public sealed record WorkaroundPlan(string Device, string Title, string? Why, Da
     public string? Guidance { get; init; }
     /// <summary>Sources nobody should be offered meanwhile, by the names people know them by.</summary>
     public IReadOnlyList<string> HiddenSources { get; init; } = [];
+    /// <summary>What was switched in the room when it started, in sentences (<see cref="RouteAroundService"/>). The engine only shows it: ending the workaround doesn't switch it back.</summary>
+    public IReadOnlyList<string> Switched { get; init; } = [];
     /// <summary>End it as soon as the device itself is there again. Needs <see cref="Kind"/> and <see cref="Target"/>.</summary>
     public bool EndWhenBack { get; init; }
     /// <summary>How the program reaches the device itself, to see whether it is back. Taken from the first stand-in or redirect when left out.</summary>
@@ -93,7 +95,8 @@ public sealed record WorkaroundPlan(string Device, string Title, string? Why, Da
         if (HiddenSources is { Count: > MaxHidden }) throw new ArgumentException($"At most {MaxHidden} sources.");
         var hidden = (HiddenSources ?? []).Select(h => Line(h, MaxName, "a source's name")).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         var guidance = Line(Guidance, MaxGuidance, "the guidance");
-        if (actions.Count == 0 && hidden.Count == 0 && guidance == null) throw new ArgumentException("It does nothing yet: choose a stand-in, a spare address, a held signal, sources to leave out, or guidance.");
+        var switched = (Switched ?? []).Take(MaxActions).Select(t => Line(t, MaxWhy, "what was switched")).OfType<string>().ToList();
+        if (actions.Count == 0 && hidden.Count == 0 && guidance == null && switched.Count == 0) throw new ArgumentException("It does nothing yet: choose a stand-in, a spare address, a held signal, sources to leave out, or guidance.");
         var own = actions.FirstOrDefault(a => a.Do != WorkaroundAction.Hold);
         string? kind = own?.Kind, target = own?.Target;
         if (!string.IsNullOrWhiteSpace(Target)) (kind, target) = DeviceTarget.Check(Kind, Target);
@@ -101,7 +104,7 @@ public sealed record WorkaroundPlan(string Device, string Title, string? Why, Da
         return this with
         {
             Device = Line(Device, MaxName, "the device's name", true)!, Title = Line(Title, MaxTitle, "a title", true)!, Why = Line(Why, MaxWhy, "the reason"), Actions = actions,
-            HiddenSources = hidden, Guidance = guidance, Kind = kind, Target = target, Source = Line(Source, 40, "the source") ?? "", SourceId = Line(SourceId, 40, "the source's id")
+            HiddenSources = hidden, Switched = switched, Guidance = guidance, Kind = kind, Target = target, Source = Line(Source, 40, "the source") ?? "", SourceId = Line(SourceId, 40, "the source's id")
         };
     }
 }
