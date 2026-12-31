@@ -11,10 +11,10 @@ public sealed class DeskApi(DeskService service)
 {
     public DeskService Service { get; } = service;
 
-    public object List(Func<int, bool> visible)
+    public object List(Func<int, bool> visible, int max = int.MaxValue)
     {
         var all = Service.Queue(visible);
-        return new { time = DateTimeOffset.UtcNow, open = all.Count(i => i.Fixed == null), unassigned = all.Count(i => i.Fixed == null && i.Assignee == null), waiting = all.Count(i => i.Fixed != null), items = all.Select(Shape).ToList(), problem = Service.Problem };
+        return new { time = DateTimeOffset.UtcNow, open = all.Count(i => i.Fixed == null), unassigned = all.Count(i => i.Fixed == null && i.Assignee == null), waiting = all.Count(i => i.Fixed != null), total = all.Count, items = all.Take(max).Select(Shape).ToList(), problem = Service.Problem };
     }
 
     public static object Shape(DeskItem i) => new

@@ -1186,7 +1186,7 @@ async function refreshWithout() {
     <div class="bar"><button class="primary" data-act="end" data-perm="Operate">End it now</button><button data-act="extend" data-perm="Operate">Another end…</button></div></div>`).join(""));
   setRows("#wo-modes", d.modes.map(m => `<div class="card" data-id="${esc(m.id)}"><div class="bar"><b>${esc(m.device)}${m.name ? ", " + esc(m.name) : ""}</b>${m.active ? ` <span class="pill warn">on now</span>` : ""}<span class="sp"></span>
     <button class="primary" data-act="start" data-perm="Operate" ${m.active ? "hidden" : ""}>Run without it…</button><button class="small" data-act="edit" data-perm="Simulator">Edit…</button><button class="small danger" data-act="del" data-perm="Simulator">Delete</button></div>
-    ${woList(woDoes(m))}<small class="muted">${esc(woHours(m.hours))}, at most ${esc(woHours(m.maxHours))}. Approved by ${esc(m.approvedBy || "nobody known")}${m.approvedAt ? " on " + esc(new Date(m.approvedAt).toLocaleDateString()) : ""}.</small></div>`).join(""));
+    ${woList(woDoes(m))}<small class="muted">${esc(woHours(m.hours))}, at most ${esc(woHours(m.maxHours))}. ${m.imported ? "Came with an import: look at it again and save it." : `Approved by ${esc(m.approvedBy || "nobody known")}${m.approvedAt ? " on " + esc(new Date(m.approvedAt).toLocaleDateString()) : ""}.`}</small></div>`).join(""));
   openvpAuth.apply($("#pane-without"));
 }
 $("#wo-active").addEventListener("click", async e => {

@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Text.Json;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
@@ -67,16 +68,16 @@ public sealed partial class OpenVpTools
 
     [McpServerTool(Name = "check_playbook", Title = "Check a playbook", ReadOnly = true, Idempotent = true)]
     [Description("Checks a playbook without saving it and lists every problem: unknown properties, steps that lead nowhere, can't be reached or never end, actions without a risk or without who they are approved for.")]
-    public object CheckPlaybook([Description("The playbook as JSON text.")] string json)
+    public object CheckPlaybook([Description("The playbook as JSON text.")] string playbook)
     {
         bridge.Require(Perm.View);
-        return BookJson(PlaybooksHost.CheckDto(json));
+        return BookJson(PlaybooksHost.CheckDto(playbook));
     }
 
     [McpServerTool(Name = "save_playbook", Title = "Save a playbook", Destructive = true)]
     [Description("Saves a playbook for the whole processor (needs the LoadProgram permission for every slot). A new id adds one; an existing id replaces it, also a built-in one. People in rooms will follow it and its actions press real controls: show the user the steps and get their yes first, keep what a user is asked to do safe for anyone (no ladders, no opening equipment, no mains wiring), and approve actions for technicians only when in doubt. Run check_playbook first.")]
     public object SavePlaybook(
-        [Description("The playbook as JSON text, see get_playbook for the format.")] string json,
+        [Description("The playbook as JSON text, see get_playbook for the format.")] string playbook,
         [Description("The version you started from (from get_playbook), or 0 for a new one; refused if someone changed it meanwhile.")] int? expectedVersion = null)
     {
         var p = bridge.Require(Perm.LoadProgram);
@@ -85,16 +86,16 @@ public sealed partial class OpenVpTools
         if (P.Slots.FirstOrDefault(s => (s.Runtime != null || s.ProgramPath != null) && !bridge.AllowsTesting(s)) is { } closed) throw new McpException("A playbook works in every slot. " + McpBridge.NotATestSlot(closed.Number));
         try
         {
-            if (bridge.QrPage?.WhyNotPlaybook(json, p) is { } no) throw new McpException(no);
-            var before = Books.Store.Get(Playbook.Parse(json).Id)?.Playbook.Version;
-            var saved = Books.Store.Save(json, expectedVersion);
+            if (bridge.QrPage?.WhyNotPlaybook(playbook, p) is { } no) throw new McpException(no);
+            var before = Books.Store.Get(Playbook.Parse(playbook).Id)?.Playbook.Version;
+            var saved = Books.Store.Save(playbook, expectedVersion);
             if (saved.Playbook.Version != before) bridge.Note?.Invoke("playbook.save", $"Saved the playbook “{saved.Playbook.Title}” (version {saved.Playbook.Version}) (MCP)", null);
             return BookJson(new { id = saved.Playbook.Id, title = saved.Playbook.Title, version = saved.Playbook.Version, source = saved.Source, changed = saved.Playbook.Version != before });
         }
         catch (Exception e) when (e is PlaybookFormatException or PlaybookConflictException or InvalidOperationException or IOException or UnauthorizedAccessException) { throw new McpException(e.Message); }
     }
 
-    [McpServerTool(Name = "start_playbook", Title = "Start working through a playbook")]
+    [McpServerTool(Name = "start_playbook", Title = "Start working through a playbook", Destructive = false)]
     [Description("Opens a guided session of a playbook for a slot's room and returns its first step. Nothing is pressed by starting. The answer has sessionId (id), seq, phase and step: phase read = an instruction for the person; answer = a question with its answers; agree = OpenVP offers to do something in the room; check or act = OpenVP is busy, call get_playbook_session; over = finished, with result and summary. When step.testPicture is true, give the person the address of this OpenVP's /testpicture.html?slot=N to open on the computer that is connected to the display. Which steps you get (user, technician, programmer) comes from your permissions. Go on with playbook_step.")]
     public object StartPlaybook(
         [Description("Slot number, 1-based.")] int slot,
@@ -109,7 +110,7 @@ public sealed partial class OpenVpTools
         return BookJson(BookTry(() => Books.Start(id, Fault(slot, symptom, deviceId, null, null, null, null, alertKind, failedTest), PlaybooksHost.Actor(p, @as, mcp: true))));
     }
 
-    [McpServerTool(Name = "playbook_step", Title = "Take a playbook step")]
+    [McpServerTool(Name = "playbook_step", Title = "Take a playbook step", Destructive = true)]
     [Description("Takes the step a playbook session is at and returns the next one. Put every instruction and question to the person in the room and wait for what they say: never invent an answer or say something was done that wasn't. action: continue (the instruction was followed; in phase agree: go ahead, which presses a REAL control, switches the source or restarts the program, so ask first and tell them the risk), answer (with the id of the answer they gave), decline (they don't want the action), stop (end the session). seq must be the one you were given; if it is out of date nothing happens and you should look with get_playbook_session.")]
     public object PlaybookStep(
         [Description("Slot number, 1-based.")] int slot,
@@ -123,7 +124,7 @@ public sealed partial class OpenVpTools
         return BookJson(BookTry(() =>
         {
             var v = Books.Session(slot, sessionId);
-            switch ((action ?? "").Trim().ToLowerInvariant())
+            switch (Act(action, "continue", "answer", "decline", "stop"))
             {
                 case "continue":
                     if (seq != v.Seq) throw new McpException("This step was already done. Look at the step it is at now with get_playbook_session.");
@@ -133,7 +134,7 @@ public sealed partial class OpenVpTools
                 case "answer": return Books.Engine.Answer(v.Id, seq, answer ?? "", by);
                 case "decline": return Books.Engine.Decline(v.Id, seq, by);
                 case "stop": return Books.Engine.Stop(v.Id, by);
-                default: throw new McpException("action is continue, answer, decline or stop.");
+                default: throw new UnreachableException();
             }
         }));
     }

@@ -225,7 +225,7 @@ public static class ReproTests
         {
             (bool Error, string Text) Call(string action, string? id = null, int wait = 0)
             {
-                var r = client.CallToolAsync("reproduce_failure", new Dictionary<string, object?> { ["slot"] = 1, ["action"] = action, ["run"] = id, ["waitSeconds"] = wait }).GetAwaiter().GetResult();
+                var r = client.CallToolAsync("reproduce_failure", new Dictionary<string, object?> { ["slot"] = 1, ["action"] = action, ["runId"] = id, ["waitSeconds"] = wait }).GetAwaiter().GetResult();
                 return (r.IsError == true, string.Concat(r.Content.OfType<TextContentBlock>().Select(b => b.Text)));
             }
             Assert.True(Call("list").Text.Contains(run) && !Call("describe", run).Error, "reading works anywhere");

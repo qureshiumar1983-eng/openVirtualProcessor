@@ -331,7 +331,7 @@ public sealed class RemoteEiscManager : IDisposable
             var started = DateTimeOffset.Now;
             var uri = new UriBuilder(target.Url) { Scheme = target.Url.StartsWith("https", StringComparison.OrdinalIgnoreCase) ? "wss" : "ws", Path = "/ws/eisc", Query = $"slot={Link.RemoteSlot}&ipid={Link.RemoteIpId}" }.Uri;
             using var ws = new ClientWebSocket();
-            if (_m._targets.KeyOf(target.Id) is { Length: > 0 } key) ws.Options.SetRequestHeader("Authorization", "Bearer " + key);
+            if (_m._targets.KeyOf(target) is { Length: > 0 } key) ws.Options.SetRequestHeader("Authorization", "Bearer " + key);
             ws.Options.KeepAliveInterval = TimeSpan.FromSeconds(20);
             var fp = target.Fingerprint;
             if (uri.Scheme == "wss") ws.Options.RemoteCertificateValidationCallback = (_, cert, _, errors) => PushClient.ValidateCertificate(cert, errors, fp);

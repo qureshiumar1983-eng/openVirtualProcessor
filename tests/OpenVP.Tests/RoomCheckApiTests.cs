@@ -190,7 +190,7 @@ public static class RoomCheckApiTests
         Assert.True(change.Json.GetProperty("check").GetProperty("name").GetString() == "Night" && change.Json.GetProperty("warnings")[0].GetString()!.Contains("\"live\" block"), "changed, and warned: " + change.Text);
         var run = c.Call("run_room_check", new() { ["slot"] = 1, ["checkId"] = id, ["waitSeconds"] = 30 });
         Assert.Equal("green", run.Json.GetProperty("status").GetString(), "runs: " + run.Text);
-        var back = c.Call("get_health_run", new() { ["slot"] = 1, ["run"] = run.Json.GetProperty("id").GetString() });
+        var back = c.Call("get_health_run", new() { ["slot"] = 1, ["runId"] = run.Json.GetProperty("id").GetString() });
         Assert.True(back.Json.GetProperty("trigger").GetString() == "mcp" && back.Json.GetProperty("tests").GetArrayLength() == 1, "read back: " + back.Text);
         Assert.Equal(1, c.Call("get_health_run", new() { ["slot"] = 1, ["status"] = "green" }).Json.GetProperty("runs").GetArrayLength(), "the list");
         Assert.True(s.Get("/api/activity").Text.Contains("(MCP)"), "marked in the feed");

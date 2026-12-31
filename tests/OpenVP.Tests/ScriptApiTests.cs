@@ -139,9 +139,9 @@ public static class ScriptApiTests
             var on = Call(c, "run_script", new() { ["slot"] = 1, ["script"] = Long, ["waitSeconds"] = 0 });
             Assert.Equal("running", S(on.Json.GetProperty("run"), "status"), on.Text);
             Assert.Equal("running", S(Call(c, "script_status", new() { ["slot"] = 1 }).Json.GetProperty("run"), "status"), "followed");
-            var stopped = Call(c, "script_status", new() { ["slot"] = 1, ["stop"] = true });
+            var stopped = Call(c, "script_status", new() { ["slot"] = 1, ["action"] = "stop" });
             Assert.True(S(stopped.Json.GetProperty("run"), "status") == "stopped" && stopped.Text.Contains("(MCP)"), stopped.Text);
-            Assert.True(Call(c, "script_status", new() { ["slot"] = 1, ["stop"] = true }).Error, "nothing to stop");
+            Assert.True(Call(c, "script_status", new() { ["slot"] = 1, ["action"] = "stop" }).Error, "nothing to stop");
         }
         finally { c.DisposeAsync().AsTask().GetAwaiter().GetResult(); }
     }

@@ -61,8 +61,8 @@ public static class SecurityQrPageTests
         var no = bot.Put("/api/playbooks/late", Book("late", "Call 555-0100."));
         Assert.True(no.Status == 403 && no.Text.Contains("enabled"), "nor a new one: " + no.Text);
         var c = Mcp(s, bot.Bearer!);
-        Assert.True(Tool(c, "save_playbook", new() { ["json"] = Book("late", "Call 555-0100.") }).Error, "over MCP");
-        Assert.True(Tool(c, "save_playbook", new() { ["json"] = Book("late", "Look.", enabled: false) }) is { Error: false }, "one that is off waits for a person");
+        Assert.True(Tool(c, "save_playbook", new() { ["playbook"] = Book("late", "Call 555-0100.") }).Error, "over MCP");
+        Assert.True(Tool(c, "save_playbook", new() { ["playbook"] = Book("late", "Look.", enabled: false) }) is { Error: false }, "one that is off waits for a person");
         c.DisposeAsync().AsTask().GetAwaiter().GetResult();
         Assert.Equal(403, bot.Put("/api/playbooks/late", Book("late", "Look.")).Status, "who turns it on");
         Assert.Equal(200, prog.Put("/api/playbooks/late", Book("late", "Look.")).Status, "a person can");

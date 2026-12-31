@@ -23,7 +23,7 @@ public sealed partial class OpenVpTools
         [Description("Until when: " + LogTimeHelp + ".")] string? to = null,
         [Description("Only lines the program wrote itself, not OpenVP's.")] bool programOnly = false,
         [Description("Oldest first. nextCursor is then always there, to ask later for only the new lines.")] bool oldestFirst = false,
-        [Description("How many lines (default 50, at most 500). A page of long lines may hold fewer.")] int limit = 50,
+        [Description("How many lines (default 50, at most 500). A page of long lines may hold fewer.")] int max = 50,
         [Description("nextCursor of the page before.")] string? cursor = null,
         CancellationToken cancel = default) => FromLog(slot, (logs, slots) =>
     {
@@ -31,7 +31,7 @@ public sealed partial class OpenVpTools
         var page = logs.Search(new LogQuery
         {
             Text = text, IsRegex = regex, MinLevel = level, Slots = slots, From = LogQuery.ParseTime(from, now), To = LogQuery.ParseTime(to, now),
-            FromProgramOnly = programOnly, OldestFirst = oldestFirst, Limit = Math.Clamp(limit, 1, 500), MaxChars = 40_000, Cursor = cursor
+            FromProgramOnly = programOnly, OldestFirst = oldestFirst, Limit = Math.Clamp(max, 1, 500), MaxChars = 40_000, Cursor = cursor
         }, cancel);
         return new
         {
@@ -51,14 +51,14 @@ public sealed partial class OpenVpTools
         [Description("Only lines with this text in the message or its detail.")] string? text = null,
         [Description("text is a regular expression.")] bool regex = false,
         [Description("Only lines the program wrote itself, not OpenVP's.")] bool programOnly = false,
-        [Description("How many messages (default 20, at most 100).")] int top = 20,
+        [Description("How many messages (default 20, at most 100).")] int max = 20,
         CancellationToken cancel = default) => FromLog(slot, (logs, slots) =>
     {
         var now = DateTimeOffset.UtcNow;
         return logs.Summarize(new LogQuery
         {
             Text = text, IsRegex = regex, MinLevel = level, Slots = slots, From = LogQuery.ParseTime(from, now), To = LogQuery.ParseTime(to, now),
-            FromProgramOnly = programOnly, Limit = Math.Clamp(top, 1, 100)
+            FromProgramOnly = programOnly, Limit = Math.Clamp(max, 1, 100)
         }, cancel);
     });
 

@@ -21,6 +21,8 @@ public sealed class SlotIo : IDisposable
         Redirects = new NetworkRedirects(Path.Combine(Folder, "redirects.json"));
         Redirects.SimResolver = Simulators.Endpoint;
         Redirects.Isolated = () => slot.Processor.Isolated;
+        Redirects.Mine = IsOwnSimulator;
+        Redirects.Fence.Mine = IsOwn;
         Diversions = new Workarounds.DeviceDiversions(this);
         Redirects.Temporary = Diversions.Resolve;
         Simulators.StandIn = Diversions.Com;
@@ -40,6 +42,8 @@ public sealed class SlotIo : IDisposable
     public NetworkRedirects Redirects { get; }
     /// <summary>What answers in a device's place for now (<see cref="Workarounds.WorkaroundService"/>). Not saved with the slot.</summary>
     public Workarounds.DeviceDiversions Diversions { get; }
+    /// <summary>What is known of the program for keeping it away from real devices.</summary>
+    public Isolation.SlotBarrier Barrier { get; } = new();
     public IpIdRemap Remap { get; }
     /// <summary>The devices watched for not answering.</summary>
     public DeviceWatches DeviceWatches { get; }
@@ -65,6 +69,16 @@ public sealed class SlotIo : IDisposable
         return local && Slot.Processor.Slots.Any(s => s.Io.Diversions.IsStandIn(protocol, port.Value) || s.Io.Simulators.All.Any(h => h.ListenPort == port && h.Def.Kind.Equals(protocol, StringComparison.OrdinalIgnoreCase)));
     }
 
+    /// <summary>Whether one of this slot's simulators (or stand-ins) listens there. They listen on 127.0.0.1 only.</summary>
+    internal bool IsOwnSimulator(string protocol, string host, int port) =>
+        port > 0 && (host == "127.0.0.1" || host.Equals("localhost", StringComparison.OrdinalIgnoreCase))
+        && (Diversions.IsStandIn(protocol, port) || Simulators.All.Any(h => h.ListenPort == port && h.Def.Kind.Equals(protocol, StringComparison.OrdinalIgnoreCase)));
+
+    /// <summary>What a program under test may reach: its slot's simulators, and on this computer what it listens on itself.</summary>
+    public bool IsOwn(string protocol, string host, int port) =>
+        IsOwnSimulator(protocol, host, port) || port > 0 && Fuzzing.NetworkFence.IsThisComputer(host)
+        && (Barrier.ListensOn(protocol, port) || Sockets.All.Any(s => s.Closed == null && s.Role == "server" && s.Protocol == protocol && NetworkRedirects.ParseEndpoint(s.Local).Port == port));
+
     /// <summary>What answers this connection instead of the device it is for (<c>host:port</c>), or null. A device that moved (<see cref="RedirectEntry.Moved"/>) still answers itself.</summary>
     internal string? StandIn(SocketRecord s)
     {
@@ -82,6 +96,7 @@ public sealed class SlotIo : IDisposable
         Since = DateTimeOffset.Now;
         Ports.Clear();
         Sockets.CloseAll();
+        Barrier.ProgramUnloaded();
         DeviceWatches.ProgramUnloaded();
         Cws.Clear();
     }

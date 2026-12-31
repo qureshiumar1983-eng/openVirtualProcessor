@@ -79,7 +79,20 @@ public sealed class ProcessorImporter
         if (m.Version < 1 || m.Version > ArchiveManifest.CurrentVersion)
             throw new ArchiveException($"This file is export format {m.Version}, made by a different version of OpenVP. This OpenVP reads format {ArchiveManifest.CurrentVersion}.", "wrong-version");
         foreach (var s in m.Slots) if (s.Slot < 1) throw new ArchiveException("The manifest lists an invalid slot.");
+        RefuseOtherPaths(entries.Keys);
         return m;
+    }
+
+    /// <summary>
+    /// What is under <c>history/</c> is laid over the data folder, so it may only be what an export puts there: anything else could be accounts, limits or approvals. Share links and
+    /// incoming webhooks open doors too; an export has them only in its encrypted part. Such a file wasn't made by OpenVP, so nothing of it is used.
+    /// </summary>
+    private static void RefuseOtherPaths(IEnumerable<string> names)
+    {
+        foreach (var n in names)
+            if ((n.StartsWith("history/", StringComparison.OrdinalIgnoreCase) && !(n.StartsWith("history/", StringComparison.Ordinal) && DataLayout.IsHistoryPath(n["history/".Length..])))
+                || DataLayout.SecretFiles.Any(f => n.Equals("processor/" + f, StringComparison.OrdinalIgnoreCase)))
+                throw new ArchiveException($"The file has “{(n.Length > 80 ? n[..80] + "…" : n)}”, which an OpenVP export never has there. It may be an attempt to change accounts or limits, so nothing was imported.", "unsafe-path");
     }
 
     private ZipArchive OpenZip(string file)
@@ -120,6 +133,8 @@ public sealed class ProcessorImporter
         var entries = SafeZip.Validate(zip, _limits);
         var m = ReadManifest(zip, entries, _limits);
         var warnings = new List<string>();
+        // What was confirmed here is signed before anything from elsewhere arrives (HumanMarks), so the two can always be told apart.
+        Security.HumanMarks.Open(Data);
 
         // Secrets first: a wrong password stops everything before any file is touched.
         ExportBlob? blob = null;
@@ -277,7 +292,11 @@ public sealed class ProcessorImporter
 
             // The slot's settings: the program is remembered as an uploaded copy (a path on the old computer means nothing here), and a Room ID someone else holds is dropped.
             var remembered = programFile == null ? null : new ProgramMemory { Source = ProgramMemory.Upload, File = programFile, Running = imported.Program?.Running ?? true, Watch = false };
-            var settings = (imported with { Program = remembered }).Validated();
+            // Letting an assistant act in the slot, and letting anyone call its web scripts, is for somebody here to allow: a file can keep that on, not switch it on.
+            var (mcp, cws) = (imported.McpTesting && slot.Settings.McpTesting, imported.CwsPublic && slot.Settings.CwsPublic);
+            if (mcp != imported.McpTesting) slot.Log("Notice", "“Allow AI testing” was on in the file. It is off here until someone switches it on.");
+            if (cws != imported.CwsPublic) slot.Log("Notice", "The file lets anyone call the slot's web scripts without signing in. That is off here until someone switches it on.");
+            var settings = (imported with { Program = remembered, McpTesting = mcp, CwsPublic = cws }).Validated();
             slot.UpdateSettings(_ => settings);
             if (!string.IsNullOrEmpty(imported.RoomId))
             {
@@ -331,7 +350,7 @@ public sealed class ProcessorImporter
         foreach (var src in DataLayout.PlaybookFiles(stage))
         {
             var file = Path.GetFileName(src);
-            if (!Playbooks.Playbook.IsValidId(Path.GetFileNameWithoutExtension(file)) || new FileInfo(src).Length > Playbooks.Playbook.MaxBytes) { warnings.Add($"The playbook file {file} wasn't imported: its name or size isn't right."); continue; }
+            if (!Playbooks.Playbook.IsValidId(Path.GetFileNameWithoutExtension(file)) || new FileInfo(src).Length > Playbooks.Playbook.MaxBytes + Security.HumanMarks.PlaybookExtra) { warnings.Add($"The playbook file {file} wasn't imported: its name or size isn't right."); continue; }
             var dst = Path.Combine(Data, "playbooks", file);
             if (File.Exists(dst)) { Directory.CreateDirectory(Path.Combine(backup, "playbooks")); File.Copy(dst, Path.Combine(backup, "playbooks", file), true); }
             Directory.CreateDirectory(Path.GetDirectoryName(dst)!);

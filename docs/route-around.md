@@ -20,7 +20,7 @@ An alternative is for one device. It has:
 
 **Suggestions** come from confirmed devices of the same kind: a display or projector for another, a microphone for another, and one source for another when the devices' names say which source they are. A suggestion is never offered to anybody. An integrator looks at it, completes it (the display's input, say) and saves it. Saving confirms it, and that takes a signed-in person who may load programs, not a token, the access key or an assistant.
 
-They are in `devices/alternatives.json` in the slot's folder and go along with snapshots, exports and Git. When the room model changes so that one can't be done any more, the page says so and it isn't offered.
+They are in `devices/alternatives.json` in the slot's folder and go along with snapshots, exports and Git. One that came from another installation isn't offered until somebody here confirms it ([confirmations](confirmations.md)). When the room model changes so that one can't be done any more, the page says so and it isn't offered.
 
 ## When the device breaks
 
@@ -58,7 +58,7 @@ If a step fails halfway, OpenVP stops there and says which part was done; **Swit
 | `POST /api/slots/{n}/troubleshoot/fix` | Signal, slot not locked | Switches to it, as for any other fix; `fix.steps` and `fix.note` say what it does |
 | `POST /api/slots/{n}/alternatives/switch-back/{id}` | Signal, slot not locked | `plan` from `switchBack`. 409 when the room changed since |
 
-Over MCP: `troubleshoot_room` and `apply_room_fix` for the offer, and `run_without` with `action` `switch-back` to go back. Both need the "Allow AI testing (MCP)" rule. Whether the person really agreed OpenVP can't check; the tools tell the assistant to ask first. An assistant can't confirm an alternative.
+Over MCP: `troubleshoot_room` and `apply_room_fix` for the offer, and `run_without` with `action` `switch_back` to go back. Both need the "Allow AI testing (MCP)" rule. Whether the person really agreed OpenVP can't check; the tools tell the assistant to ask first. An assistant can't confirm an alternative.
 
 ## Limits
 

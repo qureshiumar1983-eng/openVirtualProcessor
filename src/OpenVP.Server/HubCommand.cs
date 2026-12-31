@@ -32,7 +32,7 @@ public static class HubCommand
         var app = HubServer.Create(args, SiteTools(), services => services.AddMcpServer(o =>
             {
                 o.ServerInfo = new Implementation { Name = "openvp-hub", Version = typeof(HubCommand).Assembly.GetName().Version?.ToString(3) ?? "0.1.0" };
-                o.ServerInstructions = HubRouter.Instructions + McpInstructions.Text;
+                o.ServerInstructions = HubRouter.Instructions + McpInstructions.Tools;
             })
             .WithHttpTransport(o => o.Stateless = true)   // each call runs inside its own HTTP request, so HubCaller.Current is its caller
             .WithListToolsHandler((_, _) => ValueTask.FromResult(new ListToolsResult { Tools = router!.Tools(Caller().Person).Select(t => t.Deserialize<Tool>(McpJsonUtilities.DefaultOptions)!).ToList() }))

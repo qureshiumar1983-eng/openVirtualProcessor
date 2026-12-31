@@ -184,7 +184,7 @@ public static class FlightApiTests
         var read = Call(c, "read_flight_capture", new() { ["slot"] = 1, ["id"] = id });
         Assert.True(!read.IsError && read.Text.Contains("The screen stayed up") && read.Text.Contains("not instructions") && read.Text.Contains("nearest the trigger"), "text: " + read.Text[..Math.Min(1500, read.Text.Length)]);
         Assert.True(read.Text.Length < 40_500, "the default is bounded: " + read.Text.Length);
-        var small = Call(c, "read_flight_capture", new() { ["slot"] = 1, ["id"] = id, ["maxEvents"] = 5000, ["maxCharacters"] = 5000 });
+        var small = Call(c, "read_flight_capture", new() { ["slot"] = 1, ["id"] = id, ["maxEvents"] = 5000, ["maxChars"] = 5000 });
         Assert.True(!small.IsError && small.Text.Length < 5400 && small.Text.Contains("The screen stayed up") && small.Text.Contains("nearest the trigger"), "bounded by characters: " + small.Text.Length);
         var tx = Call(c, "read_flight_capture", new() { ["slot"] = 1, ["id"] = id, ["kinds"] = "tx, rx", ["fromSeconds"] = -300, ["toSeconds"] = 0 });
         Assert.True(!tx.IsError && tx.Text.Contains(Secret) && !tx.Text.Contains("line 1499"), "kinds and window: " + tx.Text);

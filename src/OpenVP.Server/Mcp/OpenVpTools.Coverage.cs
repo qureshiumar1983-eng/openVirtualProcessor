@@ -9,7 +9,7 @@ namespace OpenVP.Server.Mcp;
 /// <summary>Test coverage: which controls, signals and logic symbols testing never exercised (see <see cref="SlotCoverage"/>, <see cref="CoverageEndpoints"/>).</summary>
 public sealed partial class OpenVpTools
 {
-    [McpServerTool(Name = "start_coverage", Title = "Start test coverage")]
+    [McpServerTool(Name = "start_coverage", Title = "Start test coverage", Destructive = true)]
     [Description("Starts recording test coverage for a slot's program: from now on OpenVP notes every signal change (how often, whether a digital went both high and low, how many values an analog took) and, for SIMPL Windows programs, which logic symbols ran and whether their outputs changed. Call it before testing (press_button, set_value, test_all_buttons, replay_recording), then get_coverage shows what the testing never reached. reset=true clears what earlier testing recorded; without it a stopped session carries on. Costs about what an open debugger does while on.")]
     public object StartCoverage(
         [Description("Slot number, 1-based.")] int slot,
@@ -41,7 +41,7 @@ public sealed partial class OpenVpTools
         return CoverageEndpoints.Report(s, new CoverageQuery(sec, search, max, includeCovered));
     }
 
-    [McpServerTool(Name = "stop_coverage", Title = "Stop test coverage")]
+    [McpServerTool(Name = "stop_coverage", Title = "Stop test coverage", Destructive = false)]
     [Description("Stops recording coverage for a slot (so it costs nothing again) and returns the summary. What was recorded stays readable with get_coverage until start_coverage with reset.")]
     public object StopCoverage([Description("Slot number, 1-based.")] int slot)
     {

@@ -19,7 +19,7 @@ public sealed partial class OpenVpTools
         return KnownGood.Status(slot);
     }
 
-    [McpServerTool(Name = "mark_known_good", Title = "Mark a program version as known-good", Idempotent = true)]
+    [McpServerTool(Name = "mark_known_good", Title = "Mark a program version as known-good", Idempotent = true, Destructive = true)]
     [Description("Marks a program version as known-good. A crashing slot may be sent back to it, so only mark a version that is known to work. Without versionId: the version loaded now.")]
     public object MarkKnownGood(
         [Description("Slot number, 1-based.")] int slot,

@@ -51,6 +51,9 @@ public sealed class NetworkRedirects
     internal Func<bool> Isolated { get; set; } = () => false;
     private static readonly RedirectEntry Nowhere = new() { From = "*", To = "127.0.0.1:1", Note = "a throwaway processor reaches only simulators" };
 
+    /// <summary>Whether one of the slot's own simulators listens there.</summary>
+    internal Func<string, string, int, bool> Mine { get; set; } = (_, _, _) => false;
+
     /// <summary>A temporary redirect for this host, port and protocol, which goes before the saved ones; null when there is none.</summary>
     internal Func<string, int, string, RedirectResult?>? Temporary { get; set; }
 
@@ -138,7 +141,7 @@ public sealed class NetworkRedirects
     public RedirectResult Resolve(string host, int port, string proto = "tcp")
     {
         var r = Find(host, port, proto);
-        return Fence.Refuse(r.Host, r.Port) == null ? r : new RedirectResult("127.0.0.1", 1, Blocked);
+        return Fence.Refuse(r.Host, r.Port, proto) == null ? r : new RedirectResult("127.0.0.1", 1, Blocked);
     }
 
     private RedirectResult Find(string host, int port, string proto)
@@ -170,6 +173,7 @@ public sealed class NetworkRedirects
             var (th, tp) = ParseEndpoint(e.To);
             return new RedirectResult(th, tp ?? port, e);
         }
+        if (isolated && Mine(proto, host, port)) return new RedirectResult(host, port, null); // it was sent to a simulator already
         if (isolated) return new RedirectResult("127.0.0.1", 1, Nowhere); // nothing listens there: refused at once
         return new RedirectResult(host, port, null);
     }

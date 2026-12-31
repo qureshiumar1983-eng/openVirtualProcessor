@@ -18,6 +18,13 @@ public sealed partial class OpenVpTools(McpBridge bridge, IHttpContextAccessor h
     private const int MaxChanges = 200;
     private Processor P => bridge.Processor;
 
+    /// <summary>A tool's action as it is written here, whatever case the caller used and with - for _; anything else is an error that lists them.</summary>
+    private static string Act(string? action, params string[] allowed)
+    {
+        var a = (action ?? "").Trim().ToLowerInvariant().Replace('-', '_');
+        return allowed.Contains(a) ? a : throw new McpException($"action must be {string.Join(", ", allowed[..^1])} or {allowed[^1]}.");
+    }
+
     // ------------------------------------------------------------------ slots and programs
 
     [McpServerTool(Name = "list_slots", Title = "List slots", ReadOnly = true, Idempotent = true)]
@@ -63,7 +70,7 @@ public sealed partial class OpenVpTools(McpBridge bridge, IHttpContextAccessor h
         return Summary(P.Slot(slot));
     }
 
-    [McpServerTool(Name = "control_slot", Title = "Start, stop or restart a slot")]
+    [McpServerTool(Name = "control_slot", Title = "Start, stop or restart a slot", Destructive = true)]
     [Description("Starts, stops or restarts the program in a slot. Restart reloads it from its file, which also resets its state: use it between test runs for a clean start.")]
     public async Task<object> ControlSlot(
         [Description("Slot number, 1-based.")] int slot,
@@ -114,7 +121,7 @@ public sealed partial class OpenVpTools(McpBridge bridge, IHttpContextAccessor h
         };
     }
 
-    [McpServerTool(Name = "press_button", Title = "Press a button")]
+    [McpServerTool(Name = "press_button", Title = "Press a button", Destructive = true)]
     [Description("Presses a button on the slot's panel like a finger would: drives its digital signal high, holds it, releases it, waits for the program to settle, then reports the button's feedback before and after, every signal that changed in that time (in order, including brief pulses), log lines and any exceptions the program threw. Use list_controls to find buttons.")]
     public async Task<object> PressButton(
         [Description("Slot number, 1-based.")] int slot,
@@ -136,7 +143,7 @@ public sealed partial class OpenVpTools(McpBridge bridge, IHttpContextAccessor h
         return r;
     }
 
-    [McpServerTool(Name = "set_value", Title = "Set a slider, text or signal")]
+    [McpServerTool(Name = "set_value", Title = "Set a slider, text or signal", Destructive = true)]
     [Description("Sets a control to a value and leaves it there: a slider (analog, 0-65535), a text field (serial), or a digital signal held high (true) or low (false). Reports the same as press_button: feedback before and after, every signal that changed, log lines and exceptions.")]
     public async Task<object> SetValue(
         [Description("Slot number, 1-based.")] int slot,
@@ -201,7 +208,7 @@ public sealed partial class OpenVpTools(McpBridge bridge, IHttpContextAccessor h
         return new { passed, signal = c.Feedback, expected = want, actual, waitedMs = sw.ElapsedMilliseconds };
     }
 
-    [McpServerTool(Name = "test_all_buttons", Title = "Press every button")]
+    [McpServerTool(Name = "test_all_buttons", Title = "Press every button", Destructive = true)]
     [Description("Smoke test: presses every button (digital control) on the slot's panel, or those matching a search, one after another, and reports for each what changed, with a list of buttons that did nothing visible, buttons that logged errors and buttons that threw exceptions. Presses are real: anything the program drives (relays, serial ports, IR, other slots over EISC) reacts too.")]
     public async Task<object> TestAllButtons(
         [Description("Slot number, 1-based.")] int slot,
@@ -262,7 +269,7 @@ public sealed partial class OpenVpTools(McpBridge bridge, IHttpContextAccessor h
         return P.Slot(slot).Exceptions.Recent().Select(e => new { time = e.Time, source = e.Source, type = e.Type, message = e.Message, stack = e.Stack }).ToList();
     }
 
-    [McpServerTool(Name = "run_console_command", Title = "Run a console command")]
+    [McpServerTool(Name = "run_console_command", Title = "Run a console command", Destructive = true)]
     [Description("Runs a command on the slot's processor-style console, as typed at the slot's console in the web debugger (e.g. HELP, INFO, or a command the program registered).")]
     public string RunConsoleCommand([Description("Slot number, 1-based.")] int slot, [Description("The command line.")] string command)
     {
@@ -282,7 +289,7 @@ public sealed partial class OpenVpTools(McpBridge bridge, IHttpContextAccessor h
         return rec.Store.List(slot);
     }
 
-    [McpServerTool(Name = "replay_recording", Title = "Replay a recording (regression test)")]
+    [McpServerTool(Name = "replay_recording", Title = "Replay a recording (regression test)", Destructive = true)]
     [Description("Replays a saved recording into the slot's running program and waits for the result: PASS or FAIL, how many feedback changes matched, and each difference. Use after changing a program to check nothing that used to work broke.")]
     public async Task<object> ReplayRecording(
         [Description("Slot number, 1-based.")] int slot,

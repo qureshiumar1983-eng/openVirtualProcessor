@@ -22,7 +22,7 @@ Only symbols that OpenVP runs are changed. Of a `.smw` with its compiled `.lpz` 
 
 1. The suite runs twice on the unchanged program, and has to pass both times. The copy has the slot's simulators but no real devices, so a suite that needs one doesn't pass there: add a simulator first.
 2. At most 30 changes (up to 300) are picked, in turn from every kind. The same seed picks the same ones, so you can compare the score after adding a test.
-3. Each is tried in a new [throwaway processor](version-bisect.md#where-the-versions-run). The slot itself is only read. A suite that runs much longer than normal is cut off, which counts as noticed.
+3. Each is tried in a new [throwaway processor](version-bisect.md#where-the-versions-run). The slot itself is only read, and the copy is kept away from real devices ([what the barrier is](version-bisect.md#what-the-barrier-is)). A suite that runs much longer than normal is cut off, which counts as noticed.
 4. At the end the suite runs on the unchanged program once more. If it fails now, it says so: some changes may only seem noticed.
 
 It stops after 15 minutes (up to 120) and reports what it has. One run at a time on an OpenVP, and none beside a side-by-side run or a search through the versions. The last result of each slot is kept until OpenVP restarts.

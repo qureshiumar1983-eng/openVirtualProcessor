@@ -139,7 +139,7 @@ public static class VersionBisectTests
 
     internal static ThrowawayOptions Quick(string data) => ServerThrowaway.Options(data) with { Settle = TimeSpan.FromMilliseconds(100), LoadTimeout = TimeSpan.FromSeconds(20) };
 
-    internal static int Leftovers() => Directory.GetDirectories(Path.GetTempPath(), "openvp-throwaway*").Length;
+    internal static int Leftovers(string data) => Directory.GetDirectories(Path.GetTempPath(), "openvp-throwaway*").Length + (Directory.Exists(ThrowawayFolder.RootOf(data)) ? Directory.GetDirectories(ThrowawayFolder.RootOf(data)).Length : 0);
 
     [Test]
     public static void The_version_that_broke_the_suite_is_named_and_the_slot_isnt_touched()
@@ -159,7 +159,7 @@ public static class VersionBisectTests
         foreach (var (n, d) in Files(Smw(4, true))) File.WriteAllBytes(Path.Combine(data, "now", n), d);
         p.LoadProgram(2, program);
         File.WriteAllText(Path.Combine(p.Slot(2).Directory, "nvram", "keep.txt"), "room");
-        var (generation, before) = (p.Slot(2).Generation, Leftovers());
+        var (generation, before) = (p.Slot(2).Generation, Leftovers(data));
 
         using var bisect = new VersionBisect(p, versions, Quick(data));
         BisectRun? told = null;
@@ -180,7 +180,7 @@ public static class VersionBisectTests
 
         Assert.True(p.Slot(2).Generation == generation && p.Slot(2).State == SlotState.Running && File.ReadAllText(Path.Combine(p.Slot(2).Directory, "nvram", "keep.txt")) == "room", "the slot is as it was");
         Assert.True(p.Slot(2).Runtime!.GetSignals().First(s => s.Name == "toggle_lamp").Value is not true, "nothing was pressed in it");
-        Assert.True(Leftovers() <= before, "nothing is left in the temp folder");
+        Assert.True(Leftovers(data) <= before, "nothing is left in the temp folder");
 
         // Ends without an answer, in words.
         bisect.Start(new BisectRequest(2, "Toggle works") { Suite = suite, From = ids[3], To = ids[4] });
@@ -252,12 +252,12 @@ public static class VersionBisectTests
         for (byte i = 0; i < 3; i++) versions.Record(1, [("Room.hang", [i])], "upload", "me");
         var short_ = TimeSpan.FromMilliseconds(300);
         using var bisect = new VersionBisect(p, versions, new ThrowawayOptions { AddLoaders = x => x.AddLoader(new HangingLoader(go)), LoadTimeout = short_, StopTimeout = short_ });
-        var before = Leftovers();
+        var before = Leftovers(data);
         bisect.Start(new BisectRequest(1, "x") { Suite = TestSuite.Parse(Suite) });
         bisect.WaitAsync(1, TimeSpan.FromSeconds(20)).GetAwaiter().GetResult();
         Assert.True(bisect.Get(1) is { State: BisectRun.Stopped } r && r.Headline.Contains("can't be stopped"), "said: " + bisect.Get(1)!.Headline);
         go.Set();
-        Assert.Eventually(() => Leftovers() < before + 1, "its folder goes when it lets go", 5000);
+        Assert.Eventually(() => Leftovers(data) < before + 1, "its folder goes when it lets go", 5000);
     }
 
     // ------------------------------------------------------------------ REST and MCP

@@ -229,4 +229,26 @@ public static class ProblemReportTests
         Thread.Sleep(100);
         Assert.Equal(1, r.S.Store.List(1).Count, "and it no longer reports");
     }
+
+    [Test]
+    public static void Reports_within_ten_minutes_share_one_capture()
+    {
+        using var r = new Rig();
+        r.Flight.Configure(1, f => f with { Enabled = true, TailSeconds = 0 });
+        var first = r.Report("no-picture").Report!;
+        Assert.Eventually(() => r.Flight.Get(1, first.CaptureId) != null, "saved", 5000);
+        Assert.True(r.Flight.Get(1, first.CaptureId)!.Trigger == FlightTriggers.Report && r.S.CapturesInUse(1).SetEquals([first.CaptureId!]), "a capture of a report");
+        r.Now += TimeSpan.FromMinutes(5);
+        var second = r.Report().Report!;
+        r.Now += TimeSpan.FromMinutes(4.5);
+        var third = r.Report().Report!;
+        Assert.True(second.CaptureId == first.CaptureId && third.CaptureId == first.CaptureId && third.CaptureProblem == null && r.Flight.List(1).Count == 1, "the same one");
+        r.Now += TimeSpan.FromMinutes(1);
+        var fourth = r.Report().Report!;
+        Assert.True(fourth.CaptureId != null && fourth.CaptureId != first.CaptureId, "ten minutes count from when it was made");
+        Assert.Eventually(() => r.Flight.Get(1, fourth.CaptureId) != null, "saved", 5000);
+        r.Flight.Delete(1, fourth.CaptureId);
+        r.Now += TimeSpan.FromMinutes(2);
+        Assert.True(r.Report().Report!.CaptureId is { } again && again != fourth.CaptureId, "one that was deleted isn't pointed to");
+    }
 }

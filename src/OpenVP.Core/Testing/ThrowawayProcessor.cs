@@ -7,6 +7,8 @@ public sealed record ThrowawayOptions
 {
     /// <summary>Adds the program loaders (SIMPL#, SIMPL Windows) to a new processor.</summary>
     public required Action<Processor> AddLoaders { get; init; }
+    /// <summary>The data folder the throwaway folders are made in (<see cref="ThrowawayFolder"/>). Default: the slot's.</summary>
+    public string? DataDirectory { get; init; }
     /// <summary>What a program gets to start up before anything is run in it.</summary>
     public TimeSpan Settle { get; init; } = TimeSpan.FromMilliseconds(1500);
     /// <summary>A program that takes longer to load and start is given up.</summary>
@@ -31,7 +33,9 @@ public sealed class ThrowawayBench : IDisposable
 {
     private readonly ThrowawayOptions _options;
     private readonly RecordingStore? _recordings;
-    private readonly string _seed;
+    private readonly ThrowawayFolder _folder;
+    private readonly string? _data;
+    private string _seed => _folder.FullName;
 
     /// <param name="slot">The slot whose state is copied and whose number the program sees.</param>
     /// <param name="recordings">Where the recordings named by a suite's replay steps are read from.</param>
@@ -41,7 +45,8 @@ public sealed class ThrowawayBench : IDisposable
         SlotNumber = slot.Number;
         _options = options;
         _recordings = recordings;
-        _seed = Directory.CreateTempSubdirectory("openvp-throwaway-seed").FullName;
+        _data = options.DataDirectory ?? slot.Processor.DataDirectory;
+        _folder = ThrowawayFolder.Create(_data);
         try
         {
             var data = slot.Processor.DataDirectory;
@@ -62,7 +67,7 @@ public sealed class ThrowawayBench : IDisposable
         }
     }
 
-    private ThrowawayBench(int slot, ThrowawayOptions options) { SlotNumber = slot; _options = options; _seed = Directory.CreateTempSubdirectory("openvp-throwaway-seed").FullName; }
+    private ThrowawayBench(int slot, ThrowawayOptions options) { SlotNumber = slot; _options = options; _data = options.DataDirectory; _folder = ThrowawayFolder.Create(_data); }
 
     /// <summary>A bench with nothing on it, for a program that comes with everything it needs (<see cref="SetUpAsync"/>).</summary>
     public static ThrowawayBench Empty(int slot, ThrowawayOptions options) => new(slot, options);
@@ -76,12 +81,13 @@ public sealed class ThrowawayBench : IDisposable
     public async Task<ThrowawayProcessor> SetUpAsync(Action<ThrowawayProcessor> setUp, CancellationToken cancel = default)
     {
         cancel.ThrowIfCancellationRequested();
-        var dir = Directory.CreateTempSubdirectory("openvp-throwaway").FullName;
+        var folder = ThrowawayFolder.Create(_data);
+        var dir = folder.FullName;
         ThrowawayProcessor? made = null;
         try
         {
             SlotSnapshots.Copy(_seed, dir, "", []);
-            made = new ThrowawayProcessor(dir, SlotNumber, _options, _recordings);
+            made = new ThrowawayProcessor(folder, SlotNumber, _options, _recordings);
             var p = made;
             await made.Start(() => setUp(p), cancel).ConfigureAwait(false);
             return made;
@@ -89,7 +95,7 @@ public sealed class ThrowawayBench : IDisposable
         catch
         {
             if (made != null) await made.DisposeAsync().ConfigureAwait(false); // a stuck one says so instead
-            else ThrowawayProcessor.Delete(dir);
+            else folder.Dispose();
             throw;
         }
     }
@@ -105,12 +111,13 @@ public sealed class ThrowawayBench : IDisposable
     {
         if (files.Count == 0) throw new ArgumentException("No files.");
         cancel.ThrowIfCancellationRequested();
-        var dir = Directory.CreateTempSubdirectory("openvp-throwaway").FullName;
+        var folder = ThrowawayFolder.Create(_data);
+        var dir = folder.FullName;
         ThrowawayProcessor? made = null;
         try
         {
             SlotSnapshots.Copy(_seed, dir, "", []);
-            made = new ThrowawayProcessor(dir, SlotNumber, _options, _recordings);
+            made = new ThrowawayProcessor(folder, SlotNumber, _options, _recordings);
             if (suite?.Environments?.Sim is { } sim) SuiteEnvironments.SetUp(made.Processor, SlotNumber, sim);
             var uploads = DataLayout.Uploads(dir, SlotNumber);
             Directory.CreateDirectory(uploads);
@@ -122,14 +129,14 @@ public sealed class ThrowawayBench : IDisposable
         catch (Exception e)
         {
             if (made != null) await made.DisposeAsync().ConfigureAwait(false); // a stuck one says so instead
-            else ThrowawayProcessor.Delete(dir);
+            else folder.Dispose();
             if (e is IOException or UnauthorizedAccessException) throw new ThrowawayException($"The program's files couldn't be copied: {e.Message}", e);
             if (e is Rigs.RigException) throw new ThrowawayException($"The simulators of the suite couldn't be set up: {e.Message}", e);
             throw;
         }
     }
 
-    public void Dispose() => ThrowawayProcessor.Delete(_seed);
+    public void Dispose() => _folder.Dispose();
 }
 
 /// <summary>
@@ -139,17 +146,18 @@ public sealed class ThrowawayBench : IDisposable
 /// </summary>
 public sealed class ThrowawayProcessor : IAsyncDisposable
 {
-    private readonly string _dir;
+    private readonly ThrowawayFolder _folder;
+    private string _dir => _folder.FullName;
     private readonly ThrowawayOptions _options;
     private readonly RecordingStore? _source;
     private bool _disposed;
 
-    internal ThrowawayProcessor(string dir, int slot, ThrowawayOptions options, RecordingStore? source)
+    internal ThrowawayProcessor(ThrowawayFolder folder, int slot, ThrowawayOptions options, RecordingStore? source)
     {
-        _dir = dir; _options = options; _source = source;
-        Processor = new Processor(dir, slot) { Isolated = true };
+        _folder = folder; _options = options; _source = source;
+        Processor = new Processor(_dir, slot) { Isolated = true };
         Slot = Processor.Slot(slot);
-        Recordings = new SlotRecordings(Processor, new RecordingStore(dir));
+        Recordings = new SlotRecordings(Processor, new RecordingStore(_dir));
         options.AddLoaders(Processor);
         StartSimulators();
     }
@@ -238,13 +246,8 @@ public sealed class ThrowawayProcessor : IAsyncDisposable
         if (_disposed) return;
         _disposed = true;
         var stop = Task.Factory.StartNew(() => { Recordings.Dispose(); Processor.Dispose(); }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
-        var ended = stop.ContinueWith(t => { _ = t.Exception; Delete(_dir); }, TaskScheduler.Default); // also when it stops later
+        var ended = stop.ContinueWith(t => { _ = t.Exception; _folder.Dispose(); }, TaskScheduler.Default); // also when it stops later
         try { await ended.WaitAsync(_options.StopTimeout).ConfigureAwait(false); }
         catch (TimeoutException) { throw new ThrowawayStuckException("The program hangs and can't be stopped. The copy that was tried stays in memory until OpenVP is restarted."); }
-    }
-
-    internal static void Delete(string dir)
-    {
-        try { Directory.Delete(dir, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* a file still held open; the temp folder is cleaned up eventually */ }
     }
 }

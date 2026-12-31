@@ -167,7 +167,7 @@ public static class MutationTests
         Assert.Throws<ArgumentException>(() => t.Start(new MutationRequest(1, "x", program, TestSuite.Parse(Toggle)) { Max = 0 }));
         Assert.True(Assert.Throws<ArgumentException>(() => t.Start(new MutationRequest(1, "x", new SideProgram("s", null, [("Room.dll", [])]), TestSuite.Parse(Toggle)))).Message.Contains("SIMPL#"), "a SIMPL# program is refused");
 
-        var before = VersionBisectTests.Leftovers();
+        var before = VersionBisectTests.Leftovers(data);
         var run = Run(new MutationRequest(1, "Toggle", program, TestSuite.Parse(Toggle)) { Max = 300, Who = "me" });
         Assert.True(run.State == MutationRun.Done && run.Changes.Count == run.Possible && run.Changes.All(c => c.Result != null), "all were tried: " + run.Text());
         MutationOutcome Of(string kind, string signal, string place) => run.Changes.Single(c => c.Change.Kind == kind && c.Change.Place == place && c.Change.Signals.Contains(signal));
@@ -175,7 +175,7 @@ public static class MutationTests
         Assert.True(Of(Mutation.Wire, "toggle_fb", "S21") is { Result: MutationOutcome.Unnoticed, Reached: true }, "the lamp on the panel isn't looked at");
         Assert.True(Of(Mutation.Gate, "both_pressed", "S43") is { Result: MutationOutcome.Unnoticed, Reached: false }, "nothing gets to the gate");
         Assert.True(run.Score is > 0 and < 50 && run.Doubts.Count == 0 && run.Text().Contains("NOBODY NOTICED") && run.Text().Contains("both_pressed"), "the report: " + run.Text());
-        Assert.True(p.Slot(1).Runtime == null && VersionBisectTests.Leftovers() <= before, "nothing in the slot or the temp folder");
+        Assert.True(p.Slot(1).Runtime == null && VersionBisectTests.Leftovers(data) <= before, "nothing in the slot or the temp folder");
 
         var red = Run(new MutationRequest(1, "Red", program, TestSuite.Parse(Toggle.Replace("true", "false"))));
         Assert.True(red is { State: MutationRun.None, Score: null } && red.Headline.Contains("doesn't pass on the unchanged program"), "a suite that fails can't be scored: " + red.Headline);

@@ -163,12 +163,14 @@ namespace Crestron.SimplSharp.Net.Http
 
         private NetHttp.HttpClient Client(HttpJob j, Uri uri)
         {
-            var sig = $"{j.User}\u0001{j.Password}\u0001{j.Auth}\u0001{j.AllowRedirect}\u0001{j.Secure}\u0001{j.VerifyPeer}\u0001{j.VerifyHost}\u0001{(j.KeepAlive ? 1 : 0)}";
+            var kept = OpenVPBridge.Kept != null; // no redirect that leads away from a simulator, and none over a connection that was open before
+            var sig = $"{kept}\u0001{j.User}\u0001{j.Password}\u0001{j.Auth}\u0001{j.AllowRedirect}\u0001{j.Secure}\u0001{j.VerifyPeer}\u0001{j.VerifyHost}\u0001{(j.KeepAlive ? 1 : 0)}";
             lock (_gate)
             {
                 if (_http != null && sig == _signature && j.KeepAlive) return _http;
                 _http?.Dispose();
-                var h = new NetHttp.SocketsHttpHandler { AllowAutoRedirect = j.AllowRedirect && !OpenVPBridge.Isolated, MaxAutomaticRedirections = 10, PooledConnectionLifetime = TimeSpan.FromMinutes(5) };
+                var h = new NetHttp.SocketsHttpHandler { AllowAutoRedirect = j.AllowRedirect && !kept, MaxAutomaticRedirections = 10, PooledConnectionLifetime = TimeSpan.FromMinutes(5) };
+                if (kept) { h.UseProxy = false; h.ConnectCallback = OpenVP.SimplSharp.Interop.SystemCalls.ConnectKept; }
                 if (!j.KeepAlive) h.PooledConnectionIdleTimeout = TimeSpan.Zero;
                 if (!string.IsNullOrEmpty(j.User) && j.Auth != Crestron.SimplSharp.Net.AuthMethod.BASIC)
                     h.Credentials = new NetworkCredential(j.User, j.Password ?? "");

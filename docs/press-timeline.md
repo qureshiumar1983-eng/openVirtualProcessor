@@ -49,4 +49,4 @@ Under `/api/slots/{n}`:
 | `GET /flight/{id}/presses` | Debug | the presses in a capture |
 | `GET /presses/{id}?format=json\|text\|mermaid&data=&signals=` | Debug | one press, recorded or from a capture. `text` has what was sent unless `data=false`; `mermaid` only with `data=true` |
 
-The MCP tool `follow_press` does the same with an `action`: `record`, `read` (with `waitMs`), `list` (with `capture`) and `cancel`. Recording needs a slot marked for AI testing when that is required; reading doesn't.
+The MCP tool `follow_press` does the same with an `action`: `record`, `read` (with `waitMs`), `list` (with `captureId`) and `cancel`. Recording needs a slot marked for AI testing when that is required; reading doesn't.

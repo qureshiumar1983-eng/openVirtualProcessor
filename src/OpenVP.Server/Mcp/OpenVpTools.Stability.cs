@@ -36,7 +36,7 @@ public sealed partial class OpenVpTools
 
     private async Task<object> LongTest<T>(SlotTestService<T> tests, string title, string key, Func<int, string?, string, T> start, int slot, string? action, string? options, int waitSeconds, string? runId, CancellationToken cancel) where T : SlotTestRun
     {
-        switch ((action ?? "").Trim().ToLowerInvariant())
+        switch (Act(action, "status", "start", "stop"))
         {
             case "status":
                 bridge.Require(Perm.View, slot);
@@ -47,7 +47,6 @@ public sealed partial class OpenVpTools
                 bridge.Note?.Invoke(key, $"Stopped the {title} in slot {slot} (MCP)", slot);
                 return new { stopping = true };
             case "start": break;
-            default: throw new McpException("action is status, start or stop.");
         }
         Principal p = null!;
         foreach (var need in StabilityApi.Needs) p = bridge.Require(need, slot, locks: true);

@@ -408,7 +408,7 @@ public sealed class FleetRuns(HubStore store, Func<string, HubSiteReport?> onlin
                     started ??= Str(g, "started");
                     try { await Task.Delay(_o.Poll, _cts.Token); } catch (OperationCanceledException) { throw Ended(true); }
                 }
-                var runs = Items(await Call("get_health_run", new { slot, checkId, limit = 5 }), "runs");
+                var runs = Items(await Call("get_health_run", new { slot, checkId, max = 5 }), "runs");
                 return runs.FirstOrDefault(x => Str(x, "trigger") == RoomCheckRequest.Mcp) is { ValueKind: JsonValueKind.Object } done ? done : throw new Stop(FleetRunRow.NoAnswer, "The check ended, but its result couldn't be found at the site.");
             }
             catch (Stop s) when (s.Outcome is FleetRunRow.TimedOut or FleetRunRow.Cancelled)

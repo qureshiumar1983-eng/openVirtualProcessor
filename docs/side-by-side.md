@@ -27,7 +27,7 @@ Not sure what a program does differently by itself, from one run to the next? Ru
 
 ## Where they run
 
-In two throwaway processors, as in [Find the version that broke something](version-bisect.md#where-the-versions-run): with a copy of the slot's files, settings, simulators and panel projects, and no way to a real device. The slot goes on as it was. One run at a time on an OpenVP, and none while a search through the versions runs. At most 100,000 changes per side are kept; the first 200 differences are listed and all are counted. The last result of each slot is kept until OpenVP restarts. What looks like a password is hidden, by its name and its form; nothing can recognise every one.
+In two throwaway processors, as in [Find the version that broke something](version-bisect.md#where-the-versions-run): with a copy of the slot's files, settings, simulators and panel projects, and kept away from real devices ([what the barrier is](version-bisect.md#what-the-barrier-is)). The slot goes on as it was. One run at a time on an OpenVP, and none while a search through the versions runs. At most 100,000 changes per side are kept; the first 200 differences are listed and all are counted. The last result of each slot is kept until OpenVP restarts. What looks like a password is hidden, by its name and its form; nothing can recognise every one.
 
 Comparing with a program on a real processor isn't possible yet.
 

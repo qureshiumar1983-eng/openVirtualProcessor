@@ -14,7 +14,7 @@ namespace OpenVP.Server.Mcp;
 /// </summary>
 public sealed partial class OpenVpTools
 {
-    [McpServerTool(Name = "inject_fault", Title = "Inject a fault")]
+    [McpServerTool(Name = "inject_fault", Title = "Inject a fault", Destructive = true)]
     [Description("Makes a device simulator or an EISC link misbehave, to test how the program copes with failure (retries, timeouts, offline feedback, no exceptions). " +
         "Target a simulator by id or name (see the slot's simulators in the web console's Devices page, or list_faults), or an EISC by its IP ID as 'eisc:XX'. " +
         "Simulator kinds: 'offline' (no replies, input ignored; a TCP simulator also drops new connections, existing ones go silent), " +
@@ -68,7 +68,7 @@ public sealed partial class OpenVpTools
         catch (ArgumentException e) { throw new McpException(e.Message); }
     }
 
-    [McpServerTool(Name = "clear_faults", Title = "Clear faults", Idempotent = true)]
+    [McpServerTool(Name = "clear_faults", Title = "Clear faults", Idempotent = true, Destructive = true)]
     [Description("Removes injected faults: one kind on one target, every fault on one target, or (with no target) every fault in the slot, simulators and EISC links. " +
         "A TCP simulator that was refusing connections listens again; an EISC that was down links again and both sides resync. Returns how many were cleared.")]
     public object ClearFaults(

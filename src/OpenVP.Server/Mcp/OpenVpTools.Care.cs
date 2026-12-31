@@ -28,12 +28,12 @@ public sealed partial class OpenVpTools
     {
         var care = bridge.Care ?? throw new McpException("Care tasks aren't available.");
         string Name(int n) => bridge.RoomStatus?.NameOf(n) ?? $"Slot {n}";
+        action = Act(action, "list", "save", "done", "delete");
         if (action == "list")
         {
             var p = bridge.Require(Perm.View, slot);
             return new { rooms = (slot is { } one ? [one] : P.Slots.Select(s => s.Number).Where(n => p.CanSlot(n) && care.Has(n))).Select(n => CareEndpoints.Room(care, n, Name(n), 20)).ToList() };
         }
-        if (action is not ("save" or "done" or "delete")) throw new McpException("The action is list, save, done or delete.");
         if (slot is not { } at) throw new McpException("Say which slot.");
         bridge.Require(action == "done" ? Perm.AlertAck : Perm.Schedule, at, changes: false); // nothing in the room
         id = string.IsNullOrWhiteSpace(id) ? null : id.Trim();

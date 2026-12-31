@@ -137,11 +137,11 @@ public static class ErrorCodeApiTests
         var list = m.Call("list_device_faults");
         Assert.True(!list.Error && list.Json.GetProperty("devices").EnumerateArray().All(d => d.GetProperty("slot").GetInt32() == 1), "MCP too: " + list.Text);
         Assert.True(m.Call("list_device_faults", ("slot", 2)).Error && m.Call("decode_port_errors", ("slot", 2), ("target", "COM-02"), ("tableId", "acme")).Error, "another slot is refused");
-        Assert.True(m.Call("save_error_table", ("tableJson", JsonSerializer.Serialize(Table()))).Error, "tables need an Admin");
+        Assert.True(m.Call("save_error_table", ("table", JsonSerializer.Serialize(Table()))).Error, "tables need an Admin");
         using var ma = new Mcp(s, Token(s, "admin", 1, 3));
-        Assert.True(ma.Call("save_error_table", ("tableJson", JsonSerializer.Serialize(Table()))).Text.Contains("limited to some slots"), "of every slot");
+        Assert.True(ma.Call("save_error_table", ("table", JsonSerializer.Serialize(Table()))).Text.Contains("limited to some slots"), "of every slot");
         using var mv = new Mcp(s, Token(s, "read-only", 3));
-        Assert.True(!mv.Call("list_error_tables").Error && mv.Call("stop_decoding_port", ("slot", 3), ("deviceId", "x")).Error, "a reader reads");
+        Assert.True(!mv.Call("list_error_tables").Error && mv.Call("stop_decoding_port", ("slot", 3), ("device", "x")).Error, "a reader reads");
     }
 
     [Test]
@@ -150,11 +150,11 @@ public static class ErrorCodeApiTests
         using var s = new OpsTestServer();
         using var m = new Mcp(s, s.Key);
         var json = JsonSerializer.Serialize(Table(null));
-        var tried = m.Call("try_error_table", ("text", "ERR 04\\r"), ("tableJson", json));
+        var tried = m.Call("try_error_table", ("text", "ERR 04\\r"), ("table", json));
         Assert.True(!tried.Error && tried.Json.GetProperty("active")[0].GetProperty("title").GetString() == "Filter clogged", "tried first: " + tried.Text);
-        var saved = m.Call("save_error_table", ("tableJson", json));
+        var saved = m.Call("save_error_table", ("table", json));
         Assert.True(!saved.Error && saved.Json.GetProperty("id").GetString() == "acme" && !saved.Json.GetProperty("replaced").GetBoolean(), "saved: " + saved.Text);
-        Assert.True(m.Call("save_error_table", ("tableJson", "{\"name\":\"x\"}")).Text.Contains("no rules"), "a wrong one says why");
+        Assert.True(m.Call("save_error_table", ("table", "{\"name\":\"x\"}")).Text.Contains("no rules"), "a wrong one says why");
         Assert.True(m.Call("get_error_table", ("id", "acme")).Text.Contains("Clean the filter") && m.Call("get_error_table", ("id", "none")).Error, "read back");
         var port = Port(s);
         var d = m.Call("decode_port_errors", ("slot", 1), ("target", "COM-01"), ("tableId", "acme"), ("name", "Projector"));
@@ -162,11 +162,11 @@ public static class ErrorCodeApiTests
         Assert.True(m.Call("decode_port_errors", ("slot", 1), ("target", "COM-02"), ("tableId", "none")).Error, "an unknown table");
         port.RecordRx("ERR 04\r", TrafficOrigin.Simulator);
         Assert.Eventually(() => m.Call("list_device_faults", ("slot", 1)).Json.GetProperty("devices")[0] is var x && x.GetProperty("status").GetString() == "faults" && x.GetProperty("simulated").GetBoolean(), "listed, as a simulator's");
-        var h = m.Call("device_fault_history", ("slot", 1), ("deviceId", "projector"));
+        var h = m.Call("device_fault_history", ("slot", 1), ("device", "projector"));
         Assert.Equal("Clean the filter.", h.Json.GetProperty("faults")[0].GetProperty("action").GetString(), "history by name: " + h.Text);
         var changed = m.Call("decode_port_errors", ("slot", 1), ("target", "COM-01"), ("tableId", "pjlink-class1"), ("id", "Projector"));
         Assert.True(!changed.Error && changed.Json.GetProperty("device").GetProperty("name").GetString() == "Projector", "changed, name kept: " + changed.Text);
-        Assert.True(!m.Call("stop_decoding_port", ("slot", 1), ("deviceId", "Projector")).Error && m.Call("stop_decoding_port", ("slot", 1), ("deviceId", "Projector")).Error, "stopped once");
+        Assert.True(!m.Call("stop_decoding_port", ("slot", 1), ("device", "Projector")).Error && m.Call("stop_decoding_port", ("slot", 1), ("device", "Projector")).Error, "stopped once");
         Assert.True(s.Get("/api/activity").Json.EnumerateArray().Count(e => e.GetRawText().Contains("(MCP)")) == 4, "noted: " + s.Get("/api/activity").Text);
     }
 
@@ -179,10 +179,10 @@ public static class ErrorCodeApiTests
         Assert.True(!m.Call("list_device_faults", ("slot", 1)).Error, "reading works");
         s.Post("/api/error-tables", Table()); s.Post("/api/slots/1/error-devices", Link());
         var json = JsonSerializer.Serialize(Table(title: "Other"));
-        Assert.True(m.Call("save_error_table", ("tableJson", json)).Text.Contains("Allow AI testing"), "a table an unmarked slot uses stays as it is");
+        Assert.True(m.Call("save_error_table", ("table", json)).Text.Contains("Allow AI testing"), "a table an unmarked slot uses stays as it is");
         Assert.True(s.Get("/api/error-tables/acme").Text.Contains("Filter clogged"), "unchanged");
         Assert.Equal(200, s.Put("/api/slots/1/settings", new { mcpTesting = true }).Status, "marked");
-        Assert.True(!m.Call("save_error_table", ("tableJson", json)).Error, "now it can");
+        Assert.True(!m.Call("save_error_table", ("table", json)).Error, "now it can");
     }
 
     [Test]

@@ -50,7 +50,7 @@ Some things OpenVP takes only from a person: confirming a room model, what stran
 
 If you only use the access key, make yourself a user on the **Security** page and sign in with it, or do it on the OpenVP computer itself (sign out of the access key there first).
 
-Two limits. OpenVP can't tell a program running on the OpenVP computer from a person sitting at it, so switch off "this computer needs no login" (Security) if an assistant runs commands there. And an import, a restored snapshot or a Git pull brings back a model as it was saved, with its confirmations, so an Admin who edits an export can bring in anything.
+Two limits. OpenVP can't tell a program running on the OpenVP computer from a person sitting at it, so switch off "this computer needs no login" (Security) if an assistant runs commands there. And confirmations count only on the installation where they were given: after an import from elsewhere, or a change to the file by hand, the items are suggestions again ([confirmations](confirmations.md)).
 
 The proposer only uses a name when it understands every word in it, so `PowerPoint_Start`, `Display_Page_3` and `Volume_Popup_FB` are left alone. It misses unusual names rather than inventing roles: expect to add some by hand. It reads English words and usual short forms only, and it can't propose which number an analog input selector uses.
 

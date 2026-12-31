@@ -120,7 +120,7 @@ public sealed partial class OpenVpTools
         sent = a.Deliveries.TakeLast(5).Select(d => $"{d.ChannelName}: {d.Event} {d.Status}").ToList()
     };
 
-    [McpServerTool(Name = "acknowledge_alert", Title = "Acknowledge an alert", Idempotent = true)]
+    [McpServerTool(Name = "acknowledge_alert", Title = "Acknowledge an alert", Idempotent = true, Destructive = true)]
     [Description("Marks an alert as seen, as the console's Acknowledge button does: it no longer counts as open and isn't repeated. It fixes nothing. Do it only when the user says they know about it, never to make a list look clean: somebody else may be relying on the reminder.")]
     public object AcknowledgeAlert([Description("The alert's id, from list_alerts.")] string id)
     {
@@ -230,13 +230,12 @@ public sealed partial class OpenVpTools
         return j;
     }
 
-    [McpServerTool(Name = "backups", Title = "List backups or make one")]
+    [McpServerTool(Name = "backups", Title = "List backups or make one", Destructive = false)]
     [Description("action=list: the backup settings, when the last one ran and whether it worked, when the next is due, and the backups kept. action=run: makes a backup of the processor now, for instance before a risky change; it can take a while. Restoring, deleting and downloading are done by the user on the Backups page. Needs the Admin permission.")]
     public async Task<object> Backups([Description("list (default) or run.")] string action = "list")
     {
         bridge.Require(Perm.Admin);
-        var a = (action ?? "").Trim().ToLowerInvariant();
-        if (a is not ("" or "list" or "run")) throw new McpException("action is list or run.");
+        var a = Act(action, "list", "run");
         if (a != "run") return Bounded(Ops.BackupsView(), "backups");
         return new { made = Answer(await Ops.RunBackup(Request, " (MCP)"))["backup"] };
     }

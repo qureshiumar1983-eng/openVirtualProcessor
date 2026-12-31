@@ -30,7 +30,7 @@ public sealed partial class OpenVpTools
         return new { labsOn = m.Enabled, maxProbes = CipProbeManager.MaxProbes, probes = m.List() };
     }
 
-    [McpServerTool(Name = "start_cip_probe", Title = "Start a CIP device probe")]
+    [McpServerTool(Name = "start_cip_probe", Title = "Start a CIP device probe", Destructive = true)]
     [Description("Connects OUT to a real Crestron processor over plain CIP (TCP 41794) and signs on as a device at an IP ID, as a real device such as a DM-NVX would. A program on that processor that declares a device at that IP ID then drives it: read_cip_probe shows every join it sends (the device's command joins) and send_cip_probe_join answers with feedback joins. Use it to map a device's join layout: change one thing in the program (or on its panel), read what arrived. The sign-on is provisional; frames OpenVP doesn't understand are recorded raw (hex) and are the clues to the device handshake. Waits up to waitSeconds for the processor to answer the sign-on and returns the probe either way. The processor must be unsecured (no secure CIP). Use a test program: feedback you send reaches the real program. Needs Admin and the Labs switch \"CIP device probe\".")]
     public async Task<object> StartCipProbe(
         [Description("The processor's address (host name or IP).")] string host,
@@ -77,7 +77,7 @@ public sealed partial class OpenVpTools
         return m.Records((id ?? "").Trim(), Math.Max(0, since), max) ?? throw new McpException($"There is no probe \"{id}\". See list_cip_probes.");
     }
 
-    [McpServerTool(Name = "send_cip_probe_join", Title = "Send a feedback join from a CIP device probe")]
+    [McpServerTool(Name = "send_cip_probe_join", Title = "Send a feedback join from a CIP device probe", Destructive = true)]
     [Description("Sends one feedback join from the probe to the processor, as the real device would (device to processor): a digital (true/false), analog (0-65535) or serial (text) join, optionally on a smart object or on one of the device's components (component path as the probe records it, e.g. c06 or c12.c01). Use it to find which join drives which feedback property in the program. It reaches the real program on the processor, so use a test program. Needs Admin and the Labs switch on.")]
     public async Task<object> SendCipProbeJoin(
         [Description("The probe's id (list_cip_probes).")] string id,

@@ -51,7 +51,7 @@ public static class AlertEndpoints
         {
             id = c.Id, name = c.Name, type = c.Type, enabled = c.Enabled, url = c.Type is "webhook" or "ntfy" ? c.Url : null, topic = c.Topic, host = c.Host, port = c.Port, security = c.Security,
             username = c.Username, from = c.From, to = c.To,
-            hasPassword = s.Has(c.SecretName("password")), hasToken = s.Has(c.SecretName("token")), hasSecret = s.Has(c.SecretName("secret")),
+            hasPassword = store.Has(c, "password"), hasToken = store.Has(c, "token"), hasSecret = store.Has(c, "secret"),
             hasUrl = c.Type is "teams" or "slack" ? s.Has(c.SecretName("url")) : (bool?)null,
             urlHint = c.Type is "teams" or "slack" ? Hint(s.Get(c.SecretName("url"))) : null
         };

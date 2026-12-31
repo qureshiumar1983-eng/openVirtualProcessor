@@ -7,7 +7,7 @@ namespace OpenVP.Server;
 
 /// <summary>
 /// A program in a processor of its own, for the automatic tests on the command line: nothing listens, the data folder is temporary, and the program can
-/// reach nothing but this computer from its first moment.
+/// reach nothing but its simulators from its first moment.
 /// </summary>
 internal sealed class CommandLineSlot : IDisposable
 {
@@ -52,7 +52,7 @@ internal sealed class CommandLineSlot : IDisposable
         var full = Path.GetFullPath(program);
         foreach (var f in ProgramSource.Companions(full)) File.Copy(f.Source, Path.Combine(dir, Path.GetFileName(f.Name)), true);
         try { _processor.LoadProgram(1, Path.Combine(dir, Path.GetFileName(full))); return true; }
-        catch (Exception e) { o.WriteLine($"Couldn't load {Path.GetFileName(full)}: {Readiness.Explain(e)}"); return false; }
+        catch (Exception e) { o.WriteLine($"Couldn't load {Path.GetFileName(full)}: {_processor.IsolationRefusal ?? Readiness.Explain(e)}"); return false; }
     }
 
     public void Dispose()

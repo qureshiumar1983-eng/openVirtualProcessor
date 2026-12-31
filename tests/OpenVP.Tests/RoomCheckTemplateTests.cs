@@ -191,7 +191,7 @@ public static class RoomCheckTemplateTests
         // The sources of the sample are an interlock, so the second turns the first off.
         var model = new RoomModel("Huddle 1", "Huddle", [Cmd("power", null, new("on", "source1_press"), new("off", "source2_press")), Fb("power", "source1_fb")]);
         var folder = s.P.Slot(1).Io.Folder; Directory.CreateDirectory(folder);
-        File.WriteAllText(Path.Combine(folder, "room.json"), model.ToJson());
+        File.WriteAllText(Path.Combine(folder, "room.json"), OpenVP.Core.Security.HumanMarks.Open(s.Dir).Sign(OpenVP.Core.Security.MarkedFile.RoomModel, 1, model.ToJson())); // as a person here confirmed it
         Assert.Equal("huddle", s.Get(T).Json.GetProperty("suggested").GetString(), "by its type");
         Assert.True(s.Get(T + "/palace").Status == 404 && s.Get(T + "/huddle?maxVolume=0").Status == 409, "bad requests");
         var made = s.Get(T + "/huddle");

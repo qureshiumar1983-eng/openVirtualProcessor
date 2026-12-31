@@ -244,8 +244,11 @@ public sealed class GitConfigSync : IDisposable
             }
             var subject = message ?? (pending.Count == 0 ? "Configuration changed" : pending[^1] + (pending.Count > 1 ? $" (and {pending.Count - 1} more change{(pending.Count == 2 ? "" : "s")})" : ""));
             if (subject.Length > 200) subject = subject[..200];
+            // The messages come from the activity feed, which may quote what somebody typed.
+            var hide = _secretValues().Where(v => v.Length >= 6).ToList();
+            subject = SecretStore.Hide(subject, hide);
             var args = new List<string> { "commit", "-q", "-m", subject };
-            if (pending.Count > 1) { args.Add("-m"); args.Add(string.Join("\n", pending.TakeLast(40).Select(p => "- " + p))); }
+            if (pending.Count > 1) { args.Add("-m"); args.Add(SecretStore.Hide(string.Join("\n", pending.TakeLast(40).Select(p => "- " + p)), hide)); }
             var (a, ao) = GitCli.Run(s.Repo, TimeSpan.FromSeconds(60), "add", "-A");
             if (!a) return Fail(s, "git add failed: " + ao, skipped);
             var (c, co) = GitCli.Run(s.Repo, TimeSpan.FromSeconds(60), [.. args]);
@@ -275,9 +278,12 @@ public sealed class GitConfigSync : IDisposable
         {
             ApplyRemote(s);
             var (ok, o) = GitCli.Run(s.Repo, TimeSpan.FromSeconds(90), "push", "-q", "origin", $"HEAD:refs/heads/{s.Branch}");
-            lock (_gate) { _settings = _settings with { LastPush = DateTimeOffset.UtcNow, LastPushResult = ok ? "Pushed." : "Push failed: " + o }; SaveLocked(); }
+            lock (_gate) { _settings = _settings with { LastPush = DateTimeOffset.UtcNow, LastPushResult = ok ? "Pushed." : "Push failed: " + NoLogin(o) }; SaveLocked(); }
         });
     }
+
+    // git may repeat the remote address, and that can have a login in it.
+    private static string NoLogin(string output) => Regex.Replace(output, @"://[^/\s@]+@", "://");
 
     /// <summary>Pushes the current branch to the remote now. Returns the result text.</summary>
     public string PushNow()
@@ -286,8 +292,8 @@ public sealed class GitConfigSync : IDisposable
         if (s.Repo == null || s.Remote == null) throw new InvalidOperationException("Enter a remote address first.");
         ApplyRemote(s);
         var (ok, o) = GitCli.Run(s.Repo, TimeSpan.FromSeconds(90), "push", "-q", "origin", $"HEAD:refs/heads/{s.Branch}");
-        lock (_gate) { _settings = _settings with { LastPush = DateTimeOffset.UtcNow, LastPushResult = ok ? "Pushed." : "Push failed: " + o }; SaveLocked(); }
-        return ok ? "Pushed." : "Push failed: " + o;
+        lock (_gate) { _settings = _settings with { LastPush = DateTimeOffset.UtcNow, LastPushResult = ok ? "Pushed." : "Push failed: " + NoLogin(o) }; SaveLocked(); }
+        return ok ? "Pushed." : "Push failed: " + NoLogin(o);
     }
 
     public List<GitCommit> Log(int limit = 30)
@@ -311,7 +317,7 @@ public sealed class GitConfigSync : IDisposable
     public Dictionary<string, Func<byte[]>> Plan(GitSettings s, List<string> skipped)
     {
         var plan = new Dictionary<string, Func<byte[]>>(StringComparer.Ordinal);
-        var secrets = _secretValues().Where(v => v.Length >= 6).Distinct().ToList();
+        var secrets = _secretValues().Where(v => v.Length >= 6).SelectMany(SecretStore.Forms).Distinct().ToList();
         bool Leaks(byte[] data)
         {
             if (secrets.Count == 0 || data.Length > TextFileEditor.MaxBytes) return false;

@@ -33,7 +33,7 @@ public sealed class SlotNotSafeException(IReadOnlyList<string> problems) : Excep
 
 /// <summary>
 /// Whether a slot has no path to a real device, so a machine may press anything in it. It must be marked for testing, unlocked and running, and everything
-/// its program is connected to must be on this computer: a simulator, or an address redirected to one. Changes nothing.
+/// its program is connected to must be one of the slot's simulators, or an address redirected to one, and its code must be such that OpenVP can keep it in. Changes nothing.
 /// Before acting, open an <see cref="IsolatedSlot"/>, which checks this and then holds it.
 /// </summary>
 public static class SlotSafety
@@ -61,11 +61,14 @@ public static class SlotSafety
         foreach (var p in slot.Io.Ports.All.Where(p => p.Open))
         {
             var server = PortTraffic.DeviceServer([slot.Directory, slot.Processor.DataDirectory], p.Key);
-            if (server != null && !NetworkFence.IsThisComputer(NetworkRedirects.ParseEndpoint(server).Host))
+            if (server != null && !(NetworkRedirects.ParseEndpoint(server) is { Port: { } sp } at && slot.Io.IsOwnSimulator("tcp", at.Host, sp)))
                 res.Add($"{p.Label} goes to a serial device server at {server} (comports.json). Take it out of that file, and attach a simulator to the port.");
             else if (server == null && !slot.Io.Simulators.All.Any(s => s.MatchesCom(p.Key)))
                 notes?.Add($"Nothing answers on {p.Label}. Attach a simulator to test how the program handles its replies.");
         }
+        foreach (var l in slot.Io.Barrier.Loose) res.Add($"{l}, which OpenVP can't keep away from real devices, so this program can't be tested automatically.");
+        if (options?.FencedFromTheStart != true)
+            foreach (var a in slot.Io.Barrier.Reached) res.Add($"The program connected or sent to {a} (plain .NET). Add a redirect from it to a simulator, then restart the program.");
         if (options?.Integrations is { } store)
         {
             var (all, mine) = (store.Global, store.Slot(slot.Number));
@@ -89,7 +92,9 @@ public static class SlotSafety
             if (since == null && s.State != "connected" && s.Role == "client") continue; // the fence stops it before it is one
             var to = s.RedirectedTo ?? s.Remote;
             var host = NetworkRedirects.ParseEndpoint(to).Host;
-            if (host.Length == 0 || host is "0.0.0.0" or "::" || NetworkFence.IsThisComputer(host)) continue;
+            if (host.Length == 0 || host is "0.0.0.0" or "::") continue;
+            if (s.Role == "server" && s.Protocol == "tcp" && NetworkFence.IsThisComputer(host)) continue;
+            if (NetworkRedirects.ParseEndpoint(to).Port is { } port && (slot.Io.IsOwn(s.Protocol, host, port) || NetworkFence.IsNowhere(host, port))) continue;
             if (since == null && s.Role == "server" && s.Kind.Contains("UDP", StringComparison.OrdinalIgnoreCase)) continue; // it only names the address; sending to it is fenced
             res.Add(s.Role == "server" && s.Protocol == "tcp"
                 ? $"{to} is connected to the program's own server ({s.Kind})."
@@ -210,6 +215,7 @@ public sealed class IsolatedSlot : IDisposable
         if (Slot.Generation != _generation) return "The program in this slot was changed.";
         if (!Slot.Settings.McpTesting) return "The slot isn't marked as a test slot any more.";
         if (_options.Locked?.Invoke(Slot.Number) is { } l) return l;
+        if (Slot.Io.Barrier.Loose is { Count: > 0 } loose) return $"{loose[0]}, which OpenVP can't keep away from real devices.";
         return SlotSafety.Connections(Slot, null).FirstOrDefault();
     }
 

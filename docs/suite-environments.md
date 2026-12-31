@@ -38,7 +38,7 @@ Either can be left out; the suite then runs only in the other place. A suite can
 ## The two can't be mixed up
 
 - A file that is read is **live**, with all its rules, unless something asks for `sim`. Only `openvp test` and OpenVP's throwaway processors (version search, side by side, mutation testing) do.
-- `sim` runs only in a processor that is cut off from the network and from COM ports. An address without a simulator is refused at once; it never reaches the real device. In a room, `sim` is refused before anything is pressed, and its simulators, redirects and clock are never put in.
+- `sim` runs only in a processor that is cut off from the network and from COM ports. An address without a simulator is refused at once; it never reaches the real device ([what the barrier is](version-bisect.md#what-the-barrier-is)). In a room, `sim` is refused before anything is pressed, and its simulators, redirects and clock are never put in.
 - `openvp test` never picks `live` by itself. A file with only `live` ends with exit code 2 until you say `--env live`.
 - What `sim` leaves out isn't there: no `simulators` means none. Its simulators always get free ports, and a connection to the port in the file is sent on.
 

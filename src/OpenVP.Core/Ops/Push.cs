@@ -36,14 +36,19 @@ public sealed class TargetStore
     {
         _file = Path.Combine(dataDirectory, "targets.json"); _secrets = secrets;
         _targets = IntegrationFiles.Load<FileDto>(_file).Targets.Where(t => !string.IsNullOrEmpty(t.Id)).ToList();
+        Tie();
     }
 
-    public void Reload() { lock (_gate) _targets = IntegrationFiles.Load<FileDto>(_file).Targets.Where(t => !string.IsNullOrEmpty(t.Id)).ToList(); }
+    public void Reload() { lock (_gate) { _targets = IntegrationFiles.Load<FileDto>(_file).Targets.Where(t => !string.IsNullOrEmpty(t.Id)).ToList(); Tie(); } }
+
+    // A key belongs to the address it was entered for (scheme, host and port), also when an import brings another address for the target.
+    private void Tie() { foreach (var t in _targets) KeyOf(t); }
 
     public IReadOnlyList<PushTarget> List() { lock (_gate) return _targets.ToList(); }
     public PushTarget? Get(string? id) { lock (_gate) return _targets.FirstOrDefault(t => t.Id == id); }
-    public bool HasKey(string id) => _secrets.Has(KeyName(id));
-    public string? KeyOf(string id) => _secrets.Get(KeyName(id));
+    /// <summary>A key is saved for the target's address. False too when the address changed since: then it has to be entered again.</summary>
+    public bool HasKey(string id) => Get(id) is { } t && KeyOf(t) != null;
+    public string? KeyOf(PushTarget t) => _secrets.GetFor(KeyName(t.Id), SecretStore.PlaceOf(t.Url));
     private static string KeyName(string id) => $"target.{id}.key";
 
     /// <summary>Checks a target's address: http or https, a host, nothing else. Returns it without a trailing slash.</summary>
@@ -74,13 +79,14 @@ public sealed class TargetStore
         {
             if (_targets.Count >= MaxTargets) throw new ArgumentException($"At most {MaxTargets} targets.");
             if (_targets.Any(x => x.Name.Equals(t.Name, StringComparison.OrdinalIgnoreCase))) throw new ArgumentException($"There's already a target called '{t.Name}'.");
-            if (!string.IsNullOrEmpty(key)) _secrets.Set(KeyName(t.Id), key);
+            if (!string.IsNullOrEmpty(key)) _secrets.SetFor(KeyName(t.Id), key, SecretStore.PlaceOf(t.Url));
             _targets.Add(t);
             Save();
         }
         return t;
     }
 
+    /// <summary>Null keeps the saved key as long as the scheme, the host and the port stay; for another address it has to be entered again.</summary>
     public PushTarget? Update(string id, string name, string url, string? key, string? fingerprint)
     {
         lock (_gate)
@@ -89,7 +95,8 @@ public sealed class TargetStore
             if (old == null) return null;
             var t = Build(old, name, url, fingerprint) with { LastTest = null, LastOk = null, LastMessage = null };
             if (_targets.Any(x => x.Id != id && x.Name.Equals(t.Name, StringComparison.OrdinalIgnoreCase))) throw new ArgumentException($"There's already a target called '{t.Name}'.");
-            if (key != null) _secrets.Set(KeyName(id), key.Length == 0 ? null : key);
+            KeyOf(old); // ties one from before to the address it has been used with
+            if (key != null) _secrets.SetFor(KeyName(id), key, SecretStore.PlaceOf(t.Url));
             _targets[_targets.IndexOf(old)] = t;
             Save();
             return t;
@@ -171,7 +178,7 @@ public sealed class PushClient
             }
         };
         var c = new HttpClient(handler, true) { BaseAddress = new Uri(t.Url), Timeout = timeout };
-        if (_targets.KeyOf(t.Id) is { Length: > 0 } key) c.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", key);
+        if (_targets.KeyOf(t) is { Length: > 0 } key) c.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", key);
         c.DefaultRequestHeaders.UserAgent.ParseAdd("OpenVP-Push/0.1");
         return c;
     }

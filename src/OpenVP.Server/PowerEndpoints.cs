@@ -29,7 +29,7 @@ public sealed class PowerApi(Processor processor, PowerCycleService service)
         return new
         {
             id = d.Id, device = d.Device, offSeconds = d.OffSeconds, checkSeconds = d.CheckSeconds, maxPerDay = d.MaxPerDay, doNotCycle = d.DoNotCycle, caution = d.Caution, onByItself = d.On == null,
-            approvedBy = d.ApprovedBy, approvedAt = d.ApprovedAt, warnings = Service.Warnings(slot, d), whyNot = Service.WhyNot(slot, d, Principal.Current, automatic: false, evenIfInUse: true)?.Message,
+            approvedBy = d.ApprovedBy, imported = d.Imported == true, approvedAt = d.ApprovedAt, warnings = Service.Warnings(slot, d), whyNot = Service.WhyNot(slot, d, Principal.Current, automatic: false, evenIfInUse: true)?.Message,
             running = mine.FirstOrDefault(r => r.Running), last = mine.FirstOrDefault(r => !r.Running), powerOwed = mine.Any(r => r.Owed && !r.Running), lastDay = mine.Count(r => DateTimeOffset.UtcNow - r.Started < TimeSpan.FromDays(1)),
             setup = full ? new { off = d.Off, on = d.On, watch = d.Watch, username = d.Username, anyCertificate = d.AnyCertificate, hasPassword = Service.HasPassword(slot, d) } : null
         };

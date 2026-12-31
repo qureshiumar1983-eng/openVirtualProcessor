@@ -21,7 +21,8 @@ public sealed class GuideService(Processor processor, RoomModels rooms, PhotoLib
     public const int MaxPictures = 6;
     public const string By = "OpenVP";
 
-    private sealed class Entry { public readonly object Gate = new(); public readonly SemaphoreSlim Making = new(1, 1); public bool Read; public RoomGuide? Guide; public string? Problem; }
+    private sealed class Entry { public readonly object Gate = new(); public readonly SemaphoreSlim Making = new(1, 1); public bool Read; public RoomGuide? Guide; public string? Problem; public bool Damaged; }
+    private readonly Security.HumanMarks _marks = Security.HumanMarks.Open(processor.DataDirectory);
     private readonly Entry[] _slots = processor.Slots.Select(_ => new Entry()).ToArray();
     private readonly Func<DateTimeOffset> _clock = clock ?? (() => DateTimeOffset.UtcNow);
 
@@ -30,7 +31,7 @@ public sealed class GuideService(Processor processor, RoomModels rooms, PhotoLib
     private Entry Open(int slot)
     {
         var e = _slots[processor.Slot(slot).Number - 1];
-        lock (e.Gate) if (!e.Read) { (e.Guide, e.Problem) = GuideFile.Load(FileOf(slot)); e.Read = true; }
+        lock (e.Gate) if (!e.Read) { (e.Guide, e.Problem, e.Damaged) = GuideFile.Load(FileOf(slot), _marks, slot); e.Read = true; }
         return e;
     }
 
@@ -155,8 +156,8 @@ public sealed class GuideService(Processor processor, RoomModels rooms, PhotoLib
 
     private void Save(int slot, Entry e, RoomGuide g)
     {
-        GuideFile.Save(FileOf(slot), g, e.Problem != null);
-        (e.Guide, e.Problem) = (g, null);
+        GuideFile.Save(FileOf(slot), g, e.Damaged, _marks, slot);
+        (e.Guide, e.Problem, e.Damaged) = (g, null, false);
     }
 
     /// <summary>Removes the guide and the pictures OpenVP took for it. A person's photos stay.</summary>

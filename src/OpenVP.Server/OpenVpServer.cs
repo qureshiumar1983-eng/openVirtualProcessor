@@ -74,6 +74,7 @@ public static class OpenVpServer
         if (extraUrls.Count > 0) builder.WebHost.UseUrls(baseUrls + ";" + string.Join(";", extraUrls));
 
         var processor = new Processor(dataDir, cfg.GetValue("Slots", 10), cfg.GetValue("SlotSpinMicroseconds", 0));
+        _ = Task.Run(() => OpenVP.Core.Testing.ThrowawayFolder.Sweep(dataDir)); // copies of slots that a crash left behind
         processor.AddLoader(new SimplSharpLoader());
         processor.AddLoader(new SimplLoader(Path.Combine(processor.DataDirectory, "symbols.json")));
         processor.AddLoader(new LpzLoader(Path.Combine(processor.DataDirectory, "primitives.json")));
@@ -183,6 +184,7 @@ public static class OpenVpServer
                 .WithPrompts<OpenVP.Server.Mcp.OpenVpPrompts>()
                 .WithResources<OpenVP.Server.Mcp.OpenVpResources>()
                 .WithSubscriptionsListenHandler(OpenVP.Server.Mcp.McpNotifications.ListenAsync)
+                .WithRequestFilters(f => f.AddCallToolFilter(OpenVP.Server.Mcp.McpOutput.Limit))
                 .WithMessageFilters(f => f.AddOutgoingFilter(OpenVP.Server.Mcp.McpNotifications.Advertise));
         }
 
@@ -1179,7 +1181,9 @@ public static class OpenVpServer
         mcp.Repro = new ReproApi(repro, roomChecks);
         ReproApi.Map(slotApi, mcp.Repro, Who, (c, a, t, sl) => Note(c, a, t, sl));
 
-        var git = new GitConfigSync(processor.DataDirectory, processor.Slots.Count, () => secretStore.Snapshot().Values.Append(auth.Key ?? ""));
+        // Everything that must not leave this computer in a text: saved secrets, the access key, and the logins of webhooks.
+        IEnumerable<string> Sensitive() => secretStore.Sensitive().Concat(integrations.Store.WebhookSecrets()).Append(auth.Key ?? "").Where(v => v.Length > 0);
+        var git = new GitConfigSync(processor.DataDirectory, processor.Slots.Count, Sensitive);
         var gitQuiet = new HashSet<string> { "git", "flight", "press", "backup", "backup.delete", "check", "report", "start", "stop", "restart", "crash", "export", "push", "internet.on", "internet.off", "undo" };
         activity.Added += e => { if (!gitQuiet.Contains(e.Action) && !e.Action.StartsWith("share") && !e.Action.StartsWith("target")) git.RequestCommit(e.Text); };
         gitQuiet.UnionWith(["knowngood.mark", "knowngood.clear", "knowngood.fallback", "knowngood.ack"]); // kept with the versions, which aren't in git
@@ -1336,6 +1340,7 @@ public static class OpenVpServer
         tickets.Happened += (action, text, n) => activity.Add(action, text, n, Actors.Auto);
         gitQuiet.UnionWith(["ticket.open", "ticket.resolve", "ticket.failed", "ticket.note", "ticket.send", "ticket.test"]); // history, which isn't in git (the settings are)
         reloaders["tickets"] = tickets.Reload;
+        flight.Needed = n => new FlightNeeded(tickets.CapturesInUse(n), problems.CapturesInUse(n));
         mcp.Tickets = new TicketApi(tickets, roomChecks);
         TicketEndpoints.Map(app, slotApi, mcp.Tickets, (c, a, t, sl) => Note(c, a, t, sl));
         // What fixed what (docs/fix-memory.md): learned from playbooks, reports and tickets, and used in the order of the playbooks.
@@ -1741,7 +1746,7 @@ public static class OpenVpServer
             }
         });
 
-        mcp.SupportBundle = DebugEndpoints.Map(app, slotApi, processor, activity, sl => SummaryDto(SummaryOf(sl)), CompatText, Who);
+        mcp.SupportBundle = DebugEndpoints.Map(app, slotApi, processor, activity, sl => SummaryDto(SummaryOf(sl)), CompatText, Who, Sensitive);
         CoverageEndpoints.Map(slotApi, processor, (c, a, t, sl) => Note(c, a, t, sl));
         RoomEndpoints.Map(slotApi, rooms, (c, a, t, sl) => Note(c, a, t, sl));
 

@@ -111,6 +111,8 @@ public sealed record PowerDevice(string Id, string Device, PowerAction Off, Powe
     public const int MaxName = 80, ShortestOff = 3, LongestOff = 600, LongestCheck = 900, HardMaxPerDay = 10;
     public string? ApprovedBy { get; init; }
     public DateTimeOffset? ApprovedAt { get; init; }
+    /// <summary>It came with an import, and nobody here has approved it yet.</summary>
+    public bool? Imported { get; init; }
 
     [JsonIgnore] internal bool NeedsPassword => Username != null || Off.UsesPassword || On?.UsesPassword == true;
     /// <summary>Everywhere the password may be sent. A saved password is only used for the same places.</summary>

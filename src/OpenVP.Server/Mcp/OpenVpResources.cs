@@ -22,6 +22,10 @@ public sealed class OpenVpResources(McpBridge bridge, IHttpContextAccessor http)
     private OpenVpTools Tools => new(bridge, http);
     private static string Out(object value) => JsonSerializer.Serialize(value, Options);
 
+    [McpServerResource(UriTemplate = "openvp://guide", Name = "guide", Title = "Guide to the tools", MimeType = Text)]
+    [Description("How to use OpenVP's tools, group by group: testing, panels, devices, debugging, room health, repairs and upkeep.")]
+    public string Guide() { bridge.Require(Perm.View); return McpGuide.Text; }
+
     [McpServerResource(UriTemplate = "openvp://slots", Name = "slots", Title = "Slots", MimeType = Json)]
     [Description("Every slot you may see: state, program, whether MCP tools may change it (aiTesting), and its devices. Same as list_slots.")]
     public string Slots() => Out(Tools.ListSlots());

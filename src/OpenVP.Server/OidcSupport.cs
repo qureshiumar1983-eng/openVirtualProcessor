@@ -53,7 +53,7 @@ public sealed class OidcSupport
         o.SignInScheme = TempScheme;
         o.Authority = Ready ? s.Authority!.Trim() : "https://openvp.invalid";
         o.ClientId = Ready ? s.ClientId!.Trim() : "openvp-oidc-off";
-        o.ClientSecret = _secrets.Get(SecretName);
+        o.ClientSecret = _secrets.GetFor(SecretName, SecretStore.PlaceOf(s.Authority));
         o.RequireHttpsMetadata = !AllowHttp;
         o.ResponseType = "code";
         o.ResponseMode = "query";
@@ -80,7 +80,7 @@ public sealed class OidcSupport
 
     public object Status() => new
     {
-        enabled = Current.Enabled, ready = Ready, authority = Current.Authority, clientId = Current.ClientId, hasSecret = _secrets.Has(SecretName), scopes = Current.Scopes,
+        enabled = Current.Enabled, ready = Ready, authority = Current.Authority, clientId = Current.ClientId, hasSecret = _secrets.GetFor(SecretName, SecretStore.PlaceOf(Current.Authority)) != null, scopes = Current.Scopes,
         roleClaim = Current.RoleClaim, mappings = Current.Mappings.Select(m => new { value = m.Value, role = Permissions.RoleName(m.Role) }), defaultRole = Current.DefaultRole == null ? null : Permissions.RoleName(Current.DefaultRole.Value),
         allowedDomains = Current.AllowedDomains, userClaim = Current.UserClaim, buttonText = Current.ButtonText, callbackPath = "/signin-oidc"
     };

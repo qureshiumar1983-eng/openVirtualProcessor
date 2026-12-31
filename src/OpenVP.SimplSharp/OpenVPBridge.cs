@@ -14,7 +14,21 @@ namespace OpenVP.SimplSharp
         private static readonly List<IDisposable> Resources = new List<IDisposable>();
 
         /// <summary>Set by the host right after loading this assembly into a slot.</summary>
-        public static ProgramSlot Slot { get; set; }
+        public static ProgramSlot Slot
+        {
+            get => _slot;
+            set
+            {
+                _slot = value;
+                if (value != null && System.Runtime.Loader.AssemblyLoadContext.GetLoadContext(typeof(OpenVPBridge).Assembly) != System.Runtime.Loader.AssemblyLoadContext.Default) _last = value;
+            }
+        }
+        private static ProgramSlot _slot;
+        // A thread of a program that was stopped may go on; it must not get out then either.
+        private static ProgramSlot _last;
+
+        /// <summary>The slot, when its program has to be kept away from real devices now: a throwaway processor, or an automatic test. Else null.</summary>
+        internal static ProgramSlot Kept => (_slot ?? _last) is { } s && (s.Processor.Isolated || s.Io.Redirects.Fence.IsUp) ? s : null;
 
         /// <summary>The control system instance created from the program.</summary>
         public static Crestron.SimplSharpPro.CrestronControlSystem ControlSystem { get; internal set; }
@@ -57,7 +71,7 @@ namespace OpenVP.SimplSharp
         /// device's address can be sent to a simulator) are applied here. Unchanged when there is none.</summary>
         internal static RedirectResult Redirect(string host, int port, string protocol = "tcp")
         {
-            var io = Slot?.Io;
+            var io = (Slot ?? Kept)?.Io;
             if (io == null || string.IsNullOrEmpty(host)) return new RedirectResult(host, port, null);
             var r = io.Redirects.Resolve(host, port, protocol);
             if (r.Redirected) Log("Info", $"Network redirect: {host}:{port} goes to {r.Host}:{r.Port}" + (string.IsNullOrWhiteSpace(r.Entry?.Note) ? "" : $" ({r.Entry!.Note})"));
@@ -65,18 +79,18 @@ namespace OpenVP.SimplSharp
         }
 
         /// <summary>The slot is in a throwaway processor, which reaches only simulators.</summary>
-        internal static bool Isolated => Slot?.Processor.Isolated == true;
+        internal static bool Isolated => (_slot ?? _last)?.Processor.Isolated == true;
 
         /// <summary><see cref="SlotIo.Reach"/>, for connections that redirects don't apply to.</summary>
-        internal static (string Host, int Port) Reach(string host, int port) => Slot?.Io.Reach(host, port) ?? (host, port);
+        internal static (string Host, int Port) Reach(string host, int port) => (Slot ?? Kept)?.Io.Reach(host, port) ?? (host, port);
 
         /// <summary><see cref="SlotIo.Listen"/>, on every address.</summary>
-        internal static System.Net.IPEndPoint Listen(int port) => Slot?.Io.Listen(System.Net.IPAddress.Any, port) ?? new System.Net.IPEndPoint(System.Net.IPAddress.Any, port);
+        internal static System.Net.IPEndPoint Listen(int port) => (Slot ?? Kept)?.Io.Listen(System.Net.IPAddress.Any, port) ?? new System.Net.IPEndPoint(System.Net.IPAddress.Any, port);
 
         /// <summary>For a connection redirects don't apply to: throws when a test keeps the slot away from real devices.</summary>
         internal static void Fenced(string host, int port)
         {
-            if (Slot?.Io.Redirects.Fence.Refuse(host, port) is { } why) throw new System.IO.IOException(why);
+            if ((Slot ?? Kept)?.Io.Redirects.Fence.Refuse(host, port) is { } why) throw new System.IO.IOException(why);
         }
 
         /// <summary>List a socket the program opened, for the socket sniffer (null outside a slot).</summary>

@@ -162,7 +162,7 @@ View is enough to read along; each action then needs Signal (a restart: Operate)
 
 ## Activity, export and backup
 
-Every action that ran or was refused, and how each session ended, is in the activity feed and the audit log; an assistant's are marked (MCP). Playbooks made or changed here are part of an export, a backup and the Git-backed config, with the processor's settings. Importing replaces those with the same id and leaves the others. A `set` action's value is plain text in all of these, so never put a password in a playbook.
+Every action that ran or was refused, and how each session ended, is in the activity feed and the audit log; an assistant's are marked (MCP). Playbooks made or changed here are part of an export, a backup and the Git-backed config, with the processor's settings. Importing replaces those with the same id and leaves the others. After an import from elsewhere, or a change to a file outside OpenVP, none of a playbook's actions is approved until somebody saves it here ([confirmations](confirmations.md)). A `set` action's value is plain text in all of these, so never put a password in a playbook.
 
 ## Limits
 

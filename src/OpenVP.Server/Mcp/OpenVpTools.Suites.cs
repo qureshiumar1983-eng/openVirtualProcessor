@@ -13,7 +13,7 @@ namespace OpenVP.Server.Mcp;
 /// </summary>
 public sealed partial class OpenVpTools
 {
-    [McpServerTool(Name = "run_test_suite", Title = "Run a test suite")]
+    [McpServerTool(Name = "run_test_suite", Title = "Run a test suite", Destructive = true)]
     [Description("Runs a saved test suite (the *.openvp-test.json format, see validate_test_suite) against a slot's program and returns PASS/FAIL/ERROR per test with the failing step, expected vs actual, duration, and log lines and exceptions from that test. "
         + "Each test runs the suite's setup steps, then its own steps, and stops at its first failed step. Step kinds: press, set, wait, expect, expectLog, expectNoExceptions, restart, replay, and for the real loaded panel project pressPanel, setPanel, expectPanel, expectPanelPage (see validate_test_suite for all of them). "
         + "Write a suite for behaviour you've checked by hand so it can be run again after every change, and saved next to the program for CI (openvp test). Presses are real, like press_button. "
@@ -128,7 +128,7 @@ public sealed partial class OpenVpTools
         };
     }
 
-    [McpServerTool(Name = "start_recording", Title = "Start recording a slot")]
+    [McpServerTool(Name = "start_recording", Title = "Start recording a slot", Destructive = false)]
     [Description("Starts recording the slot: every panel press, force and EISC input, and the feedback the program sends back. Do the presses (press_button, set_value), then stop_recording to save it. "
         + "The saved recording is a baseline: replay_recording, or a {\"replay\": \"<id>\"} step in a test suite, checks later that the program still answers the same way. "
         + "Start from a state you can get back to (control_slot restart first), because a replay only sends the inputs.")]
@@ -143,7 +143,7 @@ public sealed partial class OpenVpTools
         return rec.Status(slot);
     }
 
-    [McpServerTool(Name = "stop_recording", Title = "Stop recording and save")]
+    [McpServerTool(Name = "stop_recording", Title = "Stop recording and save", Destructive = false)]
     [Description("Stops recording the slot and saves the recording. Returns its id (use it with replay_recording or a suite's replay step), name, length and how many inputs and feedback changes it holds.")]
     public object StopRecording(
         [Description("Slot number, 1-based.")] int slot,
