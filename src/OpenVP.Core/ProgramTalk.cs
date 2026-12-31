@@ -19,7 +19,7 @@ public sealed class ProgramTalk(Func<TimeSpan>? uptime = null)
     private TimeSpan Now => uptime?.Invoke() ?? Stopwatch.GetElapsedTime(_began);
 
     /// <summary>The program sent this to a port or an address.</summary>
-    internal void Sent(string target, string text)
+    public void Sent(string target, string text)
     {
         var key = text.GetHashCode();
         lock (_gate)

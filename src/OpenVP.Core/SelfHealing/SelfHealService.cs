@@ -523,5 +523,7 @@ public sealed class SelfHealService : IAutomaticGuard, IDisposable
         _alerts.Raised -= OnAlert;
         _timer?.Dispose();
         foreach (var id in _slots.Select(s => s.Running?.SessionId).OfType<string>()) StopSession(id);
+        // With the times as the computer's clock has them now.
+        lock (_gate) if (_slots.Any(s => s.Tries.Count > 0)) TrySaveState();
     }
 }

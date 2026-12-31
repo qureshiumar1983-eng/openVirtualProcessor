@@ -147,6 +147,7 @@ internal sealed class TriggerStore(string data)
         public List<TriggerFiring?>? Firings { get; set; } = new();
         public Dictionary<string, List<DateTimeOffset>?>? Runs { get; set; }
         public Dictionary<string, DateTimeOffset>? Last { get; set; }
+        public Dictionary<string, int>? Failures { get; set; }
         public List<string?>? Open { get; set; }
     }
     private const long MaxFile = 4 * 1024 * 1024;
@@ -178,8 +179,9 @@ internal sealed class TriggerStore(string data)
     /// <summary>What happened, and what the limits count.</summary>
     /// <param name="Runs">When each trigger began a run lately, by its id.</param>
     /// <param name="Last">When its last run ended, or began when that isn't known.</param>
+    /// <param name="Failures">How often each failed in a row; null when it wasn't kept.</param>
     /// <param name="Open">Those whose run was going on.</param>
-    public sealed record Record(IReadOnlyList<TriggerFiring> Firings, IReadOnlyDictionary<string, List<DateTimeOffset>> Runs, IReadOnlyDictionary<string, DateTimeOffset> Last, IReadOnlyList<string> Open);
+    public sealed record Record(IReadOnlyList<TriggerFiring> Firings, IReadOnlyDictionary<string, List<DateTimeOffset>> Runs, IReadOnlyDictionary<string, DateTimeOffset> Last, IReadOnlyDictionary<string, int>? Failures, IReadOnlyList<string> Open);
 
     public Record LoadHistory(int slot)
     {
@@ -188,11 +190,11 @@ internal sealed class TriggerStore(string data)
         // Before the runs were kept by themselves the entries said when they were.
         var runs = f.Runs?.Where(r => r.Value != null).ToDictionary(r => r.Key, r => r.Value!.Take(TriggerRules.MostPerHour).ToList())
             ?? firings.Where(x => x.Outcome != TriggerOutcome.Skipped).GroupBy(x => x.TriggerId).ToDictionary(g => g.Key, g => g.Select(x => x.Time).ToList());
-        return new(firings, runs, f.Last ?? runs.Where(r => r.Value.Count > 0).ToDictionary(r => r.Key, r => r.Value.Max()), f.Open?.OfType<string>().ToList() ?? []);
+        return new(firings, runs, f.Last ?? runs.Where(r => r.Value.Count > 0).ToDictionary(r => r.Key, r => r.Value.Max()), f.Failures, f.Open?.OfType<string>().ToList() ?? []);
     }
 
     public void SaveHistory(int slot, Record r) =>
-        IntegrationFiles.Save(Past(slot), new HistoryFile { Firings = r.Firings.ToList<TriggerFiring?>(), Runs = r.Runs.ToDictionary(x => x.Key, x => (List<DateTimeOffset>?)x.Value), Last = r.Last.ToDictionary(x => x.Key, x => x.Value), Open = [.. r.Open] });
+        IntegrationFiles.Save(Past(slot), new HistoryFile { Firings = r.Firings.ToList<TriggerFiring?>(), Runs = r.Runs.ToDictionary(x => x.Key, x => (List<DateTimeOffset>?)x.Value), Last = r.Last.ToDictionary(x => x.Key, x => x.Value), Failures = r.Failures?.ToDictionary(x => x.Key, x => x.Value), Open = [.. r.Open] });
 }
 
 /// <summary>What a trigger may look like.</summary>

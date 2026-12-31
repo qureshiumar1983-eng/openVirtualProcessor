@@ -69,6 +69,8 @@ public static class SetupAuditTests
         Assert.True(audit.Get().Whole is [{ Id: "backups", Fix: "backup-now" }, { Id: "certificate" } cert] && cert.Text.Contains("2026-03-14") && cert.Text.Contains("by itself"), "runs out");
         https.NotAfter = now.AddDays(-1); Assert.True(audit.Get().Whole[1].Text.Contains("ran out"), "over"); https.NotAfter = null; Assert.True(audit.Get().Whole[1].Text.Contains("no certificate"), "none");
         https.NotAfter = now.AddDays(80); Assert.Equal("backups", Ids(audit.Get().Whole), "good");
+        var loose = new SetupAudit(p, new(checks) { Unowned = n => n == 1 ? ["the trigger “Lamp” of slot 1"] : [] }, () => now).Get();
+        Assert.True(loose.Rooms[0].Gaps.Single(g => g.Id == "owners") is { Severity: "medium", Missing: [var one] } own && one.Contains("Lamp") && own.Text.Contains("save it again") && loose.Rooms[1].Fine.Contains("owners") && loose.Whole.All(g => g.Id != "owners"), "what acts for nobody, where it is");
         var bare = new SetupAudit(p, new(checks), () => now).Get();
         Assert.True(Ids(bare.Whole) == "backups" && bare.Whole[0].Fix == null && bare.Rooms[0].Gaps[0] is { Id: "alert-routes" } off && off.Text.Contains("switched off"), "without alerts and backups");
     }

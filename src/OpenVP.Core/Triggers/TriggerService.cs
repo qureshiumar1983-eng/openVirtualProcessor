@@ -131,15 +131,15 @@ public sealed class TriggerService : IDisposable
             foreach (var f in past.Firings) t.History.AddLast(f);
             foreach (var (id, runs) in past.Runs) t.Of(id).Runs.AddRange(runs.Order().Select(x => new SteadyMark(_time, x)));
             foreach (var (id, last) in past.Last) t.Of(id).Last = new SteadyMark(_time, last);
+            foreach (var g in t.History.Where(f => f.Outcome != TriggerOutcome.Skipped).GroupBy(f => f.TriggerId))
+                t.Of(g.Key).Failures = past.Failures != null ? past.Failures.GetValueOrDefault(g.Key) : g.TakeWhile(f => f.Outcome == TriggerOutcome.Failed && f.Time > (defs.Find(d => d.Id == g.Key)?.Saved ?? default)).Count();
             // A run that OpenVP didn't outlive counts as a failure: if it is what brings OpenVP down, it ends after a few times.
             foreach (var id in past.Open)
                 if (defs.Find(d => d.Id == id) is { } d)
+                {
+                    t.Of(id).Failures = (past.Failures?.GetValueOrDefault(id) ?? t.Of(id).Failures) + 1;
                     t.History.AddFirst(new TriggerFiring(t.Of(id).Runs.LastOrDefault()?.When ?? _clock(), id, d.Name, "It had begun", TriggerOutcome.Failed, ["OpenVP stopped while it was running, so nobody knows how far it came."]));
-            foreach (var g in t.History.Where(f => f.Outcome != TriggerOutcome.Skipped).GroupBy(f => f.TriggerId))
-            {
-                var live = t.Of(g.Key);
-                live.Failures = g.TakeWhile(f => f.Outcome == TriggerOutcome.Failed && f.Time > (defs.Find(d => d.Id == g.Key)?.Saved ?? default)).Count();
-            }
+                }
         }
     }
 
@@ -248,7 +248,9 @@ public sealed class TriggerService : IDisposable
                 d = d with { Then = then, Allowed = needs.Distinct().Select(p => p.ToString()).ToList(), By = by, Author = author, Saved = now, OffReason = null };
             }
             Change(t, old, d);
-            lock (t.Gate) if (d.Enabled) t.Of(d.Id).Failures = 0;
+            bool failed;
+            lock (t.Gate) { failed = d.Enabled && t.States.GetValueOrDefault(d.Id)?.Failures > 0; if (failed) t.Of(d.Id).Failures = 0; }
+            if (failed) SaveHistory(t);
         }
         return View(t, d);
     }
@@ -416,7 +418,8 @@ public sealed class TriggerService : IDisposable
             TriggerStore.Record all;
             lock (t.Gate)
                 all = new(t.History.ToList(), t.States.Where(s => s.Value.Runs.Count > 0).ToDictionary(s => s.Key, s => s.Value.Runs.Where(r => r.Age < TimeSpan.FromHours(1)).Select(r => r.When).ToList()),
-                    t.States.Where(s => s.Value.Last != null).ToDictionary(s => s.Key, s => s.Value.Last!.When), closing ? [] : t.Open.ToList());
+                    t.States.Where(s => s.Value.Last != null).ToDictionary(s => s.Key, s => s.Value.Last!.When),
+                    t.States.Where(s => s.Value.Failures > 0).ToDictionary(s => s.Key, s => s.Value.Failures), closing ? [] : t.Open.ToList());
             try { _store.SaveHistory(t.Slot.Number, all); return true; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; /* it stays in memory */ }
         }
     }
@@ -602,7 +605,7 @@ public sealed class TriggerService : IDisposable
         _disposed = true;
         if (_alerts != null) _alerts.Raised -= OnAlert;
         _timer?.Dispose();
-        // Written as over: OpenVP ends as it should, so a run that is cut short now is no failure.
-        foreach (var t in _slots) { Arm(t); bool any; lock (t.Gate) any = t.Open.Count > 0; if (any) SaveHistory(t, closing: true); }
+        // Written as over: OpenVP ends as it should, so a run that is cut short now is no failure. And with the times as the computer's clock has them now.
+        foreach (var t in _slots) { Arm(t); bool any; lock (t.Gate) any = t.States.Values.Any(l => l.Runs.Count > 0); if (any) SaveHistory(t, closing: true); }
     }
 }

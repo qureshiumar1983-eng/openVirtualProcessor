@@ -32,6 +32,7 @@ The **quiet time** is in the time zone of the server that deploys. It says when 
 
 - **Pause** and **Cancel** finish the room being worked on first, so none is left half done. Cancelling doesn't take the new program out of rooms that have it.
 - When the server that deploys restarts, the deploy goes on. Each step is saved before it is taken, and the target is asked which version it has before anything is sent, so a program that got there isn't loaded again.
+- A deploy runs for whoever started it. When that account or token is gone, switched off or no longer an Admin, the deploy pauses before the next room and raises an info alert; the room being worked on is finished. Whoever resumes it takes it over.
 - If a target stops answering for 5 minutes, the deploy pauses. After a load, nobody can tell how that room is, so you decide.
 - If someone loads another program into the slot meanwhile, the deploy leaves it alone and asks.
 - A deploy that waited for 7 days asks before it goes on.

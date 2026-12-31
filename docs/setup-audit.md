@@ -17,6 +17,7 @@ What isn't set up yet, in every room with a program and for OpenVP itself: the m
 | Crash policy | some | a crashed program is started again |
 | Known-good version | some | the loaded version is the [known-good](last-known-good.md) one |
 | Watched devices | some | at least one [device is watched](device-watch.md) |
+| Runs for somebody | some | every trigger, schedule, self-healing and deploy knows for whom it runs. Those from before OpenVP kept that go on, whoever has left: look at each and save it again, and it runs for you |
 | Room model | a little | there is a [room model](room-model.md) and a person confirmed all of it |
 | Flight recorder | a little | it is [on](flight-recorder.md) |
 

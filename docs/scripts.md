@@ -67,7 +67,7 @@ A step that fails, such as an `expect`, ends the script. `expectLog` looks at lo
 
 Saving checks the whole script. The last 10 versions are kept (up to 50 scripts in a slot, 64 KB each), in `program01/scripts` in the data folder. They are part of exports and of git-backed config. Don't put passwords in them.
 
-You need the permission for **everything** in the script, reached or not: setting signals, and what steps such as `restart` or `replay` ask for. It is checked when you save, change or delete one, and again when you run one. A locked slot refuses a run. While it runs, OpenVP asks before every step whether it may go on: the script stops when someone else locks the slot, or when its program is replaced or restarted by anything but the script. After a change of program the teardown isn't run either.
+You need the permission for **everything** in the script, reached or not: setting signals, and what steps such as `restart` or `replay` ask for. It is checked when you save, change or delete one, and again when you run one. A locked slot refuses a run. While it runs, OpenVP asks before every step whether it may go on: the script stops when the account or token that started it is gone, switched off or lacks a permission it needs, when someone else locks the slot, or when its program is replaced or restarted by anything but the script. After a change of program the teardown isn't run either.
 
 One script runs in a slot at a time, and none next to a live test suite.
 

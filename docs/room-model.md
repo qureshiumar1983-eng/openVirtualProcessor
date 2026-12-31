@@ -6,7 +6,7 @@ Open it in the console under **Tools, Room model** (`/room.html?slot=1`). The pa
 
 ## What is in it
 
-- **The room**: a name, a type (boardroom, classroom, …) and its own roles: power, source, volume, mute, error, and `occupied` (feedback only: occupied or empty), which keeps [scheduled room checks](room-checks.md#never-in-the-way) from starting while someone is there.
+- **The room**: a name, a type (boardroom, classroom, …) and its own roles: power, source, volume, mute, error, and `occupied` (feedback only: occupied or empty), which keeps [scheduled room checks](room-checks.md#never-in-the-way) from starting while someone is there, and `call` (feedback only: in a call or not; a device can have it too). OpenVP restarts a program or takes a device's power [by itself](self-healing.md) only where `occupied`, or the power feedback of the room or a device, is confirmed.
 - **Devices**: a plain name, a kind (`display`, `projector`, `screen`, `switcher`, `dsp`, `microphone`, `camera`, `touchpanel`, `codec`, `other`), maker and model if you like, and how the program reaches it: a COM port, a socket endpoint or an IP ID.
 - **Roles** on a device: `power`, `input`, `volume`, `mute`, `online`, `position` (up or down), `error`. Each has a direction: `feedback` is read, `command` is done. The room and each device have at most one role per meaning and direction.
 
@@ -22,7 +22,7 @@ A role names a signal, or a control of the generated panel (`IPID03.d10`: the pr
 { "meaning": "volume", "direction": "feedback", "control": "Vol_Fb", "min": 0, "max": 65535 }
 ```
 
-`when` is the same expression language as watches (without `for`). A command pulses its digital signal, or sets the signal when it has a `value`. Power, mute, online, error and occupied feedback on one digital signal need no values: high is on. A negative `min` means the level is a signed analog.
+`when` is the same expression language as watches (without `for`). A command pulses its digital signal, or sets the signal when it has a `value`. Power, mute, online, error, occupied and call feedback on one digital signal need no values: high is on. A negative `min` means the level is a signed analog.
 
 ## Reading the room
 

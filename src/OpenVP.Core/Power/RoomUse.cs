@@ -58,7 +58,8 @@ public sealed class RoomUse(Processor processor, RoomModels? rooms, Func<Program
         return all.Any(s => s is { Kind: SigKind.Digital, Value: true } && SaysCall(s.Name)) ? "A signal of the program says that there is a call." : null;
     }
 
-    internal static bool SaysCall(string name)
+    /// <summary>Whether a digital signal of this name, when it is high, says that a call is going on.</summary>
+    public static bool SaysCall(string name)
     {
         var words = System.Text.RegularExpressions.Regex.Matches(name, "[A-Z]?[a-z]+|[A-Z]+(?![a-z])").Select(m => m.Value.ToLowerInvariant()).ToList();
         bool Has(params string[] any) => any.Any(words.Contains);
