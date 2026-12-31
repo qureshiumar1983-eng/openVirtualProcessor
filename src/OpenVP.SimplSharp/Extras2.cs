@@ -351,6 +351,7 @@ namespace Crestron.SimplSharp.Reflection
         public static Assembly GetExecutingAssembly() => new Assembly(SR.Assembly.GetCallingAssembly());
         public static Assembly LoadFrom(string path)
         {
+            if (OpenVPBridge.Isolated) return new Assembly(OpenVP.SimplSharp.Interop.SystemCalls.LoadIsolated(path));
             var ctx = System.Runtime.Loader.AssemblyLoadContext.GetLoadContext(SR.Assembly.GetCallingAssembly()) ?? System.Runtime.Loader.AssemblyLoadContext.Default;
             return new Assembly(ctx.LoadFromAssemblyPath(CrestronIO.Paths.Map(path)));
         }
@@ -446,7 +447,8 @@ namespace Crestron.SimplSharp.CrestronSockets
                 _rec?.Close("closed");
                 _rec = OpenVPBridge.Sock("SecureTCPClient", "client", "tcp", "", $"{AddressClientConnectedTo}:{PortNumber}");
                 _tcp = new TcpClient();
-                var connect = _tcp.ConnectAsync(AddressClientConnectedTo, PortNumber);
+                var to = OpenVPBridge.Reach(AddressClientConnectedTo, PortNumber);
+                var connect = _tcp.ConnectAsync(to.Host, to.Port);
                 if (SocketSendOrReceiveTimeOutInMs > 0 && !connect.Wait(SocketSendOrReceiveTimeOutInMs)) throw new TimeoutException();
                 connect.GetAwaiter().GetResult();
                 _ssl = new SslStream(_tcp.GetStream(), false, (_, _, _, _) => true);
@@ -579,7 +581,9 @@ namespace Crestron.SimplSharp.CrestronWebSocketClient
             {
                 _ws = new System.Net.WebSockets.ClientWebSocket();
                 if (!VerifyServerCertificate) _ws.Options.RemoteCertificateValidationCallback = (_, _, _, _) => true;
-                _ws.ConnectAsync(Target(), CancellationToken.None).GetAwaiter().GetResult();
+                var target = Target();
+                if (OpenVPBridge.Isolated) target = OpenVP.SimplSharp.Interop.SystemCalls.MapUri(target);
+                _ws.ConnectAsync(target, CancellationToken.None).GetAwaiter().GetResult();
                 return WEBSOCKET_RESULT_CODES.WEBSOCKET_CLIENT_SUCCESS;
             }
             catch (Exception e) { OpenVPBridge.Log("Warning", $"WebSocket {URL}: {e.Message}"); return WEBSOCKET_RESULT_CODES.WEBSOCKET_CLIENT_ERROR; }

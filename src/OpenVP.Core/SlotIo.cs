@@ -20,6 +20,7 @@ public sealed class SlotIo : IDisposable
         Simulators = new SlotSimulators(this, Path.Combine(Folder, "simulators.json"), clock);
         Redirects = new NetworkRedirects(Path.Combine(Folder, "redirects.json"));
         Redirects.SimResolver = Simulators.Endpoint;
+        Redirects.Isolated = () => slot.Processor.Isolated;
         Remap = new IpIdRemap(Path.Combine(Folder, "ipremap.json"));
         Sockets.Devices = DeviceWatches = new DeviceWatches(this, Path.Combine(Folder, "watches.json"));
         Sockets.ErrorTables = ErrorTables = new ErrorCodes.SlotErrorTables(Path.Combine(Folder, "errortables.json"));
@@ -39,6 +40,13 @@ public sealed class SlotIo : IDisposable
     public ErrorCodes.SlotErrorTables ErrorTables { get; }
     /// <summary>The web-scripting (CWS) servers the program registered, served at <c>/cws/{slot}/...</c> by the console.</summary>
     public CwsHost Cws { get; } = new();
+
+    /// <summary>Where a connection that network redirects don't apply to (TLS, SSH, a SIMPL Windows TCP symbol) may go: unchanged, except in an isolated processor.</summary>
+    public (string Host, int Port) Reach(string host, int port, string protocol = "tcp") =>
+        Slot.Processor.Isolated && Redirects.Resolve(host, port, protocol) is var r ? (r.Host, r.Port) : (host, port);
+
+    /// <summary>What a program's server or UDP socket binds to: what it asked for, except in an isolated processor.</summary>
+    public IPEndPoint Listen(IPAddress address, int port) => Slot.Processor.Isolated ? new(IPAddress.Loopback, 0) : new(address, port);
 
     /// <summary>Whether <paramref name="endpoint"/> (<c>host:port</c>) is where a device simulator of any slot listens. They listen on this computer only.</summary>
     public bool IsSimulator(string protocol, string endpoint)

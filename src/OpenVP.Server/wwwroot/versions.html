@@ -29,11 +29,17 @@
       <label class="muted" style="display:flex;gap:6px;align-items:center">Keep the last <input type="number" id="keep" min="1" max="1000" style="width:5.5em"> versions per slot</label>
       <button id="keep-save" class="small">Save</button>
       <span class="sp"></span>
+      <button id="bi-open" data-perm="LoadProgram" title="A test or recording that used to pass fails now: find the version it started in, without touching the slot">Find what broke…</button>
       <button id="cmp-open" title="Compare two versions, or a version with the program loaded now">Compare…</button>
     </div>
     <div id="kg" class="muted" role="status"></div>
     <div class="scroll-x"><table id="tbl" class="cards"><thead><tr><th>Last loaded</th><th>Program</th><th>How</th><th class="num">Loads</th><th class="num">Size</th><th>Note</th><th></th></tr></thead><tbody></tbody></table></div>
     <div id="empty" class="muted" hidden>No versions yet. Load a program into this slot.</div>
+  </div>
+  <div class="card" id="bi-card" hidden>
+    <h2><span id="bi-h"></span> <span class="sp" style="flex:1"></span><button class="small" id="bi-stop" data-perm="LoadProgram">Stop</button><button class="small" id="bi-close">Close</button></h2>
+    <div id="bi-out" role="status" aria-live="polite"></div>
+    <div class="scroll-x"><table id="bi-tbl" class="cards"><thead><tr><th>First loaded</th><th>Version</th><th>Result</th><th>Why</th></tr></thead><tbody></tbody></table></div>
   </div>
   <div class="card" id="report-card" hidden>
     <h2>Comparison <span class="sp" style="flex:1"></span><button class="small" id="report-copy">Copy as text</button><button class="small" id="report-close">Close</button></h2>
@@ -48,6 +54,18 @@
   <label>After<select id="cmp-b"></select></label>
   <div class="err" id="cmp-err"></div>
   <div class="row"><button type="button" data-close>Cancel</button><button type="button" class="primary" id="cmp-go">Compare</button></div>
+</form></dialog>
+<dialog id="bi-dlg" aria-labelledby="bi-title"><form method="dialog" onsubmit="return false" class="stack">
+  <h2 id="bi-title">Find what broke</h2>
+  <p class="muted" style="margin:0">Tries the versions in copies of their own until it finds the first one that fails. The room goes on undisturbed, but its devices can't be reached from there: only this slot's simulators answer.</p>
+  <label>What fails now<select id="bi-what"></select></label>
+  <label id="bi-file-l" hidden>Test suite file<input type="file" id="bi-file" accept=".json"></label>
+  <label id="bi-fast-l" class="inline" hidden><input type="checkbox" id="bi-fast"> Shorten the recording's long pauses</label>
+  <label>A version that worked<select id="bi-from"></select></label>
+  <label>A version that fails<select id="bi-to"></select></label>
+  <label>Tries per version, at most<select id="bi-tries"><option value="1">1 (quick, less sure)</option><option value="3" selected>3</option><option value="5">5 (for a test that fails now and then)</option></select></label>
+  <div class="err" id="bi-err"></div>
+  <div class="row"><button type="button" data-close>Cancel</button><button type="button" class="primary" id="bi-go">Start</button></div>
 </form></dialog>
 <dialog id="cf-dlg" aria-labelledby="cf-title"><form method="dialog" id="cf-form">
   <h2 id="cf-title"></h2><div id="cf-text" style="white-space:pre-wrap"></div>
@@ -74,7 +92,7 @@ async function init() {
   load();
 }
 async function load() {
-  $("#slotn").textContent = slot; $("#report-card").hidden = true;
+  $("#slotn").textContent = slot; $("#report-card").hidden = true; biLoad();
   const s = slots.find(x => x.number === slot); $("#prog").textContent = s?.program ? `${s.program} (${s.state})` : "empty";
   let kg = null;
   try { [data, kg] = await Promise.all([api(S("/versions")), api(S("/known-good"))]); } catch (e) { fail(e.message); return; }
@@ -145,6 +163,50 @@ $("#cmp-go").onclick = async () => {
   } catch (e) { $("#cmp-err").textContent = e.message; }
   $("#cmp-go").disabled = false; $("#cmp-go").textContent = "Compare";
 };
+// Find what broke
+let biT = 0, biRun = null, biShown = null, biHidden = null;
+async function biLoad() {
+  clearTimeout(biT); const n = slot;
+  let r; try { r = (await api(S("/versions/bisect"))).run; } catch (e) { if (n === slot && biRun && !biRun.finished) biT = setTimeout(biLoad, 5000); return; }
+  if (n !== slot) return;
+  const was = biRun; biRun = r;
+  $("#bi-card").hidden = !r || r.id === biHidden; if ($("#bi-card").hidden) return;
+  const running = !r.finished, names = { passes: ["ok", "passes"], fails: ["err", "fails"], unknown: ["warn", "couldn't be tried"] };
+  $("#bi-h").textContent = `When did “${r.name}” start to fail?`; $("#bi-stop").hidden = !running; $("#bi-close").hidden = running;
+  $("#bi-out").innerHTML = `<p>${running ? pill("", "looking") : r.state === "found" ? pill(r.certain ? "ok" : "warn", r.certain ? "found" : "not certain") : pill("warn", r.state === "stopped" ? "stopped" : "no answer")} <b>${esc(r.headline)}</b></p>`
+    + r.doubts.map(d => `<div class="note">${esc(d)}</div>`).join("") + `<p class="muted">Started by ${esc(r.who)}, ${esc(when(r.started))}</p>`;
+  $("#bi-tbl tbody").innerHTML = r.versions.map(v => { const [cls, text] = names[v.result] || ["", "not tried"];
+    return `<tr><td data-l="First loaded">${esc(when(v.firstLoaded))}</td><td class="wrap" data-l="Version"><b>${esc(v.name)}</b> <span class="muted mono">${esc(v.id.slice(0, 7))}</span>${v.note ? `<br><span class="muted">${esc(v.note)}</span>` : ""}</td>
+      <td data-l="Result">${v.result ? pill(cls, text) : `<span class="muted">${text}</span>`}${v.flaky ? ` <span class="muted">passed ${num(v.passes)}, failed ${num(v.fails)}</span>` : ""}</td><td class="wrap" data-l="Why">${esc(v.why || "")}</td></tr>`; }).join("");
+  if (running) biT = setTimeout(biLoad, 1500);
+  else if (r.state === "found" && biShown !== r.id) {
+    biShown = r.id;
+    try { const d = await api(S("/versions/diff"), "POST", { a: r.lastPass, b: r.firstFail }); if (n !== slot) return; lastText = d.text; $("#report").innerHTML = diffHtml(d); $("#report-card").hidden = false; if (was && was.id === r.id) $("#bi-card").scrollIntoView({ behavior: "smooth" }); } catch (e) { fail(e.message); }
+  }
+}
+function biKind() { const w = $("#bi-what").value; $("#bi-file-l").hidden = w !== "file"; $("#bi-fast-l").hidden = !w.startsWith("r:"); }
+$("#bi-what").onchange = biKind;
+$("#bi-open").onclick = async () => {
+  let checks, recs;
+  try { [checks, recs] = await Promise.all([api(S("/checks")), api(S("/recordings"))]); } catch (e) { fail(e.message); return; }
+  const group = (label, items) => items.length ? `<optgroup label="${label}">${items.join("")}</optgroup>` : "";
+  $("#bi-what").innerHTML = group("Room checks", checks.checks.map(c => `<option value="c:${esc(c.id)}">${esc(c.name)}</option>`)) + group("Recordings", recs.map(r => `<option value="r:${esc(r.id)}">${esc(r.name)}</option>`)) + `<option value="file">A test suite file…</option>`;
+  const vs = data.versions.filter(v => v.available).sort((a, b) => new Date(a.firstLoaded) - new Date(b.firstLoaded));
+  const opts = vs.map(v => `<option value="${esc(v.id)}">${esc(v.name)} · ${esc(when(v.firstLoaded))} · ${esc(v.id.slice(0, 7))}${v.knownGood ? " · known good" : ""}${v.current ? " · loaded now" : ""}</option>`);
+  $("#bi-from").innerHTML = opts.join(""); $("#bi-to").innerHTML = [...opts].reverse().join("");
+  $("#bi-err").textContent = ""; biKind(); $("#bi-dlg").showModal();
+};
+$("#bi-go").onclick = async () => {
+  const w = $("#bi-what").value, body = { from: $("#bi-from").value, to: $("#bi-to").value, tries: Number($("#bi-tries").value) }; $("#bi-err").textContent = "";
+  try {
+    if (w === "file") { const f = $("#bi-file").files[0]; if (!f) throw new Error("Choose the test suite file."); body.suite = await f.text(); }
+    else if (w.startsWith("r:")) { body.recordingId = w.slice(2); body.fast = $("#bi-fast").checked; } else body.checkId = w.slice(2);
+    await api(S("/versions/bisect"), "POST", body);
+    $("#bi-dlg").close(); $("#report-card").hidden = true; await biLoad(); $("#bi-card").scrollIntoView({ behavior: "smooth" });
+  } catch (e) { $("#bi-err").textContent = e.message; }
+};
+$("#bi-stop").onclick = async () => { try { await api(S("/versions/bisect"), "DELETE"); } catch (e) { fail(e.message); } biLoad(); };
+$("#bi-close").onclick = () => { biHidden = biRun?.id; $("#bi-card").hidden = true; };
 $("#report-close").onclick = () => { $("#report-card").hidden = true; };
 $("#report-copy").onclick = async () => { try { await navigator.clipboard.writeText(lastText); flash("Copied"); } catch { fail("Couldn't copy. Select the report and copy it."); } };
 init().catch(e => fail(e.message));

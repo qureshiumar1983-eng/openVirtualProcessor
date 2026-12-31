@@ -282,7 +282,7 @@ namespace Crestron.SimplSharp.CrestronSockets
             {
                 _udp?.Dispose();
                 _rec?.Close("closed");
-                _udp = new UdpClient(LocalPort) { EnableBroadcast = true };
+                _udp = new UdpClient(OpenVPBridge.Listen(LocalPort)) { EnableBroadcast = true };
                 var to = AddressToAcceptConnectionFrom is null or "0.0.0.0" ? null : OpenVPBridge.Redirect(AddressToAcceptConnectionFrom, PortNumber, "udp");
                 _remote = to == null ? null : new System.Net.IPEndPoint(System.Net.Dns.GetHostAddresses(to.Host).First(), to.Port);
                 _rec = OpenVPBridge.Sock("UDPServer", "server", "udp", OpenVPBridge.Ep(_udp.Client.LocalEndPoint), to == null ? "" : $"{AddressToAcceptConnectionFrom}:{PortNumber}");

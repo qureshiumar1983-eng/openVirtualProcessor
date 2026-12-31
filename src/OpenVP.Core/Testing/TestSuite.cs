@@ -169,6 +169,13 @@ public sealed class TestSuite
         Teardown = Teardown, TeardownTimeoutSeconds = TeardownTimeoutSeconds, Live = Live, BaseDirectory = BaseDirectory, Expanded = Expanded
     };
 
+    /// <summary>The suite without its "live" block, for a processor of its own: nobody is in that room.</summary>
+    public TestSuite WithoutLive() => Live == null ? this : new TestSuite
+    {
+        Name = Name, Description = Description, Program = Program, Slot = Slot, Panels = Panels, Setup = Setup, Tests = Tests,
+        Teardown = Teardown, TeardownTimeoutSeconds = TeardownTimeoutSeconds, BaseDirectory = BaseDirectory, Expanded = Expanded
+    };
+
     /// <summary>The tests whose name contains <paramref name="filter"/> (case-insensitive), or all of them.</summary>
     public IEnumerable<TestCase> Matching(string? filter) =>
         string.IsNullOrWhiteSpace(filter) ? Tests : Tests.Where(t => t.Name.Contains(filter.Trim(), StringComparison.OrdinalIgnoreCase));

@@ -79,9 +79,34 @@ public static class SystemCallRewriter
     /// Rewrites the assembly if it makes any such call. Returns false (and leaves the outputs null) when there is nothing to change
     /// or the assembly can't be rewritten (a mixed-mode or ReadyToRun image, say): load the original then.
     /// </summary>
-    public static bool TryRewrite(byte[] dll, byte[]? portablePdb, out byte[]? newDll, out byte[]? newPdb, out int calls)
+    public static bool TryRewrite(byte[] dll, byte[]? portablePdb, out byte[]? newDll, out byte[]? newPdb, out int calls) =>
+        TryRewrite(dll, portablePdb, out newDll, out newPdb, out calls, out _);
+
+    /// <summary>The same for a slot. In an isolated processor (<see cref="Core.Processor.Isolated"/>) an assembly that can't be rewritten throws: its network calls would reach the real room.</summary>
+    public static bool TryRewrite(Core.ProgramSlot? slot, string name, byte[] dll, byte[]? portablePdb, out byte[]? newDll, out byte[]? newPdb, out int calls)
     {
-        newDll = null; newPdb = null; calls = 0;
+        var done = TryRewrite(dll, portablePdb, out newDll, out newPdb, out calls, out var cant);
+        if (slot?.Processor.Isolated != true || !cant && !GetsAround(dll)) return done;
+        slot.Processor.IsolationRefusal = $"{name} can't be kept off the network, so it isn't run in a throwaway processor.";
+        throw new NotSupportedException(slot.Processor.IsolationRefusal);
+    }
+
+    /// <summary>The assembly has calls that go out without passing through a wrapper: mail, other programs, and sockets given their address in a way that isn't mapped.</summary>
+    private static bool GetsAround(byte[] dll)
+    {
+        using var module = ModuleDefinition.ReadModule(new MemoryStream(dll));
+        return module.GetMemberReferences().OfType<MethodReference>().Any(m => (m.DeclaringType.FullName, m.Name) switch
+        {
+            ("System.Net.Mail.SmtpClient", var n) => n.StartsWith("Send", StringComparison.Ordinal),
+            ("System.Diagnostics.Process", "Start") => true,
+            ("System.Net.Sockets.SocketAsyncEventArgs", "set_RemoteEndPoint") => true,
+            (var t, _) => t.StartsWith("System.Net.Sockets.", StringComparison.Ordinal) && m.Parameters.Any(p => p.ParameterType.FullName == "System.Net.IPAddress[]")
+        });
+    }
+
+    private static bool TryRewrite(byte[] dll, byte[]? portablePdb, out byte[]? newDll, out byte[]? newPdb, out int calls, out bool cant)
+    {
+        newDll = null; newPdb = null; calls = 0; cant = true;
         if (!Enabled) return false;
         try
         {
@@ -96,6 +121,7 @@ public static class SystemCallRewriter
             if (!module.IsMain || (module.Attributes & ModuleAttributes.ILOnly) == 0) return false;
 
             calls = Rewrite(module);
+            cant = false;
             if (calls == 0) return false;
 
             var output = new MemoryStream();
@@ -115,7 +141,7 @@ public static class SystemCallRewriter
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
-            newDll = null; newPdb = null; calls = 0;
+            newDll = null; newPdb = null; calls = 0; cant = true;
             return false;
         }
     }

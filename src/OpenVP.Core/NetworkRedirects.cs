@@ -44,6 +44,10 @@ public sealed class NetworkRedirects
     /// <summary>Turns <c>sim:ID</c> into a local endpoint (host, port); null if that simulator isn't listening.</summary>
     public Func<string, (string Host, int Port)?>? SimResolver { get; set; }
 
+    /// <summary>The slot is in an isolated processor (<see cref="Processor.Isolated"/>): only its own simulators can be reached.</summary>
+    internal Func<bool> Isolated { get; set; } = () => false;
+    private static readonly RedirectEntry Nowhere = new() { From = "*", To = "127.0.0.1:1", Note = "a throwaway processor reaches only simulators" };
+
     public IReadOnlyList<RedirectEntry> List { get { lock (_gate) return _entries.Select(Copy).ToList(); } }
 
     private static RedirectEntry Copy(RedirectEntry e) => new() { Id = e.Id, From = e.From, To = e.To, Proto = e.Proto, Enabled = e.Enabled, Note = e.Note };
@@ -124,6 +128,7 @@ public sealed class NetworkRedirects
         host = (host ?? "").Trim();
         List<RedirectEntry> candidates;
         lock (_gate) candidates = _entries.Where(e => e.Enabled).Select(Copy).ToList();
+        var isolated = Isolated();
         foreach (var e in candidates
             .Where(e => e.Proto == "any" || e.Proto == proto)
             .Select(e => (e, f: ParseEndpoint(e.From)))
@@ -137,9 +142,11 @@ public sealed class NetworkRedirects
                 if (ep is { } r) return new RedirectResult(r.Host, r.Port, e);
                 continue; // that simulator isn't listening: connect normally
             }
+            if (isolated) continue;
             var (th, tp) = ParseEndpoint(e.To);
             return new RedirectResult(th, tp ?? port, e);
         }
+        if (isolated) return new RedirectResult("127.0.0.1", 1, Nowhere); // nothing listens there: refused at once
         return new RedirectResult(host, port, null);
     }
 

@@ -284,7 +284,7 @@ namespace Crestron.Logos.SplusLibrary
             {
                 socket.Listener?.Stop();
                 var ip = string.IsNullOrEmpty(address) || address == "0.0.0.0" ? IPAddress.Any : IPAddress.Parse(address);
-                socket.Listener = new TcpListener(ip, port);
+                socket.Listener = new TcpListener(socket.Owner?.Slot?.Io.Listen(ip, port) ?? new IPEndPoint(ip, port));
                 socket.Listener.Start();
                 socket.PortNumber = port;
                 socket.SocketStatus = 1;

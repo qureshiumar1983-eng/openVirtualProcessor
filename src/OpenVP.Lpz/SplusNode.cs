@@ -23,6 +23,9 @@ internal sealed class LpzLoadContext : AssemblyLoadContext
         _shimDir = shimDir;
     }
 
+    /// <summary>Set for an isolated processor (<see cref="Processor.Isolated"/>), where these libraries' plain .NET network calls have to be kept in too.</summary>
+    public ProgramSlot? Slot { get; init; }
+
     public List<string> Unresolved { get; } = new();
 
     protected override Assembly? Load(AssemblyName name)
@@ -41,7 +44,12 @@ internal sealed class LpzLoadContext : AssemblyLoadContext
         var local = Path.Combine(_programDir, simple + ".dll");
         // Load the program's own assemblies from memory so the files aren't locked (Windows), which would
         // stop a recompiled program from replacing them on the next load.
-        if (File.Exists(local)) return LoadFromStream(new MemoryStream(File.ReadAllBytes(local)));
+        if (File.Exists(local))
+        {
+            var dll = File.ReadAllBytes(local);
+            if (Slot?.Processor.Isolated == true && SimplSharpHost.SystemCallRewriter.TryRewrite(Slot, simple + ".dll", dll, null, out var kept, out _, out _)) dll = kept!;
+            return LoadFromStream(new MemoryStream(dll));
+        }
         if (crestronName) { Unresolved.Add(simple); return null; }
         if (!simple.StartsWith("System", StringComparison.Ordinal) && simple != "netstandard") Unresolved.Add(simple);
         return null; // framework assemblies come from the default context

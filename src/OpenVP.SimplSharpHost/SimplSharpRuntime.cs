@@ -144,7 +144,7 @@ public sealed partial class SimplSharpRuntime : IProgramRuntime, IProgramAnalysi
         if (Compat.ControlSystemType == null)
             throw new InvalidOperationException($"{ProgramName}: no class deriving from CrestronControlSystem.");
 
-        _alc = new SlotLoadContext(_slot.Number, Path.GetDirectoryName(_programDll)!, _shimDir);
+        _alc = new SlotLoadContext(_slot.Number, Path.GetDirectoryName(_programDll)!, _shimDir) { Slot = _slot };
         var shim = _alc.LoadFromAssemblyPath(Path.Combine(_shimDir, "OpenVP.SimplSharp.dll"));
         _bridge = shim.GetType("OpenVP.SimplSharp.OpenVPBridge", throwOnError: true)!;
         _bridge.GetProperty("Slot")!.SetValue(null, _slot);

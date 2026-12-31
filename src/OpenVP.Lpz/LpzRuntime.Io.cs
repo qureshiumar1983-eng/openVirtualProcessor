@@ -388,7 +388,8 @@ public sealed partial class LpzRuntime
                 try
                 {
                     Status(1, false);
-                    await client.ConnectAsync(host, port, ct);
+                    var to = Runtime._slot.Io.Reach(host, port);
+                    await client.ConnectAsync(to.Host, to.Port, ct);
                     rec.Connected(client.Client.LocalEndPoint?.ToString());
                     _stream = client.GetStream();
                     Status(2, true);
@@ -440,7 +441,7 @@ public sealed partial class LpzRuntime
                 var host = Address(Symbol.IpId ?? 0);
                 var bytes = Encoding.Latin1.GetBytes(s);
                 _rec?.Sent(bytes, 0, bytes.Length);
-                try { _udp.SendAsync(bytes, bytes.Length, host, Port); } catch (Exception e) { Log("Warning", e.Message); }
+                try { var to = Runtime._slot.Io.Reach(host, Port, "udp"); _udp.SendAsync(bytes, bytes.Length, to.Host, to.Port); } catch (Exception e) { Log("Warning", e.Message); }
             }
         }
 
@@ -449,7 +450,7 @@ public sealed partial class LpzRuntime
             var enabled = Symbol.Inputs.Length == 0 || Runtime.InValue(this, 1) is true || Symbol.Inputs[0] == 1;
             if (enabled && _udp == null)
             {
-                try { _udp = new UdpClient(Port) { EnableBroadcast = true }; }
+                try { _udp = new UdpClient(Runtime._slot.Io.Listen(System.Net.IPAddress.Any, Port)) { EnableBroadcast = true }; }
                 catch (SocketException) { _udp = new UdpClient(0) { EnableBroadcast = true }; }
                 _rec = Runtime._slot.Io.Sockets.Open("UDP/IP symbol", "server", "udp", _udp.Client.LocalEndPoint?.ToString() ?? "", $"{Address(Symbol.IpId ?? 0)}:{Port}");
                 _rec.Connected();
@@ -618,7 +619,8 @@ public sealed partial class LpzRuntime
                 using var client = new TcpClient();
                 try
                 {
-                    await client.ConnectAsync(host, port, ct);
+                    var to = Runtime._slot.Io.Reach(host, port);
+                    await client.ConnectAsync(to.Host, to.Port, ct);
                     _stream = client.GetStream();
                     Log("Info", $"bridged to {host}:{port}");
                     var buf = new byte[4096];

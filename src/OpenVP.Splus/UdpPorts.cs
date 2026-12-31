@@ -26,6 +26,7 @@ internal static class UdpPorts
 
     private static readonly Dictionary<int, Port> Ports = new();
     private static readonly object Gate = new();
+    private static int _private; // keys of the ports of isolated processors, below zero: never shared
 
     /// <summary>Number of OS sockets open (for tests).</summary>
     internal static int OpenPorts { get { lock (Gate) return Ports.Count; } }
@@ -35,11 +36,13 @@ internal static class UdpPorts
         Port? started = null;
         lock (Gate)
         {
+            var bind = socket.Owner?.Slot?.Io.Listen(IPAddress.Any, localPort) ?? new IPEndPoint(IPAddress.Any, localPort);
+            if (socket.Owner?.Slot?.Processor.Isolated == true) localPort = --_private;
             if (!Ports.TryGetValue(localPort, out var port))
             {
                 var client = new UdpClient(AddressFamily.InterNetwork) { EnableBroadcast = true };
                 client.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
-                client.Client.Bind(new IPEndPoint(IPAddress.Any, localPort));
+                client.Client.Bind(bind);
                 Ports[localPort] = port = started = new Port(client);
             }
             port.Members.Add(socket);
