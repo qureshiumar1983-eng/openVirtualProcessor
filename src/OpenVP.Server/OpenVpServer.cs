@@ -1128,6 +1128,12 @@ public static class OpenVpServer
             alerts == null ? null : (from, to) => alerts.History.Query("trends", DateTimeOffset.UtcNow - from, int.MaxValue).Points.Where(p => p.Time < to).ToList(), roomStatus.NameOf, recordings.Busy, scheduler.Zone);
         mcp.Trends = trends;
         TrendEndpoints.Map(app, slotApi, processor, trends, roomStatus.NameOf, (c, a, t, sl) => Note(c, a, t, sl));
+        // Known issues (docs/known-issues.md): what is broken, shown on the rooms' pages so that nobody reports it again.
+        var knownIssues = new OpenVP.Core.KnownIssues.KnownIssueService(processor, roomChecks, problems, alerts == null ? null : alerts.Engine.Get, scheduler.Zone);
+        knownIssues.ClosedItself += i => activity.Add("issue.close", $"Closed the known issue “{i.Title}” in slot {i.Slot}: every check of the room passed", i.Slot, Actors.Auto);
+        roomStatus.Known = knownIssues.Now;
+        mcp.KnownIssues = knownIssues;
+        KnownIssueEndpoints.Map(app, slotApi, processor, knownIssues, roomStatus.NameOf, Who, (c, a, t, sl) => Note(c, a, t, sl));
         // Start a room fresh (docs/room-reset.md).
         roomReset = new RoomResetService(processor, rooms, roomChecks, slotLocks, recordings,
             n => Task.Run(async () => { await uploadLocks[n - 1].WaitAsync(); try { RestartSlot(n); } finally { uploadLocks[n - 1].Release(); } }), roomStatus.NameOf);
@@ -1176,6 +1182,7 @@ public static class OpenVpServer
         gitQuiet.Add("room.reset"); // changes no settings (its settings have an action of their own)
         gitQuiet.UnionWith(["wear.set", "wear.limit"]); // kept with the history, which isn't in git
         gitQuiet.UnionWith(["commission.start", "commission.stop", "commission.settings", "commission.decide", "commission.sign"]); // the same
+        gitQuiet.UnionWith(["issue.save", "issue.close", "issue.reopen", "issue.report"]); // the same
         gitQuiet.UnionWith(["care.done", "care.undo"]); // history too (the tasks themselves are in git)
         gitQuiet.Add("trend.accept"); // history as well
         gitQuiet.UnionWith(["playbook", "playbook.act"]); // working through a playbook changes no settings (saving one does)
@@ -1198,13 +1205,14 @@ public static class OpenVpServer
                         case "alerts": alerts?.Config.Reload(); break;
                         case "schedules": scheduler.Reload(); break;
                         case "error tables": errorTables.Reload(); break;
-                        case "history": wear.Reload(); ratings.Reload(); care.Reload(); commissioning.Reload(); trends.Reload(); reloaders["tickets"](); break;
+                        case "history": wear.Reload(); ratings.Reload(); care.Reload(); commissioning.Reload(); trends.Reload(); knownIssues.Reload(); reloaders["tickets"](); reloaders["calendars"](); break;
+                        case "calendars": reloaders["calendars"](); break;
                         case "tickets": reloaders["tickets"](); break;
                         case "targets": pushTargets.Reload(); break;
                         case "backups": backups.Reload(); break;
                         case "versions": versions.ReloadSettings(); break;
                         case "hooks": integrations.Hooks.Reload(); break;
-                        case "secrets": secretStore.Reload(); reloaders["room help"](); reloaders["tickets"](); break;
+                        case "secrets": secretStore.Reload(); reloaders["room help"](); reloaders["tickets"](); reloaders["calendars"](); break;
                         case "playbooks": reloaders["playbooks"](); break;
                         case "photos": reloadPhotos?.Invoke(null); break;
                         case "shares": if (reloaders.TryGetValue("shares", out var rs)) rs(); break;
@@ -1290,6 +1298,14 @@ public static class OpenVpServer
         gitQuiet.Add("net.check"); // only looks
         NetCheckEndpoints.Map(slotApi, mcp.NetCheck, (c, a, t, sl) => Note(c, a, t, sl));
         mcp.NextSteps = new NextSteps(processor, roomChecks, rooms, playbooks.Engine, mcp.Troubleshooter);   // docs/next-step.md
+        // Heads-up before a meeting (docs/meetings.md): a room's calendar says when it is taken, the room checks whether it is ready.
+        var meetings = new OpenVP.Core.Meetings.MeetingService(processor, secretStore, roomStatus, r => mcp.NextSteps?.For(r)?.Text, alerts?.Engine, alerts == null ? null : () => alerts.Config.Current, alerts?.Dispatcher,
+            cfg.GetValue("CalendarPrivateAddresses", false), scheduler.Zone);
+        meetings.Noted += (action, text, n) => activity.Add(action, text, n, Actors.Auto);
+        gitQuiet.UnionWith(["meeting.headsup", "meeting.organizer"]); // messages, not settings
+        reloaders["calendars"] = meetings.Reload;
+        mcp.Meetings = meetings;
+        MeetingEndpoints.Map(app, slotApi, processor, meetings, roomStatus.NameOf, alerts, (c, a, t, sl) => Note(c, a, t, sl));
         // Tickets for rooms that keep failing (docs/tickets.md).
         var tickets = new OpenVP.Core.Tickets.TicketService(processor, roomChecks, secretStore, OpenVP.Core.Tickets.TicketService.FromRoom(roomStatus, mcp.NextSteps, n => problems.Store.List(n, OpenVP.Core.Problems.ProblemReport.Open).Select(r => r.Id).ToList()),
             alerts?.Engine, flight, () => alerts?.Config.Current.Settings.ConsoleUrl?.TrimEnd('/'), scheduler.Zone);
@@ -2334,7 +2350,7 @@ public static class OpenVpServer
         }, (c, a, t, sl) => Note(c, a, t, sl));
 
         app.Lifetime.ApplicationStarted.Register(() => { try { integrations.Start(); } catch (Exception e) { Console.WriteLine("Integrations not started: " + e.Message); } });
-        app.Lifetime.ApplicationStopping.Register(() => { liveHelp.Dispose(); backupPanels.Dispose(); selfHealing?.Dispose(); power.Dispose(); tickets.Dispose(); trends.Dispose(); care.Dispose(); commissioning.Dispose(); workarounds.Dispose(); wear.Dispose(); hubLink.Dispose(); triggers.Dispose(); presses.Dispose(); fuzz.Dispose(); soak.Dispose(); grade.Dispose(); scripts.Dispose(); deploys.Dispose(); problems.Dispose(); playbooks.Dispose(); roomStatus.Dispose(); bisect.Dispose(); sideBySide.Dispose(); mutation.Dispose(); repro.Dispose(); roomReset.Dispose(); scheduler.Dispose(); crash.Dispose(); knownGood.Dispose(); roomChecks.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); logpoints.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); rooms.Dispose(); processor.Dispose(); logs?.Dispose(); });
+        app.Lifetime.ApplicationStopping.Register(() => { liveHelp.Dispose(); backupPanels.Dispose(); selfHealing?.Dispose(); power.Dispose(); meetings.Dispose(); knownIssues.Dispose(); tickets.Dispose(); trends.Dispose(); care.Dispose(); commissioning.Dispose(); workarounds.Dispose(); wear.Dispose(); hubLink.Dispose(); triggers.Dispose(); presses.Dispose(); fuzz.Dispose(); soak.Dispose(); grade.Dispose(); scripts.Dispose(); deploys.Dispose(); problems.Dispose(); playbooks.Dispose(); roomStatus.Dispose(); bisect.Dispose(); sideBySide.Dispose(); mutation.Dispose(); repro.Dispose(); roomReset.Dispose(); scheduler.Dispose(); crash.Dispose(); knownGood.Dispose(); roomChecks.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); logpoints.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); rooms.Dispose(); processor.Dispose(); logs?.Dispose(); });
         // If the process ends some other way (not a clean stop), still take cloudflared down with it.
         AppDomain.CurrentDomain.ProcessExit += (_, _) => tunnel?.Stop();
         return app;

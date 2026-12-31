@@ -1,6 +1,7 @@
 using OpenVP.Core.Alerts;
 using OpenVP.Core.ErrorCodes;
 using OpenVP.Core.Integrations;
+using OpenVP.Core.Ops;
 using OpenVP.Core.Playbooks;
 using OpenVP.Core.Rooms;
 
@@ -57,6 +58,9 @@ public sealed class ProblemReportService : IDisposable
     /// <summary>A problem was reported. Raised on the thread that reported it, after it was saved.</summary>
     public event Action<ProblemReport>? Reported;
 
+    /// <summary>The known issue that a report of this slot and symptom belongs to, or null (docs/known-issues.md).</summary>
+    public Func<int, string?, KnownIssues.KnownIssueShown?>? Known { get; set; }
+
     private Entry Of(int slot) => _slots[_processor.Slot(slot).Number - 1];
 
     /// <summary>What people call the room: the room model's name, else the slot's, else "Slot 3".</summary>
@@ -83,6 +87,7 @@ public sealed class ProblemReportService : IDisposable
         if (what != null && PlaybookSymptoms.All.All(s => s.Id != what)) throw new ArgumentException("Choose what went wrong from the list, or leave it out.");
         var text = Words(request.Text);
         ProblemReport r;
+        var known = Known?.Invoke(n, what);
         lock (e.Making)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
@@ -91,15 +96,16 @@ public sealed class ProblemReportService : IDisposable
             r = new ProblemReport
             {
                 Slot = n, Room = RoomName(n), Time = now, What = what, Text = text, By = FlightRecorder.OneLine(request.By) is { Length: > 0 } by ? by : Actors.Unknown, Source = request.Source,
-                Program = e.Slot.Runtime?.ProgramName, State = StateOf(n), Faults = FaultsOf(e.Slot)
+                Program = e.Slot.Runtime?.ProgramName, State = StateOf(n), Faults = FaultsOf(e.Slot), Issue = known?.Id
             };
             r = Capture(r);
             try { r = Store.Add(r); }
             catch (Exception x) when (x is IOException or UnauthorizedAccessException) { throw new InvalidOperationException($"The report couldn't be saved: {x.Message}", x); }
             Interlocked.Exchange(ref e.ToldLimit, 0);
         }
-        _alerts?.Raise(Alert(r));
+        _alerts?.Raise(Alert(r, known));
         try { Reported?.Invoke(r); } catch { /* a listener's trouble isn't the reporter's */ }
+        if (known != null) return new ProblemResult(r, $"Thank you. This is known already, and your report was added to it: {RoomStatusService.Sentence(known.Title.TrimEnd('.'))} {known.Expected}{(known.Workaround.Length > 0 ? $" Meanwhile: {known.Workaround}" : "")}");
         return new ProblemResult(r, r.CaptureProblem == null ? "Thank you. The problem was reported, and the last minutes were saved with it." : $"Thank you. The problem was reported. {r.CaptureProblem}");
     }
 
@@ -156,15 +162,17 @@ public sealed class ProblemReportService : IDisposable
     }
 
     // Every report is an alert of its own, sent once: the report keeps track of whether it is dealt with.
-    private static AlertCandidate Alert(ProblemReport r)
+    // One that belongs to a known issue is only information, so nobody is called out for it again.
+    private static AlertCandidate Alert(ProblemReport r, KnownIssues.KnownIssueShown? known)
     {
         var lines = new List<string> { r.Text != null && r.What != null ? $"{r.Summary}: {r.Text}" : r.Summary + (r.Text == null && r.What == null ? "." : "") };
         lines.AddRange(r.Faults.Take(10).Select(f => f.Device == null ? f.Text : $"{f.Device}: {f.Text}"));
         lines.Add(r.State);
         if (r.CaptureProblem != null) lines.Add(r.CaptureProblem);
+        if (known != null) lines.Insert(1, $"Added to the known issue “{known.Title}”.");
         var facts = new List<KeyValuePair<string, string>> { new("Reported by", r.By), new("Report", r.Id) };
         if (r.CaptureId != null) facts.Add(new("Flight recorder capture", r.CaptureId));
-        return new AlertCandidate(AlertKinds.ProblemReported, $"{AlertKinds.ProblemReported}:{r.Slot}:{r.Id}", AlertSeverity.Warning, $"{r.Room}: somebody reported a problem", string.Join("\n", lines), r.Slot, true, facts);
+        return new AlertCandidate(AlertKinds.ProblemReported, $"{AlertKinds.ProblemReported}:{r.Slot}:{r.Id}", known == null ? AlertSeverity.Warning : AlertSeverity.Info, $"{r.Room}: somebody reported a problem{(known == null ? "" : " that is known")}", string.Join("\n", lines), r.Slot, true, facts);
     }
 
     // ------------------------------------------------------------------ following up
@@ -178,6 +186,9 @@ public sealed class ProblemReportService : IDisposable
 
     public ProblemReport? Reopen(int slot, string? id, string by, string? note = null) =>
         Change(slot, id, r => r.IsOpen ? r : r with { Status = ProblemReport.Open, ClosedAt = null, ClosedBy = null }, Words(note), by);
+
+    /// <summary>Says which known issue a report belongs to, or that it belongs to none. Null when there is no such report.</summary>
+    public ProblemReport? SetIssue(int slot, string? id, string? issue) => Change(slot, id, r => r with { Issue = issue }, null, "");
 
     private ProblemReport? Change(int slot, string? id, Func<ProblemReport, ProblemReport> change, string? note, string by)
     {

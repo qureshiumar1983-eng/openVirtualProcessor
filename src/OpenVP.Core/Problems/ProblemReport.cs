@@ -42,6 +42,8 @@ public sealed record ProblemReport
     public DateTimeOffset? ClosedAt { get; init; }
     public string? ClosedBy { get; init; }
     public IReadOnlyList<ProblemNote> Notes { get; init; } = [];
+    /// <summary>The known issue it belongs to (<see cref="KnownIssues.KnownIssueService"/>), or null.</summary>
+    public string? Issue { get; init; }
 
     [JsonIgnore] public bool IsOpen => Status != Closed;
     /// <summary>What went wrong in a sentence: the choice, else the person's own words, else that nobody said.</summary>

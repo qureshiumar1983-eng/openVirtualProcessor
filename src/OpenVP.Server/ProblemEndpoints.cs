@@ -38,7 +38,7 @@ public sealed class ProblemApi(Processor processor, ProblemReportService service
     {
         id = r.Id, slot = r.Slot, room = r.Room, time = r.Time, what = r.What, summary = r.Summary, text = r.Text, by = r.By, source = r.Source, program = r.Program, state = r.State, faults = r.Faults,
         capture = captures is { } c ? new { id = r.CaptureId, status = c.Saved.Contains(r.CaptureId!) ? "saved" : c.Pending == r.CaptureId ? "collecting" : "gone", readyAt = r.CaptureReadyAt } : null,
-        captureProblem = r.CaptureProblem, status = r.Status, closedAt = r.ClosedAt, closedBy = r.ClosedBy, notes = r.Notes
+        captureProblem = r.CaptureProblem, status = r.Status, closedAt = r.ClosedAt, closedBy = r.ClosedBy, notes = r.Notes, issue = r.Issue
     };
 
     /// <summary>Adds a note, closes or reopens: null when there's no such report. Throws <see cref="ArgumentException"/> and <see cref="InvalidOperationException"/> with a message for people.</summary>

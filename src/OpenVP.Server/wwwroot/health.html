@@ -54,7 +54,7 @@
 </header>
 <main>
   <div id="fail" class="note" role="alert" hidden></div>
-  <div class="tabs" role="tablist" aria-label="Room health"><button type="button" role="tab" id="tab-now" aria-controls="pane-now" aria-selected="true" class="active">Checks</button><button type="button" role="tab" id="tab-wear" aria-controls="pane-wear" aria-selected="false">History and wear</button><button type="button" role="tab" id="tab-com" aria-controls="pane-com" aria-selected="false" tabindex="-1">Commissioning</button><button type="button" role="tab" id="tab-care" aria-controls="pane-care" aria-selected="false" tabindex="-1">Care</button><button type="button" role="tab" id="tab-early" aria-controls="pane-early" aria-selected="false" tabindex="-1">Early warnings</button><button type="button" role="tab" id="tab-setup" aria-controls="pane-setup" aria-selected="false" tabindex="-1">Setup</button></div>
+  <div class="tabs" role="tablist" aria-label="Room health"><button type="button" role="tab" id="tab-now" aria-controls="pane-now" aria-selected="true" class="active">Checks</button><button type="button" role="tab" id="tab-wear" aria-controls="pane-wear" aria-selected="false">History and wear</button><button type="button" role="tab" id="tab-com" aria-controls="pane-com" aria-selected="false" tabindex="-1">Commissioning</button><button type="button" role="tab" id="tab-care" aria-controls="pane-care" aria-selected="false" tabindex="-1">Care</button><button type="button" role="tab" id="tab-early" aria-controls="pane-early" aria-selected="false" tabindex="-1">Early warnings</button><button type="button" role="tab" id="tab-setup" aria-controls="pane-setup" aria-selected="false" tabindex="-1">Setup</button><button type="button" role="tab" id="tab-meet" aria-controls="pane-meet" aria-selected="false" tabindex="-1">Meetings</button></div>
   <div id="pane-now" class="stack" role="tabpanel" aria-labelledby="tab-now">
   <div class="bar">
     <span class="muted" style="flex:1 1 320px">Does every room still work? A <b>quiet</b> check only looks, so it can run every night. A <b>full</b> check presses a few things and looks at the answer. Put them on a <a href="schedules.html">schedule</a> to know every morning. <b>Green</b>: it passed recently. <b>Amber</b>: nobody knows, because it couldn't be tested or not lately. <b>Red</b>: something failed.</span>
@@ -86,6 +86,15 @@
   <div id="pane-setup" class="stack" role="tabpanel" aria-labelledby="tab-setup" hidden>
     <div class="muted">What isn't set up yet, the most important first, and why it matters. It only looks at what is there; nothing is tested or changed until you say so.</div>
     <div id="setup" class="stack"></div>
+  </div>
+  <div id="pane-meet" class="stack" role="tabpanel" aria-labelledby="tab-meet" hidden>
+    <div class="muted">When a room is red shortly before a meeting, the people who look after it are told what is broken, what to do meanwhile, and which other rooms are free and OK. OpenVP reads that from each room's calendar, and keeps only when meetings begin and end: no titles, no people. It books and moves nothing.</div>
+    <div id="meet-set" class="card stack" data-perm="Admin" data-perm-hide hidden>
+      <div class="form"><label>Tell people this long before a meeting (minutes)<input id="mt-min" type="number" min="5" max="1440"></label><label>Email channel to write to organizers with<select id="mt-mail"></select></label></div>
+      <label class="inline"><input type="checkbox" id="mt-org"> Also write to the organizer of the meeting, when the calendar has the address. They get what is wrong and which rooms are free; the address isn't saved</label>
+      <div class="bar"><button type="button" class="primary small" id="mt-save">Save</button><span class="err" id="mt-err" role="alert"></span></div>
+    </div>
+    <div id="meet" class="stack"></div>
   </div>
 </main>
 
@@ -122,6 +131,16 @@
   <label>Note (may stay empty)<textarea id="kd-note" maxlength="500" rows="3"></textarea></label>
   <div class="err" id="kd-err" role="alert"></div>
   <div class="row"><button type="button" data-close>Cancel</button><button type="button" class="primary" id="kd-ok">Done</button></div>
+</form></dialog>
+<dialog id="mt-dlg" aria-labelledby="mt-title"><form method="dialog" onsubmit="return false" class="stack" autocomplete="off">
+  <h2 id="mt-title"></h2>
+  <label>Address of the room's calendar (iCalendar, .ics)<input id="mt-addr" maxlength="2000" spellcheck="false" autocomplete="off" placeholder="https://…"></label>
+  <div class="muted" style="font-size:12px">Use the calendar of the room itself, not of a person. Whoever has such an address can read the calendar, so OpenVP keeps it like a password and doesn't show it again. Leave it empty to keep what is there. It is read every 15 minutes.</div>
+  <label>Or a calendar file, read once<input type="file" id="mt-file" accept=".ics,text/calendar"></label>
+  <label class="inline"><input type="checkbox" id="mt-on"> Tell people when this room has a problem before a meeting</label>
+  <fieldset><legend>Tell them through</legend><div id="mt-chans"></div></fieldset>
+  <div class="err" id="mt-derr" role="alert"></div>
+  <div class="row"><button type="button" class="danger" id="mt-del">Take the calendar away</button><span style="flex:1"></span><button type="button" data-close>Cancel</button><button type="button" class="primary" id="mt-ok">Save</button></div>
 </form></dialog>
 <dialog id="cl-dlg" aria-labelledby="cl-title"><form method="dialog" onsubmit="return false" class="stack">
   <h2 id="cl-title">Commissioning list</h2>
@@ -188,6 +207,7 @@
 <script src="openvp-ops.js"></script>
 <script src="openvp-next.js"></script>
 <script src="openvp-repro.js"></script>
+<script src="openvp-issues.js"></script>
 <script>
 openvpAuth.init();
 const WORD = { green: "OK", amber: "Not known", red: "Problem" }, KIND = { green: "ok", amber: "warn", red: "err" };
@@ -212,7 +232,7 @@ const TEMPLATE = `{
   "teardown": []
 }
 `;
-let next = {}, nextFor = "", rooms = [], days = null, slots = [], drawn = "", ran = "", editing = null, picked = {};
+let issues = {}, next = {}, nextFor = "", rooms = [], days = null, slots = [], drawn = "", ran = "", editing = null, picked = {};
 
 async function load() {
   let d;
@@ -223,11 +243,12 @@ async function load() {
   // What to do about each room, for accounts that may run checks: asked again when a result came in, while a check runs, and once a minute.
   const ask = JSON.stringify([rooms.map(r => [r.slot, r.status, r.busy, r.lastTested, r.program]), now, Math.floor(Date.now() / 60000)]);
   if (openvpAuth.can("Signal") && (ask !== nextFor || rooms.some(r => r.busy))) { try { next = Object.fromEntries((await api("/api/status/rooms")).rooms.map(r => [r.slot, r])); nextFor = ask; } catch (e) { fail(e.message); } }
+  try { issues = Object.fromEntries((await api("/api/known-issues")).rooms.map(r => [r.slot, r])); } catch (e) { fail(e.message); }
   const n = s => rooms.filter(r => r.status === s).length;
   $("#sum").textContent = rooms.length ? `${n("green")} OK · ${n("amber")} not known · ${n("red")} with a problem` : "";
   $("#empty").hidden = rooms.length > 0;
   // Only draw when something changed, so the keyboard focus stays where it is.
-  const key = JSON.stringify([rooms.map(r => ({ ...r, idleMinutes: 0, lastTouch: 0 })), days, next, openvpAuth.me?.perms, Math.floor(Date.now() / 60000)]);
+  const key = JSON.stringify([rooms.map(r => ({ ...r, idleMinutes: 0, lastTouch: 0 })), days, next, issues, openvpAuth.me?.perms, Math.floor(Date.now() / 60000)]);
   if (key !== drawn) { drawn = key; draw(); }
 }
 function act(cell, label, title, fn, perm, cls = "") {
@@ -243,10 +264,12 @@ function draw() {
     el.innerHTML = `<h2>${state(r.status)} <span>${esc(title(r))}</span>${r.program ? `<span class="muted" style="font-weight:400">${esc(r.program)}</span>` : ""}${r.running ? pill("info", `checking: ${r.running.name}`) : r.busy ? pill("info", "checking") : ""}<span style="flex:1"></span><span class="acts"></span></h2>
       <div class="why">${esc(r.reason)}</div>
       <div class="muted" title="${esc(when(r.lastTested))}">${r.lastTested ? "Last checked " + esc(ago(r.lastTested)) : "Never checked"}</div>`;
+    known(el, r);
     const a = el.querySelector(".acts"), on = r.checks.some(c => c.enabled && c.kind === "suite");
     if (r.waiting.length && !r.busy) act(a, "Don't wait", "Leave out the check that waits for the room. Its schedule runs it again next time", () => go(`/api/slots/${r.slot}/checks/cancel`, "Left out"), "Signal");
     if (r.busy) act(a, "Stop", "Stop the check. Its clean-up steps still run", () => go(`/api/slots/${r.slot}/checks/cancel`, "Stopping"), "Signal");
     else if (on) act(a, "Check now", "Run what failed last time, then every check of this room that is turned on. Presses are real", () => checkAll(r), "Signal", "primary");
+    act(a, "Known issue…", "Say what is broken, so that nobody has to report it again", () => issueDialog({ slot: r.slot }, load).catch(e => fail(e.message)), "AlertAck");
     act(a, "Reports…", "Reports of the last runs, to print and sign, also of test suites an assistant ran", () => reports(r));
     if (r.next) el.insertAdjacentHTML("beforeend", `<div class="next">${r.next.waitsFor ? `${pill("info", "waiting")} <span>“${esc(r.next.name)}” waits: ${esc(r.next.waitsFor)} Next try <b>${esc(when(r.next.time))}</b>.</span>` : `<span class="muted">Next check: “${esc(r.next.name)}”, ${esc(when(r.next.time))}</span>`}</div>`);
     if (r.quiet && r.full) el.insertAdjacentHTML("beforeend", `<div class="depths">${[["Quiet", r.quiet], ["Full", r.full]].map(([n, d]) => `<b>${n}</b><span>${state(d.status)}</span><span class="muted">${esc(d.reason)} ${d.lastTested ? `<span title="${esc(when(d.lastTested))}">Last checked ${esc(ago(d.lastTested))}.</span>` : ""}</span>`).join("")}</div>`);
@@ -262,6 +285,22 @@ function draw() {
     box.append(el);
   }
   openvpAuth.apply(box);
+}
+// What is known to be broken now, and under "Earlier and planned" the rest.
+const issuesOpen = new Set();
+function known(el, r) {
+  const all = issues[r.slot]?.issues || [], now = Object.fromEntries((issues[r.slot]?.now || []).map(i => [i.id, i])), rest = document.createElement("details"); if (!all.length) return;
+  rest.innerHTML = "<summary>Planned and earlier known issues</summary>"; rest.open = issuesOpen.has(r.slot); rest.ontoggle = () => rest.open ? issuesOpen.add(r.slot) : issuesOpen.delete(r.slot);
+  for (const i of all) {
+    const d = document.createElement("div"), b = document.createElement("div"), s = i.state === "open";
+    d.innerHTML = s ? issueHtml(now[i.id] || { ...i, expected: "" }) : `<div class="test">${pill(...(ISSUE[i.state] || ["", i.state]))} <b>${esc(i.title)}</b> <span class="muted">${i.state === "planned" ? `from ${esc(when(i.start))}` : i.closedAt ? `closed ${esc(when(i.closedAt))} by ${esc(i.closedBy)}${i.closedNote ? `: ${esc(i.closedNote)}` : ""}` : `until ${esc(when(i.end))}`}</span></div>`;
+    b.className = "acts"; b.style.marginTop = "4px";
+    if (s || i.state === "planned") { b.insertAdjacentHTML("beforeend", `<span class="muted">${[i.reports.length && `${i.reports.length} ${i.reports.length === 1 ? "report" : "reports"} added`, i.end && s && `shown until ${when(i.end)}`, i.autoClose && "closes when every check has passed", i.helpPage && "on the QR page"].filter(Boolean).map(esc).join(" · ")}</span> `);
+      act(b, "Fixed…", "Close it", () => issueClose(i, load), "AlertAck"); act(b, "Change…", "Change the words or the dates", () => issueDialog({ slot: r.slot, issue: i }, load).catch(e => fail(e.message)), "AlertAck"); }
+    else act(b, "Open again", "It isn't fixed after all", () => go(`/api/slots/${r.slot}/known-issues/${encodeURIComponent(i.id)}/reopen`, "Opened again"), "AlertAck");
+    d.append(b); (s ? el : rest).append(d);
+  }
+  if (rest.children.length > 1) el.append(rest);
 }
 function strip(el, r) {
   if (!days) return;
@@ -473,10 +512,10 @@ const hrs = h => h >= 100 ? num(Math.round(h)) : String(Math.round(h * 10) / 10)
 const plural = (n, one, many) => `${num(n)} ${n === 1 ? one : many}`;
 let wearOf = null;
 const wearOn = () => !$("#pane-wear").hidden;
-const PANES = ["now", "wear", "com", "care", "early", "setup"];
+const PANES = ["now", "wear", "com", "care", "early", "setup", "meet"];
 function tab(name) {
   for (const t of PANES) { const on = t === name; $("#pane-" + t).hidden = !on; $("#tab-" + t).classList.toggle("active", on); $("#tab-" + t).setAttribute("aria-selected", on); $("#tab-" + t).tabIndex = on ? 0 : -1; }
-  if (name === "wear") loadWear(); if (name === "com") loadCom(); if (name === "care") loadCare(); if (name === "early") loadEarly(); if (name === "setup") loadSetup();
+  if (name === "wear") loadWear(); if (name === "com") loadCom(); if (name === "care") loadCare(); if (name === "early") loadEarly(); if (name === "setup") loadSetup(); if (name === "meet") loadMeet(true);
 }
 async function loadWear() {
   const days = $("#w-days").value;
@@ -766,10 +805,58 @@ function drawSetup(d) {
   box.append(end); openvpAuth.apply(box);
 }
 
+// ---- heads-up before a meeting
+let meetSet = null, meetDrawn = "", meeting = null;
+const meetOn = () => !$("#pane-meet").hidden, hm = t => when(t).slice(11);
+async function loadMeet(all) {
+  try {
+    const admin = openvpAuth.can("Admin"), d = await api("/api/meetings");
+    if (admin) {
+      try { meetSet = await api("/api/meetings/settings"); } catch (e) { if (e.status !== 403) throw e; meetSet = null; }   // an Admin of some slots only
+      $("#meet-set").hidden = !meetSet;
+      if (all && meetSet) { $("#mt-min").value = meetSet.minutesBefore; $("#mt-org").checked = meetSet.organizers; $("#mt-mail").innerHTML = `<option value="">None</option>` + (meetSet.channels || []).filter(c => c.type === "email").map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join(""); $("#mt-mail").value = meetSet.mail || ""; }
+    }
+    const key = JSON.stringify([d, meetSet]); if (key !== meetDrawn) { meetDrawn = key; drawMeet(d); }
+  } catch (e) { fail(e.message); }
+}
+function drawMeet(d) {
+  const box = $("#meet"), have = Object.fromEntries(d.rooms.map(r => [r.slot, r])), known = new Set(rooms.map(r => r.slot));
+  const list = meetSet ? meetSet.rooms.filter(r => have[r.slot] || known.has(r.slot)).map(r => ({ ...r, ...have[r.slot], set: r })) : d.rooms;
+  box.innerHTML = list.length ? "" : `<div class="card muted">No room has a calendar yet. An Admin can add one here, once a room has a program.</div>`;
+  for (const r of list) {
+    const el = document.createElement("section"), h = r.headsUp, err = r.set?.error || (r.problem ? "The calendar couldn't be read the last time." : ""); el.className = "card"; el.setAttribute("aria-label", r.room);
+    el.innerHTML = `<h2>${!r.calendar ? pill("", "no calendar") : err ? pill("err", "can't be read") : r.unread ? pill("warn", "partly read") : pill("ok", "read")} <span>${esc(r.room === `Slot ${r.slot}` ? r.room : `${r.room} (slot ${r.slot})`)}</span>${r.calendar && !r.on ? pill("", "tells nobody") : ""}<span style="flex:1"></span><span class="acts"></span></h2>`
+      + (err ? `<div class="note">${esc(err)}</div>` : "") + (r.unread ? `<div class="note">${num(r.unread)} ${r.unread === 1 ? "entry" : "entries"} couldn't be read, so this room is never offered as free.</div>` : "")
+      + (h ? `<div class="note" role="status"><b>It has a problem before a meeting.</b> ${h.broken.map(esc).join(" ")}${h.meanwhile.map(w => `<div><b>Meanwhile:</b> ${esc(w)}</div>`).join("")}${h.next ? `<div><b>What to do:</b> ${esc(h.next)}</div>` : ""}${h.meetings.map(m => `<div>${esc(hm(m.start))} to ${esc(hm(m.end))}: ${m.free.length ? `free and OK: ${m.free.map(f => esc(f.room)).join(", ")}` : "no other room is known to be free and OK"}</div>`).join("")}</div>` : "")
+      + (r.meetings?.length ? `<div>${r.meetings.slice(0, 6).map(m => `<div>${m.allDay ? `${esc(when(m.start).slice(0, 10))}, all day` : `${esc(when(m.start))} to ${esc(hm(m.end))}`}</div>`).join("")}${r.meetings.length > 6 ? `<div class="muted">and ${num(r.meetings.length - 6)} more in the next 7 days</div>` : ""}</div>` : r.readAt ? `<div class="muted">Nothing in the next 7 days.</div>` : "")
+      + (r.readAt ? `<div class="muted">${r.calendar === "file" ? "File uploaded" : `Read from ${r.set ? esc(r.set.host) : "its address"}`} ${esc(ago(r.readAt))}, known until ${esc(when(r.until).slice(0, 10))}</div>` : "");
+    const a = el.querySelector(".acts");
+    if (r.set) { if (r.calendar === "address") act(a, "Read now", "Ask the calendar's address again", async () => { try { await api(`/api/slots/${r.slot}/calendar/refresh`, "POST"); await loadMeet(); } catch (e) { fail(e.message); } }, "Admin"); act(a, r.calendar ? "Change…" : "Add a calendar…", "The calendar, and who is told", () => editMeet(r.set), "Admin", r.calendar ? "" : "primary"); }
+    box.append(el);
+  }
+  openvpAuth.apply(box);
+}
+function editMeet(r) {
+  meeting = r; $("#mt-title").textContent = `Calendar of ${r.room}`; $("#mt-addr").value = ""; $("#mt-file").value = ""; $("#mt-on").checked = r.calendar ? r.enabled : true; $("#mt-derr").textContent = ""; $("#mt-del").hidden = !r.calendar;
+  $("#mt-chans").innerHTML = (meetSet.channels || []).map(c => `<label class="inline"><input type="checkbox" value="${esc(c.id)}"${r.channels.includes(c.id) ? " checked" : ""}> ${esc(c.name)}${c.enabled ? "" : " (off)"}</label>`).join("") || `<span class="muted">Alerts are switched off on this server, so nobody can be told.</span>`;
+  $("#mt-dlg").showModal();
+}
+$("#mt-ok").onclick = async () => {
+  const at = `/api/slots/${meeting.slot}/calendar`, f = $("#mt-file").files[0], b = { enabled: $("#mt-on").checked, channels: [...$("#mt-chans").querySelectorAll(":checked")].map(x => x.value) }; $("#mt-ok").disabled = true;
+  if ($("#mt-addr").value.trim() && !f) b.address = $("#mt-addr").value.trim();
+  try {
+    if (f) { const r = await fetch(at + "/file", { method: "POST", headers: { "content-type": "text/calendar" }, body: f }); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.statusText); }
+    await api(at, "PUT", b); flash(); $("#mt-dlg").close(); await loadMeet();
+  } catch (e) { $("#mt-derr").textContent = e.message; }
+  $("#mt-ok").disabled = false;
+};
+$("#mt-del").onclick = async () => { try { await api(`/api/slots/${meeting.slot}/calendar`, "DELETE"); $("#mt-dlg").close(); await loadMeet(); } catch (e) { $("#mt-derr").textContent = e.message; } };
+$("#mt-save").onclick = async () => { $("#mt-err").textContent = ""; try { meetSet = await api("/api/meetings/settings", "PUT", { minutesBefore: Number($("#mt-min").value), organizers: $("#mt-org").checked, mail: $("#mt-mail").value }); flash(); await loadMeet(); } catch (e) { $("#mt-err").textContent = e.message; } };
+
 for (const t of PANES) $("#tab-" + t).onclick = () => tab(t);
 document.querySelector(".tabs").onkeydown = e => { const k = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (k) { const n = PANES[(PANES.findIndex(t => !$("#pane-" + t).hidden) + k + PANES.length) % PANES.length]; tab(n); $("#tab-" + n).focus(); } };
-document.addEventListener("openvp-me", () => { load(); if (wearOn()) loadWear(); if (comOn()) loadCom(); if (careOn()) loadCare(); if (earlyOn()) loadEarly(); if (setupOn()) loadSetup(); });
-(async () => { await load(); setInterval(load, 4000); setInterval(() => { if (comOn()) loadCom(); }, 5000); if (location.hash === "#new") edit(); if (location.hash === "#wear") tab("wear"); if (location.hash === "#commissioning") tab("com"); if (location.hash === "#care") tab("care"); if (location.hash === "#early") tab("early"); if (location.hash === "#setup") tab("setup"); setInterval(() => { if (setupOn()) loadSetup(); }, 15000); setInterval(() => { if (earlyOn()) loadEarly(); }, 60000); setInterval(() => { if (careOn()) loadCare(); }, 10000); })();
+document.addEventListener("openvp-me", () => { load(); if (wearOn()) loadWear(); if (comOn()) loadCom(); if (careOn()) loadCare(); if (earlyOn()) loadEarly(); if (setupOn()) loadSetup(); if (meetOn()) loadMeet(true); });
+(async () => { await load(); setInterval(load, 4000); setInterval(() => { if (comOn()) loadCom(); }, 5000); if (location.hash === "#new") edit(); if (location.hash === "#wear") tab("wear"); if (location.hash === "#commissioning") tab("com"); if (location.hash === "#care") tab("care"); if (location.hash === "#early") tab("early"); if (location.hash === "#setup") tab("setup"); setInterval(() => { if (setupOn()) loadSetup(); }, 15000); setInterval(() => { if (earlyOn()) loadEarly(); }, 60000); if (location.hash === "#meetings") tab("meet"); setInterval(() => { if (meetOn()) loadMeet(); }, 15000); setInterval(() => { if (careOn()) loadCare(); }, 10000); })();
 </script>
 </body>
 </html>

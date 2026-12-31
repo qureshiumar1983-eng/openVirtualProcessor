@@ -12,6 +12,8 @@ public sealed record RoomStatusRow(int Slot, string Name, string Status, IReadOn
 {
     /// <summary>The room is running with a temporary workaround (and is never green then).</summary>
     public bool Workaround { get; init; }
+    /// <summary>What people know is broken, with what to do meanwhile (docs/known-issues.md). It doesn't change <see cref="Status"/>.</summary>
+    public IReadOnlyList<KnownIssues.KnownIssueShown> Issues { get; init; } = [];
 }
 
 /// <summary>How every room is, for people who don't know the programs. Problems come first.</summary>
@@ -54,6 +56,8 @@ public sealed class RoomStatusService : IDisposable
 
     /// <summary>The temporary workaround a room is running with, or null.</summary>
     public Func<int, string?>? WorkingAround { get; set; }
+    /// <summary>The known issues that show in a room now.</summary>
+    public Func<int, IReadOnlyList<KnownIssues.KnownIssueShown>>? Known { get; set; }
 
     /// <summary>False when alerts are switched off on this server: there is a page but no message, and no settings.</summary>
     public bool CanSend => _config != null && _alerts != null;
@@ -124,7 +128,7 @@ public sealed class RoomStatusService : IDisposable
         }
         var lines = red.Concat(amber).Distinct().ToList();
         if (lines.Count > MaxLines) lines = [.. lines.Take(MaxLines - 1), $"and {lines.Count - MaxLines + 1} more"];
-        return new RoomStatusRow(h.Slot, NameOf(h.Slot), red.Count > 0 ? RoomHealth.Red : amber.Count > 0 ? RoomHealth.Amber : RoomHealth.Green, lines, h.LastTested, h.Running != null) { Workaround = around != null };
+        return new RoomStatusRow(h.Slot, NameOf(h.Slot), red.Count > 0 ? RoomHealth.Red : amber.Count > 0 ? RoomHealth.Amber : RoomHealth.Green, lines, h.LastTested, h.Running != null) { Workaround = around != null, Issues = Known?.Invoke(h.Slot) ?? [] };
     }
 
     private static List<string> Problems(RoomCheckRun run, RoomModel? model)
