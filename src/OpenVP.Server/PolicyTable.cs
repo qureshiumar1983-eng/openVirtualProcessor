@@ -200,6 +200,11 @@ public static class PolicyTable
         # A client's IT team has only Rooms: these two, its own password and /mcp. Never give Rooms to anything that acts or shows more than plain words.
         Rooms GET /api/status/rooms
         Rooms GET /api/slots/{n:int}/about
+        View GET /api/slots/{n:int}/backup-panels
+        # Live help: the consent is given in the room (its QR page), so whoever may see the room can be let in with the code it reads out. Ending it is for them, or for who may Share.
+        View GET /api/live-help
+        View POST /api/slots/{n:int}/live-help +lock
+        View DELETE /api/slots/{n:int}/live-help
         Admin GET /api/status/settings
         Admin PUT /api/status/settings
         Admin GET /api/status/preview
@@ -343,6 +348,10 @@ public static class PolicyTable
         Share POST /api/slots/{n:int}/help-page
         Share PUT /api/slots/{n:int}/help-page
         Share DELETE /api/slots/{n:int}/help-page
+        # A phone as the touch panel that is offline: allowing it takes a Programmer (and a person), using it what a panel does.
+        LoadProgram PUT /api/slots/{n:int}/backup-panels/{ipid}
+        Signal POST /api/slots/{n:int}/backup-panels/{ipid}/open +lock
+        Signal DELETE /api/slots/{n:int}/backup-panels/{ipid}/open
 
         # Acknowledge and mute alerts.
         AlertAck POST /api/alerts/{id}/ack

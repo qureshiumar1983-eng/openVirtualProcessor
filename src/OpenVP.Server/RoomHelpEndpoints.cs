@@ -25,8 +25,8 @@ internal static class RoomHelpEndpoints
             var client = ShareEndpoints.ClientKey(ctx);
             // Whatever cookie or key the browser also sends: here everybody is a stranger.
             Principal.Current = Principal.Anonymous(client);
-            var visit = help.Enter(token, client);
-            return ctx.Items.ContainsKey(TunnelGate.ItemKey) && !visit.Link.Internet ? throw new RoomHelpRefused(404, RoomHelpService.Gone) : visit;
+            var visit = help.Enter(token, client, ctx.Items.ContainsKey(TunnelGate.ItemKey));
+            return visit.FromInternet && !visit.Link.Internet ? throw new RoomHelpRefused(404, RoomHelpService.Gone) : visit;
         }
 
         static IResult Refused(HttpContext ctx, RoomHelpRefused e)
@@ -95,7 +95,7 @@ internal static class RoomHelpEndpoints
         object Dto(int n) => new
         {
             slot = n, room = help.NameOf(n) ?? $"Slot {n}",
-            link = help.Links.Get(n) is { } l ? new { path = "/r/" + l.Token, internet = l.Internet, actions = l.Actions, address = l.Address, createdAt = l.CreatedAt, createdBy = l.CreatedBy, lastUsed = help.Links.LastUsed(l) } : null
+            link = help.Links.Get(n) is { } l ? new { path = "/r/" + l.Token, internet = l.Internet, actions = l.Actions, liveHelp = l.LiveHelp, address = l.Address, createdAt = l.CreatedAt, createdBy = l.CreatedBy, lastUsed = help.Links.LastUsed(l) } : null
         };
         static IResult Try(HttpContext ctx, Func<IResult> work)
         {
@@ -120,14 +120,15 @@ internal static class RoomHelpEndpoints
             if (body.ValueKind != JsonValueKind.Object) throw new ArgumentException("Send a JSON object.");
             bool? Switch(string key) => !body.TryGetProperty(key, out var v) ? null : v.ValueKind is JsonValueKind.True or JsonValueKind.False ? v.GetBoolean() : throw new ArgumentException($"{key} is true or false.");
             var address = !body.TryGetProperty("address", out var a) ? null : a.ValueKind == JsonValueKind.String ? a.GetString() : throw new ArgumentException("The address must be text.");
-            var (internet, actions) = (Switch("internet"), Switch("actions"));
+            var (internet, actions, liveHelp) = (Switch("internet"), Switch("actions"), Switch("liveHelp"));
             if (help.Links.Get(n) is not { } was) return None();
             // These open the room to strangers, so a program or an assistant can't decide it.
-            if (((internet == true && !was.Internet) || (actions == true && !was.Actions)) && Principal.Current is { Kind: PrincipalKind.Token } or { ViaHub: true })
+            if (((internet == true && !was.Internet) || (actions == true && !was.Actions) || (liveHelp == true && !was.LiveHelp)) && Principal.Current is { Kind: PrincipalKind.Token } or { ViaHub: true })
                 return Results.Json(new { error = "Only a person can turn this on, not an API token. Open the page and do it there." }, statusCode: StatusCodes.Status403Forbidden);
-            if (help.Links.Change(n, internet, actions, address) is not { } now) return None();
+            if (help.Links.Change(n, internet, actions, address, liveHelp) is not { } now) return None();
             if (now.Internet != was.Internet) note(ctx, "roomhelp", $"The help page of slot {n} {(now.Internet ? "also works" : "no longer works")} from the internet", n);
             if (now.Actions != was.Actions) note(ctx, "roomhelp", $"The help page of slot {n} {(now.Actions ? "may carry out steps approved for users" : "no longer changes anything in the room")}", n);
+            if (now.LiveHelp != was.LiveHelp) note(ctx, "roomhelp", $"People at the help page of slot {n} {(now.LiveHelp ? "may let support in for a while" : "can no longer let support in")}", n);
             return Results.Ok(Dto(n));
         }));
         slotApi.MapDelete("/help-page", (int n, HttpContext ctx) => Try(ctx, () =>

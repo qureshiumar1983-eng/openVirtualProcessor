@@ -2057,12 +2057,13 @@ function renderShares() {
       <td data-l="Expires" title="${l.expiresAt ? esc(new Date(l.expiresAt).toLocaleString()) : ""}">${untilText(l.expiresAt)}</td>
       <td data-l="Last used">${l.lastUsed ? ago(l.lastUsed) + " ago" : "never"}</td>
       <td data-l="Connected now">${l.connected ? `<span class="pill ok">${l.connected} connected</span>` : "no"}</td>
-      <td class="act"><button data-a="copy" title="Copy the link">Copy</button> <button data-a="qr" title="Show the link and its QR code">QR</button> <button data-a="revoke" title="Stop this link working, and disconnect anyone using it">Revoke</button></td>`;
-    tr.querySelector('[data-a="copy"]').onclick = async e => {
+      <td class="act">${l.path ? `<button data-a="copy" title="Copy the link">Copy</button> <button data-a="qr" title="Show the link and its QR code">QR</button> ` : ""}<button data-a="revoke" title="Stop this link working, and disconnect anyone using it">Revoke</button></td>`;
+    // A link OpenVP made (a phone as the panel, live help) can only be revoked here; its address is for whoever it was made for.
+    if (l.path) tr.querySelector('[data-a="copy"]').onclick = async e => {
       const b = (await shareBases())[0];
       await copyText(b.base + l.path, e.target);
     };
-    tr.querySelector('[data-a="qr"]').onclick = () => showShareResult(l, null);
+    if (l.path) tr.querySelector('[data-a="qr"]').onclick = () => showShareResult(l, null);
     const rv = tr.querySelector('[data-a="revoke"]');
     rv.onclick = async () => {
       if (rv.dataset.armed !== "1") {   // two clicks, so a stray one doesn't cut someone off
@@ -2071,7 +2072,7 @@ function renderShares() {
         return;
       }
       try { await api(`/api/shares/${l.id}`, { method: "DELETE" }); } catch (e) { rv.textContent = e.message; return; }
-      toast(`Revoked the link “${l.label || "(no label)"}”.`, { undo: async () => { await api(`/api/shares/${l.id}/undo`, { method: "POST" }); refreshShares(); } });
+      toast(`Revoked the link “${l.label || "(no label)"}”.`, !l.path ? {} : { undo: async () => { await api(`/api/shares/${l.id}/undo`, { method: "POST" }); refreshShares(); } });
       refreshShares();
     };
     tb.appendChild(tr);
@@ -2680,6 +2681,7 @@ function paletteItems() {
   add("Compatibility: what is supported, and report something", "Compatibility", () => window.open("compat.html", "openvp-compat"), "unsupported report github issue primitives panel");
   add("Remote EISC links to another OpenVP", "Labs", () => window.open("eisc.html", "openvp-eisc"), "intersystem network machine link");
   add(`QR code for the room in slot ${sel}: a help page without signing in`, "new window", () => window.open(`problem.html?slot=${sel}#qr`, "openvp-problem"), "sticker phone scan print help page guest");
+  add("Live help: rooms that ask support to come in", "new window", () => window.open("problem.html#live", "openvp-problem"), "remote support consent code panel");
   add(`Report a problem in slot ${sel}`, "new window", () => window.open(`problem.html?slot=${sel}`, "openvp-problem"), "problem reports broken wrong room complaint");
   add(`Start the room in slot ${sel} fresh`, "new window", () => window.open(`problem.html?slot=${sel}#reset`, "openvp-problem"), "reset room restart everything off start over");
   add(`How-to guide for the room in slot ${sel}`, "new window", () => window.open(`room.html?slot=${sel}#guide`, "openvp-room"), "user guide manual instructions print present volume call");

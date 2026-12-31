@@ -36,6 +36,7 @@ public sealed class WebPanelSession
     private readonly Channel<Out> _outbox = Channel.CreateUnbounded<Out>(new UnboundedChannelOptions { SingleReader = true });
     private JoinDevice? _device;
     private readonly DeviceConnection _conn;
+    private readonly HeldPresses _held = new();
     private long _pingId;
     private long _pingStarted;   // Stopwatch timestamp of the ping in flight, 0 = none
     /// <summary>How often the server pings the page to measure the round trip.</summary>
@@ -95,6 +96,7 @@ public sealed class WebPanelSession
         if (_device == null) return;
         _device.FeedbackChanged -= OnFeedback;
         _device.DetachConnection(_conn);
+        _held.Release(_device);
         _device = null;
     }
 
@@ -248,7 +250,9 @@ public sealed class WebPanelSession
             };
             var so = root.TryGetProperty("so", out var soEl) && soEl.ValueKind == JsonValueKind.Number ? soEl.GetUInt32() : 0u;
             Interlocked.Increment(ref _conn.JoinsIn);
-            _device?.ReceiveInput(new JoinKey(kind, join, so), value);
+            var key = new JoinKey(kind, join, so);
+            _held.Note(key, value);
+            _device?.ReceiveInput(key, value);
         }
         catch (Exception)
         {

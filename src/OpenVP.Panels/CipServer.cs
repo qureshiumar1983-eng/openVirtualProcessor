@@ -63,9 +63,9 @@ public sealed class CipServer : IDisposable
     /// Serve one client over a transport that is already open. The TCP listener calls this for each connection;
     /// <see cref="WebXPanelServer"/> calls it for each WebSocket, so both kinds of client are the same session.
     /// </summary>
-    internal Task Run(ICipTransport transport, (int? slot, uint ipId)? target = null)
+    internal Task Run(ICipTransport transport, (int? slot, uint ipId)? target = null, string? sharedLink = null)
     {
-        var session = new CipSession(transport, _processor, this, target);
+        var session = new CipSession(transport, _processor, this, target) { SharedLink = sharedLink };
         lock (_sessions) _sessions.Add(session);
         return session.RunAsync(_cts.Token).ContinueWith(_ => { lock (_sessions) _sessions.Remove(session); });
     }
@@ -76,11 +76,11 @@ public sealed class CipServer : IDisposable
     /// whatever IP ID and Room ID the client signs on with are ignored. Ends when the client goes or
     /// <paramref name="stop"/> is cancelled. Works on a server whose TCP listener was never started.
     /// </summary>
-    public async Task RunWebSocket(System.Net.WebSockets.WebSocket ws, IPEndPoint? remote, int localPort, int? slot, uint ipId, CancellationToken stop)
+    public async Task RunWebSocket(System.Net.WebSockets.WebSocket ws, IPEndPoint? remote, int localPort, int? slot, uint ipId, CancellationToken stop, string? sharedLink = null)
     {
         var transport = new WebSocketCipTransport(ws, null, remote, localPort, "WebSocket (console address)");
         using var reg = stop.Register(transport.Close);
-        await Run(transport, (slot, ipId));
+        await Run(transport, (slot, ipId), sharedLink);
     }
 
     internal void Log(string message)
@@ -611,6 +611,10 @@ internal sealed class CipSession
 
     private readonly (int? slot, uint ipId)? _target;   // set: the slot and IP ID are the caller's, not the client's
 
+    /// <summary>The share link this client came through, or null.</summary>
+    public string? SharedLink { get; init; }
+    private readonly HeldPresses _held = new();
+
     public CipSession(ICipTransport client, Processor processor, CipServer server, (int? slot, uint ipId)? target = null)
     {
         _client = client;
@@ -628,6 +632,7 @@ internal sealed class CipSession
         _conn = new DeviceConnection("CIP", addr?.ToString(), ep?.Port ?? 0) { QueueDepth = () => Volatile.Read(ref _queued) };
         _conn.SetDetail("Local port", _client.LocalPort.ToString());
         if (_client.Carrier is { } carrier) _conn.SetDetail("Carried over", carrier);
+        _conn.SetDetail(DeviceConnection.SharedLink, SharedLink);
         ClientIdentifier.Begin(_conn); // hostname, model, firmware: in the background, ready by the time anyone looks
         _server.Event(1, $"connection from {remote}" + (_client.Carrier is { } over ? $" over {over}" : ""));
         _processor.DeviceUnregistered += OnUnregistered;
@@ -744,6 +749,7 @@ internal sealed class CipSession
         {
             if (_device == null) break;
             Interlocked.Increment(ref _conn.JoinsIn);
+            _held.Note(key, value);
             _device.ReceiveInput(key, value);
         }
         foreach (var (sub, raw) in unknown) _server.LogUnknownSub(type, sub, raw);
@@ -818,6 +824,7 @@ internal sealed class CipSession
         if (_device == null) return;
         _device.FeedbackChanged -= OnFeedback;
         _device.DetachConnection(_conn);
+        _held.Release(_device);
         _device = null;
     }
 

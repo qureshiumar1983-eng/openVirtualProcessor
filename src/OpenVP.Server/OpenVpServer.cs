@@ -1096,7 +1096,7 @@ public static class OpenVpServer
         var roomStatus = new RoomStatusService(processor, roomChecks, rooms, alerts?.Config, alerts?.Engine, activity, checksApi.MissedAt, zone: scheduler.Zone);
         mcp.RoomStatus = roomStatus;
         roomStatus.WorkingAround = workarounds.Summary;
-        RoomStatusEndpoints.Map(app, processor, roomStatus, Who, (c, a, t, sl) => Note(c, a, t, sl), checksApi, () => mcp.NextSteps, () => mcp.ClientRooms);
+        RoomStatusEndpoints.Map(app, processor, roomStatus, Who, (c, a, t, sl) => Note(c, a, t, sl), checksApi, () => mcp.NextSteps, () => mcp.ClientRooms, mcp);
         // History and wear (docs/history-and-wear.md): hours, power cycles, movements and faults from the confirmed feedback.
         var wear = new OpenVP.Core.Rooms.RoomWearService(processor, rooms, alerts?.Engine, deviceFaults, alerts == null ? null : (from, to) => alerts.Uptime.Report(from, to, 1), roomStatus.NameOf, recordings.Busy, zone: scheduler.Zone);
         wear.Noted += (n, text) => activity.Add("wear.limit", $"Slot {n}: {text}", n, Actors.Auto);
@@ -1268,6 +1268,26 @@ public static class OpenVpServer
         roomHelp.Add(helpCare);
         problems.Reported += r => { if (r.Source == OpenVP.Core.Problems.ProblemReport.FromHelpPage) activity.Add("problem.report", $"A problem was reported in slot {r.Slot} with the room's QR code ({r.Id})", r.Slot, Principal.Current?.Ip); };
         gitQuiet.Add("roomhelp"); // the codes are secrets, so they aren't in git
+        // A phone as the touch panel that is offline (docs/backup-panel.md).
+        var shares = new ShareStore(processor.DataDirectory);
+        reloaders["shares"] = shares.Reload;
+        var ch5Panels = new Ch5Panels(processor.DataDirectory);
+        var backupPanels = new OpenVP.Core.RoomAccess.BackupPanels(processor, shares, rooms, ch5Panels.Exists) { GoneFor = TimeSpan.FromSeconds(Math.Clamp(cfg.GetValue("BackupPanelAfterSeconds", 30), 0, 3600)) };
+        backupPanels.Ended += (n, text) => activity.Add("share.backup.end", text, n, Actors.Auto);
+        var helpBackup = new OpenVP.Core.RoomHelp.RoomHelpBackup(backupPanels, slotLocks, roomHelpLinks);
+        helpBackup.Opened += (n, name, until) => activity.Add("share.backup.open", $"Someone with the QR code of slot {n} opened “{name}” on a phone while the panel is offline, until {until.ToLocalTime():HH:mm} at the latest", n, Principal.Current?.Ip);
+        roomHelp.Add(helpBackup);
+        mcp.BackupPanels = backupPanels;
+        BackupPanelEndpoints.Map(slotApi, backupPanels, (c, a, t, sl) => Note(c, a, t, sl));
+        // Live help with consent (docs/live-help.md). The access key and this computer have no account that could be switched off.
+        var liveHelp = new OpenVP.Core.RoomAccess.LiveHelp(processor, shares, rooms, roomHelpLinks, slotLocks,
+            (p, n) => p.Kind != PrincipalKind.User || (users.Get(p.UserId ?? "") is { Disabled: false } u && u.Slots?.Contains(n) != false));
+        liveHelp.Ended += (n, text) => activity.Add("share.help.end", text, n, Actors.Auto);
+        var helpSupport = new OpenVP.Core.RoomHelp.RoomHelpSupport(liveHelp);
+        helpSupport.Happened += (action, n, text) => activity.Add(action, text, n, Principal.Current?.Ip);
+        roomHelp.Add(helpSupport);
+        mcp.LiveHelp = liveHelp;
+        LiveHelpEndpoints.Map(app, slotApi, liveHelp, roomStatus.NameOf, (c, a, t, sl) => Note(c, a, t, sl));
         RoomHelpEndpoints.Map(app, slotApi, roomHelp, gate, (c, a, t, sl) => Note(c, a, t, sl));
 
         // Scripts (docs/scripts.md). Like a room check, a restart step takes the slot's upload lock itself.
@@ -2138,9 +2158,6 @@ public static class OpenVpServer
 
         // ------------------------------------------------------------------ shared panels and the internet tunnel
 
-        var shares = new ShareStore(processor.DataDirectory);
-        reloaders["shares"] = shares.Reload;
-        var ch5Panels = new Ch5Panels(processor.DataDirectory);
         TunnelManager? tunnel = null;
         if (tunnelUnavailable == null)
         {
@@ -2269,7 +2286,7 @@ public static class OpenVpServer
         }, (c, a, t, sl) => Note(c, a, t, sl));
 
         app.Lifetime.ApplicationStarted.Register(() => { try { integrations.Start(); } catch (Exception e) { Console.WriteLine("Integrations not started: " + e.Message); } });
-        app.Lifetime.ApplicationStopping.Register(() => { tickets.Dispose(); care.Dispose(); commissioning.Dispose(); workarounds.Dispose(); wear.Dispose(); hubLink.Dispose(); triggers.Dispose(); presses.Dispose(); fuzz.Dispose(); soak.Dispose(); grade.Dispose(); scripts.Dispose(); deploys.Dispose(); problems.Dispose(); playbooks.Dispose(); roomStatus.Dispose(); bisect.Dispose(); sideBySide.Dispose(); mutation.Dispose(); repro.Dispose(); roomReset.Dispose(); scheduler.Dispose(); crash.Dispose(); knownGood.Dispose(); roomChecks.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); logpoints.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); rooms.Dispose(); processor.Dispose(); logs?.Dispose(); });
+        app.Lifetime.ApplicationStopping.Register(() => { liveHelp.Dispose(); backupPanels.Dispose(); tickets.Dispose(); care.Dispose(); commissioning.Dispose(); workarounds.Dispose(); wear.Dispose(); hubLink.Dispose(); triggers.Dispose(); presses.Dispose(); fuzz.Dispose(); soak.Dispose(); grade.Dispose(); scripts.Dispose(); deploys.Dispose(); problems.Dispose(); playbooks.Dispose(); roomStatus.Dispose(); bisect.Dispose(); sideBySide.Dispose(); mutation.Dispose(); repro.Dispose(); roomReset.Dispose(); scheduler.Dispose(); crash.Dispose(); knownGood.Dispose(); roomChecks.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); logpoints.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); rooms.Dispose(); processor.Dispose(); logs?.Dispose(); });
         // If the process ends some other way (not a clean stop), still take cloudflared down with it.
         AppDomain.CurrentDomain.ProcessExit += (_, _) => tunnel?.Stop();
         return app;

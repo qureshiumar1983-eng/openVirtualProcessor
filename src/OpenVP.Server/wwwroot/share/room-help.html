@@ -31,6 +31,8 @@
   label { display:block; margin:0 0 10px; }
   select, textarea, input { display:block; width:100%; margin-top:4px; font:inherit; font-size:17px; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:11px; }
   textarea { min-height:96px; resize:vertical; }
+  .code { font-size:40px; font-weight:700; letter-spacing:.08em; text-align:center; font-variant-numeric:tabular-nums; }
+  .live { position:sticky; top:8px; z-index:1; background:var(--bad); color:var(--on); border-radius:14px; padding:14px 16px; font-weight:650; } .live button { width:100%; background:var(--card); border-color:var(--card); color:var(--text); }
   .big { font-size:19px; } .lines { white-space:pre-wrap; } .task + .task { border-top:1px solid var(--line); margin-top:14px; padding-top:14px; }
   .pair { display:flex; flex-wrap:wrap; gap:10px; } .pair button { flex:1 1 150px; text-align:center; } .pair svg { width:22px; height:22px; vertical-align:-4px; margin-right:8px; } .turn { transform:rotate(180deg); }
   details { border-top:1px solid var(--line); } summary { min-height:48px; display:flex; align-items:center; cursor:pointer; font-weight:600; } summary::after { content:"+"; margin-left:auto; color:var(--muted); font-size:22px; } details[open] summary::after { content:"−"; }
@@ -71,6 +73,20 @@ const parts = {
       box.replaceChildren(el("p", "state " + d.status, d.headline));
       const list = (a, cls) => { if (a.length) { const u = el("ul", cls); for (const t of a) u.append(el("li", "", t)); box.append(u); } };
       list(d.lines); list(d.now, "muted");
+    }
+  },
+  panel: {
+    title: "The touch panel is offline", leaves: true,
+    draw(box, d) {
+      const now = JSON.stringify(d); if (box.dataset.was === now) return; box.dataset.was = now;
+      const out = el("div"), c = el("div", "col"); box.replaceChildren(el("p", "", "You can use your phone as the panel until it works again. It does the same as the panel on the wall."));
+      if (d.locked) { box.append(el("p", "muted", "This room is locked right now, so its panel can't be opened from here.")); return; }
+      for (const p of d.panels) c.append(button(`Use this phone as “${p.name}”`, "main", async e => {
+        const b = e.currentTarget; b.disabled = true; out.replaceChildren();
+        try { location.href = (await call("panel/open", { panel: p.id })).path; } catch (x) { say(out, x); }
+        b.disabled = false;
+      }));
+      box.append(c, out);
     }
   },
   trouble: {
@@ -184,6 +200,35 @@ const parts = {
       }
     }
   },
+  support: {
+    title: "Let support in", leaves: true,
+    draw(box, d) {
+      // The code is only known to the phone that asked, and kept until that tab is closed.
+      let mine = null; try { mine = JSON.parse(sessionStorage.getItem("code" + base)); } catch { }
+      if (mine && (d.state !== "waiting" || mine.id !== d.id)) { mine = null; sessionStorage.removeItem("code" + base); }
+      const clock = t => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      const end = text => button(text, "main", async e => { const b = e.currentTarget; b.disabled = true; try { await call("support/end", {}); } catch (x) { const f = document.getElementById("fail"); f.textContent = x.message; f.hidden = false; } b.disabled = false; load(); });
+      const now = JSON.stringify([d, mine]); if (box.dataset.was === now) return; box.dataset.was = now;
+      document.getElementById("live")?.remove();
+      if (d.state === "active") {
+        const b = el("div", "live"); b.id = "live"; b.setAttribute("role", "alert");
+        b.append(el("p", "", `Support can see and control this room's touch panels until ${clock(d.until)}.`), end("End it now")); document.querySelector("main").prepend(b);
+        box.replaceChildren(el("p", "", "Somebody in this room let support in. It ends by itself, and everybody at this page can end it.")); return;
+      }
+      if (d.state === "waiting") {
+        box.replaceChildren(...(mine ? [el("p", "", "Read this code to the person from support. They can't get in without it."), el("p", "code", mine.code.slice(0, 3) + " " + mine.code.slice(3)), el("p", "muted", `It works until ${clock(d.until)}. Give it only to somebody you called yourself or were expecting.`)]
+          : [el("p", "", "Somebody in this room asked support to come in, and has the code on their phone.")]), el("div", "col")); box.lastChild.append(end("Cancel")); return;
+      }
+      const time = el("select"), l = el("label", "", "For how long at most?"), c = el("div", "col"), out = el("div");
+      for (const m of d.choices) time.append(new Option(`${m} minutes`, m)); time.value = d.minutes; l.append(time);
+      c.append(button("Allow it and show the code", "main", async e => {
+        const b = e.currentTarget; b.disabled = true; out.replaceChildren();
+        try { const r = await call("support/ask", { minutes: Number(time.value) }); try { sessionStorage.setItem("code" + base, JSON.stringify({ id: r.id, code: r.code })); } catch { } await load(); } catch (x) { say(out, x); }
+        b.disabled = false;
+      }));
+      box.replaceChildren(el("p", "", "Are you talking to support? You can let them see and use this room's touch panels from where they are. They can do what you can do on the panels, and nothing else. You can end it at any time."), l, c, out);
+    }
+  },
   report: {
     title: "Report a problem",
     draw(box, d, first) {
@@ -204,18 +249,22 @@ const parts = {
   }
 };
 
-const boxes = {}; let ended = false;
+const boxes = {}; let ended = false, soon = 0;
 async function load() {
   let d; const fail = document.getElementById("fail");
   try { d = await call("now"); fail.hidden = true; }
   catch (e) { if (e.status === 410 || e.status === 404) { ended = true; location.reload(); return; } fail.textContent = e.message; fail.hidden = false; return; }
   if (d.room) { document.getElementById("room").textContent = d.room; document.title = "Help: " + d.room; }
-  for (const s of d.sections) {
+  for (const id in boxes) if (parts[id].leaves && !d.sections.some(s => s.id === id)) { boxes[id].parentElement.remove(); delete boxes[id]; }
+  for (const [i, s] of d.sections.entries()) {
     const part = parts[s.id]; if (!part) continue;
     const first = !boxes[s.id];
-    if (first) { const sec = el("section"), h = el("h2", "", part.title); h.id = "h-" + s.id; sec.setAttribute("aria-labelledby", h.id); boxes[s.id] = el("div"); sec.append(h, boxes[s.id]); document.querySelector("main").append(sec); }
+    if (first) { const sec = el("section"), h = el("h2", "", part.title); h.id = "h-" + s.id; sec.setAttribute("aria-labelledby", h.id); boxes[s.id] = el("div"); sec.append(h, boxes[s.id]); document.querySelector("main").insertBefore(sec, d.sections.slice(i + 1).map(x => boxes[x.id]?.parentElement).find(Boolean) || null); }
     part.draw(boxes[s.id], s.data, first);
   }
+  if (!boxes.support) document.getElementById("live")?.remove();
+  // While support is asked for or in, what this page says about it has to be right.
+  clearTimeout(soon); if (d.sections.some(s => s.id === "support" && s.data.state !== "off")) soon = setTimeout(() => { if (!document.hidden) load(); }, 3000);
 }
 load();
 setInterval(() => { if (!document.hidden && !ended) load(); }, 30000);

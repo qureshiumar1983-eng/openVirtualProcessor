@@ -32,6 +32,10 @@ public sealed class McpBridge(Processor processor, Authz authz)
     public RoomCheckApi? RoomChecks { get; set; }
     /// <summary>The rooms in plain words (get_room_health with plain).</summary>
     public OpenVP.Core.Ops.RoomStatusService? RoomStatus { get; set; }
+    /// <summary>Phones that stand in for an offline touch panel (get_room_health with plain, only to look).</summary>
+    public OpenVP.Core.RoomAccess.BackupPanels? BackupPanels { get; set; }
+    /// <summary>Rooms that ask for live help or have it (get_room_health with plain, only to look).</summary>
+    public OpenVP.Core.RoomAccess.LiveHelp? LiveHelp { get; set; }
     /// <summary>Hours, power cycles, movements and faults of the rooms' devices (get_room_health with historyDays).</summary>
     public OpenVP.Core.Rooms.RoomWearService? Wear { get; set; }
     /// <summary>Thumbs up and down (get_room_health with historyDays).</summary>

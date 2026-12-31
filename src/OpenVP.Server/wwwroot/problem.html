@@ -32,6 +32,7 @@
   #x-steps { list-style:none; margin:0; padding:0; } #x-steps li { display:grid; grid-template-columns:96px 1fr; gap:2px 10px; padding:9px 0; border-top:1px solid var(--line); font-size:16px; overflow-wrap:anywhere; } #x-steps .pill { justify-self:start; align-self:start; margin-top:3px; }
   #x-warn ul { margin:4px 0; padding-left:20px; } #x-warn { font-size:16px; }
   /* The sticker is black on white in every theme: it is made to be printed. */
+  a.btn { padding:9px 14px; border-radius:8px; background:var(--chip); color:var(--text); border:1px solid var(--line); text-decoration:none; }
   #pane-qr { max-width:900px; width:100%; margin:0 auto; }
   #sticker { background:#fff; color:#000; border:1px solid #999; border-radius:12px; padding:18px; width:300px; max-width:100%; text-align:center; align-self:center; }
   #sticker b { display:block; font-size:22px; line-height:1.2; overflow-wrap:anywhere; } #sticker span { display:block; font-size:15px; margin-top:6px; }
@@ -55,7 +56,7 @@
 </header>
 <main>
   <div id="fail" class="note" role="alert" hidden></div>
-  <div class="tabs"><button id="t-report">Report a problem</button><button id="t-reset">Start fresh</button><button id="t-list">Reports</button><button id="t-qr" data-perm="Share">QR code for the room</button></div>
+  <div class="tabs"><button id="t-report">Report a problem</button><button id="t-reset">Start fresh</button><button id="t-list">Reports</button><button id="t-live">Live help</button><button id="t-qr" data-perm="Share">QR code for the room</button></div>
 
   <div class="pane" id="pane-report">
     <form id="form" class="stack">
@@ -104,6 +105,11 @@
       </form></details>
   </div>
 
+  <div class="pane" id="pane-live">
+    <p>Somebody in a room can let you see and use its touch panels for a while. They ask on the page behind the room's QR code and read you a code. Everything is in the activity feed.</p>
+    <div id="l-list" class="stack" aria-live="polite"></div>
+  </div>
+
   <div class="pane" id="pane-qr">
     <div class="bar"><select id="q-room" aria-label="Room for the QR code"></select></div>
     <p>A sticker for the wall. Whoever scans it sees how this room is, gets help with a fault and can report a problem, without signing in. The code opens this one room and nothing else, and you can take it back.</p>
@@ -118,8 +124,16 @@
         <div class="muted">Through Internet access, when that is on. The address it gets there changes every time Internet access starts, so a printed code for it stops working then.</div>
         <label class="inline"><input type="checkbox" id="q-actions"> May carry out playbook steps that are approved for users</label>
         <div class="muted">Such as turning on the display, after the person says yes. A locked slot still refuses. Off, the page only gives advice.</div>
+        <label class="inline"><input type="checkbox" id="q-live"> People in the room may let support in for a while</label>
+        <div class="muted">They choose how long and get a code to read out. Whoever signs in here and types it can see and control this room's touch panels until then. Only from this network.</div>
         <div class="muted" id="q-used"></div>
       </div>
+    </div>
+    <div class="card stack" id="bp-box" hidden>
+      <h2 style="margin:0">A phone as the touch panel</h2>
+      <div class="muted">When a panel you allow here has been offline for half a minute, the room's QR page and the Room status page offer to open the same panel on a phone. It ends when the panel is back or the time is up. Anyone with the QR code can use it, so allow only panels a guest may use.</div>
+      <div class="note" id="bp-problem" hidden></div>
+      <div id="bp-list" class="stack"></div>
     </div>
   </div>
 </main>
@@ -138,12 +152,14 @@ let data = null, busy = false;
 const room = n => data.rooms.find(r => r.slot === n);
 
 function showTab(t) {
-  for (const x of ["report", "reset", "list", "qr"]) { $("#t-" + x).classList.toggle("active", x === t); $("#t-" + x).setAttribute("aria-pressed", x === t); $("#pane-" + x).classList.toggle("on", x === t); }
-  history.replaceState(null, "", location.pathname + location.search + (t === "list" ? "#reports" : t === "reset" ? "#reset" : t === "qr" ? "#qr" : ""));
+  for (const x of ["report", "reset", "list", "live", "qr"]) { $("#t-" + x).classList.toggle("active", x === t); $("#t-" + x).setAttribute("aria-pressed", x === t); $("#pane-" + x).classList.toggle("on", x === t); }
+  history.replaceState(null, "", location.pathname + location.search + (t === "list" ? "#reports" : t === "reset" ? "#reset" : t === "qr" ? "#qr" : t === "live" ? "#live" : ""));
   if (t === "list" && data) loadList();
   if (t === "reset" && data) loadReset(true);
   if (t === "qr" && data) loadQr();
+  if (t === "live") loadLive();
 }
+$("#t-live").onclick = () => showTab("live");
 $("#t-qr").onclick = () => showTab("qr");
 $("#t-report").onclick = () => showTab("report");
 $("#t-list").onclick = () => showTab("list");
@@ -248,6 +264,22 @@ $("#x-stop").onclick = async () => { try { await api(resetUrl() + "/stop", "POST
 $("#x-room").onchange = () => { params.set("slot", $("#x-room").value); history.replaceState(null, "", location.pathname + "?" + params + location.hash); loadReset(true); };
 $("#x-form").onsubmit = async e => { e.preventDefault(); try { await api(resetUrl() + "/settings", "PUT", { allowUsers: $("#x-users").checked, checkId: $("#x-check").value || null }); flash(); loadReset(true); } catch (x) { fail(x.message); } };
 
+// ---------------------------------------------------------------- live help
+let liveTimer = 0, liveWas = "";
+async function loadLive() {
+  clearTimeout(liveTimer); if (!$("#pane-live").classList.contains("on")) return;
+  liveTimer = setTimeout(loadLive, 3000); if (document.hidden) return;
+  let d; try { d = await api("/api/live-help"); } catch (e) { fail(e.message); return; }
+  // Drawn only when something changed, so that a code can be typed.
+  const now = JSON.stringify(d.rooms); if (now === liveWas) return; liveWas = now;
+  $("#l-list").innerHTML = d.rooms.map(r => `<div class="card stack" data-slot="${Number(r.slot)}"><h2 style="margin:0">${esc(r.room)} ${r.state === "active" ? pill("warn", "live help is on") : pill("info", "asks for help")}</h2>`
+    + (r.state === "waiting" ? `<form class="bar"><input name="code" inputmode="numeric" autocomplete="off" maxlength="9" required placeholder="Code from the room" aria-label="Code from the room" style="width:190px"><button class="primary">Go in</button></form><div class="muted">Asked ${esc(when(r.askedAt))}. You get ${Number(r.minutes)} minutes.</div>`
+      : `<div>${r.mine ? "You can" : esc(r.by) + " can"} see and control its touch panels until ${esc(when(r.until).slice(11))}. The room can end it at any time.</div>` + (r.panels.length ? `<div class="bar">${r.panels.map(p => `<a class="btn" href="${esc(p.path)}" target="_blank" rel="noopener">Open ${esc(p.name)}</a>`).join("")}</div>` : ""))
+    + (r.canEnd ? `<div class="bar"><button data-end>End it now</button></div>` : "") + `</div>`).join("") || `<p class="muted">No room asks for live help now.</p>`;
+  for (const f of $$("#l-list form")) f.onsubmit = async e => { e.preventDefault(); const b = f.querySelector("button"); b.disabled = true; try { await api(`/api/slots/${f.closest("[data-slot]").dataset.slot}/live-help`, "POST", { code: f.elements.code.value }); } catch (x) { fail(x.message); } b.disabled = false; loadLive(); };
+  for (const b of $$("#l-list [data-end]")) b.onclick = async () => { b.disabled = true; try { await api(`/api/slots/${b.closest("[data-slot]").dataset.slot}/live-help`, "DELETE"); } catch (x) { fail(x.message); } loadLive(); };
+}
+
 // ---------------------------------------------------------------- the QR code of a room
 let qr = null, bases = null;
 const qrUrl = () => `/api/slots/${Number($("#q-room").value)}/help-page`;
@@ -261,16 +293,32 @@ async function addresses() {
 }
 async function loadQr() {
   const n = $("#q-room").value; if (!n) return;
+  loadBackup();
   try { const [d, a] = await Promise.all([api(qrUrl()), addresses()]); if (n !== $("#q-room").value) return; $("#q-addrs").innerHTML = a.map(x => `<option value="${esc(x)}">`).join(""); drawQr(d); }
   catch (e) { fail(e.message); }
 }
 function drawQr(d) {
   qr = d; const l = d.link; $("#qr-off").hidden = !!l; $("#qr-on").hidden = !l; if (!l) return;
   const address = l.address || bases[0], url = address + l.path;
-  $("#q-name").textContent = d.room; $("#q-addr").value = address; $("#q-internet").checked = l.internet; $("#q-actions").checked = l.actions;
+  $("#q-name").textContent = d.room; $("#q-addr").value = address; $("#q-internet").checked = l.internet; $("#q-actions").checked = l.actions; $("#q-live").checked = l.liveHelp;
   $("#q-addr-note").textContent = isHere(address) ? "This address only works on this computer. Enter the one phones in the room can reach." : "Phones in the room have to reach this address. Give this computer a fixed one, or the printed code stops working when it changes.";
   $("#q-used").textContent = `Made ${when(l.createdAt)}${l.createdBy ? " by " + l.createdBy : ""}. ${l.lastUsed ? "Last used " + ago(l.lastUsed) + "." : "Not used since OpenVP started."}`;
   const q = qrcode(0, "M"); q.addData(url); q.make(); $("#q-svg").innerHTML = q.createSvgTag({ cellSize: 4, margin: 4, scalable: true });
+}
+// ---- phones that may stand in for a panel
+async function loadBackup() {
+  const n = Number($("#q-room").value), may = openvpAuth.can("LoadProgram"); $("#bp-box").hidden = !may; if (!n || !may) return;
+  try { const d = await api(`/api/slots/${n}/backup-panels`); if (n === Number($("#q-room").value)) drawBackup(d); } catch (e) { fail(e.message); }
+}
+function drawBackup(d) {
+  $("#bp-problem").hidden = !d.problem; $("#bp-problem").textContent = d.problem || "";
+  $("#bp-list").innerHTML = d.panels.map(p => `<div class="stack" data-ip="${esc(p.ipId)}"><label class="inline"><input type="checkbox" data-k="allowed"${p.allowed ? " checked" : ""}> ${esc(p.name)} (IP ID ${esc(p.ipId)}) ${p.until ? pill("warn", "a phone stands in now") : p.connected ? pill("ok", "connected") : pill("", "offline")}</label>
+    ${p.whyNot ? `<div class="muted">${esc(p.whyNot)}</div>` : ""}
+    <div class="bar"${p.allowed ? "" : " hidden"}><label class="inline">For at most <input type="number" data-k="minutes" min="${Number(d.minMinutes)}" max="${Number(d.maxMinutes)}" value="${Number(p.minutes)}" style="width:80px"> minutes</label><label class="inline"><input type="checkbox" data-k="internet"${p.internet ? " checked" : ""}> Also from outside this network</label>${p.until ? `<button data-end>End it now</button>` : ""}</div></div>`).join("") || `<p class="muted">This room's program has no touch panel.</p>`;
+  const url = e => `/api/slots/${d.slot}/backup-panels/${encodeURIComponent(e.closest("[data-ip]").dataset.ip)}`;
+  const go = async (path, method, body) => { try { drawBackup(await api(path, method, body)); flash(); } catch (e) { fail(e.message); loadBackup(); } };
+  for (const i of $$("#bp-list [data-k]")) i.onchange = () => go(url(i), "PUT", { [i.dataset.k]: i.type === "checkbox" ? i.checked : Number(i.value) });
+  for (const b of $$("#bp-list [data-end]")) b.onclick = () => go(url(b) + "/open", "DELETE");
 }
 async function changeQr(method, body) { try { drawQr(await api(qrUrl(), method, body)); flash(); } catch (e) { fail(e.message); loadQr(); } }
 $("#q-room").onchange = loadQr;
@@ -280,13 +328,14 @@ $("#q-stop").onclick = async () => { if (await confirmBox("Turn off the help pag
 $("#q-addr").onchange = () => changeQr("PUT", { address: $("#q-addr").value });
 $("#q-internet").onchange = e => changeQr("PUT", { internet: e.target.checked });
 $("#q-actions").onchange = e => changeQr("PUT", { actions: e.target.checked });
+$("#q-live").onchange = e => changeQr("PUT", { liveHelp: e.target.checked });
 $("#q-open").onclick = () => window.open(qr.link.path, "_blank", "noopener");
 $("#q-print").onclick = () => { document.body.classList.add("sticker"); window.addEventListener("afterprint", () => document.body.classList.remove("sticker"), { once: true }); print(); };
 
 // ---------------------------------------------------------------- start
 document.addEventListener("openvp-me", () => { if (data && $("#pane-list").classList.contains("on")) loadList(); if (data) loadReset(true); });
 (async () => {
-  const first = location.hash === "#reports" ? "list" : location.hash === "#reset" ? "reset" : location.hash === "#qr" ? "qr" : "report";
+  const first = location.hash === "#reports" ? "list" : location.hash === "#reset" ? "reset" : location.hash === "#qr" ? "qr" : location.hash === "#live" ? "live" : "report";
   showTab(first);
   try {
     data = await api("/api/problems?max=1");
