@@ -100,6 +100,18 @@
   <h2 id="res-title"></h2><div id="res-body"></div>
   <div class="row"><button type="button" id="res-back" hidden>All results</button><button type="button" data-close>Close</button></div>
 </div></dialog>
+<dialog id="mu-dlg" class="wide" aria-labelledby="mu-title"><form method="dialog" onsubmit="return false" class="stack" autocomplete="off">
+  <h2 id="mu-title"></h2>
+  <p class="muted" style="margin:0">Makes one small change at a time in copies of the program, runs the check on each, and lists the changes no test noticed. The room goes on undisturbed; in the copies only this slot's simulators answer.</p>
+  <div class="form" data-perm="LoadProgram" data-perm-hide>
+    <label>Changes to try, at most<input id="mu-max" type="number" min="1" max="300" value="30"></label>
+    <label>Stop after (minutes)<input id="mu-min" type="number" min="1" max="120" value="15"></label>
+    <label>Seed (the same one picks the same changes)<input id="mu-seed" type="number" value="1"></label>
+  </div>
+  <div class="err" id="mu-err" role="alert"></div>
+  <div id="mu-out" role="status" aria-live="polite"></div>
+  <div class="row"><button type="button" id="mu-copy" hidden>Copy as text</button><button type="button" data-close>Close</button><button type="button" id="mu-stop" data-perm="LoadProgram" hidden>Stop</button><button type="button" class="primary" id="mu-go" data-perm="LoadProgram">Start</button></div>
+</form></dialog>
 <dialog id="opt-dlg" aria-labelledby="opt-title"><form method="dialog" onsubmit="return false" class="stack">
   <h2 id="opt-title">Room check settings</h2>
   <label>A result counts for (hours). After that the room is amber: "not checked since".<input id="opt-stale" type="number" min="1" max="8760"></label>
@@ -213,6 +225,7 @@ function table(el, r) {
     act(a, "Results…", "What it found, test by test", () => results(r.slot, c));
     if (suite) {
       act(a, "Edit…", "Change the check", () => edit(r.slot, c.checkId), "Schedule");
+      act(a, "What it misses…", "Make small changes in copies of the program and see which ones this check doesn't notice", () => mutate(r.slot, c));
       act(a, "Schedule…", "Run it at a time by itself", () => { location.href = `schedules.html?slot=${r.slot}&check=${encodeURIComponent(c.checkId)}`; }, "Schedule");
       act(a, "Delete", "Delete the check", () => remove(r.slot, c), "Schedule", "danger");
     }
@@ -220,6 +233,38 @@ function table(el, r) {
   }
   const w = document.createElement("div"); w.className = "scroll-x"; w.append(t); el.append(w);
 }
+let muOf = null, muT = 0;
+function mutate(slot, c) {
+  muOf = { slot, c }; $("#mu-title").textContent = `What “${c.name}” misses`; $("#mu-err").textContent = ""; $("#mu-out").innerHTML = "";
+  $("#mu-dlg").showModal(); muLoad();
+}
+const muUrl = () => `/api/slots/${muOf.slot}/mutation-test`;
+async function muLoad() {
+  clearTimeout(muT); if (!$("#mu-dlg").open) return;
+  const of = muOf; let r; try { r = (await api(muUrl())).run; } catch (e) { $("#mu-err").textContent = e.message; muT = setTimeout(muLoad, 5000); return; }
+  if (of !== muOf) return;
+  const running = r && !r.finished;
+  $("#mu-stop").hidden = !running; $("#mu-go").hidden = !!running; $("#mu-copy").hidden = !r || running;
+  if (r) {
+    const K = { running: ["", "running"], done: [r.unnoticed ? "warn" : "ok", r.score == null ? "done" : `${r.score}% noticed`], none: ["warn", "no answer"], stopped: ["warn", "stopped"] };
+    const row = x => `<div class="test"><b>${esc(x.change.symbol)}</b> <span class="muted mono">${esc(x.change.place)}</span> ${esc(x.change.change)}${x.reached === false ? " " + pill("", "never reached", "The test never makes a signal here change") : ""}
+      <div class="muted">${esc(x.change.signals.join(", "))}${x.by ? ` · noticed by “${esc(x.by)}”` : x.result === "unknown" ? ` · ${esc(x.why)}` : ""}</div></div>`;
+    const part = (t, res, open) => { const l = r.changes.filter(x => x.result === res); return l.length ? `<details ${open ? "open" : ""}><summary>${t} (${num(l.length)})</summary>${l.map(row).join("")}</details>` : ""; };
+    const was = [...$("#mu-out").querySelectorAll("details")].map(d => [d.querySelector("summary").textContent.split(" (")[0], d.open]);
+    $("#mu-out").innerHTML = `<p style="overflow-wrap:anywhere">${pill(...(K[r.state] || ["", r.state]))} <b>${esc(r.headline)}</b></p>` + r.doubts.map(d => `<div class="note">${esc(d)}</div>`).join("")
+      + part("Nobody noticed", "unnoticed", true) + part("Noticed", "noticed") + part("Couldn't be tried", "unknown")
+      + `<p class="muted">“${esc(r.name)}” on ${esc(r.program)}. ${r.possible ? `${num(r.possible)} changes possible, ${num(r.changes.length)} picked with seed ${esc(r.seed)}. ` : ""}Started by ${esc(r.who)}, ${esc(when(r.started))}.</p>`;
+    for (const d of $("#mu-out").querySelectorAll("details")) { const w = was.find(x => x[0] === d.querySelector("summary").textContent.split(" (")[0]); if (w) d.open = w[1]; }
+  }
+  if (running) muT = setTimeout(muLoad, 1500);
+}
+$("#mu-go").onclick = async () => {
+  $("#mu-err").textContent = "";
+  try { await api(muUrl(), "POST", { checkId: muOf.c.checkId, max: Number($("#mu-max").value), minutes: Number($("#mu-min").value), seed: Number($("#mu-seed").value) }); } catch (e) { $("#mu-err").textContent = e.message; }
+  muLoad();
+};
+$("#mu-stop").onclick = async () => { try { await api(muUrl(), "DELETE"); } catch (e) { $("#mu-err").textContent = e.message; } muLoad(); };
+$("#mu-copy").onclick = async () => { try { await navigator.clipboard.writeText(await api(muUrl() + "?format=text")); flash("Copied"); } catch { $("#mu-err").textContent = "Couldn't copy."; } };
 async function go(path, said) {
   try { const r = await api(path, "POST"); flash(said || (r.run ? `${WORD[r.run.status]}: ${r.run.reason}` : "Started")); } catch (e) { fail(e.message); }
   load();

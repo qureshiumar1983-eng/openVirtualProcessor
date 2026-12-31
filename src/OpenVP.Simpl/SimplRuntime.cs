@@ -798,6 +798,8 @@ public sealed partial class SimplRuntime : IProgramRuntime, IProgramGraphSource
             return h + 2;
         }
 
+        public LogicSymbol Logic => _logic;
+
         public override SigKind? InputKind(int pin) =>
             Symbol.HasGroups ? FromGroups(Symbol.InputGroups, pin) : _prim.InputKind(pin);
         public override SigKind? OutputKind(int pin) =>

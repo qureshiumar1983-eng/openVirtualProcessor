@@ -239,6 +239,8 @@ public sealed partial class SimplRuntime
             _source = shadow.Name;
         }
 
+        public BinSymbol Bin => _bin;
+
         public override SigKind? InputKind(int pin) => _prim.InputKind(pin);
         public override SigKind? OutputKind(int pin) => _prim.OutputKind(pin);
         public override bool WatchesOutputs => _prim is IWatchesOutputs;
@@ -330,7 +332,10 @@ public sealed partial class SimplRuntime
         public CompiledSplusNode(SimplRuntime rt, SmwSymbol shadow, BinSymbol bin, ISplusModule module, int one) : base(rt, shadow)
         {
             Host = new SplusModuleHost(new Engine(rt), bin, module, one);
+            Bin = bin;
         }
+
+        public BinSymbol Bin { get; }
 
         private sealed class Engine(SimplRuntime rt) : ISplusEngine
         {

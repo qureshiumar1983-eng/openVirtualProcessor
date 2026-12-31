@@ -135,6 +135,7 @@ public static class PolicyTable
         View GET /api/slots/{n:int}/versions/bisect
         View POST /api/slots/{n:int}/versions/diff
         View GET /api/slots/{n:int}/versions/side-by-side
+        View GET /api/slots/{n:int}/mutation-test
         View GET /api/slots/{n:int}/versions/{id}/download
         View GET /api/slots/{n:int}/watches
         View GET /api/slots/{n:int}/why
@@ -289,6 +290,8 @@ public static class PolicyTable
         LoadProgram DELETE /api/slots/{n:int}/versions/bisect
         LoadProgram POST /api/slots/{n:int}/versions/side-by-side
         LoadProgram DELETE /api/slots/{n:int}/versions/side-by-side
+        LoadProgram POST /api/slots/{n:int}/mutation-test
+        LoadProgram DELETE /api/slots/{n:int}/mutation-test
         LoadProgram DELETE /api/slots/{n:int}/versions/{id}
         LoadProgram PUT /api/slots/{n:int}/versions/{id}
         LoadProgram POST /api/slots/{n:int}/versions/{id}/load +lock

@@ -102,6 +102,7 @@ public static class McpInstructions
         go back to it when it keeps crashing, and the last time it did. mark_known_good marks one: only a version that is known to work.
         A test that used to pass: bisect_versions finds the version that broke it, in throwaway processors away from the room, and shows what changed.
         After a change: run_side_by_side gives two versions the same suite or recording, away from the room, and lists what they do differently.
+        Is a suite any good? mutate_suite makes small changes in copies of a SIMPL Windows program and lists the ones no test noticed: write tests for those that matter.
 
         Someone says a room has no picture, no sound and so on: troubleshoot_room names the likely cause and may offer one fix; ask the person before
         apply_room_fix. When it can't tell, go on with a playbook.

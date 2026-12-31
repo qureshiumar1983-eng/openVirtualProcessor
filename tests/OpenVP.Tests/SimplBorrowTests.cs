@@ -12,7 +12,7 @@ public static class SimplBorrowTests
 {
     // .smw: panel 03 press d1 → "press", feedback d1 ← "fb". Under Logic: macro "Invert.umc" (press → fb) and macro
     // "Other.umc" (wired to "press" only). Handles in the .smw (10, 11) differ from the compiled signal numbers.
-    private const string Smw =
+    internal const string Smw =
         "[\nObjTp=Hd\nPgmNm=Borrow\n]\n[\nObjTp=Sg\nH=10\nNm=press\n]\n[\nObjTp=Sg\nH=11\nNm=fb\n]\n[\nObjTp=Sg\nH=12\nNm=other_out\n]\n" +
         "[\nObjTp=Sm\nH=1\nSmC=1\nNm=Central Control Modules\nmC=1\nC1=5\n]\n" +
         "[\nObjTp=Sm\nH=5\nSmC=6840\nNm=XPanel\nDvH=589\nPrH=1\nn1I=1\nn1O=1\nmI=1\nmO=1\nI1=11\nO1=10\n]\n" +
@@ -22,7 +22,7 @@ public static class SimplBorrowTests
 
     // Compiled: press = 40, fb = 41, other_out = 42; inside Invert (S-1) three NOTs chained through local signals
     // 50 and 51, so fb = NOT press. Inside Other (S-2) one NOT reads "fb", which isn't wired to that macro.
-    private static byte[] Bin()
+    internal static byte[] Bin()
     {
         var bin = new List<byte>();
         bin.AddRange(Record(31, "LeadingREM", [], [], Int(15, 1), Str(3, "Program File: borrow.smw")));
@@ -34,7 +34,7 @@ public static class SimplBorrowTests
         return bin.ToArray();
     }
 
-    private static byte[] Sig() => Sig(0);
+    internal static byte[] Sig() => Sig(0);
 
     /// <param name="kind">The type every signal claims: 0 digital (right), 2 serial (a .sig from another compile).</param>
     private static byte[] Sig(byte kind)
