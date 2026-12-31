@@ -1110,11 +1110,12 @@ public static class OpenVpServer
         gitQuiet.UnionWith(["playbook", "playbook.act"]); // working through a playbook changes no settings (saving one does)
         git.Committed += r => { if (r.Committed) activity.Add("git", "Committed the config to git: " + r.Message, null, Actors.Auto); else if (r.Hash == null && !r.Message.StartsWith("Nothing")) activity.Add("git", "Couldn't commit the config to git: " + r.Message, null, Actors.Auto); };
 
+        Action<int?>? reloadPhotos = null; // set below, once there are photos
         Action<int>? reloadTriggers = null; // set below, once the triggers exist
         var importer = new ProcessorImporter(processor, snapshots, secretStore, versions)
         {
             BeforeSlot = StopWatching,
-            AfterSlotFiles = n => { processor.Slot(n).Io.Reload(); integrations.Store.ReloadSlot(n); crash.ClearHistory(n); flight.Reload(n); problems.Reload(n); reloadTriggers?.Invoke(n); },
+            AfterSlotFiles = n => { processor.Slot(n).Io.Reload(); integrations.Store.ReloadSlot(n); crash.ClearHistory(n); flight.Reload(n); problems.Reload(n); reloadTriggers?.Invoke(n); reloadPhotos?.Invoke(n); },
             Loader = (n, path, start) => { try { processor.LoadProgram(n, path, start); return null; } catch (Exception e) { return Readiness.Explain(e); } },
             RecentRestored = list => recent.MergePaths(list),
             SettingsReplaced = what =>
@@ -1133,6 +1134,7 @@ public static class OpenVpServer
                         case "hooks": integrations.Hooks.Reload(); break;
                         case "secrets": secretStore.Reload(); reloaders["room help"](); break;
                         case "playbooks": reloaders["playbooks"](); break;
+                        case "photos": reloadPhotos?.Invoke(null); break;
                         case "shares": if (reloaders.TryGetValue("shares", out var rs)) rs(); break;
                     }
             }
@@ -1158,6 +1160,12 @@ public static class OpenVpServer
         reloaders["playbooks"] = playbooks.Store.Reload;
         mcp.Playbooks = playbooks;
         PlaybookEndpoints.Map(app, slotApi, playbooks, (c, a, t, sl) => Note(c, a, t, sl));
+        // Photos for the steps (docs/photos.md).
+        var photos = new OpenVP.Core.Photos.PhotoLibrary(processor.DataDirectory, processor.Slots.Count, playbooks.Store);
+        reloadPhotos = n => photos.For(n).Reload();
+        mcp.Photos = photos;
+        gitQuiet.UnionWith(["photo.save", "photo.delete"]); // pictures aren't in git
+        PhotoEndpoints.Map(app, slotApi, photos, (c, a, t, sl) => Note(c, a, t, sl));
         gitQuiet.Add("troubleshoot.fix");
         mcp.Troubleshooter = new OpenVP.Core.Troubleshooting.Troubleshooter(processor, rooms, playbooks.Engine, deviceFaults);
         mcp.NextSteps = new NextSteps(processor, roomChecks, rooms, playbooks.Engine, mcp.Troubleshooter);   // docs/next-step.md
@@ -1167,9 +1175,9 @@ public static class OpenVpServer
         // The page behind the QR code on a room's wall, for people who don't sign in (docs/room-help.md). A later part of the page is one more roomHelp.Add(...).
         var roomHelpLinks = new OpenVP.Core.RoomHelp.RoomHelpLinks(secretStore, processor.Slots.Count);
         reloaders["room help"] = roomHelpLinks.Reload;
-        var roomHelp = new OpenVP.Core.RoomHelp.RoomHelpService(roomHelpLinks, roomStatus.NameOf, new());
+        var roomHelp = new OpenVP.Core.RoomHelp.RoomHelpService(roomHelpLinks, roomStatus.NameOf, new()) { Photos = photos };
         roomHelp.Add(new OpenVP.Core.RoomHelp.RoomHelpStatus(roomStatus, rooms));
-        roomHelp.Add(new OpenVP.Core.RoomHelp.RoomHelpTrouble(mcp.Troubleshooter, playbooks.Engine, rooms, roomHelpLinks));
+        roomHelp.Add(new OpenVP.Core.RoomHelp.RoomHelpTrouble(mcp.Troubleshooter, playbooks.Engine, rooms, roomHelpLinks) { Photos = photos });
         roomHelp.Add(new OpenVP.Core.RoomHelp.RoomHelpReport(problems));
         problems.Reported += r => { if (r.Source == OpenVP.Core.Problems.ProblemReport.FromHelpPage) activity.Add("problem.report", $"A problem was reported in slot {r.Slot} with the room's QR code ({r.Id})", r.Slot, Principal.Current?.Ip); };
         gitQuiet.Add("roomhelp"); // the codes are secrets, so they aren't in git

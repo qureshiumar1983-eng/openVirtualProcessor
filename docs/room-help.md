@@ -46,6 +46,7 @@ Over plain http, as on most local networks, others on the same network could rea
 | `PUT /api/slots/{n}/help-page` | Share | `{"internet": false, "actions": false, "address": "http://192.168.1.20:8080"}`, each optional |
 | `DELETE /api/slots/{n}/help-page` | Share | Turns the page off |
 | `GET /r/{token}`, `GET /r/{token}/now`, `POST /r/{token}/{section}/{action}` | the code | The page, its data and its calls |
+| `GET /r/{token}/photo/{id}` | the code | A [photo](photos.md) of this room, only while the page shows it to this visitor |
 
 The codes are kept with the other secrets (`data/integrations/secrets.json`): only in the encrypted part of an export, never in Git.
 
@@ -55,4 +56,4 @@ The codes are kept with the other secrets (`data/integrations/secrets.json`): on
 2. `roomHelp.Add(new ...)` in `OpenVpServer.cs`.
 3. An entry with the same id in `parts` in `wwwroot/share/room-help.html`, with a `title` and `draw(box, data, first)`.
 
-Routes, permissions, the tunnel, the token and the limits are then taken care of. Everything `Read` and `Do` return is seen by strangers. A part that serves files, such as photos, needs a route of its own next to `/r/{token}/now`.
+Routes, permissions, the tunnel, the token and the limits are then taken care of. Everything `Read` and `Do` return is seen by strangers. A part that shows photos also implements `IRoomHelpPictures`: `Shows` says which ids this visitor sees now, and `/r/{token}/photo/{id}` serves only those. On the page, `photo(p)` draws one. Anything else that serves files needs a route of its own next to `/r/{token}/now`.

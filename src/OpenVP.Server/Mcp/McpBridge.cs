@@ -51,6 +51,8 @@ public sealed class McpBridge(Processor processor, Authz authz)
     public OpenVP.Core.ErrorCodes.DeviceFaultEngine? DeviceFaults { get; set; }
     /// <summary>Fix playbooks and their sessions (OpenVpTools.Playbooks.cs).</summary>
     public PlaybooksHost? Playbooks { get; set; }
+    /// <summary>Photos for playbook steps (list_playbooks).</summary>
+    public OpenVP.Core.Photos.PhotoLibrary? Photos { get; set; }
     /// <summary>Saved scripts and their runs (OpenVpTools.Scripts.cs).</summary>
     public ScriptsApi? Scripts { get; set; }
     /// <summary>Test rigs: a slot's whole test setup in one file (OpenVpTools.Rigs.cs).</summary>

@@ -32,6 +32,7 @@
   select, textarea { display:block; width:100%; margin-top:4px; font:inherit; font-size:17px; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:11px; }
   textarea { min-height:96px; resize:vertical; }
   .big { font-size:19px; }
+  figure { margin:0 0 12px; } figure img { display:block; max-width:100%; height:auto; border-radius:10px; border:1px solid var(--line); } figcaption { color:var(--muted); font-size:15px; margin-top:4px; }
 </style>
 </head>
 <body>
@@ -54,6 +55,9 @@ async function call(path, body) {
   const e = new Error(d.error || "That didn't work. Try again in a moment."); e.status = r.status; throw e;
 }
 const say = (box, e) => { const p = el("p", "bad", e.message); p.setAttribute("role", "alert"); box.append(p); };
+
+/* A photo of this room, or none when it can't be loaded: the text always says enough. */
+function photo(p) { const f = el("figure"), i = el("img"); i.width = p.width; i.height = p.height; i.alt = p.caption || "Photo for this step"; i.onerror = () => f.remove(); i.src = base + "/photo/" + encodeURIComponent(p.id); f.append(i); if (p.caption) f.append(el("figcaption", "", p.caption)); return f; }
 
 /* The parts of the page. The server says which ones this room has, and gives each its data; a new part is an entry here with the id of its section.
    draw(box, data, first): first is true once, the later calls bring fresh data every half minute. */
@@ -116,7 +120,7 @@ const parts = {
           poll();
         }
         c.append(go("Stop", "link", { do: "stop" }));
-        show(text, c);
+        show(text, s.step.photo ? photo(s.step.photo) : null, c);
       }
       start();
     }

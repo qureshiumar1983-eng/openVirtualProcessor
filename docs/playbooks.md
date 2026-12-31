@@ -87,7 +87,7 @@ The first step in the list is where it starts. Leaving out `next`, `onPass`, `on
 | `end` | `result`: `fixed`, `not-fixed` or `escalate` | The end |
 
 - **`audience`** is `user` (default), `technician` or `programmer`. A technician also sees what is for users, a programmer everything. Someone a step isn't for goes to `ifNotAudience`; without it the session ends there and escalates.
-- **`photo`** is the id of a photo, never a file name or address.
+- **`photo`** is the id of a [photo](photos.md), never a file name or address. The room's own photo with that id is shown, else the one for every room; without either, the step just has its text.
 - **`onUnavailable`** is for what couldn't be tried: this room has no such signal or control, the caller isn't approved, the slot is locked, or the person said no. Without it, `onFail` is used.
 - An `end` with `escalate` is where the summary matters: what was asked, checked and done, with the answers.
 
@@ -149,7 +149,7 @@ View is enough to read along; each action then needs Signal (a restart: Operate)
 
 ## MCP
 
-`find_playbooks`, `list_playbooks`, `get_playbook`, `check_playbook`, `save_playbook`, `start_playbook`, `playbook_step` and `get_playbook_session`. The permissions are the same. Going ahead with an action also follows the "Allow AI testing (MCP)" rule for the slot, and because a playbook works in every slot, `save_playbook` needs every slot with a program to be marked when that rule applies (`OpenVP:McpRequireTestSlot`, or a call through the Hub). There is no tool to delete one.
+`find_playbooks`, `list_playbooks` (also names the [photos](photos.md) there are), `get_playbook`, `check_playbook`, `save_playbook`, `start_playbook`, `playbook_step` and `get_playbook_session`. The permissions are the same. Going ahead with an action also follows the "Allow AI testing (MCP)" rule for the slot, and because a playbook works in every slot, `save_playbook` needs every slot with a program to be marked when that rule applies (`OpenVP:McpRequireTestSlot`, or a call through the Hub). There is no tool to delete one.
 
 ## Activity, export and backup
 
@@ -162,4 +162,4 @@ Every action that ran or was refused, and how each session ended, is in the acti
 - One action runs at a time in a slot. It counts as failed after 3 minutes; a restart that takes longer still finishes.
 - Checks look twice a second, so a signal that is true for less than that can be missed.
 - A processor can have 500 playbooks besides the built-in ones, each at most 256 KB and 100 steps.
-- Playbooks don't start by themselves. A step's photo is only an id: the page names the photo but can't show it. Failed test suites have no link to the page; open it with `?slot=1&test=<name>`. People without an account get the steps for users on the [room help page](room-help.md).
+- Playbooks don't start by themselves. Failed test suites have no link to the page; open it with `?slot=1&test=<name>`. People without an account get the steps for users on the [room help page](room-help.md).

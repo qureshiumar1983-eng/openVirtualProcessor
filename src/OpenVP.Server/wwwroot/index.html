@@ -2669,6 +2669,7 @@ function paletteItems() {
   add(`QR code for the room in slot ${sel}: a help page without signing in`, "new window", () => window.open(`problem.html?slot=${sel}#qr`, "openvp-problem"), "sticker phone scan print help page guest");
   add(`Report a problem in slot ${sel}`, "new window", () => window.open(`problem.html?slot=${sel}`, "openvp-problem"), "problem reports broken wrong room complaint");
   add(`Start the room in slot ${sel} fresh`, "new window", () => window.open(`problem.html?slot=${sel}#reset`, "openvp-problem"), "reset room restart everything off start over");
+  add("Photos for playbook steps", "Playbooks", () => window.open(`playbooks.html?slot=${sel}#photos`, "openvp-playbooks"), "picture camera image cable step");
   add("Fix a problem: step-by-step playbooks", "Playbooks", () => window.open(`playbooks.html?slot=${sel}`, "openvp-playbooks"), "fault no picture no sound help guide troubleshoot repair");
   add("Plugins", "Labs", () => window.open("plugins.html", "openvp-plugins"), "extend commands routes");
   add("Labs: experimental features", "Labs", () => window.open("labs.html", "openvp-labs"), "experiments toggles");

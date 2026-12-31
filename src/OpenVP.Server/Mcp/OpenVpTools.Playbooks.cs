@@ -26,11 +26,18 @@ public sealed partial class OpenVpTools
     };
 
     [McpServerTool(Name = "list_playbooks", Title = "List fix playbooks", ReadOnly = true, Idempotent = true)]
-    [Description("Lists the fix playbooks (step-by-step ways to fix a known fault): id, title, what each is for, version, whether it is built in, changed here or made here, and whether it is turned on. Also the known symptoms, the @names a playbook can use instead of signal names, and playbook files that couldn't be read. For a fault you have now, use find_playbooks.")]
-    public object ListPlaybooks()
+    [Description("Lists the fix playbooks (step-by-step ways to fix a known fault): id, title, what each is for, version, whether it is built in, changed here or made here, and whether it is turned on. Also the known symptoms, the @names a playbook can use instead of signal names, and playbook files that couldn't be read. photos lists the photos a step can show by id, with their captions, and which ids steps ask for that nobody has taken yet (missing); a person adds photos on the Playbooks page. For a fault you have now, use find_playbooks.")]
+    public object ListPlaybooks([Description("Also list this slot's own photos, which its room shows before a shared one with the same id.")] int? slot = null)
     {
-        bridge.Require(Perm.View);
-        return BookJson(Books.ListDto());
+        bridge.Require(Perm.View, slot);
+        var o = System.Text.Json.Nodes.JsonNode.Parse(BookJson(Books.ListDto()).GetRawText())!.AsObject();
+        if (bridge.Photos is { } photos)
+        {
+            object Of(int? n) => new { photos = photos.For(n).List().Select(p => new { p.Id, p.Caption }), missing = photos.Uses(n, Principal.Current!.CanSlot).Select(u => u.Key).Where(id => photos.For(n).Get(id) == null && photos.Shared.Get(id) == null).Order(StringComparer.Ordinal) };
+            o["photos"] = JsonSerializer.SerializeToNode(Of(null), PlaybooksHost.Json);
+            if (slot != null) o["slotPhotos"] = JsonSerializer.SerializeToNode(Of(slot), PlaybooksHost.Json);
+        }
+        return o;
     }
 
     [McpServerTool(Name = "find_playbooks", Title = "Find playbooks for a fault", ReadOnly = true, Idempotent = true)]

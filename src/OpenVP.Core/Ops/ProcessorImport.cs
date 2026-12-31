@@ -108,6 +108,7 @@ public sealed class ProcessorImporter
             _processor.Slot(s.Slot).Runtime?.ProgramName ?? (_processor.Slot(s.Slot).State == SlotState.Error ? "a program that failed to load" : null))).ToList();
         foreach (var s in m.Slots.Where(s => s.Slot > _processor.Slots.Count))
             warnings.Add($"The file has slot {s.Slot}, but this processor only has {_processor.Slots.Count} slots. It can't be imported.");
+        if (m.PhotosLeftOut > 0) warnings.Add($"{m.PhotosLeftOut} photos didn't fit in the file, so they aren't in it.");
         return new ImportPreview(m.Version, m.Created, m.Machine, m.OpenVpVersion, m.Reason, m.HasSecrets, m.SecretCount, pwOk, m.IncludesHistory, m.IncludesSnapshots, slots, m.Settings, m.RecentPrograms, new FileInfo(file).Length, warnings);
     }
 
@@ -250,7 +251,7 @@ public sealed class ProcessorImporter
             }
             if (File.Exists(Path.Combine(stagedData, "debug.json"))) File.Copy(Path.Combine(stagedData, "debug.json"), Path.Combine(slotDir, "debug.json"), true);
             if (File.Exists(Path.Combine(stagedData, "flight.json"))) File.Copy(Path.Combine(stagedData, "flight.json"), Path.Combine(slotDir, "flight.json"), true);
-            foreach (var d in new[] { "html", "romdisk", "checks", "scripts", "triggers" })
+            foreach (var d in new[] { "html", "romdisk", "checks", "scripts", "triggers", "photos" })
                 if (Directory.Exists(Path.Combine(stagedData, d))) CopyTree(Path.Combine(stagedData, d), Path.Combine(slotDir, d));
             // Recordings.
             if (Directory.Exists(Path.Combine(stage, "recordings"))) Replace(DataLayout.Recordings(Data, n), Path.Combine(stage, "recordings"));
@@ -336,6 +337,20 @@ public sealed class ProcessorImporter
             Directory.CreateDirectory(Path.GetDirectoryName(dst)!);
             File.Copy(src, dst, true);
             if (!replaced.Contains("playbooks")) replaced.Add("playbooks");
+        }
+        // Photos too. The store looks at each picture again before it is used.
+        foreach (var src in Photos.PhotoStore.Files(Path.Combine(stage, "photos")))
+        {
+            var id = Path.GetFileNameWithoutExtension(src);
+            if (!Photos.PhotoStore.IsValidId(id) || new FileInfo(src).Length > Photos.PhotoCleaner.MaxBytes + 64) { warnings.Add($"The photo {Path.GetFileName(src)} wasn't imported: its name or size isn't right."); continue; }
+            foreach (var (from, name) in new[] { (src, id + Photos.PhotoStore.Extension), (Path.ChangeExtension(src, ".json"), id + ".json") })
+            {
+                var dst = Path.Combine(Data, "photos", name);
+                if (File.Exists(dst)) { Directory.CreateDirectory(Path.Combine(backup, "photos")); File.Move(dst, Path.Combine(backup, "photos", name), true); }
+                Directory.CreateDirectory(Path.GetDirectoryName(dst)!);
+                if (File.Exists(from)) File.Copy(from, dst, true);
+            }
+            if (!replaced.Contains("photos")) replaced.Add("photos");
         }
         if (File.Exists(Path.Combine(stage, "recent.json")))
         {
