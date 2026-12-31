@@ -61,7 +61,7 @@ public static class StabilityApiTests
         Assert.Equal(202, go.Status, go.Text);
         var r = Wait(s, "grade", Id(go.Json));
         Assert.True(r.GetProperty("run").GetProperty("grade").GetString() is "A" or "B" && r.GetProperty("rules").GetArrayLength() == 9 && r.GetProperty("cases").GetArrayLength() >= 1, r.ToString());
-        Assert.True(s.Get("/api/activity").Text.Contains("Started grading the program in slot 1") && s.Get("/api/activity").Text.Contains("Stability grading in slot 1 passed"), "in the activity feed");
+        Assert.Eventually(() => s.Get("/api/activity").Text.Contains("Started grading the program in slot 1") && s.Get("/api/activity").Text.Contains("Stability grading in slot 1 passed"), "in the activity feed");
         var c = McpStateTests.ConnectClient(s);
         try
         {
