@@ -1316,16 +1316,31 @@ public static class OpenVpServer
         RigEndpoints.Map(slotApi, rigs, Who, (c, a, t, sl) => Note(c, a, t, sl));
 
         // Random testing (docs/random-testing.md): only slots marked for testing, unlocked and with no path to a real device.
-        var fuzz = new OpenVP.Core.Fuzzing.FuzzService(processor, new OpenVP.Core.Fuzzing.SlotSafetyOptions
+        var testSafety = new OpenVP.Core.Fuzzing.SlotSafetyOptions
         {
             Locked = n => slotLocks.Get(n) is { } l ? SlotLocks.Message(l) : null, Integrations = integrations.Store,
             OtherWaysOut = _ => OpenVP.Lpz.LpzRuntime.PortBridgeFactory == null ? [] : ["The programs' COM and IR ports are bridged to real hardware."],
             Reload = async (n, between) => { await uploadLocks[n - 1].WaitAsync(); try { crash.ClearHistory(n); SlotStateStore.Reload(processor, n, between); } finally { uploadLocks[n - 1].Release(); } }
-        });
+        };
+        var fuzz = new OpenVP.Core.Fuzzing.FuzzService(processor, testSafety);
         fuzz.Finished += r => activity.Add("fuzz", FuzzApi.Sentence(r), r.Slot, r.Who);
         gitQuiet.Add("fuzz"); // it changes no settings
         mcp.Fuzz = fuzz;
         FuzzEndpoints.Map(slotApi, fuzz, Who, (c, a, t, sl) => Note(c, a, t, sl));
+
+        // Soak tests (docs/soak-and-grade.md): the same slots, for longer.
+        var soak = new OpenVP.Core.Stability.SlotTestService<OpenVP.Core.Stability.SoakRun>(processor, testSafety, "soak", "soak test", OpenVP.Core.Stability.SoakRunner.Run);
+        soak.Finished += r => activity.Add("soak", $"Soak test in slot {r.Slot} {r.Status}: {r.Message}", r.Slot, r.Who);
+        gitQuiet.Add("soak");
+        // The stability grade: each simulated device failed in turn, judged by rules that are shown with it.
+        var unsupported = StabilityApi.Unsupported(checker);
+        var grade = new OpenVP.Core.Stability.SlotTestService<OpenVP.Core.Stability.GradeRun>(processor, testSafety, "grade", "stability grading",
+            (slot, run, safety, cancel) => OpenVP.Core.Stability.GradeRunner.Run(slot, run, safety, cancel, unsupported));
+        grade.Finished += r => activity.Add("grade", $"Stability grading in slot {r.Slot} {r.Status}: {r.Message}", r.Slot, r.Who);
+        gitQuiet.Add("grade");
+        var stability = new StabilityApi(soak, grade);
+        mcp.Stability = stability;
+        StabilityEndpoints.Map(slotApi, stability, Who, (c, a, t, sl) => Note(c, a, t, sl));
 
         // Community and Labs: experimental switches, remote EISC links, plugins, the compatibility dashboard with its issue report, and the example library.
         var labs = new LabsStore(processor.DataDirectory, key => cfg.GetValue<bool?>(key));
@@ -2250,7 +2265,7 @@ public static class OpenVpServer
         }, (c, a, t, sl) => Note(c, a, t, sl));
 
         app.Lifetime.ApplicationStarted.Register(() => { try { integrations.Start(); } catch (Exception e) { Console.WriteLine("Integrations not started: " + e.Message); } });
-        app.Lifetime.ApplicationStopping.Register(() => { tickets.Dispose(); care.Dispose(); commissioning.Dispose(); workarounds.Dispose(); wear.Dispose(); hubLink.Dispose(); triggers.Dispose(); presses.Dispose(); fuzz.Dispose(); scripts.Dispose(); deploys.Dispose(); problems.Dispose(); playbooks.Dispose(); roomStatus.Dispose(); bisect.Dispose(); sideBySide.Dispose(); mutation.Dispose(); repro.Dispose(); roomReset.Dispose(); scheduler.Dispose(); crash.Dispose(); knownGood.Dispose(); roomChecks.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); logpoints.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); rooms.Dispose(); processor.Dispose(); logs?.Dispose(); });
+        app.Lifetime.ApplicationStopping.Register(() => { tickets.Dispose(); care.Dispose(); commissioning.Dispose(); workarounds.Dispose(); wear.Dispose(); hubLink.Dispose(); triggers.Dispose(); presses.Dispose(); fuzz.Dispose(); soak.Dispose(); grade.Dispose(); scripts.Dispose(); deploys.Dispose(); problems.Dispose(); playbooks.Dispose(); roomStatus.Dispose(); bisect.Dispose(); sideBySide.Dispose(); mutation.Dispose(); repro.Dispose(); roomReset.Dispose(); scheduler.Dispose(); crash.Dispose(); knownGood.Dispose(); roomChecks.Dispose(); backups.Dispose(); git.Dispose(); deviceFaults.Dispose(); alerts?.Dispose(); integrations.Dispose(); telnet?.Dispose(); ssh?.Dispose(); mdns?.Dispose(); for (var i = 1; i <= watches.Length; i++) StopWatching(i); tunnel?.Dispose(); foreach (var w in webXPanels) w.Dispose(); cip?.Dispose(); trashTimer.Dispose(); lockTimer.Dispose(); acmeTimer.Dispose(); tokens.Flush(); recordings.Dispose(); flight.Dispose(); logpoints.Dispose(); eisc.Dispose(); plugins.Dispose(); cipProbes.Dispose(); rooms.Dispose(); processor.Dispose(); logs?.Dispose(); });
         // If the process ends some other way (not a clean stop), still take cloudflared down with it.
         AppDomain.CurrentDomain.ProcessExit += (_, _) => tunnel?.Stop();
         return app;

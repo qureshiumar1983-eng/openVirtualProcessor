@@ -79,53 +79,29 @@ public static class FuzzCommand
         }
         catch (Exception e) when (e is ArgumentException or IOException or UnauthorizedAccessException) { o.WriteLine(e.Message); o.WriteLine(Usage); return 2; }
 
-        var data = Directory.CreateTempSubdirectory("openvp-fuzz").FullName;
-        try
+        using var bench = CommandLineSlot.Open(program!, simulators, redirects, verbose, o);
+        if (bench == null) return 2;
+        var slot = bench.Slot;
+
+        o.WriteLine($"Testing {Path.GetFileName(program)} with {options.Actions} random actions, seed {options.Seed}...");
+        var run = new FuzzRun { Id = "cli", Slot = 1, Who = "command line", Options = options };
+        FuzzRunner.Run(slot, run, new SlotSafetyOptions { FencedFromTheStart = true }, CancellationToken.None);
+
+        o.WriteLine();
+        o.WriteLine($"{run.Status.ToUpperInvariant()}  {run.Message}");
+        o.WriteLine($"  {run.ActionsDone} actions on {run.ControlCount} controls, {run.ProgramMs / 1000} s of the program's time in {(run.Ended - run.Started)?.TotalSeconds:0.#} s. Repeat: --seed {options.Seed} --start-at {run.StartAt:yyyy-MM-dd'T'HH:mm:ss}");
+        if (run.Steps is { } steps)
         {
-            var devices = Directory.CreateDirectory(Path.Combine(data, "program01", "devices")).FullName;
-            if (simulators != null) File.Copy(simulators, Path.Combine(devices, "simulators.json"));
-            if (redirects != null) File.Copy(redirects, Path.Combine(devices, "redirects.json"));
-            using var processor = new Processor(data, 1);
-            var slot = processor.Slot(1);
-            using var fence = slot.Io.Redirects.Fence.Raise();
-            processor.AddLoader(new SimplSharpLoader());
-            processor.AddLoader(new SimplLoader(Path.Combine(data, "symbols.json")));
-            processor.AddLoader(new LpzLoader(Path.Combine(data, "primitives.json")));
-            if (verbose) processor.LogWritten += e => o.WriteLine($"  {e.Time:HH:mm:ss.fff} {e.Level,-7} {e.Message}");
-            slot.UpdateSettings(s => s with { McpTesting = true }); // this processor is there for nothing else
-            slot.Io.Start();
-            var broken = slot.Io.Simulators.All.Where(s => s.Error != null).Select(s => $"{s.Def.Name}: {s.Error}").ToList();
-            if (broken.Count > 0) { foreach (var b in broken) o.WriteLine(b); return 2; }
-            if (simulators != null && slot.Io.Simulators.All.Count == 0) { o.WriteLine($"There are no simulators in {simulators}."); return 2; }
-
-            // A copy, so the original folder is never written to.
-            var dir = Directory.CreateDirectory(Path.Combine(data, "uploads", "slot01")).FullName;
-            var full = Path.GetFullPath(program);
-            foreach (var f in ProgramSource.Companions(full)) File.Copy(f.Source, Path.Combine(dir, Path.GetFileName(f.Name)), true);
-            try { processor.LoadProgram(1, Path.Combine(dir, Path.GetFileName(full))); }
-            catch (Exception e) { o.WriteLine($"Couldn't load {Path.GetFileName(full)}: {Readiness.Explain(e)}"); return 2; }
-
-            o.WriteLine($"Testing {Path.GetFileName(full)} with {options.Actions} random actions, seed {options.Seed}...");
-            var run = new FuzzRun { Id = "cli", Slot = 1, Who = "command line", Options = options };
-            FuzzRunner.Run(slot, run, new SlotSafetyOptions { FencedFromTheStart = true }, CancellationToken.None);
-
-            o.WriteLine();
-            o.WriteLine($"{run.Status.ToUpperInvariant()}  {run.Message}");
-            o.WriteLine($"  {run.ActionsDone} actions on {run.ControlCount} controls, {run.ProgramMs / 1000} s of the program's time in {(run.Ended - run.Started)?.TotalSeconds:0.#} s. Repeat: --seed {options.Seed} --start-at {run.StartAt:yyyy-MM-dd'T'HH:mm:ss}");
-            if (run.Steps is { } steps)
-            {
-                o.WriteLine(run.Repeatable == true ? $"  How to get there ({steps.Count} of {run.FailedAt} actions):" : "  What was done before (it didn't break again):");
-                foreach (var s in steps.Take(50)) o.WriteLine($"    {s.Describe}");
-                if (steps.Count > 50) o.WriteLine($"    … and {steps.Count - 50} more");
-            }
-            foreach (var n in run.Notes) o.WriteLine($"  note: {n}");
-            if (suite != null && run.Suite != null)
-            {
-                try { File.WriteAllText(suite, run.Suite); o.WriteLine($"Test suite written to {Path.GetFullPath(suite)}"); }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { o.WriteLine($"Couldn't write {suite}: {e.Message}"); return 2; }
-            }
-            return run.Status switch { FuzzStatus.Passed => 0, FuzzStatus.Failed => 1, FuzzStatus.Stopped => 3, _ => 2 };
+            o.WriteLine(run.Repeatable == true ? $"  How to get there ({steps.Count} of {run.FailedAt} actions):" : "  What was done before (it didn't break again):");
+            foreach (var s in steps.Take(50)) o.WriteLine($"    {s.Describe}");
+            if (steps.Count > 50) o.WriteLine($"    … and {steps.Count - 50} more");
         }
-        finally { try { Directory.Delete(data, true); } catch (Exception) { /* a file still held open; the temp folder is cleaned up eventually */ } }
+        foreach (var n in run.Notes) o.WriteLine($"  note: {n}");
+        if (suite != null && run.Suite != null)
+        {
+            try { File.WriteAllText(suite, run.Suite); o.WriteLine($"Test suite written to {Path.GetFullPath(suite)}"); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { o.WriteLine($"Couldn't write {suite}: {e.Message}"); return 2; }
+        }
+        return run.Status switch { FuzzStatus.Passed => 0, FuzzStatus.Failed => 1, FuzzStatus.Stopped => 3, _ => 2 };
     }
 }

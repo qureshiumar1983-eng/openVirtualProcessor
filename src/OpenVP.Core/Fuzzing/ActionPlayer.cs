@@ -31,6 +31,42 @@ public sealed class ActionPlayer(ProgramSlot slot, RuleChecker checker, FuzzLimi
         return Done() ?? Wait(a.AfterMs) ?? Backlog();
     }
 
+    /// <summary>Begins an action without waiting after it, for a caller that keeps the time itself. A press goes down and stays down until <see cref="LetGo"/>,
+    /// so the presses of several panels can overlap.</summary>
+    /// <exception cref="OperationCanceledException">The test may not go on.</exception>
+    public FuzzViolation? Begin(TestAction a)
+    {
+        if (interrupted?.Invoke() is { } why) throw new OperationCanceledException(why);
+        checker.NextAction();
+        if (a.Kind == ActionKind.Press) Force(a.Target, SigValue.True); else Do(a);
+        return Done();
+    }
+
+    public FuzzViolation? LetGo(string button)
+    {
+        checker.NextAction();
+        Force(button, SigValue.False);
+        return Done();
+    }
+
+    /// <summary>How long the program takes until it gets to new work, in ms of its time: 0 when it does at once. What someone at a panel would wait.</summary>
+    /// <returns>A violation when it takes longer than <see cref="FuzzLimits.BacklogSeconds"/>, or when something broke meanwhile.</returns>
+    public FuzzViolation? Answer(out int ms)
+    {
+        ms = 0;
+        var from = slot.Clock.NowMs();
+        if (Ping(20)) return null;
+        // Real work first gets real time. After that it is a pause of the program's own, which only ends when its time goes on.
+        var free = Ping(500);
+        while (!free && slot.Clock.NowMs() - from < _limits.BacklogSeconds * 1000)
+        {
+            if (Wait(100) is { } v) return v;
+            free = Ping(100);
+        }
+        ms = (int)(slot.Clock.NowMs() - from);
+        return free ? null : Stuck();
+    }
+
     private void Do(TestAction a)
     {
         switch (a.Kind)
@@ -95,6 +131,11 @@ public sealed class ActionPlayer(ProgramSlot slot, RuleChecker checker, FuzzLimi
             if (Wait(1000) is { } v) return v;
             if (Ping(300)) return null;
         }
+        return Stuck();
+    }
+
+    private FuzzViolation Stuck()
+    {
         var s = slot.Dispatcher.GetSnapshot();
         return new("backlog", "backlog", $"The program doesn't get through its work: after {_limits.BacklogSeconds} s it is still in {s.CurrentLabel ?? "an event"} and {s.QueueLength} more {(s.QueueLength == 1 ? "event is" : "events are")} waiting.", _limits.BacklogSeconds * 1000);
     }
