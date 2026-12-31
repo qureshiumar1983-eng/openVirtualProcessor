@@ -595,5 +595,10 @@ public sealed class ProgramSlot : IDisposable
             if (_settings.Crash.FaultOnUnhandled) Fault($"unhandled {e.GetType().Name}: {e.Message}");
         }, () => Stepper.IsPaused, Processor.SlotSpinMicroseconds);
 
-    public void Dispose() { Unload(); Hub.Dispose(); Monitor.Dispose(); Io.Dispose(); }
+    public void Dispose()
+    {
+        Unload();
+        Hub.Dispose(); Monitor.Dispose(); Io.Dispose();
+        _dispatcher.Dispose(); // the one Unload made for the next program: its thread would keep the whole processor in memory
+    }
 }
