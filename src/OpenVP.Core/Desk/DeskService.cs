@@ -319,20 +319,26 @@ public sealed class DeskService
     public (DeskItem Item, bool Closed)? Close(int slot, string? id, string? cause, string? fix, string? text, bool? worked, string by)
     {
         if (Get(slot, id) is not { } i) return null;
-        var words = Words(text, FixMemoryService.MaxWords, "text");
-        if (worked == false && string.IsNullOrWhiteSpace(fix)) throw new ArgumentException("Say what was tried.");
-        if (!string.IsNullOrWhiteSpace(cause) || !string.IsNullOrWhiteSpace(fix) || (words.Length > 0 && (i.Facts.Symptoms.Count > 0 || i.Facts.AlertKind != null)))
-        {
-            var n = new FixNote(slot, i.Facts.Symptoms.FirstOrDefault(), i.Facts.DeviceId, i.Facts.DeviceKind, i.Facts.Maker, i.Facts.Model, cause, fix, words, worked) { AlertKind = i.Facts.AlertKind };
-            // Nobody knew the symptom of this report, and nothing can be counted without one.
-            if (i.Kind != DeskItem.Report || n.Symptom != null || n.DeviceId != null)
-                _fixes.Add(i.Kind switch { DeskItem.Report => n with { Report = i.Ref }, DeskItem.Ticket => n with { Ticket = i.Ref }, _ => n with { Source = FixCase.FromDesk, SourceId = i.Id, Since = i.Since } }, by);
-        }
-        var said = string.Join(" ", new[] { string.IsNullOrWhiteSpace(cause) ? null : $"Cause: {FixWords.CauseText(cause.Trim())}.", string.IsNullOrWhiteSpace(fix) ? null : $"{(worked == false ? "Tried" : "Fix")}: {FixWords.Fixes.FirstOrDefault(f => f.Id == fix.Trim()).Label}.", words.Length == 0 ? null : words }.OfType<string>());
+        var said = Remember(i, cause, fix, text, worked, by);
         if (worked == false) return (Note(slot, id, said + " It didn't help.", by) ?? i, false);
         if (i.Kind == DeskItem.Report) return _problems.Close(slot, i.Ref, by, said.Length == 0 ? null : said) == null ? null : (i, true);
         var now = Change(slot, id, k => k with { Fixed = new(_clock(), by), Notes = said.Length == 0 ? k.Notes : [.. k.Notes.TakeLast(MaxNotes - 1), new(_clock(), by, said)] });
         return now == null ? null : (now, false);
+    }
+
+    /// <summary>Puts what fixed an item in the fix memory, also when it has left the queue since. Returns it in words. Throws like <see cref="FixMemoryService.Add"/>.</summary>
+    public string Remember(DeskItem i, string? cause, string? fix, string? text, bool? worked, string by)
+    {
+        var words = Words(text, FixMemoryService.MaxWords, "text");
+        if (worked == false && string.IsNullOrWhiteSpace(fix)) throw new ArgumentException("Say what was tried.");
+        if (!string.IsNullOrWhiteSpace(cause) || !string.IsNullOrWhiteSpace(fix) || (words.Length > 0 && (i.Facts.Symptoms.Count > 0 || i.Facts.AlertKind != null)))
+        {
+            var n = new FixNote(i.Slot, i.Facts.Symptoms.FirstOrDefault(), i.Facts.DeviceId, i.Facts.DeviceKind, i.Facts.Maker, i.Facts.Model, cause, fix, words, worked) { AlertKind = i.Facts.AlertKind };
+            // Nobody knew the symptom of this report, and nothing can be counted without one.
+            if (i.Kind != DeskItem.Report || n.Symptom != null || n.DeviceId != null)
+                _fixes.Add(i.Kind switch { DeskItem.Report => n with { Report = i.Ref }, DeskItem.Ticket => n with { Ticket = i.Ref }, _ => n with { Source = FixCase.FromDesk, SourceId = i.Id, Since = i.Since } }, by);
+        }
+        return string.Join(" ", new[] { string.IsNullOrWhiteSpace(cause) ? null : $"Cause: {FixWords.CauseText(cause.Trim())}.", string.IsNullOrWhiteSpace(fix) ? null : $"{(worked == false ? "Tried" : "Fix")}: {FixWords.Fixes.FirstOrDefault(f => f.Id == fix.Trim()).Label}.", words.Length == 0 ? null : words }.OfType<string>());
     }
 
     private DeskItem? Change(int slot, string? id, Func<Kept, Kept> change)

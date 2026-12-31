@@ -24,6 +24,20 @@ internal static class PhotoEndpoints
         return Results.Bytes(data, type);
     }
 
+    /// <summary>The picture that was sent, or null when it is too large.</summary>
+    internal static async Task<byte[]?> Body(HttpContext ctx)
+    {
+        if (ctx.Request.ContentLength > PhotoCleaner.MaxBytes) return null;
+        using var body = new MemoryStream();
+        var buffer = new byte[64 * 1024];
+        for (int n; (n = await ctx.Request.Body.ReadAsync(buffer, ctx.RequestAborted)) > 0;)
+        {
+            body.Write(buffer, 0, n);
+            if (body.Length > PhotoCleaner.MaxBytes) return null;
+        }
+        return body.ToArray();
+    }
+
     public static object Dto(PhotoLibrary photos, int? slot)
     {
         var uses = photos.Uses(slot, n => Principal.Current?.CanSlot(n) ?? true);
@@ -51,18 +65,11 @@ internal static class PhotoEndpoints
 
         async Task<IResult> Save(HttpContext ctx, int? slot, string id, string? isNew)
         {
-            if (ctx.Request.ContentLength > PhotoCleaner.MaxBytes) return Error(413, $"The picture is too large ({PhotoCleaner.MaxBytes / 1024 / 1024} MB at most).");
-            using var body = new MemoryStream();
-            var buffer = new byte[64 * 1024];
-            for (int n; (n = await ctx.Request.Body.ReadAsync(buffer, ctx.RequestAborted)) > 0;)
-            {
-                body.Write(buffer, 0, n);
-                if (body.Length > PhotoCleaner.MaxBytes) return Error(413, $"The picture is too large ({PhotoCleaner.MaxBytes / 1024 / 1024} MB at most).");
-            }
+            if (await Body(ctx) is not { } data) return Error(413, $"The picture is too large ({PhotoCleaner.MaxBytes / 1024 / 1024} MB at most).");
             return Try(() =>
             {
                 var had = photos.For(slot).Get(id) != null;
-                var p = photos.For(slot).Save(id, body.GetBuffer().AsSpan(0, (int)body.Length), Principal.Current?.Display ?? "", mustBeNew: isNew is "1" or "true");
+                var p = photos.For(slot).Save(id, data, Principal.Current?.Display ?? "", mustBeNew: isNew is "1" or "true");
                 note(ctx, "photo.save", $"{(had ? "Replaced" : "Added")} the photo “{id}” {Where(slot)}", slot);
                 return Results.Ok(p);
             });

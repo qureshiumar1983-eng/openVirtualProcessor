@@ -76,6 +76,7 @@
     <a href="#playbooks">Playbooks</a>
     <a href="#problems">Report a problem</a>
     <a href="#service-desk">Service desk</a>
+    <a href="#site-visit">Site visit</a>
     <a href="#security">Security</a>
     <a href="#metrics">Metrics</a>
     <a href="#panel">Test panel</a>
@@ -1220,6 +1221,20 @@
     <dt><span class="b">Take it</span> · <span class="b">Add a note…</span></dt><dd>Says who looks after it, and keeps notes. Needs a Technician. Notes on a report are kept with the report.</dd>
     <dt><span class="b">Close it…</span> · <span class="b">It's fixed…</span></dt><dd>Asks for the cause and the fix, and remembers them for the <a href="#fix-memory">next time</a>. A report is closed. Anything else waits for its proof: it leaves the queue when the room's check passes or the device answers or stops reporting the fault, and comes back by itself when it is still wrong.</dd>
     <dt>All sites</dt><dd>The <a href="#hub">Hub</a> shows the queues of every site that is online as one.</dd>
+  </dl>
+</section>
+
+<section id="site-visit">
+  <h2>Site visit</h2>
+  <p class="muted">Monitor → Service desk → <b>Site visit</b>, or <code>/visit.html</code> on a phone. A checklist for a technician on site. Needs a Technician.</p>
+  <dl>
+    <dt><span class="b">Make the list</span></dt><dd>Choose the rooms and type who you are. The list has what is on the <a href="#service-desk">service desk</a> for these rooms, the care tasks that are due within a week, and a room check at the end of each room.</dd>
+    <dt>OpenVP confirms · OpenVP sees</dt><dd>Under each step stands what OpenVP sees itself, at this moment: the device answers again, the fault is still reported, the check passed. Where it can't see anything it says so. Your tick and what OpenVP sees are kept apart, also in the report.</dd>
+    <dt><span class="b">Go through the steps</span></dt><dd>Opens the playbook that fits, with the steps for a technician, and comes back here.</dd>
+    <dt><span class="b">Done…</span></dt><dd>Asks for the cause and the fix. A report is closed, a care task is ticked off with your name, and the fix is remembered for the next time.</dd>
+    <dt><span class="b">Check the room now</span></dt><dd>Runs the room's own checks. They can turn things on and off. Only a check that passed after the last step counts.</dd>
+    <dt>Without a connection</dt><dd>What you tick off, skip, add or write is kept on the phone and sent when the connection is back; each change is done once. Leave the page open, or open the same address again. Photos, playbooks and room checks need the connection.</dd>
+    <dt><span class="b">Finish</span></dt><dd>Ends the visit. The report is one HTML file with every step, what OpenVP saw, your notes, the photos and the names as you typed them, with room to sign on paper.</dd>
   </dl>
 </section>
 

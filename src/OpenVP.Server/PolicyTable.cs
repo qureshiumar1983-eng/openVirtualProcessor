@@ -208,6 +208,23 @@ public static class PolicyTable
         AlertAck POST /api/slots/{n:int}/desk/{id}/assign
         AlertAck POST /api/slots/{n:int}/desk/{id}/note
         AlertAck POST /api/slots/{n:int}/desk/{id}/close
+        # Site visits. One can be about several slots, so VisitEndpoints checks them: with a slot the caller may not use, the visit isn't there. A playbook's actions and a check's steps need their own permissions.
+        AlertAck GET /api/visits
+        AlertAck POST /api/visits
+        AlertAck GET /api/visits/{id}
+        AlertAck PUT /api/visits/{id}
+        Admin DELETE /api/visits/{id}
+        AlertAck POST /api/visits/{id}/refresh
+        AlertAck POST /api/visits/{id}/finish
+        AlertAck GET /api/visits/{id}/report
+        AlertAck POST /api/visits/{id}/steps
+        AlertAck POST /api/visits/{id}/steps/{step}/done
+        AlertAck POST /api/visits/{id}/steps/{step}/skip
+        AlertAck POST /api/visits/{id}/steps/{step}/playbook
+        AlertAck POST /api/visits/{id}/steps/{step}/check
+        AlertAck PUT /api/visits/{id}/photos/{photo}
+        AlertAck DELETE /api/visits/{id}/photos/{photo}
+        AlertAck GET /api/visits/{id}/photos/{photo}/image
         # Tickets of rooms that keep failing. Nothing here touches the room. The settings hold an address and keys, and are about every slot.
         View GET /api/tickets
         View GET /api/slots/{n:int}/tickets/{id}

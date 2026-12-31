@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="openvp-theme.css">
+<link rel="stylesheet" href="openvp-skins.css">
+<link rel="stylesheet" href="openvp-ops.css">
+<script src="openvp-theme.js"></script>
+<title>OpenVP: site visit</title>
+<style>
+  /* For a technician with a phone in one hand. */
+  main { max-width:720px; } main button, main .btn { min-height:44px; } main input:not([type=checkbox]), main select, main textarea { font:inherit; font-size:16px; min-height:44px; }
+  .stack label { font-size:14px; } .stack label.pickroom { flex-direction:row; align-items:center; gap:10px; color:var(--text); font-size:16px; min-height:44px; }
+  h2.room { font-size:18px; margin:14px 0 0; }
+  .st { display:flex; flex-direction:column; gap:8px; font-size:15px; overflow-wrap:anywhere; } .st h3 { margin:0; font-size:17px; line-height:1.35; } .st ul { margin:0; padding-left:20px; white-space:pre-line; }
+  .st.done { border-left:4px solid var(--ok); } .st.skipped { border-left:4px solid var(--warn); }
+  .see { padding:8px 10px; border-radius:8px; background:var(--well); } .see.ok { background:var(--ok-bg); color:var(--ok-fg); } .see.no { background:var(--err-bg); color:var(--err-fg); }
+  .pics { display:flex; flex-wrap:wrap; gap:8px; } .pics figure { margin:0; width:120px; } .pics img { width:120px; height:90px; object-fit:cover; border-radius:6px; border:1px solid var(--line); display:block; } .pics figcaption { font-size:12px; color:var(--muted); }
+  a.btn { display:inline-flex; align-items:center; padding:6px 14px; border-radius:6px; background:var(--chip); color:var(--text); border:1px solid var(--line); text-decoration:none; }
+  #net { position:sticky; top:0; z-index:5; font-size:14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Site visit</h1>
+  <span id="saved" role="status" aria-live="polite"></span>
+  <span class="sp"></span>
+  <span id="who-chip"></span>
+  <button class="theme-btn" data-theme-toggle></button>
+  <a href="desk.html">Service desk</a>
+  <a href="/">Console</a>
+  <a href="help.html#site-visit" target="openvp-help">Help</a>
+</header>
+<main>
+  <div id="net" class="note" role="status" hidden></div>
+  <div id="fail" class="note" role="alert" hidden></div>
+  <div id="home" class="stack" hidden>
+    <form id="new" class="card stack"><h2>New visit</h2>
+      <div><b>Which rooms?</b><div id="rooms"></div></div>
+      <label>Technician<input id="n-tech" maxlength="100" required autocomplete="name"></label>
+      <label>Client (may stay empty)<input id="n-client" maxlength="100" autocomplete="off"></label>
+      <label>Place (may stay empty)<input id="n-place" maxlength="100" autocomplete="off"></label>
+      <button class="primary">Make the list</button></form>
+    <div id="visits" class="stack"></div>
+  </div>
+  <div id="one" class="stack" hidden></div>
+</main>
+<dialog id="cf-dlg" aria-labelledby="cf-title"><form method="dialog" id="cf-form"><h2 id="cf-title"></h2><div id="cf-text"></div><div class="row"><button type="button" data-close>Cancel</button><button value="ok" id="cf-ok" class="primary">OK</button></div></form></dialog>
+<dialog id="in-dlg" aria-labelledby="in-title"><form method="dialog" id="in-form"><h2 id="in-title"></h2><label><span id="in-label"></span><textarea id="in-text" rows="3" maxlength="300" style="font:inherit"></textarea></label><div class="row"><button type="button" data-close>Cancel</button><button value="ok" id="in-ok" class="primary">Save</button></div></form></dialog>
+<script src="openvp-auth.js"></script>
+<script src="openvp-ops.js"></script>
+<script src="openvp-photos.js"></script>
+<script src="openvp-fixes.js"></script>
+<script>
+"use strict";
+openvpAuth.init();
+const params = new URLSearchParams(location.search), id = params.get("id");
+let v = null, timer = 0, was = "", sending = false;
+const base = `/api/visits/${encodeURIComponent(id)}`;
+
+// ---------------------------------------------------------------- what was ticked without a connection
+// Each change has an id of its own. It stays on this phone until the server has it, and the server does one that arrives twice only once.
+const KEY = "openvp-visit-" + id, newOp = () => [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, "0")).join("");
+const waiting = () => { try { return JSON.parse(localStorage.getItem(KEY) || "[]"); } catch { return []; } };
+const keep = q => { try { if (q.length) localStorage.setItem(KEY, JSON.stringify(q)); else localStorage.removeItem(KEY); return true; } catch { return false; } };
+const lost = e => e.status == null || e.status === 502 || e.status === 503 || e.status === 504;
+function net(text) { $("#net").hidden = !text; if ($("#net").textContent !== (text || "")) $("#net").textContent = text || ""; }
+async function change(path, method, body, label) {
+  if (!keep([...waiting(), { path, method, body: { ...body, op: newOp() }, label }])) throw new Error("This browser can't keep anything, so nothing was saved. Allow site data for this page.");
+  was = ""; draw(); await send(); }
+async function send() {
+  if (sending) return; sending = true;
+  try {
+    for (let q; (q = waiting()).length;) {
+      const o = q[0];
+      try { v = await api(base + o.path, o.method, o.body); keep(waiting().filter(x => x.body.op !== o.body.op)); flash(); }
+      catch (e) {
+        if (lost(e) || e.status === 401) { net(`No connection. ${q.length === 1 ? "One change is" : q.length + " changes are"} kept on this phone and will be sent when it is back.`); return; }
+        keep(waiting().filter(x => x.body.op !== o.body.op)); fail(`${o.label}: ${e.message}`);   // refused, so sending it again won't help
+      }
+    }
+    net("");
+  } finally { sending = false; was = ""; draw(); }
+}
+
+// ---------------------------------------------------------------- one visit
+const RESULT = { open: ["", "to do"], done: ["ok", "done"], skipped: ["warn", "skipped"] };
+function step(s, over, q) {
+  const own = v.photos.filter(p => p.step === s.id), pending = q.find(o => o.path.startsWith(`/steps/${s.id}/`)), todo = s.state !== "done" && !pending;
+  const care = s.photo ? `<img src="/api/slots/${Number(s.slot)}/photos/${encodeURIComponent(s.photo)}/image" alt="" loading="lazy" style="max-width:100%;border-radius:8px" onerror="this.remove()">` : "";
+  const buttons = over ? "" : s.kind === "check" ? `<button class="primary" data-do="check">${s.at ? "Check the room again" : "Check the room now"}</button>${s.at ? "" : `<button data-do="skip">Skip it…</button>`}`
+    : todo ? `${s.playbook ? `<button data-do="play">${s.session?.open ? "Go on with the steps" : "Go through the steps"}</button>` : ""}<button class="primary" data-do="done">Done…</button>${s.state === "skipped" ? "" : `<button data-do="skip">Skip it…</button>`}` : "";
+  return `<div class="card st ${esc(s.state)}" data-step="${esc(s.id)}"><h3>${esc(s.title)}</h3><div>${pill("info", s.kindText)} ${pill(...(pending ? ["warn", "waits for the connection"] : RESULT[s.state]))}</div>
+    ${s.details.length ? `<ul>${s.details.map(d => `<li>${esc(d)}</li>`).join("")}</ul>` : ""}${care}
+    ${s.session?.result ? `<div>The playbook “${esc(s.playbook?.title)}”: ${esc(s.session.result)}.</div>` : ""}
+    ${s.said ? `<div>${esc(s.said)}</div>` : ""}
+    <div class="see ${s.confirmed === true ? "ok" : s.confirmed === false ? "no" : ""}">${s.confirmed === true ? "OpenVP confirms: " : s.confirmed === false ? "OpenVP sees: " : ""}${esc(s.proof)}</div>
+    ${pics(own, over)}<div class="bar">${buttons}${over ? "" : `<button data-do="photo">Photo</button>`}</div></div>`;
+}
+const pics = (list, over) => list.length ? `<div class="pics">${list.map(p => `<figure><a href="${base}/photos/${encodeURIComponent(p.id)}/image" target="_blank" rel="noopener"><img src="${base}/photos/${encodeURIComponent(p.id)}/image?v=${encodeURIComponent(p.version)}" alt="${esc(p.caption || "Photo")}" loading="lazy"></a><figcaption>${esc(p.caption)}</figcaption>${over ? "" : `<button class="small" data-del="${esc(p.id)}">Delete</button>`}</figure>`).join("")}</div>` : "";
+function draw() {
+  if (!v) return;
+  const q = waiting(), now = JSON.stringify([v, q.map(o => o.body.op)]); if (now === was || document.activeElement?.closest?.("#wrap")) return; was = now;
+  const i = v.visit, over = !!i.finished, left = v.steps.filter(s => s.state === "open").length;
+  const scroll = document.activeElement?.closest?.("[data-step]")?.dataset.step, button = document.activeElement?.dataset?.do;
+  $("#one").innerHTML = `<div><b style="font-size:18px">${esc(i.place || i.rooms.map(r => r.name).join(", "))}</b><div class="muted">${esc(i.technician)}${i.client ? " for " + esc(i.client) : ""}, began ${esc(when(i.started))}${over ? `, finished ${esc(when(i.finished))}` : ""}</div>
+    <div class="prog" style="margin:8px 0"><div style="width:${v.steps.length ? Math.round(100 * i.done / i.steps) : 0}%"></div></div><div class="muted" role="status">${i.done} of ${i.steps} done</div></div>
+    ${over ? `<div class="see ${v.verdict.good ? "ok" : ""}"><b>${esc(v.verdict.word)}</b><div>${esc(v.verdict.why)}</div></div>` : ""}
+    ${i.rooms.map(r => `<h2 class="room">${esc(r.name)}</h2>${v.steps.filter(s => s.slot === r.slot).map(s => step(s, over, q)).join("")}${over ? "" : `<button data-add="${Number(r.slot)}">Add something you noticed…</button>`}`).join("")}
+    ${v.photos.some(p => !p.step) ? `<h2 class="room">Other photos</h2>${pics(v.photos.filter(p => !p.step), over)}` : ""}
+    ${over ? (v.notes ? `<h2 class="room">Notes</h2><div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(v.notes)}</div>` : "") : `<div class="bar"><button id="more">Look for new faults</button><button id="anyphoto">Photo of something else</button></div>
+    <form id="wrap" class="card stack"><h2>Finish the visit</h2>${left ? `<div class="muted">${left === 1 ? "One step is" : left + " steps are"} still open. You can finish anyway; the report says so.</div>` : ""}
+      <label>Notes for the report<textarea id="w-notes" rows="4" maxlength="4000"></textarea></label><label>Technician<input id="w-tech" maxlength="100" required></label><label>Client<input id="w-client" maxlength="100"></label>
+      <div class="muted">Names are kept as you type them. The report has room to sign on paper.</div><div class="bar"><button type="button" id="w-save">Save, go on later</button><button class="primary">Finish</button></div></form>`}
+    <div class="bar"><a class="btn" href="${base}/report">${over ? "Download the report" : "Download the report so far"}</a><span class="sp"></span><a class="btn" href="visit.html">All visits</a></div>`;
+  if (!over) { $("#w-notes").value = v.notes; $("#w-tech").value = i.technician; $("#w-client").value = i.client; }
+  if (scroll && button) $(`[data-step="${CSS.escape(scroll)}"] [data-do="${button}"]`)?.focus({ preventScroll: true });
+  const go = f => () => Promise.resolve(f()).catch(e => fail(lost(e) ? "No connection. Try again when it is back." : e.message));
+  for (const b of $$("#one [data-do]")) b.onclick = go(() => act(b.dataset.do, v.steps.find(s => s.id === b.closest("[data-step]").dataset.step)));
+  for (const b of $$("#one [data-del]")) b.onclick = go(async () => { if (await confirmBox("Delete this photo?", "This can't be undone.", "Delete", true)) { v = await api(`${base}/photos/${encodeURIComponent(b.dataset.del)}`, "DELETE"); draw(); } });
+  for (const b of $$("#one [data-add]")) b.onclick = go(async () => { const t = await askText("Something you noticed", "What is there to do?"); if (t?.trim()) await change("/steps", "POST", { slot: Number(b.dataset.add), title: t.trim() }, t.trim()); });
+  if (over) return;
+  $("#more").onclick = go(() => change("/refresh", "POST", {}, "Look for new faults")); $("#anyphoto").onclick = go(() => photo(null));
+  const words = () => ({ notes: $("#w-notes").value, technician: $("#w-tech").value, client: $("#w-client").value });
+  $("#w-save").onclick = go(() => { const w = words(); $("#w-save").blur(); return change("", "PUT", w, "Notes and names"); });
+  $("#wrap").onsubmit = e => { e.preventDefault(); const w = words(); go(async () => {
+    if (waiting().length) await send(); if (waiting().length) throw new Error("Some changes haven't been sent yet. Finish when the connection is back.");
+    if (!await confirmBox("Finish the visit?", "Then nothing in it can be changed any more.", "Finish")) return;
+    v = await api(base + "/finish", "POST", { ...w, op: newOp() }); document.activeElement?.blur(); was = ""; draw(); scrollTo(0, 0); })(); };
+}
+async function act(what, s) {
+  const path = `/steps/${encodeURIComponent(s.id)}`;
+  if (what === "play") { const r = await api(`${base}${path}/playbook`, "POST", {}); location.href = `playbooks.html?slot=${Number(r.slot)}&session=${encodeURIComponent(r.session)}&visit=${encodeURIComponent(id)}`; return; }
+  if (what === "check") { if (!await confirmBox("Check the room now?", "The room's checks can turn things on and off. Make sure that nobody is using the room.", "Check it")) return; v = await api(`${base}${path}/check`, "POST", {}); was = ""; return draw(); }
+  if (what === "photo") return photo(s.id);
+  if (what === "skip") { const t = await askText("Skip this step", "Why?"); if (t?.trim()) await change(path + "/skip", "POST", { text: t.trim() }, s.title); return; }
+  if (s.kind === "care" || s.kind === "own") { const t = await askText(s.title, "What was done? May stay empty", "", "Done"); if (t != null) await change(path + "/done", "POST", { text: t.trim() }, s.title); return; }
+  return openvpFixes.dialog({ title: s.title, text: s.confirmed === false ? "OpenVP still sees it. You can go on, and the visit's report shows both." : "", ok: "Done", save: r => change(path + "/done", "POST", { cause: r.cause, fix: r.fix, text: r.words, worked: r.worked }, s.title) });
+}
+async function photo(stepId) {
+  const f = await openvpPhotos.pick(true); if (!f) return;
+  const caption = await askText("What does it show?", "A few words (may stay empty). Keep people and passwords out of the picture", ""); if (caption == null) return;
+  const q = new URLSearchParams({ caption: caption.trim() }); if (stepId) q.set("step", stepId);
+  const r = await fetch(`${base}/photos/p-${newOp()}?${q}`, { method: "PUT", headers: { "content-type": "application/octet-stream" }, body: await openvpPhotos.shrink(f) }).catch(() => { throw new Error("No connection, so the photo wasn't saved. Take it again when it is back."); });
+  if (openvpAuth.check(r)) return; const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || r.statusText);
+  v = d; was = ""; flash(); draw();
+}
+async function load() {
+  clearTimeout(timer);
+  if (waiting().length) await send();
+  else if (!sending) try { v = await api(base); net(""); draw(); }
+    catch (e) { if (lost(e)) net("No connection. You can go on ticking off; it is kept on this phone."); else { fail(e.message); if (e.status === 404) { $("#one").innerHTML = `<p>This visit isn't there. <a href="visit.html">All visits</a></p>`; return; } } }
+  if (!v?.visit.finished) timer = setTimeout(load, document.hidden ? 60000 : 5000);
+}
+
+// ---------------------------------------------------------------- all visits
+async function home() {
+  const d = await api("/api/visits");
+  $("#rooms").innerHTML = d.rooms.map(r => `<label class="pickroom"><input type="checkbox" value="${Number(r.slot)}"${params.get("slot") == r.slot || d.rooms.length === 1 ? " checked" : ""}><span>${esc(r.name)} <span class="muted">${r.desk} ${r.desk === 1 ? "fault or report" : "faults and reports"}, ${r.care} care ${r.care === 1 ? "task" : "tasks"}</span></span></label>`).join("") || `<p class="muted">No slot has a program.</p>`;
+  if (openvpAuth.me?.kind === "user" && !$("#n-tech").value) $("#n-tech").value = openvpAuth.me.name;
+  $("#visits").innerHTML = (d.damaged ? `<div class="note">${Number(d.damaged)} saved ${d.damaged === 1 ? "visit" : "visits"} couldn't be read. The files are still there.</div>` : "") + d.visits.map(x => `<div class="card"><b>${esc(x.place || x.rooms.map(r => r.name).join(", "))}</b> ${x.finished ? pill("ok", "finished") : pill("warn", "open")}<div class="muted">${esc(when(x.started))}, ${esc(x.technician)}, ${x.done} of ${x.steps} done</div><div class="bar" style="margin-top:6px"><a class="btn" href="visit.html?id=${encodeURIComponent(x.id)}">${x.finished ? "Look" : "Go on"}</a>${x.finished ? `<a class="btn" href="/api/visits/${encodeURIComponent(x.id)}/report">Report</a>` : ""}${openvpAuth.can("Admin") ? `<button class="danger" data-gone="${esc(x.id)}">Delete…</button>` : ""}</div></div>`).join("");
+  for (const b of $$("[data-gone]")) b.onclick = async () => { if (!await confirmBox("Delete this visit?", "Its photos are deleted too. This can't be undone.", "Delete", true)) return; try { await api("/api/visits/" + encodeURIComponent(b.dataset.gone), "DELETE"); await home(); } catch (e) { fail(e.message); } };
+}
+let startOp = newOp();
+$("#new").onsubmit = async e => {
+  e.preventDefault(); const slots = $$("#rooms input:checked").map(i => Number(i.value)); if (!slots.length) return fail("Choose at least one room.");
+  const b = e.submitter; if (b) b.disabled = true;
+  try { const r = await api("/api/visits", "POST", { slots, technician: $("#n-tech").value, client: $("#n-client").value, place: $("#n-place").value, op: startOp }); location.href = "visit.html?id=" + encodeURIComponent(r.visit.id); }
+  catch (x) { fail(lost(x) ? "No connection. Try again; it won't be made twice." : x.message); } if (b) b.disabled = false;
+};
+addEventListener("online", () => id && load()); document.addEventListener("visibilitychange", () => { if (!document.hidden && id) load(); });
+if (id) { $("#one").hidden = false; load(); } else { $("#home").hidden = false; home().catch(e => fail(e.message)); document.addEventListener("openvp-me", () => home().catch(() => { })); }
+</script>
+</body>
+</html>
