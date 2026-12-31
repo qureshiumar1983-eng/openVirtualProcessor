@@ -36,7 +36,7 @@ public static class HubTechnicianTests
         Assert.Eventually(() => h.S.Sessions.Online("new") == null, "off", 5000);
 
         // The same site as an OpenVP from before: it doesn't say which levels it knows.
-        using var ws = new ClientWebSocket(); ws.Options.SetRequestHeader("Authorization", "Bearer " + new SecretStore(s.Dir).Get(SiteConnector.KeyName));
+        using var ws = new ClientWebSocket(); ws.Options.SetRequestHeader("Authorization", "Bearer " + new SecretStore(s.Dir).GetFor(SiteConnector.KeyName, SecretStore.PlaceOf(h.Url)));
         ws.ConnectAsync(new Uri("ws" + h.Url[4..] + "/site/link"), default).GetAwaiter().GetResult();
         var ch = new HubChannel(ws); HubFrame? asked = null;
         ch.SendAsync(new HubFrame { T = "hello", V = 1, Instance = h.S.Store.Site("new")!.Instance, Scope = "programmer" }, default).GetAwaiter().GetResult();
