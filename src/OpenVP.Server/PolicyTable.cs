@@ -121,6 +121,7 @@ public static class PolicyTable
         View GET /api/slots/{n:int}/signals/{name}
         View GET /api/slots/{n:int}/signals/{name}/stream
         View GET /api/slots/{n:int}/simulators
+        View GET /api/slots/{n:int}/simulators/learn
         View GET /api/slots/{n:int}/splus
         View GET /api/slots/{n:int}/splus/source
         View GET /api/slots/{n:int}/snapshots
@@ -389,6 +390,8 @@ public static class PolicyTable
         Simulator DELETE /api/slots/{n:int}/redirects/{id}
         Simulator PUT /api/slots/{n:int}/redirects/{id}
         Simulator POST /api/slots/{n:int}/simulators
+        # Proposes a simulator from traffic, saves nothing. From a flight recorder capture it also needs Debug (SimLearning).
+        Simulator POST /api/slots/{n:int}/simulators/learn
         Simulator DELETE /api/slots/{n:int}/simulators/{id}
         Simulator PUT /api/slots/{n:int}/simulators/{id}
         Simulator POST /api/slots/{n:int}/simulators/{id}/state

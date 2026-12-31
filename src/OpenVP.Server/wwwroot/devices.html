@@ -111,6 +111,7 @@
   <section id="pane-sim" class="pane on">
     <div class="bar">
       <button id="sim-new" class="primary" title="Add a fake device, from a generic profile">New simulator…</button>
+      <button id="sim-learn" data-perm="Simulator" title="Propose a simulator from what a real device answered: live traffic, a flight recorder capture or a pasted log">Learn from traffic…</button>
       <span class="muted">Generic made-up devices (not any maker's protocol). A simulator answers a COM port or a local TCP/UDP port; you edit its rules to match your device.</span>
     </div>
     <div id="sims" style="display:flex;flex-direction:column;gap:10px"></div>
@@ -1105,5 +1106,6 @@ document.addEventListener("visibilitychange", poll);
   showTab(TABS[h] ? h : "sim");
 })();
 </script>
+<script src="openvp-learn.js"></script>
 </body>
 </html>

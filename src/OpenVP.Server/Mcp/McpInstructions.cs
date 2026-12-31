@@ -35,6 +35,7 @@ public static class McpInstructions
         expect_port_rx asserts the device's reply and says whether a real device
         sent it; read_port_traffic shows TX/RX. With no real device, create_simulator from a profile (projector, display, dsp, switcher) or JSON rules and
         attach_simulator to the program's COM port; for a program that connects to a device's IP, a tcp simulator plus add_redirect to sim:<id>.
+        When a real device's traffic was recorded, learn_simulator proposes the rules from it and tests rules you write from the device's protocol document.
         send_port_rx fakes a device reply on a COM port. get_simulator_state / set_simulator_state read and change what the fake device holds.
         list_watched_devices says whether each watched device answers the program (NoData means nobody asked it lately, not that it works); watch_device adds
         one, so an alert goes out when it stops answering.

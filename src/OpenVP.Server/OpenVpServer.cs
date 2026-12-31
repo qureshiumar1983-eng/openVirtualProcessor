@@ -445,6 +445,9 @@ public static class OpenVpServer
         flight.Saved += i => activity.Add("flight", $"The flight recorder saved a capture in slot {i.Slot}: {i.Reason}", i.Slot, Actors.Auto);
         FlightEndpoints.Map(slotApi, flight, (c, a, t, sl) => Note(c, a, t, sl), Who);
         mcp.Flight = flight;
+        // Simulators proposed from recorded traffic (docs/learned-simulators.md).
+        mcp.Learning = new SimLearning(processor, flight);
+        SimLearning.Map(slotApi, mcp.Learning);
         // One press followed through the program, live or from a capture (docs/press-timeline.md).
         var presses = new PressApi(processor, flight, rooms);
         PressEndpoints.Map(slotApi, presses, (c, a, t, sl) => Note(c, a, t, sl), Who);
