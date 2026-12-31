@@ -206,8 +206,8 @@ public sealed class PhotoLibrary
     public Photo? Find(int slot, string? id) => Slot(slot).Get(id) ?? Shared.Get(id);
     public (Photo Photo, byte[] Data)? Read(int slot, string? id) => Slot(slot).Read(id) ?? Shared.Read(id);
 
-    /// <summary>Every use of the photos of one store.</summary>
+    /// <summary>Every use of the photos of one store. A room that has its own photo of that name doesn't use the shared one.</summary>
     /// <param name="visible">Which slots the caller may hear about.</param>
     public ILookup<string, string> Uses(int? slot, Func<int, bool>? visible = null) => _uses.SelectMany(u => u())
-        .Where(u => u.Slot is not { } n || ((slot == null || slot == n) && visible?.Invoke(n) != false)).ToLookup(u => u.Id, u => u.Text, StringComparer.Ordinal);
+        .Where(u => u.Slot is not { } n || (visible?.Invoke(n) != false && (slot == n || (slot == null && Shared.Get(u.Id) != null && Slot(n).Get(u.Id) == null)))).ToLookup(u => u.Id, u => u.Text, StringComparer.Ordinal);
 }
