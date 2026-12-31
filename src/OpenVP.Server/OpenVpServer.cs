@@ -1243,6 +1243,11 @@ public static class OpenVpServer
         PhotoEndpoints.Map(app, slotApi, photos, (c, a, t, sl) => Note(c, a, t, sl));
         gitQuiet.Add("troubleshoot.fix");
         mcp.Troubleshooter = new OpenVP.Core.Troubleshooting.Troubleshooter(processor, rooms, playbooks.Engine, deviceFaults);
+        // AV or IT? (docs/network-check.md)
+        mcp.NetCheck = new OpenVP.Core.Reach.NetCheckService(processor, rooms, new SystemNetProbe());
+        mcp.Troubleshooter.Network = mcp.NetCheck.Hint;
+        gitQuiet.Add("net.check"); // only looks
+        NetCheckEndpoints.Map(slotApi, mcp.NetCheck, (c, a, t, sl) => Note(c, a, t, sl));
         mcp.NextSteps = new NextSteps(processor, roomChecks, rooms, playbooks.Engine, mcp.Troubleshooter);   // docs/next-step.md
         // Tickets for rooms that keep failing (docs/tickets.md).
         var tickets = new OpenVP.Core.Tickets.TicketService(processor, roomChecks, secretStore, OpenVP.Core.Tickets.TicketService.FromRoom(roomStatus, mcp.NextSteps, n => problems.Store.List(n, OpenVP.Core.Problems.ProblemReport.Open).Select(r => r.Id).ToList()),

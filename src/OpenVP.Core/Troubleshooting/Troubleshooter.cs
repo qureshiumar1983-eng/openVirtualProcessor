@@ -33,6 +33,9 @@ public sealed class Troubleshooter(Processor processor, RoomModels rooms, Playbo
     private readonly HashSet<int> _fixing = new();
     private readonly Dictionary<(int Slot, string Cause, string? Value), DateTimeOffset> _tried = new();
 
+    /// <summary>What a recent network check said about a device (<see cref="Reach.NetCheckService.Hint"/>): slot, kind and target. Looking never starts one.</summary>
+    public Func<int, string, string, Reach.NetHint?>? Network { get; set; }
+
     /// <summary>A cause while it is being weighed.</summary>
     /// <param name="Reads">The state item that shows whether <paramref name="Do"/> worked.</param>
     private sealed record Found(int Points, string Id, string Text, List<string> Evidence, string Advice, RoomActionRequest? Do = null, string? Reads = null, bool Medium = false, bool Slow = false,
@@ -103,7 +106,7 @@ public sealed class Troubleshooter(Processor processor, RoomModels rooms, Playbo
         var model = rooms.Get(q.Slot);
         var state = rooms.State(q.Slot);
         var where = new PlaybookSituation { Slot = q.Slot, Symptoms = [symptom], DeviceId = string.IsNullOrWhiteSpace(q.Device) ? null : q.Device.Trim() };
-        var look = new Round(slot, model ?? new RoomModel(), state, faults, _now(), symptom, model == null ? null : RoomPlaybookNames.About(model, where)?.Id, string.IsNullOrWhiteSpace(q.Want) ? null : q.Want.Trim());
+        var look = new Round(slot, model ?? new RoomModel(), state, faults, _now(), symptom, model == null ? null : RoomPlaybookNames.About(model, where)?.Id, string.IsNullOrWhiteSpace(q.Want) ? null : q.Want.Trim(), Network);
         look.Run();
 
         var causes = look.Causes.OrderByDescending(c => c.Points).ToList(); // stable: equal ones stay in the order the rules found them
@@ -149,7 +152,7 @@ public sealed class Troubleshooter(Processor processor, RoomModels rooms, Playbo
     // ------------------------------------------------------------------ the rules
 
     /// <summary>One look at a room. Each rule adds a cause, or says what is fine or not known.</summary>
-    private sealed class Round(ProgramSlot slot, RoomModel model, RoomState state, DeviceFaultEngine? faults, DateTimeOffset now, string symptom, string? about, string? want)
+    private sealed class Round(ProgramSlot slot, RoomModel model, RoomState state, DeviceFaultEngine? faults, DateTimeOffset now, string symptom, string? about, string? want, Func<int, string, string, Reach.NetHint?>? network)
     {
         public readonly List<Found> Causes = new();
         public readonly List<string> Checked = new(), Unknown = new();
@@ -286,7 +289,7 @@ public sealed class Troubleshooter(Processor processor, RoomModels rooms, Playbo
                 {
                     _silent.Add(d.Id);
                     Causes.Add(new(80, d.Id + "/offline", $"{name} isn't answering the room's control system.", evidence,
-                        "Check that it has power. If it does, a technician has to look at its control or network connection.", Playbook: PlaybookSymptoms.DeviceNotAnswering));
+                        NetworkSays(evidence, mine, link?.Socket) ?? "Check that it has power. If it does, a technician has to look at its control or network connection.", Playbook: PlaybookSymptoms.DeviceNotAnswering));
                 }
                 else if (online is { Known: true } || mine.Any(w => w.State == DeviceWatchState.Healthy && w.AnsweredBy == null)) Checked.Add($"{name} is answering.");
                 else if (Is(PlaybookSymptoms.DeviceNotAnswering)) Unknown.Add($"Whether {Lower(name)} is answering isn't known.");
@@ -302,9 +305,22 @@ public sealed class Troubleshooter(Processor processor, RoomModels rooms, Playbo
             // Watched devices that aren't in the room model: they are wrong, but nothing says what they have to do with it.
             var less = Is(PlaybookSymptoms.DeviceNotAnswering) ? 0 : 45;
             foreach (var w in watches.Where(w => w.State == DeviceWatchState.NotAnswering && !own.Any(o => Same(o.Connection, w.Watch.Kind, w.Watch.Target))))
-                Causes.Add(new(75 - less, $"watch-{w.Watch.Id}/offline", $"{The(w.Watch.Name)} isn't answering the room's control system.", [Silence(w)],
-                    "Check that it has power. If it does, a technician has to look at its control or network connection.", Playbook: PlaybookSymptoms.DeviceNotAnswering));
+            {
+                var evidence = new List<string> { Silence(w) };
+                Causes.Add(new(75 - less, $"watch-{w.Watch.Id}/offline", $"{The(w.Watch.Name)} isn't answering the room's control system.", evidence,
+                    NetworkSays(evidence, [w], null) ?? "Check that it has power. If it does, a technician has to look at its control or network connection.", Playbook: PlaybookSymptoms.DeviceNotAnswering));
+            }
             foreach (var r in reports.Where(r => !own.Any(o => Same(o.Connection, r.Link.Kind, r.Link.Target)))) Reported("table-" + r.Link.Id, The(r.Link.Name), r, less);
+        }
+
+        /// <summary>Adds what a recent network check saw to the evidence, and gives its advice; null when there was none.</summary>
+        private string? NetworkSays(List<string> evidence, IReadOnlyList<DeviceWatchView> watched, string? socket)
+        {
+            if (network == null) return null;
+            var hint = watched.Where(w => w.Watch.Kind != "com").Select(w => network(slot.Number, w.Watch.Kind, w.Watch.Target)).FirstOrDefault(h => h != null) ?? (socket == null ? null : network(slot.Number, "tcp", socket));
+            if (hint == null) return null;
+            evidence.Add($"A network check at {DeviceWatches.Clock(hint.Time, now)} says: {hint.Text}");
+            return hint.Advice;
         }
 
         private string Silence(DeviceWatchView w) => (w.Reason == "closed" ? "There is no connection to it" : "It doesn't answer what it is sent")

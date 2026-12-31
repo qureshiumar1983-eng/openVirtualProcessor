@@ -804,8 +804,9 @@ async function refreshWatches() {
         <br><small>${esc(v.detail)}</small>${v.connection ? `<br><small class="muted">Connection: ${esc(v.connection)}</small>` : ""}</td>
       <td data-l="Last sent" class="mono">${esc(when(v.lastSent))}</td><td data-l="Last reply" class="mono">${esc(when(v.lastReply))}</td>
       <td data-l="Reply time">${r.count ? `usually ${span(r.medianMs)}<br><small class="muted">slowest ${span(r.worstMs)} · last ${span(r.lastMs)} · ${r.count} repl${r.count === 1 ? "y" : "ies"}</small>` : "—"}</td>
-      <td style="white-space:nowrap"><button class="small" data-act="edit">Edit…</button> <button class="small" data-act="toggle">${w.enabled ? "Turn off" : "Turn on"}</button> <button class="small danger" data-act="del">Remove</button></td></tr>`;
+      <td>${w.kind === "com" ? "" : `<button class="small" data-act="net" data-perm="IpTable" title="See whether the network reaches this device">Is it the network?</button> `}<button class="small" data-act="edit">Edit…</button> <button class="small" data-act="toggle">${w.enabled ? "Turn off" : "Turn on"}</button> <button class="small danger" data-act="del">Remove</button></td></tr>`;
   }).join(""));
+  openvpAuth.apply($("#watches"));
   setRows("#w-sugs tbody", sugs.map((s, i) => `<tr data-i="${i}"><td class="mono" data-l="Port or address" style="overflow-wrap:anywhere"><b>${esc(s.target)}</b></td>
     <td data-l="What it is">${esc(s.label)}${s.hasAnswered ? "" : `<br><small class="muted">nothing has come back from it yet</small>`}</td>
     <td class="num" data-l="Sent">${bytes(s.bytesSent)}</td><td class="num" data-l="Received">${bytes(s.bytesReceived)}</td>
@@ -815,6 +816,7 @@ $("#watches tbody").addEventListener("click", async e => {
   const v = watchData.find(x => x.watch.id === e.target.closest("tr")?.dataset.id), act = e.target.dataset.act; if (!v || !act) return;
   const url = S(`/watched-devices/${encodeURIComponent(v.watch.id)}`);
   try {
+    if (act === "net") return openvpNetCheck(slot, { kind: v.watch.kind, target: v.watch.target });
     if (act === "edit") return openWatch(v.watch);
     if (act === "toggle") await api(url, "PUT", { enabled: !v.watch.enabled });
     else if (await ask(`Stop watching “${v.watch.name}”? There will be no alert when it stops answering.`, "Remove")) await api(url, "DELETE");
@@ -1250,7 +1252,7 @@ async function refreshSwaps() {
   if (n !== slot) return;
   sw = d; $("#sw-err").textContent = d.loadError || ""; $("#sw-err").hidden = !d.loadError; $("#sw-empty").hidden = d.devices.length > 0;
   const card = v => { const w = v.swap, c = v.check; return `<div class="card" data-id="${esc(w.id)}"><div class="bar"><b>${esc(w.name)}</b> <span class="pill ${SW_PILL[c.state] || ""}">${esc(SW_WORD[c.state] || c.state)}</span><span class="sp"></span>
-    <button class="small" data-act="undo" data-perm="Simulator" ${v.whyNotUndo ? "hidden" : ""}>Undo</button></div><div>${esc(swWhere(w))} is now at <span class="mono">${esc(w.kind === "ipid" ? "IP ID " + w.to : w.to)}</span>. ${esc(c.text)} ${c.advice ? esc(c.advice) : ""}</div>${w.undoneAt || !v.whyNotUndo ? "" : `<div class="muted">${esc(v.whyNotUndo)}</div>`}
+    ${c.state === "no-connection" ? `<button class="small" data-act="net" data-perm="IpTable">Is it the network?</button>` : ""}<button class="small" data-act="undo" data-perm="Simulator" ${v.whyNotUndo ? "hidden" : ""}>Undo</button></div><div>${esc(swWhere(w))} is now at <span class="mono">${esc(w.kind === "ipid" ? "IP ID " + w.to : w.to)}</span>. ${esc(c.text)} ${c.advice ? esc(c.advice) : ""}</div>${w.undoneAt || !v.whyNotUndo ? "" : `<div class="muted">${esc(v.whyNotUndo)}</div>`}
     <small class="muted">${esc(w.by)}, ${esc(new Date(w.at).toLocaleString())}${w.answeredAt ? `. First answered ${esc(new Date(w.answeredAt).toLocaleString())}` : ""}${w.undoneAt ? `. Undone by ${esc(w.undoneBy)}, ${esc(new Date(w.undoneAt).toLocaleString())}` : ""}</small></div>`; };
   const on = d.swaps.filter(v => !v.swap.undoneAt), old = d.swaps.filter(v => v.swap.undoneAt);
   const open = !!$("#sw-list details")?.open;
@@ -1260,7 +1262,8 @@ async function refreshSwaps() {
   openvpAuth.apply($("#pane-swap"));
 }
 $("#sw-list").addEventListener("click", async e => {
-  const v = sw?.swaps.find(x => x.swap.id === e.target.closest(".card")?.dataset.id); if (!v || e.target.dataset.act !== "undo") return;
+  const v = sw?.swaps.find(x => x.swap.id === e.target.closest(".card")?.dataset.id); if (v && e.target.dataset.act === "net") return openvpNetCheck(slot, { kind: v.swap.kind, target: v.swap.target });
+  if (!v || e.target.dataset.act !== "undo") return;
   if (!await ask(`Undo the swap of “${v.swap.name}”? The program goes to ${v.swap.kind === "ipid" ? "IP ID " : ""}${v.swap.redirects[0]?.before?.to || v.swap.publicBefore || v.swap.target} again.`, "Undo")) return;
   try { await api(S(`/swaps/${encodeURIComponent(v.swap.id)}/undo`), "POST", {}); } catch (err) { say(err.message); }
   refreshSwaps();
@@ -1326,5 +1329,6 @@ document.addEventListener("visibilitychange", poll);
 })();
 </script>
 <script src="openvp-learn.js"></script>
+<script src="openvp-netcheck.js"></script>
 </body>
 </html>

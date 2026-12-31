@@ -445,6 +445,15 @@
     <dt>What it can't do</dt><dd>Devices on UDP and encrypted connections can't be replaced. A program that never connects again by itself has to be restarted.</dd>
   </dl>
 
+  <h3 id="network-check">Is it the network?</h3>
+  <p class="muted">For a device that doesn't answer: is it a matter for IT, or for whoever looks after the device? On a watched device, and under <b>Fix a problem</b>.</p>
+  <dl>
+    <dt>What it does</dt><dd>Looks up the device's name if it has one, sends it a ping, opens one connection to the port the program uses and closes it at once, and compares it with the room's other devices in the same part of the network. It only goes to addresses this room uses.</dd>
+    <dt>Probably the network · Probably the device · Can't tell</dt><dd>A careful guess from what one computer can see. What it goes by is listed below it. A fault of just the device's own cable or network socket looks the same as a device that is off.</dd>
+    <dt><span class="b">Copy the text for IT</span></dt><dd>A message with the addresses, the port, the time and what was seen, ready to send to whoever looks after the network.</dd>
+    <dt>Afterwards</dt><dd><b>Fix a problem</b> and the room's next step use the result for 15 minutes.</dd>
+  </dl>
+
   <h3 id="device-swap">Swap a device</h3>
   <p class="muted">For a device that was replaced or has another address. The program isn't changed.</p>
   <dl>

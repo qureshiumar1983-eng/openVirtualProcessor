@@ -211,7 +211,7 @@ public sealed class DeviceSwaps(Processor processor, RoomModels rooms, SlotLocks
             else if (q.Watch && kind != IpId) steps.Add("The device is watched, with an alert when it stops answering.");
         }
         if (model != null && d.Model != null && !model.Equals(d.Model, StringComparison.OrdinalIgnoreCase))
-            change.Add($"The old device was a {string.Join(" ", new[] { d.Maker, d.Model }.OfType<string>())}, the new one is a {string.Join(" ", new[] { maker, model }.OfType<string>())}. The program still sends the old one's commands. If the new one doesn't understand them, the program has to change.");
+            change.Add($"The model changes from {d.Model} to {model}. The program still sends the old one's commands. If the new one doesn't understand them, the program has to change.");
         else if (kind == IpId) notes.Add("If the new panel is another model, its pages have to be made for it. The program needs a change when it uses joins the old one didn't have.");
         else notes.Add("The program still sends the old device's commands. Another model may not understand them; then the program has to change.");
         if (kind is Tcp or Udp)

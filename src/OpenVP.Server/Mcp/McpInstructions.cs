@@ -120,6 +120,8 @@ public static class McpInstructions
         Running a room without a broken device: run_without lists the modes an integrator approved for it, and what is on now. Switch one on only when the user asks,
         and tell them until when it lasts. While one is on, a passing check is amber, not green, and the device still needs repair. You can't approve a mode.
 
+        A device doesn't answer, and it could be the network: check_device_network compares it with the room's other devices and says which is likelier, with a text
+        for the IT department. Give the evidence with the verdict.
         A device was replaced or has another address: plan_device_swap shows what OpenVP would change, which found devices could be the new one, and why the program
         may need a change as well. It changes nothing: the user does the swap in the console (Devices, Swap a device), where it can be undone.
 

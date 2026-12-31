@@ -78,7 +78,7 @@ public static class DeviceSwapTests
 
         var q = new SwapRequest("tcp", Old, "10.0.0.6", Model: "X2");
         var plan = r.S.Plan(1, q);
-        Assert.True(plan is { Possible: true, To: New } && plan.Steps.Any(s => s.Contains("10.0.0.6:80")) && plan.ProgramChange.Single().Contains("Acme X2"), "the plan: " + JsonSerializer.Serialize(plan));
+        Assert.True(plan is { Possible: true, To: New } && plan.Steps.Any(s => s.Contains("10.0.0.6:80")) && plan.ProgramChange.Single().Contains("from X1 to X2"), "the plan: " + JsonSerializer.Serialize(plan));
         Assert.True(r.Io.Redirects.List.Count == 0 && !File.Exists(Path.Combine(r.Io.Folder, "swaps.json")), "a plan changes nothing");
 
         var v = r.Swap(q);

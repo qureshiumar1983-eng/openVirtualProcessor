@@ -452,6 +452,10 @@ public static class PolicyTable
         Operate POST /api/slots/{n:int}/workarounds/{id}/end +lock
         Operate POST /api/slots/{n:int}/workarounds/{id}/extend +lock
 
+        # AV or IT: a check connects to a device the slot uses, so it needs what a network search needs, and an unlocked slot.
+        View GET /api/slots/{n:int}/network-check
+        IpTable POST /api/slots/{n:int}/network-check +lock
+
         # Swap assistant: it makes redirects and IP ID remaps, so it needs what those need, and an unlocked slot. The candidates come from the last network search.
         View GET /api/slots/{n:int}/swaps
         View POST /api/slots/{n:int}/swaps/plan
