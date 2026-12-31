@@ -10,7 +10,7 @@ namespace OpenVP.Server;
 /// <summary>Care tasks (docs/care-tasks.md) for the Room health page and REST; the MCP tool uses the same shapes. Nothing here touches the room.</summary>
 internal static class CareEndpoints
 {
-    public const string OnlyAPerson = "Only a person can put a task on the page behind the QR code, not an API token or an assistant. Do it on the Room health page.";
+    public const string OnlyAPerson = "Only a person can put a task on the page behind the QR code or change one that is there, not an API token, the access key or an assistant. " + PersonOnly.How;
 
     public static object Shape(CareView v) => new
     {
@@ -26,8 +26,10 @@ internal static class CareEndpoints
         slot = n, room = name, today = care.Today, tasks = care.List(n).Select(Shape), suggestions = care.Suggestions(n), history = care.History(n, history).Select(Shape), problem = care.Problem(n)
     };
 
-    /// <summary>Whether this caller may put it on the QR page: that opens it to strangers, so it takes the same as the page's own switches.</summary>
-    public static bool MayShow(Principal? p) => p is not ({ Kind: PrincipalKind.Token } or { ViaHub: true });
+    /// <summary>Saves for REST and MCP. What is on the QR page is only changed by a person.</summary>
+    /// <exception cref="UnauthorizedAccessException">A program or an assistant asked for something that strangers would read.</exception>
+    public static CareView Save(CareService care, int slot, string? id, CareChange c, bool person) =>
+        !person && (c.HelpPage == true || (id != null && care.List(slot).Any(v => v.Task.Id == id && v.Task.HelpPage))) ? throw new UnauthorizedAccessException(OnlyAPerson) : care.Save(slot, id, c);
 
     public static void Map(WebApplication app, RouteGroupBuilder slotApi, Processor processor, CareService care, RoomModels rooms, Func<int, string> nameOf, Action<HttpContext, string, string, int?> note)
     {
@@ -36,6 +38,7 @@ internal static class CareEndpoints
         {
             try { return work(); }
             catch (KeyNotFoundException e) { return Error(404, e.Message); }
+            catch (UnauthorizedAccessException e) { return Error(403, e.Message); }
             catch (ArgumentException e) { return Error(400, e.Message); }
             catch (InvalidOperationException e) { return Error(500, e.Message); }
         }
@@ -48,12 +51,11 @@ internal static class CareEndpoints
         static string? Text(JsonElement b, string key) => Of(b, key, JsonValueKind.String)?.GetString();
         static bool? Switch(JsonElement b, string key) => Of(b, key, JsonValueKind.True, JsonValueKind.False)?.GetBoolean();
 
-        IResult Save(int n, string? id, HttpContext ctx, JsonElement body) => Try(() =>
+        IResult Put(int n, string? id, HttpContext ctx, JsonElement body) => Try(() =>
         {
             int? every = Of(body, "every", JsonValueKind.Number) is not { } e ? null : e.TryGetInt32(out var i) ? i : throw new ArgumentException("\"every\" must be a whole number.");
             var c = new CareChange(Text(body, "title"), Text(body, "instructions"), every, Text(body, "unit"), Date(Text(body, "start")), Text(body, "photo"), Switch(body, "helpPage"), Switch(body, "enabled"), id == null ? Text(body, "template") : null);
-            if (c.HelpPage == true && !MayShow(Principal.Current) && care.List(n).FirstOrDefault(v => v.Task.Id == id)?.Task.HelpPage != true) return Error(403, OnlyAPerson);
-            var v = care.Save(n, id, c);
+            var v = Save(care, n, id, c, PersonOnly.Is(Principal.Current));
             note(ctx, "care.save", $"{(id == null ? "Added" : "Changed")} the care task “{v.Task.Title}” in slot {n}{(v.Task.HelpPage ? ", also on the room's QR page" : "")}", n);
             return Results.Ok(Shape(v));
         });
@@ -63,8 +65,8 @@ internal static class CareEndpoints
             rooms = processor.Slots.Where(s => (Principal.Current?.CanSlot(s.Number) ?? true) && (s.Runtime != null || care.Has(s.Number) || rooms.Get(s.Number) != null)).Select(s => Room(care, s.Number, nameOf(s.Number))).ToList()
         }));
         slotApi.MapGet("/care", (int n) => Results.Ok(Room(care, n, nameOf(n), CareService.MaxDone)));
-        slotApi.MapPost("/care", (int n, HttpContext ctx, JsonElement body) => Save(n, null, ctx, body));
-        slotApi.MapPut("/care/{id}", (int n, string id, HttpContext ctx, JsonElement body) => Save(n, id, ctx, body));
+        slotApi.MapPost("/care", (int n, HttpContext ctx, JsonElement body) => Put(n, null, ctx, body));
+        slotApi.MapPut("/care/{id}", (int n, string id, HttpContext ctx, JsonElement body) => Put(n, id, ctx, body));
         slotApi.MapDelete("/care/{id}", (int n, string id, HttpContext ctx) => Try(() =>
         {
             if (care.Delete(n, id) is not { } t) return Error(404, "There's no such care task.");

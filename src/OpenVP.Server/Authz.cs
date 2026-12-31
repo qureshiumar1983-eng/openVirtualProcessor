@@ -69,6 +69,9 @@ public sealed class Authz
     {
         if (ctx.Items[ItemKey] is Principal cached) return cached;
         var p = ResolveCore(ctx);
+        // For PersonOnly: a program's credentials, and "this computer" when it is only that because sign-in is off.
+        p.ByProgram = ctx.Request.Headers.Authorization.ToString().StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) || ctx.Request.Headers.ContainsKey(ApiAuth.HeaderName)
+            || ctx.Request.Path.StartsWithSegments("/mcp") || (p.Kind == PrincipalKind.Local && !ApiAuth.IsDirectLocal(ctx));
         ctx.Items[ItemKey] = p;
         return p;
     }
@@ -105,8 +108,9 @@ public sealed class Authz
         var sess = Sessions.Validate(ctx.Request.Cookies[SessionCookie]);
         if (sess != null && Users.Get(sess.UserId) is { Disabled: false } u)
             return Principal.ForRole(u.Role, u.Name, ip, u.Slots, u.Id);
-        if (Key.Enabled && Key.Matches(ctx.Request.Cookies[ApiAuth.CookieName])) return Principal.AccessKey(ip);
+        // Somebody at this computer is that, also in a browser that once signed in with the key.
         if (LocalExempt && ApiAuth.IsDirectLocal(ctx)) return Principal.LocalMachine(ip);
+        if (Key.Enabled && Key.Matches(ctx.Request.Cookies[ApiAuth.CookieName])) return Principal.AccessKey(ip);
         // Auth switched off with OpenVP:ApiKey=off and no users: open, as before. Once users exist "off" no longer opens anything.
         if (!Key.Enabled && !Users.Any) return Principal.LocalMachine(ip);
         return Principal.Anonymous(ip);
@@ -178,7 +182,7 @@ public sealed class Authz
             return;
         }
 
-        var policy = EndpointPolicy.For(ctx.Request.Method, ep) ?? EndpointPolicy.For("*", ep) ?? Policy.Needs(Perm.Admin); // no line: Admin only
+        var policy = EndpointPolicy.For(ctx.Request.Method, ep) ?? EndpointPolicy.For("*", ep) ?? Policy.Needs(Perm.Admin, allSlots: true); // no line: Admin only
         if (p.RoomsOnly && policy.Kind is ("panel" or "metrics" or "cws"))
         {
             // Open to others without a sign-in, perhaps, but never to an account that is only for looking at rooms.

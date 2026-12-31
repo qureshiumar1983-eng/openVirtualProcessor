@@ -8,7 +8,7 @@ namespace OpenVP.Core.Hub;
 public sealed record HubReply(JsonElement? Body, string? Error);
 
 /// <summary>What a connected site last said about itself.</summary>
-public sealed record HubSiteReport(string Scope, IReadOnlyList<int>? Slots, IReadOnlyList<HubProgram> Programs, string? Version, DateTimeOffset Since);
+public sealed record HubSiteReport(string Scope, IReadOnlyList<int>? Slots, IReadOnlyList<HubProgram> Programs, string? Version, DateTimeOffset Since, bool KnowsTechnician = false);
 
 /// <summary>The hub's end of every site's link: one session per site, and the calls waiting for an answer.</summary>
 public sealed class HubSessions(HubStore store, Action<string, string>? log = null, FleetStore? fleet = null, SharedFixStore? fixes = null)
@@ -84,7 +84,7 @@ public sealed class HubSessions(HubStore store, Action<string, string>? log = nu
         }
     }
 
-    private static HubSiteReport Read(HubFrame f, DateTimeOffset since) => new(f.Scope ?? "read-only", f.Slots, (f.Programs ?? []).Take(100).ToList(), f.Version, since);
+    private static HubSiteReport Read(HubFrame f, DateTimeOffset since) => new(f.Scope ?? "read-only", f.Slots, (f.Programs ?? []).Take(100).ToList(), f.Version, since, f.Levels?.Contains("technician") == true);
 
     private static HubReply Lost(HubSite s) => new(null, $"The connection to {s.Name} was lost while the call was running. The site MAY ALREADY HAVE DONE IT: check the state there before you repeat it.");
 
@@ -94,12 +94,14 @@ public sealed class HubSessions(HubStore store, Action<string, string>? log = nu
         if (!_live.TryGetValue(site.Id, out var s) || s.Report == null)
             return new HubReply(null, $"{site.Name} is offline" + (site.LastSeen is { } seen ? $" (last seen {seen:yyyy-MM-dd HH:mm} UTC)." : ": it has never connected.") + " Nothing was sent.");
         if (s.Waiting.Count >= HubLink.MaxCallsAtOnce) return new HubReply(null, $"{site.Name} is busy with other calls. Nothing was sent; try again in a moment.");
+        // An older site refuses a level it doesn't know, so it is asked with the next lower one: less access there, never more.
+        var scope = who.Level == Security.Scope.Technician && s.Report?.KnowsTechnician != true ? "operator" : who.Scope;
         var id = Interlocked.Increment(ref _id);
         var tcs = new TaskCompletionSource<HubReply>(TaskCreationOptions.RunContinuationsAsynchronously);
         s.Waiting[id] = tcs;
         try
         {
-            try { await s.Channel.SendAsync(new HubFrame { T = "call", Id = id, User = who.Name, Scope = who.Scope, Tool = tool, Body = arguments }, s.End.Token); }
+            try { await s.Channel.SendAsync(new HubFrame { T = "call", Id = id, User = who.Name, Scope = scope, Tool = tool, Body = arguments }, s.End.Token); }
             catch (InvalidDataException e) { return new HubReply(null, e.Message + " Nothing was sent."); }
             catch (Exception e) when (e is WebSocketException or OperationCanceledException or ObjectDisposedException or InvalidOperationException) { return Lost(site); }
             // The session may have ended (and answered everyone waiting) just before this call was added.

@@ -44,7 +44,7 @@ internal static class SwapEndpoints
         static (Principal Who, string? Person) Caller(HttpContext ctx)
         {
             var p = Principal.Current ?? Principal.Anonymous("");
-            return (p, RoomEndpoints.WhyNotConfirm(ctx, p) == null ? p.Display : null);
+            return (p, RoomEndpoints.WhyNotConfirm(p) == null ? p.Display : null);
         }
 
         slotApi.MapGet("/swaps", (int n) => api.View(n));

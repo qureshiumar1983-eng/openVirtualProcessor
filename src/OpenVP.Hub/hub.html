@@ -239,7 +239,7 @@ const tokenPage = r => `<p>Give this token to <b>${esc(r.person.name)}</b>. It i
 function personForm(p) {
   const opt = (v, t) => `<option value="${v}"${(p?.scope || "read-only") === v ? " selected" : ""}>${t}</option>`;
   return `<label>Name<input id="f-name" maxlength="60" required value="${esc(p?.name || "")}"></label>
-    <label>Access<select id="f-scope">${opt("read-only", "Read-only: look at logs, signals and panels")}${opt("operator", "Operator: also press, set, start and stop")}${opt("programmer", "Programmer: also load programs (runs code at the site)")}</select></label>
+    <label>Access<select id="f-scope">${opt("read-only", "Read-only: look at logs, signals and panels")}${opt("operator", "Operator: also press, set, start and stop")}${opt("technician", "Technician: also assign, note and close on the service desk, reports, known issues and care tasks")}${opt("programmer", "Programmer: also load programs (runs code at the site)")}</select></label>
     <p class="dim">Each site also has its own limit, and the lower one counts.</p>
     <label><input type="checkbox" id="f-all"${!p || !p.sites ? " checked" : ""}> All sites, also ones added later</label>
     <div class="pick" id="f-sites">${sites.map(s => `<label><input type="checkbox" value="${esc(s.id)}"${p?.sites?.includes(s.id) ? " checked" : ""}> ${esc(s.name)}</label>`).join("") || "No sites yet."}</div>`;

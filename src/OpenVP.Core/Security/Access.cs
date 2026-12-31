@@ -52,9 +52,10 @@ public enum Role { Viewer, Technician, Programmer, Admin, Client }
 
 /// <summary>What an API token may do. <see cref="Operator"/> is narrower than a Technician: it has no IP table, sharing or alert acknowledgement.
 /// <see cref="EiscLink"/> is for the other end of a remote EISC link: it can open the link WebSocket and do nothing else.
-/// <see cref="Client"/> is the same as the role: how the rooms are, and nothing else.</summary>
+/// <see cref="Client"/> is the same as the role: how the rooms are, and nothing else.
+/// <see cref="Technician"/> is the same as the role, and only for calls through the hub: no API token has it.</summary>
 [System.Text.Json.Serialization.JsonConverter(typeof(ScopeJson))]
-public enum Scope { ReadOnly, Operator, Programmer, Admin, EiscLink, Client }
+public enum Scope { ReadOnly, Operator, Programmer, Admin, EiscLink, Client, Technician }
 
 /// <summary>
 /// How a role or scope is written in the files under data/security. The first ones are numbers. Later ones are written by name: an older OpenVP takes a number it
@@ -92,7 +93,7 @@ public static class Permissions
     /// <summary>How much a role may do, to choose the highest of several.</summary>
     public static int Rank(Role r) => ForRole(r).Count;
 
-    public static IReadOnlyCollection<Perm> ForScope(Scope s) => s switch { Scope.ReadOnly => ViewerSet, Scope.Operator => OperatorSet, Scope.Programmer => ProgrammerSet, Scope.EiscLink => EiscSet, Scope.Admin => AdminSet, Scope.Client => ClientSet, _ => [] };
+    public static IReadOnlyCollection<Perm> ForScope(Scope s) => s switch { Scope.ReadOnly => ViewerSet, Scope.Operator => OperatorSet, Scope.Programmer => ProgrammerSet, Scope.EiscLink => EiscSet, Scope.Admin => AdminSet, Scope.Client => ClientSet, Scope.Technician => TechnicianSet, _ => [] };
 
     public static bool TryParseRole(string? s, out Role r) => Enum.TryParse(s?.Trim(), true, out r) && Enum.IsDefined(r);
     public static bool TryParseScope(string? s, out Scope r)
@@ -101,7 +102,7 @@ public static class Permissions
         return Enum.TryParse(t, true, out r) && Enum.IsDefined(r);
     }
 
-    public static string ScopeName(Scope s) => s switch { Scope.ReadOnly => "read-only", Scope.Operator => "operator", Scope.Programmer => "programmer", Scope.EiscLink => "eisc-link", Scope.Client => "client", _ => "admin" };
+    public static string ScopeName(Scope s) => s switch { Scope.ReadOnly => "read-only", Scope.Operator => "operator", Scope.Programmer => "programmer", Scope.EiscLink => "eisc-link", Scope.Client => "client", Scope.Technician => "technician", _ => "admin" };
     public static string RoleName(Role r) => r.ToString().ToLowerInvariant();
 }
 
@@ -127,6 +128,8 @@ public sealed class Principal
     public string Ip { get; init; } = "";
     /// <summary>A person calling through the OpenVP Hub. Such a call may only change slots marked "Allow AI testing (MCP)", whatever the settings say.</summary>
     public bool ViaHub { get; init; }
+    /// <summary>The request carries a key or token in a header, came over MCP, or is "this computer" only because sign-in is off: it doesn't count as a person (<see cref="PersonOnly"/>). Set by the server.</summary>
+    public bool ByProgram { get; set; }
 
     public bool Has(Perm p) => Perms.Contains(p);
     public bool IsAdmin => Perms.Contains(Perm.Admin);
@@ -134,6 +137,8 @@ public sealed class Principal
     public bool RoomsOnly => Has(Perm.Rooms) && !Has(Perm.View);
     public bool AllSlots => Slots == null;
     public bool CanSlot(int n) => Slots == null || Slots.Contains(n);
+    /// <summary>Whether this caller may give an account or token these permissions and slots (null: every slot): never more than they have.</summary>
+    public bool CanGive(IEnumerable<Perm> perms, IReadOnlyList<int>? slots) => perms.All(Has) && (AllSlots || slots != null && slots.All(CanSlot));
     public bool Authenticated => Kind != PrincipalKind.Anonymous;
 
     /// <summary>The identity used to remember who made a slot lock ("user:sam", "token:CI", "key").</summary>

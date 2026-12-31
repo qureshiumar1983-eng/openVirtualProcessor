@@ -206,7 +206,7 @@ public sealed class HubStore
     private HubPerson CheckPerson(HubPerson p)
     {
         var n = CheckName(p.Name, "person");
-        if (!HubLink.TryScope(p.Scope, out var sc)) throw new ArgumentException("Access is read-only, operator or programmer.");
+        if (!HubLink.TryScope(p.Scope, out var sc)) throw new ArgumentException($"Access is {HubLink.LevelNames}.");
         if (_d.People.Any(x => x.Id != p.Id && x.Name.Equals(n, StringComparison.OrdinalIgnoreCase))) throw new ArgumentException($"There's already a person called “{n}”.");
         if (p.Sites?.FirstOrDefault(s => _d.Sites.All(x => x.Id != s)) is { } bad) throw new ArgumentException($"There's no site “{bad}”.");
         return p with { Name = n, Scope = Permissions.ScopeName(sc), Sites = p.Sites?.Distinct().ToList() };

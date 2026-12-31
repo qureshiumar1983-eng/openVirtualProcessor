@@ -138,7 +138,7 @@ public sealed class RoomResetService : IDisposable
         if (who == null || !who.CanSlot(slot)) return "Your account can't use this room.";
         if (who.Has(Perm.Operate)) return null;
         // "End users" are people who signed in. A read-only token or an assistant stays read-only.
-        return who.Kind == PrincipalKind.User && !who.ViaHub && who.Has(Perm.View) && Settings(slot).AllowUsers ? null
+        return PersonOnly.Is(who) && who.Has(Perm.View) && Settings(slot).AllowUsers ? null
             : "Your account can't reset this room. Ask the people who look after it.";
     }
 

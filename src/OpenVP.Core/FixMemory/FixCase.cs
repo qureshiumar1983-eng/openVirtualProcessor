@@ -144,6 +144,16 @@ public static class FixMath
         };
     }
 
+    /// <summary>The same row with at most <paramref name="max"/> incidents, shared out as before.</summary>
+    public static FixRow Cap(FixRow r, int max)
+    {
+        if (r.Seen <= max) return r;
+        int Of(int n) => (int)((long)n * max / r.Seen);
+        var fixes = r.Fixes.Select(f => f with { Fixed = Of(f.Fixed), Failed = Math.Min(Of(f.Failed), max) }).Where(f => f.Fixed + f.Failed > 0).ToList();
+        var (done, not, unknown) = (fixes.Sum(f => f.Fixed), Of(r.NotFixed), Of(r.Unknown));
+        return r with { Fixes = fixes, Fixed = done, NotFixed = not, Unknown = unknown, Seen = done + not + unknown };
+    }
+
     private static string? Flat(string? s) => s == null ? null : new string(s.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray()) is { Length: > 0 } x ? x : null;
     /// <summary>The same model, whatever dashes, spaces and capitals somebody typed.</summary>
     public static bool Same(string? a, string? b) => Flat(a) is { } x && x == Flat(b);

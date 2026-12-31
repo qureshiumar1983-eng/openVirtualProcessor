@@ -28,10 +28,3 @@ public sealed class RoomUse(Processor processor, RoomModels? rooms, Func<Program
         return s.Touches.Last != null ? $"A panel was touched {ago} ago." : $"OpenVP has watched the room's panels for only {ago}.";
     }
 }
-
-/// <summary>Things that only a person may allow: not an assistant, a script with a token, or a call through the hub.</summary>
-public static class PersonOnly
-{
-    public static bool Is(Security.Principal? p) => p is { ViaHub: false, Kind: Security.PrincipalKind.User or Security.PrincipalKind.Local or Security.PrincipalKind.Key };
-    public const string Message = "Only a person can do this, signed in to the console. An API token can't.";
-}

@@ -188,6 +188,7 @@ public static class OpenVpServer
 
         var app = builder.Build();
         oidc.Attach(app.Services);
+        if (mcpEnabled) OpenVP.Server.Mcp.McpData.Mark(app.Services.GetServices<ModelContextProtocol.Server.McpServerTool>());
         var gate = new TunnelGate(tunnelUnavailable == null ? tunnelPort : 0);
         app.Use(gate.Handle);   // first: anything on the tunnel port is marked remote and limited to /s/...
         app.Use(HttpsRedirect(secSettings, httpsMgr));
@@ -1277,7 +1278,7 @@ public static class OpenVpServer
             n => Task.Run(async () => { await uploadLocks[n - 1].WaitAsync(); try { RestartSlot(n); } finally { uploadLocks[n - 1].Release(); } }), rooms: rooms, power: () => power);
         reloaders["playbooks"] = playbooks.Store.Reload;
         mcp.Playbooks = playbooks;
-        PlaybookEndpoints.Map(app, slotApi, playbooks, (c, a, t, sl) => Note(c, a, t, sl));
+        PlaybookEndpoints.Map(app, slotApi, playbooks, () => mcp.QrPage, (c, a, t, sl) => Note(c, a, t, sl));
         // Self-healing (docs/self-healing.md): runs playbooks a person allowed in a slot when an alert is raised there.
         var selfHealing = alerts == null ? null : new OpenVP.Core.SelfHealing.SelfHealService(processor, playbooks.Engine, playbooks.Store, alerts.Engine, slotLocks, roomUse.Why, SlotBusy, power.Fingerprint, playbooks.Fill);
         if (selfHealing != null)
@@ -1308,7 +1309,7 @@ public static class OpenVpServer
         mcp.Paperwork = paperwork;
         PaperworkEndpoints.Map(app, slotApi, processor, paperwork, roomStatus.NameOf, (c, a, t, sl) => Note(c, a, t, sl));
         gitQuiet.UnionWith(["paperwork.contacts", "paperwork.fixed"]); // people's names and numbers aren't in git
-        PhotoEndpoints.Map(app, slotApi, photos, (c, a, t, sl) => Note(c, a, t, sl));
+        PhotoEndpoints.Map(app, slotApi, photos, () => mcp.QrPage, (c, a, t, sl) => Note(c, a, t, sl));
         gitQuiet.Add("troubleshoot.fix");
         mcp.Troubleshooter = new OpenVP.Core.Troubleshooting.Troubleshooter(processor, rooms, playbooks.Engine, deviceFaults);
         // AV or IT? (docs/network-check.md)
@@ -1362,6 +1363,7 @@ public static class OpenVpServer
         // The page behind the QR code on a room's wall, for people who don't sign in (docs/room-help.md). A later part of the page is one more roomHelp.Add(...).
         var roomHelpLinks = new OpenVP.Core.RoomHelp.RoomHelpLinks(secretStore, processor.Slots.Count);
         reloaders["room help"] = roomHelpLinks.Reload;
+        mcp.QrPage = new QrPageWords(processor, roomHelpLinks, guides, care, playbooks.Store);
         var roomHelp = new OpenVP.Core.RoomHelp.RoomHelpService(roomHelpLinks, roomStatus.NameOf, new()) { Photos = photos };
         roomHelp.Add(new OpenVP.Core.RoomHelp.RoomHelpStatus(roomStatus, rooms));
         roomHelp.Add(new OpenVP.Core.RoomHelp.RoomHelpTrouble(mcp.Troubleshooter, playbooks.Engine, rooms, roomHelpLinks) { Photos = photos });
@@ -1384,9 +1386,9 @@ public static class OpenVpServer
         roomHelp.Add(helpBackup);
         mcp.BackupPanels = backupPanels;
         BackupPanelEndpoints.Map(slotApi, backupPanels, (c, a, t, sl) => Note(c, a, t, sl));
-        // Live help with consent (docs/live-help.md). The access key and this computer have no account that could be switched off.
+        // Live help with consent (docs/live-help.md). This computer has no account that could be switched off.
         var liveHelp = new OpenVP.Core.RoomAccess.LiveHelp(processor, shares, rooms, roomHelpLinks, slotLocks,
-            (p, n) => p.Kind != PrincipalKind.User || (users.Get(p.UserId ?? "") is { Disabled: false } u && u.Slots?.Contains(n) != false));
+            (p, n) => p.Kind != PrincipalKind.User || (users.Get(p.UserId ?? "") is { Disabled: false } u && u.Slots?.Contains(n) != false && Permissions.ForRole(u.Role).Contains(Perm.View)));
         liveHelp.Ended += (n, text) => activity.Add("share.help.end", text, n, Actors.Auto);
         var helpSupport = new OpenVP.Core.RoomHelp.RoomHelpSupport(liveHelp);
         helpSupport.Happened += (action, n, text) => activity.Add(action, text, n, Principal.Current?.Ip);

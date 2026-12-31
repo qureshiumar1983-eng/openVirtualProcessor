@@ -97,7 +97,7 @@ public sealed class ProblemReportService : IDisposable
             if (TooSoon(n, now) is { } refused) return refused;
             r = new ProblemReport
             {
-                Slot = n, Room = RoomName(n), Time = now, What = what, Text = text, By = FlightRecorder.OneLine(request.By) is { Length: > 0 } by ? by : Actors.Unknown, Source = request.Source,
+                Id = Security.SecurityFiles.NewId(), Slot = n, Room = RoomName(n), Time = now, What = what, Text = text, By = FlightRecorder.OneLine(request.By) is { Length: > 0 } by ? by : Actors.Unknown, Source = request.Source,
                 Program = e.Slot.Runtime?.ProgramName, State = StateOf(n), Faults = FaultsOf(e.Slot), Issue = known?.Id
             };
             r = Capture(r);
@@ -131,7 +131,8 @@ public sealed class ProblemReportService : IDisposable
         if (!CanCapture(r.Slot)) return r with { CaptureProblem = $"The flight recorder is off for this room, {gone}" };
         try
         {
-            var t = _flight!.Trigger(r.Slot, $"Reported problem: {r.Summary}", r.By);
+            // Not what a stranger typed: the reason is shown and listed where nobody expects their words. The report has them.
+            var t = _flight!.Trigger(r.Slot, $"Reported problem {r.Id}" + (r.What == null ? "" : ": " + r.Summary), r.By);
             return t.Accepted ? r with { CaptureId = t.Id, CaptureReadyAt = t.ReadyAt } : r with { CaptureProblem = $"The flight recorder has made too many captures lately, {gone}" };
         }
         catch (InvalidOperationException) { return r with { CaptureProblem = $"The flight recorder is off for this room, {gone}" }; } // switched off this moment

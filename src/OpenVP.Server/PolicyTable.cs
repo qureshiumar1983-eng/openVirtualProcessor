@@ -69,8 +69,8 @@ public static class PolicyTable
         View GET /api/log/search
         View GET /api/log/summary
         View GET /api/log/status
-        Admin PUT /api/log/settings
-        Admin GET /api/cip/trace
+        Admin PUT /api/log/settings +all
+        Admin GET /api/cip/trace +all
         Rooms POST /api/me/password
         View GET /api/metrics
         View GET /api/metrics/history
@@ -279,11 +279,11 @@ public static class PolicyTable
         View GET /api/live-help
         View POST /api/slots/{n:int}/live-help +lock
         View DELETE /api/slots/{n:int}/live-help
-        Admin GET /api/status/settings
-        Admin PUT /api/status/settings
-        Admin GET /api/status/preview
-        Admin POST /api/status/send
-        Admin PUT /api/checks/settings
+        Admin GET /api/status/settings +all
+        Admin PUT /api/status/settings +all
+        Admin GET /api/status/preview +all
+        Admin POST /api/status/send +all
+        Admin PUT /api/checks/settings +all
         View GET /api/slots/{n:int}/checks
         View GET /api/slots/{n:int}/checks/{id}
         View GET /api/slots/{n:int}/checks/quiet-suite
@@ -677,80 +677,80 @@ public static class PolicyTable
         Admin POST /api/deploys/{id}/cancel +all
 
         # Users, tokens, security, HTTPS, single sign-on, audit log, export and import, backups, push, git, alerts setup, tunnel, global integrations.
-        Admin POST /api/alerts/channels
-        Admin DELETE /api/alerts/channels/{id}
-        Admin PUT /api/alerts/channels/{id}
-        Admin POST /api/alerts/channels/{id}/test
-        Admin PUT /api/alerts/config
-        Admin GET /api/audit
-        Admin GET /api/audit/download
-        Admin POST /api/audit/verify
-        Admin GET /api/backups
-        Admin POST /api/backups/run
-        Admin PUT /api/backups/settings
-        Admin DELETE /api/backups/{id}
-        Admin GET /api/backups/{id}/download
-        Admin POST /api/backups/{id}/preview
-        Admin POST /api/export
-        Admin GET /api/eisc-links
-        Admin POST /api/eisc-links
-        Admin PUT /api/eisc-links/{id}
-        Admin DELETE /api/eisc-links/{id}
-        Admin PUT /api/labs/{id}
-        Admin GET /api/hub-link
-        Admin PUT /api/hub-link
-        Admin DELETE /api/hub-link
-        Admin POST /api/hub-link/enroll
-        Admin GET /api/cip-probes
-        Admin POST /api/cip-probes
-        Admin GET /api/cip-probes/{id}
-        Admin POST /api/cip-probes/{id}/joins
-        Admin DELETE /api/cip-probes/{id}
-        Admin POST /api/plugin-admin/{name}/enable
-        Admin POST /api/plugin-admin/{name}/disable
-        Admin GET /api/git
-        Admin PUT /api/git
-        Admin POST /api/git/commit
-        Admin POST /api/git/init
-        Admin POST /api/git/push
-        Admin GET /api/https
-        Admin PUT /api/https
-        Admin POST /api/https/acme
-        Admin POST /api/https/self-signed
-        Admin POST /api/https/upload
-        Admin POST /api/import
-        Admin POST /api/import/preview
-        Admin DELETE /api/import/{id}
-        Admin PUT /api/integrations/artnet
-        Admin PUT /api/integrations/mqtt
-        Admin PUT /api/integrations/osc
-        Admin GET /api/oidc
-        Admin PUT /api/oidc
-        Admin GET /api/push
-        Admin POST /api/push
-        Admin GET /api/push/{id}
-        Admin POST /api/reports/send
-        Admin GET /api/security
-        Admin PUT /api/security
-        Admin GET /api/targets
-        Admin POST /api/targets
-        Admin POST /api/targets/certificate
-        Admin DELETE /api/targets/{id}
-        Admin PUT /api/targets/{id}
-        Admin POST /api/targets/{id}/test
-        Admin GET /api/tokens
-        Admin POST /api/tokens
-        Admin DELETE /api/tokens/{id}
-        Admin POST /api/tunnel/start
-        Admin POST /api/tunnel/stop
-        Admin GET /api/users
-        Admin POST /api/users
-        Admin DELETE /api/users/{id}
-        Admin PUT /api/users/{id}
-        Admin POST /api/users/{id}/password
-        Admin POST /api/users/{id}/signout
-        Admin POST /api/users/{id}/unlock
-        Admin PUT /api/versions/settings
+        Admin POST /api/alerts/channels +all
+        Admin DELETE /api/alerts/channels/{id} +all
+        Admin PUT /api/alerts/channels/{id} +all
+        Admin POST /api/alerts/channels/{id}/test +all
+        Admin PUT /api/alerts/config +all
+        Admin GET /api/audit +all
+        Admin GET /api/audit/download +all
+        Admin POST /api/audit/verify +all
+        Admin GET /api/backups +all
+        Admin POST /api/backups/run +all
+        Admin PUT /api/backups/settings +all
+        Admin DELETE /api/backups/{id} +all
+        Admin GET /api/backups/{id}/download +all
+        Admin POST /api/backups/{id}/preview +all
+        Admin POST /api/export +all
+        Admin GET /api/eisc-links +all
+        Admin POST /api/eisc-links +all
+        Admin PUT /api/eisc-links/{id} +all
+        Admin DELETE /api/eisc-links/{id} +all
+        Admin PUT /api/labs/{id} +all
+        Admin GET /api/hub-link +all
+        Admin PUT /api/hub-link +all
+        Admin DELETE /api/hub-link +all
+        Admin POST /api/hub-link/enroll +all
+        Admin GET /api/cip-probes +all
+        Admin POST /api/cip-probes +all
+        Admin GET /api/cip-probes/{id} +all
+        Admin POST /api/cip-probes/{id}/joins +all
+        Admin DELETE /api/cip-probes/{id} +all
+        Admin POST /api/plugin-admin/{name}/enable +all
+        Admin POST /api/plugin-admin/{name}/disable +all
+        Admin GET /api/git +all
+        Admin PUT /api/git +all
+        Admin POST /api/git/commit +all
+        Admin POST /api/git/init +all
+        Admin POST /api/git/push +all
+        Admin GET /api/https +all
+        Admin PUT /api/https +all
+        Admin POST /api/https/acme +all
+        Admin POST /api/https/self-signed +all
+        Admin POST /api/https/upload +all
+        Admin POST /api/import +all
+        Admin POST /api/import/preview +all
+        Admin DELETE /api/import/{id} +all
+        Admin PUT /api/integrations/artnet +all
+        Admin PUT /api/integrations/mqtt +all
+        Admin PUT /api/integrations/osc +all
+        Admin GET /api/oidc +all
+        Admin PUT /api/oidc +all
+        Admin GET /api/push +all
+        Admin POST /api/push +all
+        Admin GET /api/push/{id} +all
+        Admin POST /api/reports/send +all
+        Admin GET /api/security +all
+        Admin PUT /api/security +all
+        Admin GET /api/targets +all
+        Admin POST /api/targets +all
+        Admin POST /api/targets/certificate +all
+        Admin DELETE /api/targets/{id} +all
+        Admin PUT /api/targets/{id} +all
+        Admin POST /api/targets/{id}/test +all
+        Admin GET /api/tokens +all
+        Admin POST /api/tokens +all
+        Admin DELETE /api/tokens/{id} +all
+        Admin POST /api/tunnel/start +all
+        Admin POST /api/tunnel/stop +all
+        Admin GET /api/users +all
+        Admin POST /api/users +all
+        Admin DELETE /api/users/{id} +all
+        Admin PUT /api/users/{id} +all
+        Admin POST /api/users/{id}/password +all
+        Admin POST /api/users/{id}/signout +all
+        Admin POST /api/users/{id}/unlock +all
+        Admin PUT /api/versions/settings +all
 
         """;
 }

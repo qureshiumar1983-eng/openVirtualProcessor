@@ -37,7 +37,7 @@ public sealed partial class OpenVpTools
         }
         if (action is not ("save" or "close" or "reopen")) throw new McpException("The action is list, save, close or reopen.");
         if (slot is not { } at) throw new McpException("Say which slot.");
-        var by = bridge.Require(Perm.AlertAck, at).Display + " (MCP)";
+        var by = bridge.Require(Perm.AlertAck, at, changes: false).Display + " (MCP)";
         id = string.IsNullOrWhiteSpace(id) ? null : id.Trim();
         try
         {

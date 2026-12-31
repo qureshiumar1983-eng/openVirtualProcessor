@@ -85,6 +85,7 @@ public sealed partial class OpenVpTools
         if (P.Slots.FirstOrDefault(s => (s.Runtime != null || s.ProgramPath != null) && !bridge.AllowsTesting(s)) is { } closed) throw new McpException("A playbook works in every slot. " + McpBridge.NotATestSlot(closed.Number));
         try
         {
+            if (bridge.QrPage?.WhyNotPlaybook(json, p) is { } no) throw new McpException(no);
             var before = Books.Store.Get(Playbook.Parse(json).Id)?.Playbook.Version;
             var saved = Books.Store.Save(json, expectedVersion);
             if (saved.Playbook.Version != before) bridge.Note?.Invoke("playbook.save", $"Saved the playbook “{saved.Playbook.Title}” (version {saved.Playbook.Version}) (MCP)", null);

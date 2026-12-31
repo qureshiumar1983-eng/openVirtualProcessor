@@ -76,9 +76,13 @@ public sealed class FixMemoryService : IDisposable
         if (_others is not { Rows: { Count: > 0 } rows } o) return null;
         where = _complete(where);
         if (FixMath.Nearest(rows, where.Symptoms, where.AlertKind, where.DeviceKind, where.Maker, where.Model) is not { } near) return null;
-        // Rows of one site overlap, so how many sites is only known when there is one row.
         var c = FixMath.Count(near);
-        return c with { Sites = o.Sites, Text = $"At {(o.Sites == 1 ? "the other site that shares" : $"the {o.Sites} other sites that share")}: {char.ToLowerInvariant(c.Text[0])}{c.Text[1..]}" };
+        // One site can be behind several rows, so of several it is only sure how many there are at least.
+        var from = Math.Clamp(near.Rows.Max(r => r.Sites), 1, Math.Max(1, o.Sites));
+        var exact = near.Rows.Count == 1 || from == o.Sites;
+        var sites = o.Sites <= 1 ? "the other site that shares" : from == o.Sites ? $"all {o.Sites} other sites that share" : $"{(exact ? "" : "least ")}{from} of the {o.Sites} other sites that share";
+        var most = near.Rows.Any(r => r.Seen >= FixShare.MaxFromSite) ? $" (No site counts for more than {FixShare.MaxFromSite} of a kind.)" : "";
+        return c with { Sites = from, Text = $"At {sites}: {char.ToLowerInvariant(c.Text[0])}{c.Text[1..]}{most}" };
     }
 
     /// <summary>What people at other sites wrote about such a trouble, where they allowed it.</summary>
@@ -271,8 +275,8 @@ public sealed class FixMemoryService : IDisposable
         return FixShare.Make(s, Incidents(mine), mine, names.Concat(_processor.Slots.Select(x => x.Name)));
     }
 
-    /// <summary>What the hub says the other sites know.</summary>
-    public void Incoming(JsonElement body) { if (_sharing.On && FixShare.Read(body) is { On: true } s) _others = s; }
+    /// <summary>What the hub says the other sites know. An older hub doesn't cap what one site counts for, so it is done here too.</summary>
+    public void Incoming(JsonElement body) { if (_sharing.On && FixShare.Read(body) is { On: true } s) _others = s with { Rows = s.Rows?.Select(r => FixMath.Cap(r, Math.Max(1, r.Sites) * FixShare.MaxFromSite)).ToList() }; }
 
     // ------------------------------------------------------------------ files
 

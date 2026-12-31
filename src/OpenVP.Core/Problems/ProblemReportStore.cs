@@ -36,7 +36,7 @@ public sealed class ProblemReportStore(string dataDirectory)
         lock (_gate)
         {
             var all = Of(report.Slot);
-            var r = report with { Id = SecurityFiles.NewId() };
+            var r = report with { Id = FileId.IsMatch(report.Id) ? report.Id : SecurityFiles.NewId() };
             Write(r);
             all[r.Id] = r;
             foreach (var old in all.Values.Where(x => x.Id != r.Id).OrderBy(x => x.IsOpen).ThenBy(x => x.Time).Take(all.Count - MaxPerSlot).ToList())

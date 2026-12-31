@@ -123,8 +123,8 @@ internal static class RoomHelpEndpoints
             var (internet, actions, liveHelp) = (Switch("internet"), Switch("actions"), Switch("liveHelp"));
             if (help.Links.Get(n) is not { } was) return None();
             // These open the room to strangers, so a program or an assistant can't decide it.
-            if (((internet == true && !was.Internet) || (actions == true && !was.Actions) || (liveHelp == true && !was.LiveHelp)) && Principal.Current is { Kind: PrincipalKind.Token } or { ViaHub: true })
-                return Results.Json(new { error = "Only a person can turn this on, not an API token. Open the page and do it there." }, statusCode: StatusCodes.Status403Forbidden);
+            if (((internet == true && !was.Internet) || (actions == true && !was.Actions) || (liveHelp == true && !was.LiveHelp)) && PersonOnly.WhyNot(Principal.Current, "turn this on") is { } no)
+                return Results.Json(new { error = no }, statusCode: StatusCodes.Status403Forbidden);
             if (help.Links.Change(n, internet, actions, address, liveHelp) is not { } now) return None();
             if (now.Internet != was.Internet) note(ctx, "roomhelp", $"The help page of slot {n} {(now.Internet ? "also works" : "no longer works")} from the internet", n);
             if (now.Actions != was.Actions) note(ctx, "roomhelp", $"The help page of slot {n} {(now.Actions ? "may carry out steps approved for users" : "no longer changes anything in the room")}", n);

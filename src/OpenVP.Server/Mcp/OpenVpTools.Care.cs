@@ -35,14 +35,14 @@ public sealed partial class OpenVpTools
         }
         if (action is not ("save" or "done" or "delete")) throw new McpException("The action is list, save, done or delete.");
         if (slot is not { } at) throw new McpException("Say which slot.");
-        bridge.Require(action == "done" ? Perm.AlertAck : Perm.Schedule, at);
+        bridge.Require(action == "done" ? Perm.AlertAck : Perm.Schedule, at, changes: false); // nothing in the room
         id = string.IsNullOrWhiteSpace(id) ? null : id.Trim();
         try
         {
             switch (action)
             {
                 case "save":
-                    var v = care.Save(at, id, new CareChange(title, instructions, every, unit, CareEndpoints.Date(start), Enabled: enabled, Template: id == null ? template : null));
+                    var v = CareEndpoints.Save(care, at, id, new CareChange(title, instructions, every, unit, CareEndpoints.Date(start), Enabled: enabled, Template: id == null ? template : null), person: false);
                     bridge.Note?.Invoke("care.save", $"{(id == null ? "Added" : "Changed")} the care task “{v.Task.Title}” in slot {at} (MCP)", at);
                     return CareEndpoints.Shape(v);
                 case "done":
@@ -55,6 +55,6 @@ public sealed partial class OpenVpTools
                     return new { deleted = gone.Id };
             }
         }
-        catch (Exception e) when (e is ArgumentException or KeyNotFoundException or InvalidOperationException) { throw new McpException(e.Message); }
+        catch (Exception e) when (e is ArgumentException or KeyNotFoundException or InvalidOperationException or UnauthorizedAccessException) { throw new McpException(e.Message); }
     }
 }

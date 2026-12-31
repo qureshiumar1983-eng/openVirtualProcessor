@@ -12,9 +12,8 @@ internal static class CommissioningEndpoints
 {
     private static IResult Error(int status, string message) => Results.Json(new { error = message }, statusCode: status);
 
-    /// <summary>Why this caller can't confirm, waive or sign, or null: that is a person's word, so it takes the same proof of a person as the room model does.</summary>
-    private static string? WhyNotPerson(HttpContext ctx) => RoomEndpoints.WhyNotConfirm(ctx, Principal.Current) == null ? null
-        : "Only a person can confirm, waive or sign off, not an access key, a token or an assistant. Sign in with your own user name, or open this page on the OpenVP computer.";
+    /// <summary>Why this caller can't confirm, waive or sign, or null: that is a person's word.</summary>
+    private static string? WhyNotPerson() => PersonOnly.WhyNot(Principal.Current, "confirm, waive or sign off");
 
     public static void Map(WebApplication app, RouteGroupBuilder slotApi, Processor processor, CommissioningService gate, Action<HttpContext, string, string, int?> note)
     {
@@ -70,20 +69,20 @@ internal static class CommissioningEndpoints
             note(ctx, "commission.settings", $"Changed the commissioning list of slot {n}", n);
         }));
 
-        slotApi.MapPut("/commissioning/items/{item}", (int n, string item, HttpContext ctx, JsonElement body) => WhyNotPerson(ctx) is { } no ? Error(403, no) : Do(n, () =>
+        slotApi.MapPut("/commissioning/items/{item}", (int n, string item, HttpContext ctx, JsonElement body) => WhyNotPerson() is { } no ? Error(403, no) : Do(n, () =>
         {
             var i = gate.Decide(n, item, Text(Object(body), "decision") ?? "", Text(body, "name") ?? "", Text(body, "note"), Principal.Current!.Display);
             note(ctx, "commission.decide", $"{(i.Decision!.Kind == CommissioningState.Waived ? "Waived" : "Confirmed")} “{i.Title}” for the room in slot {n} as {i.Decision.Name}: {i.Decision.Note}", n);
         }));
 
-        slotApi.MapDelete("/commissioning/items/{item}", (int n, string item, HttpContext ctx) => WhyNotPerson(ctx) is { } no ? Error(403, no) : Do(n, () =>
+        slotApi.MapDelete("/commissioning/items/{item}", (int n, string item, HttpContext ctx) => WhyNotPerson() is { } no ? Error(403, no) : Do(n, () =>
         {
             var title = TitleOf(n, item);
             if (!gate.Undo(n, item)) throw new KeyNotFoundException("Nobody has confirmed or waived that.");
             note(ctx, "commission.decide", $"Took back what was said about “{title}” for the room in slot {n}", n);
         }));
 
-        slotApi.MapPost("/commissioning/sign", (int n, HttpContext ctx, JsonElement body) => WhyNotPerson(ctx) is { } no ? Error(403, no) : Do(n, () =>
+        slotApi.MapPost("/commissioning/sign", (int n, HttpContext ctx, JsonElement body) => WhyNotPerson() is { } no ? Error(403, no) : Do(n, () =>
         {
             var s = gate.SignOff(n, Text(Object(body), "name") ?? "", Text(body, "note"), Principal.Current!.Display);
             var waived = s.Items.Count(i => i.State == CommissioningState.Waived);

@@ -61,8 +61,9 @@ internal static class VisitEndpoints
             var slots = l.EnumerateArray().Select(x => x.GetInt32()).ToList();
             if (slots.Any(n => !FixApi.Visible(n))) return Error(403, "You can't use one of these slots.");
             var v = service.Start(slots, Changed(body), By(ctx), Text(body, "op"));
+            if (Mine(v.Id) is not { } mine) return Gone();
             Say(ctx, v, "Began a site visit");
-            return Answer(v);
+            return Answer(mine);
         }));
         app.MapGet("/api/visits/{id}", (string id) => Answer(Mine(id)));
         app.MapPut("/api/visits/{id}", (string id, JsonElement body) => On(id, _ => Answer(service.Edit(id, Changed(body), Text(body, "op")))));

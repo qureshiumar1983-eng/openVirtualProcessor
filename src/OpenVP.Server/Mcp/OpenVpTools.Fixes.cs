@@ -38,7 +38,7 @@ public sealed partial class OpenVpTools
             }
             if (action != "add") throw new McpException("The action is find or add.");
             if (slot is not { } n) throw new McpException("Say which slot.");
-            var by = bridge.Require(Perm.AlertAck, n).Display + " (MCP)";
+            var by = bridge.Require(Perm.AlertAck, n, changes: false).Display + " (MCP)";
             var c = api.Add(new FixNote(n, symptom, deviceId, deviceKind, maker, model, cause, fix, words, worked, report, ticket), false, by);
             bridge.Note?.Invoke("fix.save", FixApi.Note(c) + " (MCP)", n);
             return FixApi.Shape(c);

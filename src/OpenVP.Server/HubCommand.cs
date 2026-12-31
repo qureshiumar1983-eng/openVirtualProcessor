@@ -21,6 +21,7 @@ public static class HubCommand
         services.AddHttpContextAccessor();
         services.AddMcpServer().WithTools<OpenVpTools>();
         using var sp = services.BuildServiceProvider();
+        McpData.Mark(sp.GetServices<McpServerTool>());
         return sp.GetServices<McpServerTool>().Select(t => JsonSerializer.SerializeToNode(t.ProtocolTool, McpJsonUtilities.DefaultOptions)!.AsObject()).OrderBy(t => (string)t["name"]!, StringComparer.Ordinal).ToList();
     }
 

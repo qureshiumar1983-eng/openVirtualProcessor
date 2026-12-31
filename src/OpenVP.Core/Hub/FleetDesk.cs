@@ -23,6 +23,9 @@ public sealed class FleetDesk(HubStore store, HubSessions sessions)
     public const int MaxItems = 500, AtOnce = 10;
     public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(20);
 
+    /// <summary>The hub's admin, with just enough to assign, note and close at this site. An older site has no technician level, and takes this only as a programmer; its own limit counts either way.</summary>
+    public HubPerson Writer(string siteId) => FleetRuns.Admin with { Scope = sessions.Online(siteId) is { KnowsTechnician: false } ? "programmer" : "technician" };
+
     public async Task<FleetDeskView> ListAsync(HubPerson who, bool all, int limit, CancellationToken ct)
     {
         var sites = store.Sites().Where(s => all || who.CanUse(s.Id)).ToList();

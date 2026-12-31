@@ -31,7 +31,7 @@ public sealed partial class OpenVpTools
         }
         if (action is not ("assign" or "note" or "close")) throw new McpException("The action is list, assign, note or close.");
         if (slot is not { } at) throw new McpException("Say which slot.");
-        var by = bridge.Require(Perm.AlertAck, at).Display + " (MCP)";
+        var by = bridge.Require(Perm.AlertAck, at, changes: false).Display + " (MCP)";
         try
         {
             if (api.Do(at, id?.Trim() ?? "", action, by, to, text, cause, fix, worked) is not { } r) throw new McpException(DeskService.NotThere);

@@ -126,6 +126,20 @@ public static class HeadlessBrowser
 
     public const int MaxHeight = 4000;
 
+    /// <summary>What the browser is started with. It opens one page of this OpenVP and nothing else, so everything it would do on the internet by itself is off: updates of itself and its parts, sync, first-run checks, experiments, reports.</summary>
+    internal static List<string> Arguments(Shot shot, string profile) =>
+    [
+        "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--hide-scrollbars", "--mute-audio",
+        "--no-proxy-server", "--disable-extensions", "--disable-background-networking", "--disable-sync", "--disable-component-update",
+        "--disable-default-apps", "--disable-component-extensions-with-background-pages", "--disable-client-side-phishing-detection", "--disable-domain-reliability", "--disable-breakpad",
+        "--disable-field-trial-config", "--metrics-recording-only", "--no-pings", "--no-service-autorun",
+        "--disable-features=OptimizationHints,OptimizationGuideModelDownloading,OptimizationTargetPrediction,OptimizationGuideOnDeviceModel,CertificateTransparencyComponentUpdater,MediaRouter,DialMediaRouteProvider,Translate,AutofillServerCommunication,InterestFeedContentSuggestions,NetworkTimeServiceQuerying",
+        // What is still asked for goes nowhere. Only these: a panel project may use addresses of its own.
+        "--host-resolver-rules=MAP *.gvt1.com ~NOTFOUND, MAP *.gvt2.com ~NOTFOUND, MAP update.googleapis.com ~NOTFOUND, MAP optimizationguide-pa.googleapis.com ~NOTFOUND, MAP clients*.google.com ~NOTFOUND, MAP accounts.google.com ~NOTFOUND, MAP edgedl.me.gvt1.com ~NOTFOUND",
+        "--ignore-certificate-errors", "--remote-debugging-port=0", "--remote-debugging-address=127.0.0.1",
+        $"--user-data-dir={profile}", $"--window-size={shot.Width},{shot.Height}", "about:blank"
+    ];
+
     /// <summary>A PNG of the page. Throws <see cref="HeadlessBrowserException"/> if it can't be taken within <paramref name="timeout"/>.</summary>
     public static async Task<byte[]> Screenshot(string browser, Shot shot, TimeSpan timeout)
     {
@@ -135,13 +149,7 @@ public static class HeadlessBrowser
         using var cts = new CancellationTokenSource(timeout);
         try
         {
-            var args = new List<string>
-            {
-                "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--hide-scrollbars", "--mute-audio",
-                "--no-proxy-server", "--disable-extensions", "--disable-background-networking", "--disable-sync", "--disable-component-update",
-                "--ignore-certificate-errors", "--remote-debugging-port=0", "--remote-debugging-address=127.0.0.1",
-                $"--user-data-dir={profile}", $"--window-size={shot.Width},{shot.Height}", "about:blank"
-            };
+            var args = Arguments(shot, profile);
             // Chromium refuses to start its sandbox as root (in a container, typically).
             if (OperatingSystem.IsLinux() && Environment.UserName == "root") args.Insert(0, "--no-sandbox");
             var psi = new ProcessStartInfo(browser) { UseShellExecute = false, RedirectStandardError = true, RedirectStandardOutput = true, CreateNoWindow = true };
