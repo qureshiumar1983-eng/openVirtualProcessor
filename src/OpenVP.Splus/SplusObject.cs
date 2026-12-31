@@ -168,11 +168,22 @@ namespace Crestron.Logos.SplusObjects
 
         // ------------------------------------------------------------------ baton (called from compiled code)
 
-        public SplusExecutionContext SplusFunctionMainStartCode() { Enter(); return new SplusExecutionContext(); }
-        public SplusExecutionContext SplusThreadStartCode(SignalEventArgs args) { Enter(); return new SplusExecutionContext(); }
-        public SplusExecutionContext SplusThreadStartCode(SocketEventInfo info) { Enter(); return new SplusExecutionContext(); }
-        public SplusExecutionContext SplusThreadStartCode(Wait wait) { Enter(); return new SplusExecutionContext(); }
-        public SplusExecutionContext SplusSimplSharpDelegateThreadStartCode() { Enter(); return new SplusExecutionContext(); }
+        public SplusExecutionContext SplusFunctionMainStartCode() => Begin();
+        public SplusExecutionContext SplusThreadStartCode(SignalEventArgs args) => Begin();
+        public SplusExecutionContext SplusThreadStartCode(SocketEventInfo info) => Begin();
+        public SplusExecutionContext SplusThreadStartCode(Wait wait) => Begin();
+        public SplusExecutionContext SplusSimplSharpDelegateThreadStartCode() => Begin();
+
+        // The innermost SIMPL+ function running on this thread. Compiled modules write the line of their source they are at into it.
+        [ThreadStatic] private static SplusExecutionContext _context;
+
+        private SplusExecutionContext Begin()
+        {
+            Enter();
+            return _context = new SplusExecutionContext { Outer = _context };
+        }
+
+        int ISplusModule.CurrentLine => _current == this ? _context?.SourceCodeLine ?? 0 : 0;
 
         public void ObjectFinallyHandler() => Leave();
         public void ObjectFinallyHandler(SignalEventArgs args) => Leave();
@@ -231,6 +242,7 @@ namespace Crestron.Logos.SplusObjects
         {
             if (TraceOn) Log("Info", $"[S+ {InstanceName}] leave depth={_batonDepth} current={(_current == this)} (thread {Environment.CurrentManagedThreadId})");
             if (_current != this || _batonDepth == 0) return;
+            _context = _context?.Outer;
             if (--_batonDepth > 0) return;
             var owned = _currentOwns;
             if (_outerFrames is { Count: > 0 })

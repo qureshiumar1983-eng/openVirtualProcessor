@@ -15,6 +15,7 @@ namespace Crestron.Logos.SplusObjects
     public partial class SplusExecutionContext
     {
         public int SourceCodeLine { get; set; }
+        internal SplusExecutionContext Outer;
     }
 
     /// <summary>Passed to an event handler: which input changed.</summary>

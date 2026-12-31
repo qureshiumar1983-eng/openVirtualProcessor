@@ -207,6 +207,7 @@ public sealed partial class SimplSharpRuntime : IProgramRuntime, IProgramAnalysi
         _bridge.GetProperty("Slot")!.SetValue(null, null);
         _controlSystem = null;
         _bridge = null;
+        _describe = null;
         var alc = _alc;
         _alc = null;
         alc?.Unload();

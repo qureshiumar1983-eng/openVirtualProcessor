@@ -20,6 +20,12 @@ public sealed class SplusModuleFactory : IDisposable
         _pkg = pkg;
     }
 
+    /// <summary>The modules' assemblies and the SIMPL# libraries loaded for them.</summary>
+    public IReadOnlyList<System.Reflection.Assembly> Assemblies
+    {
+        get { try { return _alc?.Assemblies.ToList() ?? []; } catch (InvalidOperationException) { return []; } }
+    }
+
     /// <summary>Instantiate the module in <paramref name="dll"/> as the instance at <paramref name="path"/>.
     /// Null if it can't run, with the reason (and any assemblies that couldn't be found) in <paramref name="error"/>.</summary>
     public ISplusModule? Create(string dll, string path, out string? error)
@@ -101,6 +107,7 @@ public interface ISplusEngine
 {
     void Drive(int sig, object value, string source);
     object Value(int sig);
+    string NameOf(int sig);
     ProgramSlot Slot { get; }
 }
 
@@ -139,6 +146,11 @@ public sealed class SplusModuleHost : ISplusHost
     }
 
     public string DllName => _sym.Params.Count > 1 ? _sym.Params[1].Text ?? "" : "";
+
+    /// <summary>The module, to look at its variables.</summary>
+    public Core.Inspection.ProgramRoot Root => new(_sym.Path, $"SIMPL+ module {Path.GetFileNameWithoutExtension(DllName)}", _module);
+
+    public Core.Inspection.ShownValue? Describe(object value) => _module.Describe(value);
 
     /// <summary>The module's functions a logpoint can catch.</summary>
     public IEnumerable<SplusFunction> Functions => _module.Functions.Select(f => new SplusFunction(_sym.Path, DllName, f));
@@ -202,6 +214,11 @@ public sealed class SplusModuleHost : ISplusHost
         if (pin < 1 || pin > _sym.Outputs.Length) return;
         var sig = _sym.Outputs[pin - 1];
         if (sig <= 1) return;
+        if (_engine.Slot.ModuleOutput is { } told)
+        {
+            try { told(new Core.Inspection.ModuleOutput(_sym.Path, DllName, _module.CurrentLine, _engine.NameOf(sig), value)); }
+            catch (Exception) { /* looking must not change what the module does */ }
+        }
         bool post;
         lock (_outGate)
         {

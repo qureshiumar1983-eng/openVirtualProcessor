@@ -38,6 +38,10 @@ public interface ISplusModule
     void Initialize();
     /// <summary>The names of the module's event handlers (and Function Main), as <see cref="ProgramSlot.FunctionRan"/> gives them. Known after <see cref="Initialize"/>.</summary>
     IReadOnlyCollection<string> Functions => [];
+    /// <summary>The line of its SIMPL+ source the module is at on this thread, or 0 when it doesn't say.</summary>
+    int CurrentLine => 0;
+    /// <summary>What to show for one of the SIMPL+ or SIMPL# runtime's own objects (<see cref="Inspection.IProgramObjects.Describe"/>).</summary>
+    Inspection.ShownValue? Describe(object value) => null;
     void StartMain();
     void Stop();
 }

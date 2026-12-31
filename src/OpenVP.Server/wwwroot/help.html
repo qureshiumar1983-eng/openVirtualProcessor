@@ -624,6 +624,14 @@
     <dt>The list</dt><dd>How often each fired, the last line it wrote, and when it switches off. Ticking <b>On</b> again starts its time again.</dd>
   </dl>
 
+  <h3 id="dbg-source">Source</h3>
+  <p class="muted">Looks into a running SIMPL# program or compiled SIMPL+ module without stopping it. It needs the Debug permission. <b>There are no line breakpoints:</b> OpenVP can't stop a program at a line of its source. That takes a .NET debugger (Visual Studio, VS Code or Rider) attached to the OpenVP process, which stops every slot while it holds at a line, so do it on a test machine. <code>docs/source-view.md</code> says how.</p>
+  <dl>
+    <dt>Which line set it?</dt><dd>Type a signal's name, or right-click a signal and choose <b>Which line sets it?</b> From then on, each time it is set the list shows the file and line, the method, and what called it. SIMPL# feedback is <code>IPID03.in.d5</code>. File and line need the program's portable .pdb next to it; without one you get the method's name. SIMPL+ modules give the line of their own source. A signal that logic drives names the symbol, and a press says it came from outside. Nothing is known from before you started looking.</dd>
+    <dt>What it costs</dt><dd>Only while it is on, and shown under the list: the time it took on the program's own thread. It looks at most 50 times a second per slot and switches itself off (10 minutes unless you change it).</dd>
+    <dt>Variables</dt><dd>What the program's objects hold right now: open ▸ to go deeper. For SIMPL# it starts at the ControlSystem and the classes with static fields, for SIMPL+ at each module. Only fields are read and the program's code is never run, so a computed property isn't listed, and static fields of a class that sets them up itself show <b>not read</b>. Values under names that look like passwords or keys are hidden; one under another name can't be recognised.</dd>
+  </dl>
+
   <h3 id="dbg-alerts">Alerts: races and oscillation</h3>
   <dl>
     <dt><b>Detect races and oscillation</b></dt><dd>Off by default, because it needs every change traced. When on, the slot raises a Warning in its log, a ⚠ badge on its tile in the console and a count on the <b>Alerts</b> button when a signal changes more than <b>N</b> times in one burst (one press and everything it causes; SIMPL# programs have no bursts) or a digital signal flips <b>N</b> times within <b>M</b> ms. A signal is reported once until it has been quiet. Defaults: 6 changes in a burst, 20 flips in 1000 ms. <span class="b">Save</span> keeps the settings for the slot; <span class="b">Clear alerts</span> forgets the list.</dd>

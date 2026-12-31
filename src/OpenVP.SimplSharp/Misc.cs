@@ -10,8 +10,9 @@ using OpenVP.SimplSharp;
 namespace Crestron.SimplSharp
 {
     /// <summary>Blocking queue with the SIMPL# API shape.</summary>
-    public class CrestronQueue<T> : IDisposable
+    public class CrestronQueue<T> : IDisposable, IShown
     {
+        OpenVP.Core.Inspection.ShownValue IShown.Show() => new OpenVP.Core.Inspection.ShownValue(Disposed ? "queue, disposed" : $"queue, {_q.Count} waiting");
         private readonly BlockingCollection<T> _q;
         public CrestronQueue() : this(int.MaxValue) { }
         public CrestronQueue(int capacity) { _q = new BlockingCollection<T>(new ConcurrentQueue<T>(), Math.Max(1, capacity)); }

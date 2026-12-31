@@ -65,6 +65,8 @@ public static class McpInstructions
         resumes by itself when you go quiet (60 s unless you set autoResumeSeconds), and a person in the debugger window can take over at any time.
         debug_watches logs when an expression comes true without stopping anything. logpoints writes your own line with live values in the slot's log when a
         signal changes, an expression comes true, a logic symbol fires or a SIMPL+ function runs: use it instead of asking for a recompile with prints in it.
+        inspect_program reads the variables of a running SIMPL# program or SIMPL+ module and, for signals you choose, says which source line set them. There
+        are no line breakpoints in SIMPL# or SIMPL+ code: set_breakpoints stops on signals. Don't promise more; a person can attach a .NET debugger.
 
         What happened before it went wrong: with set_flight_recorder on, OpenVP keeps the last minutes of a slot and saves them as a capture on a crash, an
         exception, a watch or capture_flight. flight_recorder_status lists captures; read_flight_capture shows one: start with the log, exception, state and

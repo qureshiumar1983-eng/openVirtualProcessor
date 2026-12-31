@@ -300,6 +300,11 @@ public sealed class ProgramSlot : IDisposable
     public Action<string, string>? FunctionRan { get => _functionRan; internal set => _functionRan = value; }
     private volatile Action<string, string>? _functionRan;
 
+    /// <summary>Told when a SIMPL+ module sets an output, on the module's own thread, before the logic hears of it. Null, the usual case, costs one
+    /// check. Set by <see cref="Inspection.SetByTracker"/>.</summary>
+    public Action<Inspection.ModuleOutput>? ModuleOutput { get => _moduleOutput; internal set => _moduleOutput = value; }
+    private volatile Action<Inspection.ModuleOutput>? _moduleOutput;
+
     /// <summary>Exceptions the program threw (event handlers, timers, threads, background work).</summary>
     public ExceptionLog Exceptions { get; } = new();
 
