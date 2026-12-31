@@ -76,6 +76,9 @@ public sealed class PlaybookEngine : IDisposable
     /// <summary>The playbooks that fit a situation, best first.</summary>
     public IReadOnlyList<PlaybookMatch> Match(PlaybookSituation where, int max = 20) => PlaybookMatcher.Match(_store.List(), where, _room, max, Memory?.Invoke(where));
 
+    /// <summary>Whether there is such a playbook and it is turned on.</summary>
+    public bool Has(string id) => _store.Get(id)?.Playbook.Enabled == true;
+
     /// <summary>Starts a playbook. Throws <see cref="PlaybookSessionException"/> when there is no such playbook, the caller may not use the slot, or too many are open.</summary>
     public PlaybookSessionView Start(string playbookId, PlaybookSituation where, PlaybookActor by)
     {

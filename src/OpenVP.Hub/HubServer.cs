@@ -321,6 +321,22 @@ public static class HubServer
         api.MapDelete("/people/{id}", (HttpContext c, string id) => { if (store.RemovePerson(id) is not { } p) return Gone("person"); oauth.SignOut(id); Log(c, "person.remove", $"Removed {p.Name}"); return Results.NoContent(); });
 
         api.MapGet("/fleet", (string? search, string? status, string? only, int? limit) => Results.Json(router.Fleet(null, new FleetQuery(search, status, only, limit ?? 200)), HubLink.Json));
+        // The service desk of all sites (docs/service-desk.md). A site lets the hub write there only with programmer access and on slots marked for testing over MCP.
+        api.MapGet("/desk", async (int? limit, CancellationToken ct) => Results.Json(await router.Desk.ListAsync(FleetRuns.Admin, true, limit ?? 200, ct), HubLink.Json));
+        async Task<IResult> AtSite(HttpContext c, string site, HubPerson who, string tool, object args, int slot, string? log)
+        {
+            if (store.Site(site) is not { } s) return Gone("site");
+            var (json, error) = await router.Desk.CallAsync(s, who, tool, args, c.RequestAborted);
+            if (log != null) audit.Add("hub.call", $"{log} at {s.Name}", who.Name, ip(c), slot, error == null ? "ok" : "refused or failed at the site");
+            return json is { } j ? Results.Json(j) : Results.Json(new { error = error ?? "No answer." }, statusCode: 502);
+        }
+        api.MapPost("/desk/{site}/{slot:int}/{id}/{action}", (HttpContext c, string site, int slot, string id, string action, JsonElement b) => action is not ("assign" or "note" or "close") ? Task.FromResult(Gone("action"))
+            : AtSite(c, site, FleetRuns.Admin with { Scope = "programmer" }, FleetDesk.Tool, new { action, slot, id, to = Str(b, "to"), text = Str(b, "text"), cause = Str(b, "cause"), fix = Str(b, "fix"), worked = b.ValueKind == JsonValueKind.Object && b.TryGetProperty("worked", out var w) && w.ValueKind == JsonValueKind.False ? false : (bool?)null }, slot, $"{FleetDesk.Tool} {action}"));
+        // Talking somebody through a playbook there: only ever the steps for the person in the room.
+        api.MapPost("/talk/{site}/{slot:int}", (HttpContext c, string site, int slot, JsonElement b) => AtSite(c, site, FleetRuns.Admin, "start_playbook", new Dictionary<string, object?> { ["slot"] = slot, ["id"] = Str(b, "playbook"), ["as"] = "user", ["symptom"] = Str(b, "symptom"), ["deviceId"] = Str(b, "deviceId"), ["alertKind"] = Str(b, "alertKind"), ["failedTest"] = Str(b, "failedTest") }.Where(x => x.Value != null).ToDictionary(), slot, "start_playbook"));
+        api.MapGet("/talk/{site}/{slot:int}/{session}", (HttpContext c, string site, int slot, string session) => AtSite(c, site, FleetRuns.Admin, "get_playbook_session", new { slot, sessionId = session, waitSeconds = 5 }, slot, null));
+        api.MapPost("/talk/{site}/{slot:int}/{session}", (HttpContext c, string site, int slot, string session, JsonElement b) =>
+            AtSite(c, site, FleetRuns.Admin, "playbook_step", new { slot, sessionId = session, seq = b.ValueKind == JsonValueKind.Object && b.TryGetProperty("seq", out var q) && q.ValueKind == JsonValueKind.Number && q.TryGetInt32(out var n) ? n : -1, action = Str(b, "action"), answer = Str(b, "answer") }, slot, "playbook_step"));
         // One call at many sites (docs/fleet-runs.md), as "Hub admin". The sites decide what that may do there.
         api.MapGet("/fleet/runs", () => Results.Json(router.Runs.List(null), HubLink.Json));
         api.MapPost("/fleet/runs", (HttpContext c, JsonElement b) =>

@@ -1322,6 +1322,11 @@ public static class OpenVpServer
         mcp.Fixes = new FixApi(processor, fixes, problemApi);
         playbooks.Before = mcp.Fixes.Before;
         FixEndpoints.Map(app, slotApi, mcp.Fixes, Who, (c, a, t, sl) => Note(c, a, t, sl));
+        // The service desk (docs/service-desk.md): one queue over the reports, tickets, room checks and device faults.
+        var desk = new OpenVP.Core.Desk.DeskService(processor, problems, tickets, roomStatus, roomChecks, mcp.NextSteps, deviceFaults, playbooks.Engine, fixes, rooms, knownIssues, playbooks.Fill);
+        gitQuiet.UnionWith(["desk.assign", "desk.note", "desk.close"]); // not settings
+        mcp.Desk = new DeskApi(desk);
+        DeskEndpoints.Map(app, slotApi, mcp.Desk, Who, (c, a, t, sl) => Note(c, a, t, sl));
         mcp.ClientRooms = new OpenVP.Core.RoomHelp.ClientRooms(roomStatus, rooms, problems, mcp.NextSteps, mcp.Troubleshooter, id => playbooks.Store.Get(id)?.Playbook);   // docs/client-access.md
         ClientEndpoints.Map(slotApi, mcp.ClientRooms);
         mcp.Activity = activity;

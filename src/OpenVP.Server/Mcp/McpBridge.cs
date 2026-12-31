@@ -52,6 +52,8 @@ public sealed class McpBridge(Processor processor, Authz authz)
     public OpenVP.Core.Meetings.MeetingService? Meetings { get; set; }
     /// <summary>Tickets of rooms that keep failing (OpenVpTools.Tickets.cs).</summary>
     public TicketApi? Tickets { get; set; }
+    /// <summary>The service desk (OpenVpTools.Desk.cs).</summary>
+    public DeskApi? Desk { get; set; }
     /// <summary>What fixed what before (OpenVpTools.Fixes.cs).</summary>
     public FixApi? Fixes { get; set; }
     /// <summary>The commissioning gate (get_room_health with commissioning).</summary>

@@ -23,7 +23,7 @@
   #fsum button { padding:.15rem .6rem; } #fsum button[aria-pressed=true] { border-color:var(--accent); outline:1px solid var(--accent); }
   #runs button[aria-pressed=true] { border-color:var(--accent); outline:1px solid var(--accent); } dialog textarea { display:block; width:100%; margin-top:.2rem; font:13px ui-monospace,Menlo,Consolas,monospace; padding:.35rem .7rem; border-radius:6px; border:1px solid var(--line); background:var(--bg); color:inherit; }
   @media (max-width:700px) { #rrows tr, #rdrift tr { display:block; border-top:1px solid var(--line); padding:.5rem 0; } #rrows td, #rdrift td { display:block; border:0; padding:.1rem 0; } #rrooms thead, #rdiff thead { display:none; } #rdrift td:nth-child(4)::before { content:"Most have: "; color:var(--dim); }
-    #fleet tr { display:block; border-top:1px solid var(--line); padding:.5rem 0; } #fleet td { display:block; border:0; padding:.1rem 0; } #frooms thead, #setupt thead { display:none; } #setup tr { display:block; border-top:1px solid var(--line); padding:.5rem 0; } #setup td { display:block; border:0; padding:.1rem 0; } #fleet td:nth-child(4):not(:empty)::before { content:"Last checked: "; color:var(--dim); } }
+    #desk tr { display:block; border-top:1px solid var(--line); padding:.5rem 0; } #desk td { display:block; border:0; padding:.1rem 0; text-align:left; white-space:normal; } #dtable thead { display:none; } #fleet tr { display:block; border-top:1px solid var(--line); padding:.5rem 0; } #fleet td { display:block; border:0; padding:.1rem 0; } #frooms thead, #setupt thead { display:none; } #setup tr { display:block; border-top:1px solid var(--line); padding:.5rem 0; } #setup td { display:block; border:0; padding:.1rem 0; } #fleet td:nth-child(4):not(:empty)::before { content:"Last checked: "; color:var(--dim); } }
   dialog { border:1px solid var(--line); border-radius:8px; background:var(--card); color:inherit; width:min(34rem,94vw); } dialog::backdrop { background:#0007; }
   dialog label { display:block; margin:.7rem 0; } dialog label > input:not([type=checkbox]), dialog select { display:block; width:100%; margin-top:.2rem; }
   .row { display:flex; gap:.5rem; justify-content:flex-end; margin-top:1rem; } .pick { max-height:14rem; overflow:auto; border:1px solid var(--line); border-radius:6px; padding:.3rem .7rem; } .pick label { margin:.2rem 0; }
@@ -44,6 +44,9 @@
       <p class="dim" id="nofleet" hidden></p>
       <div id="fmodels" hidden><h2 style="margin-top:1rem">Device models failing most</h2><div class="scroll"><table><thead><tr><th>Model</th><th>Not answering now</th><th>Stopped answering, 30 days</th><th>Where</th></tr></thead><tbody id="models"></tbody></table></div></div>
       <div id="fsetup" hidden><h2 style="margin-top:1rem">What isn't set up</h2><p class="dim" id="setupnote" hidden></p><div class="scroll"><table id="setupt"><thead><tr><th>How much it matters</th><th>What</th><th>Where</th></tr></thead><tbody id="setup"></tbody></table></div></div></section>
+    <section class="card"><div class="head"><h2>Service desk</h2><span class="dim" id="dsum" role="status"></span><span class="sp"></span><button id="dload">Look again</button></div>
+      <p class="dim" id="dmiss" hidden></p>
+      <div class="scroll" id="dtable"><table><thead><tr><th>What</th><th>Room</th><th>Who</th><th></th></tr></thead><tbody id="desk"></tbody></table></div><p class="dim" id="nodesk">Every site that is online is asked for its queue.</p></section>
     <section class="card"><div class="head"><h2>Run at many sites</h2><span class="dim">health now, a room check or a test suite</span><span class="sp"></span><button id="rcancel" hidden>Cancel run</button><button class="primary" id="newrun">New run</button></div>
       <div class="head" id="runs" role="group" aria-label="Runs"></div>
       <div id="rview" hidden><p id="rsum" role="status"></p>
@@ -78,6 +81,7 @@ async function load() {
   sites = s; people = p; draw();
   $("audit").innerHTML = a.map(e => `<tr><td>${esc(when(e.time))}</td><td>${esc(e.user || "")}</td><td>${esc(e.text)}</td><td>${esc(e.slot ?? "")}</td><td>${esc(e.detail || "")}</td></tr>`).join("");
   await loadFleet(); await loadRuns();
+  if (!desk || Date.now() - new Date(desk.time) > 60000) loadDesk().catch(fleetError);   // it asks every site, so not each time
   $("fail").hidden = true;
 }
 let ffilter = "", fseq = 0, ftimer = 0;
@@ -111,6 +115,51 @@ async function loadFleet() {
 const fleetError = e => { if (key) { $("fail").textContent = "Couldn't refresh: " + e.message; $("fail").hidden = false; } };
 $("ffind").oninput = () => { clearTimeout(ftimer); ftimer = setTimeout(() => loadFleet().catch(fleetError), 250); };
 $("fsum").onclick = e => { const b = e.target.closest("[data-only]"); if (b) { ffilter = b.dataset.only; loadFleet().catch(fleetError); } };
+// ---- the service desks of all sites
+let desk = null, dbusy = false;
+const since = t => t ? "since " + when(t) : "";
+async function loadDesk() {
+  if (dbusy) return; dbusy = true; $("dload").disabled = true;
+  try {
+    const d = desk = await api("/desk");
+    $("dsum").textContent = `${d.items.filter(i => !i.fixed).length}${d.total > d.items.length ? "+" : ""} open at ${d.asked} of ${d.sites} sites, ${new Date(d.time).toLocaleTimeString([], { timeStyle: "short" })}`;
+    $("dmiss").hidden = !d.missing.length; $("dmiss").textContent = "Not in this list: " + d.missing.map(m => `${m.siteName} (${m.why.replace(/\.$/, "")})`).join(", ") + ".";
+    $("nodesk").hidden = d.items.length > 0; $("nodesk").textContent = d.asked ? "Nothing needs anybody at the sites that answered." : "No site answered."; $("dtable").hidden = !d.items.length;
+    $("desk").innerHTML = d.items.map((i, n) => `<tr><td><span class="st ${i.fixed ? "green" : i.rank === 0 ? "red" : i.rank === 1 ? "amber" : "unknown"}">${esc(i.title)}</span>${i.before ? `<br>${esc(i.before)}` : ""}<details><summary class="dim">More</summary>${[...i.details, ...i.evidence, ...i.notes].map(esc).join("<br>")}</details></td>
+      <td><b>${esc(i.room)}</b><br><span class="dim">${esc(i.siteName)} · slot ${esc(i.slot)}<br>${esc(since(i.since))}</span></td><td>${esc(i.assignee || "Nobody yet")}${i.fixed ? `<br><span class="dim">called fixed, waiting for the proof</span>` : ""}</td>
+      <td class="act">${i.playbookId ? `<button data-desk="talk" data-n="${n}" title="${esc(i.playbookTitle)}">Talk them through it</button> ` : ""}<button data-desk="assign" data-n="${n}">Assign</button> <button data-desk="note" data-n="${n}">Note</button> <button data-desk="close" data-n="${n}">${i.kind === "report" ? "Close" : "Fixed"}</button></td></tr>`).join("");
+  } finally { dbusy = false; $("dload").disabled = false; }
+}
+$("dload").onclick = () => loadDesk().catch(fleetError);
+const FIXES = [["power-cycle", "Switched the device off and on again"], ["restart-program", "Restarted the room's program"], ["reconnect", "Made the connection to the device again"], ["cable", "Pushed in, moved or changed a cable"], ["room-control", "Used a button or control of the room"], ["setting", "Changed a setting"], ["battery", "Changed or charged batteries"], ["cleaned", "Cleaned it"], ["replaced", "Replaced the device or a part of it"], ["network", "Fixed the network"], ["program-change", "Changed the room's program"], ["playbook-steps", "Followed the steps of a playbook"], ["by-itself", "Nothing: it works again by itself"], ["other", "Something else"]], CAUSES = [["power", "No power, or a power problem"], ["cable", "A cable or connector"], ["network", "The network"], ["setting", "A wrong setting or input"], ["device-stuck", "The device was stuck"], ["device-broken", "The device is broken"], ["worn-part", "A worn or empty part, such as a lamp or battery"], ["program", "The room's program"], ["use", "It was used in another way than it is meant"], ["unknown", "Nobody knows"], ["other", "Something else"]];
+const pickOne = (id, list) => `<select id="${id}"><option value="">Leave it out</option>${list.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join("")}</select>`;
+$("desk").onclick = e => {
+  const b = e.target.closest("[data-desk]"); if (!b) return;
+  const i = desk.items[b.dataset.n], what = b.dataset.desk, path = `/desk/${encodeURIComponent(i.site)}/${i.slot}/${encodeURIComponent(i.id)}/${what}`, head = `<p><b>${esc(i.room)}</b>, ${esc(i.siteName)}: ${esc(i.title)}</p>`;
+  const go = body => async () => { await api(path, "POST", body()); loadDesk().catch(fleetError); };
+  if (what === "talk") return talk(i);
+  if (what === "assign") return ask("Who looks after it?", head + `<label>Name (empty: nobody)<input id="k-to" maxlength="60" value="${esc(i.assignee || "")}"></label>`, "Save", go(() => ({ to: $("k-to").value })));
+  if (what === "note") return ask("Add a note", head + `<label>Note<textarea id="k-text" rows="3" maxlength="1000" required></textarea></label>`, "Save", go(() => ({ text: $("k-text").value })));
+  ask(i.kind === "report" ? "Close the report" : "Is it fixed?", head + `<label>What was the cause?${pickOne("k-cause", CAUSES)}</label><label>What fixed it?${pickOne("k-fix", FIXES)}</label><label>In your own words, without names and addresses<textarea id="k-text" rows="2" maxlength="300"></textarea></label><label><input type="checkbox" id="k-worked" checked> It worked</label>`, "Save",
+    go(() => ({ cause: $("k-cause").value || null, fix: $("k-fix").value || null, text: $("k-text").value || null, worked: $("k-worked").checked ? null : false })));
+};
+// Reads a playbook's steps for someone in the room, one at a time, and passes their answers on.
+async function talk(i) {
+  const base = `/talk/${encodeURIComponent(i.site)}/${i.slot}`, d = $("dlg"); let s, live = true;
+  $("dt").textContent = "Talk them through it"; $("db").innerHTML = `<p class="dim">Asking the site…</p>`; $("de").textContent = ""; $("dok").hidden = true; $("dc").textContent = "Close"; if (!d.open) d.showModal();
+  d.addEventListener("close", () => { live = false; $("dok").hidden = false; $("dc").textContent = "Cancel"; if (s && s.phase !== "over") api(`${base}/${encodeURIComponent(s.id)}`, "POST", { seq: s.seq, action: "stop" }).catch(() => { }); }, { once: true });
+  const show = v => {
+    if (!live) return; s = v; const step = v.step, over = v.phase === "over", busy = v.phase === "check" || v.phase === "act";
+    $("db").innerHTML = `<p class="dim">${esc(i.room)}, ${esc(i.siteName)} · ${esc(v.title)}</p>${over || busy ? "" : `<p class="dim">${v.phase === "agree" ? "Ask whether you may do this:" : "Read this to the person in the room:"}</p>`}<p style="font-size:1.25rem" tabindex="-1" id="k-step">${esc(over ? v.message : step.text)}</p>`
+      + (busy ? `<p class="dim">The site is looking at the room…</p>` : over ? "" : `<p style="display:grid;gap:.4rem">${v.phase === "answer" ? step.answers.map(a => `<button type="button" data-a="answer" data-v="${esc(a.id)}">${esc(a.text)}</button>`).join("") : v.phase === "agree" ? `<button type="button" data-a="continue">Do it</button><button type="button" data-a="decline">Skip this</button>` : `<button type="button" data-a="continue">Done, go on</button>`}</p>`);
+    $("k-step").focus();
+    for (const b of $("db").querySelectorAll("[data-a]")) b.onclick = () => next(() => api(`${base}/${encodeURIComponent(v.id)}`, "POST", { seq: v.seq, action: b.dataset.a, answer: b.dataset.v }));
+    if (busy) setTimeout(() => live && next(() => api(`${base}/${encodeURIComponent(v.id)}`)), 1000);
+  };
+  const next = async work => { for (const b of $("db").querySelectorAll("button")) b.disabled = true; $("de").textContent = ""; try { show(await work()); } catch (x) { if (!live) return; $("de").textContent = x.message; for (const b of $("db").querySelectorAll("button")) b.disabled = false; } };
+  $("dform").onsubmit = e => e.preventDefault();
+  next(() => api(base, "POST", { playbook: i.playbookId, symptom: i.symptom, deviceId: i.deviceId, alertKind: i.alertKind, failedTest: i.failedTest }));
+}
 // ---- one run at many sites
 let runId = null, rtimer = 0, rseq = 0;
 const runName = r => r.what === "health" ? "Health read" : r.name;

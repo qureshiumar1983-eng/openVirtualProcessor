@@ -75,6 +75,7 @@
     <a href="#flight">Flight recorder</a>
     <a href="#playbooks">Playbooks</a>
     <a href="#problems">Report a problem</a>
+    <a href="#service-desk">Service desk</a>
     <a href="#security">Security</a>
     <a href="#metrics">Metrics</a>
     <a href="#panel">Test panel</a>
@@ -1207,6 +1208,18 @@
     <dt>The <b>QR code for the room</b> tab</dt><dd>Makes a sticker to print. Whoever scans it gets a page for that one room, without signing in: how the room is, likely causes and step-by-step help, and a way to report a problem. A Technician or higher can make it. <b>Make a new code</b> and <b>Turn it off</b> stop the old sticker at once. It works on your own network; <b>Also works from outside this network</b> and <b>May carry out playbook steps that are approved for users</b> are off until you turn them on.</dd>
     <dt id="backup-panel"><b>A phone as the touch panel</b></dt><dd>On the same tab. Tick a panel, and while it is offline the room's QR page and <a href="#room-status">Room status</a> offer to open the same panel on a phone, for the minutes you set. It ends when the panel is back. The panel needs its CH5 project loaded in OpenVP. Every use is in the activity feed, and <span class="b">End it now</span> stops one at once. Only a person with the Programmer role or higher can allow it; it stays on your own network unless you tick <b>Also from outside this network</b>.</dd>
     <dt id="live-help">The <b>Live help</b> tab</dt><dd>Somebody in a room can let you see and use that room's touch panels while you talk to them. Turn it on per room on the QR code tab with <b>People in the room may let support in for a while</b>. They press <b>Allow it and show the code</b> on their phone and read you the code; you type it here within 10 minutes. It ends after the time they chose (30 minutes unless they change it), when you press <span class="b">End it now</span>, or at once when somebody in the room does. The links work only for you, and your other rights stay as they are.</dd>
+  </dl>
+</section>
+
+<section id="service-desk">
+  <h2>Service desk</h2>
+  <p class="muted">Monitor → <b>Service desk</b>. One queue of what needs somebody: reported problems, rooms with a ticket or a failed check, faults that devices report, and devices that aren't answering.</p>
+  <dl>
+    <dt>The order</dt><dd>Rooms that fail their checks first, then reports and silent devices, then smaller faults; what has waited longest goes before what is new. A report of a known issue comes last.</dd>
+    <dt><span class="b">Talk them through it</span></dt><dd>Goes through the suggested playbook with only the steps for someone in the room. Read each step aloud and choose what the person answers. Nothing is pressed until you choose it.</dd>
+    <dt><span class="b">Take it</span> · <span class="b">Add a note…</span></dt><dd>Says who looks after it, and keeps notes. Needs a Technician. Notes on a report are kept with the report.</dd>
+    <dt><span class="b">Close it…</span> · <span class="b">It's fixed…</span></dt><dd>Asks for the cause and the fix, and remembers them for the <a href="#fix-memory">next time</a>. A report is closed. Anything else waits for its proof: it leaves the queue when the room's check passes or the device answers or stops reporting the fault, and comes back by itself when it is still wrong.</dd>
+    <dt>All sites</dt><dd>The <a href="#hub">Hub</a> shows the queues of every site that is online as one.</dd>
   </dl>
 </section>
 

@@ -202,6 +202,12 @@ public static class PolicyTable
         Admin PUT /api/fixes/sharing +all
         AlertAck POST /api/slots/{n:int}/fixes
         AlertAck DELETE /api/slots/{n:int}/fixes/{id}
+        # The service desk: a view of reports, tickets, checks and faults. Nothing in the room changes.
+        View GET /api/desk
+        View GET /api/slots/{n:int}/desk/{id}
+        AlertAck POST /api/slots/{n:int}/desk/{id}/assign
+        AlertAck POST /api/slots/{n:int}/desk/{id}/note
+        AlertAck POST /api/slots/{n:int}/desk/{id}/close
         # Tickets of rooms that keep failing. Nothing here touches the room. The settings hold an address and keys, and are about every slot.
         View GET /api/tickets
         View GET /api/slots/{n:int}/tickets/{id}
