@@ -82,7 +82,7 @@ public sealed record FleetBoard(DateTimeOffset Time, FleetSummary Summary, int M
             foreach (var r in rooms)
             {
                 if (r.Lacks != null) said++;
-                lacking.AddRange((r.Lacks ?? []).Select(id => (id, $"{s.Name}: {r.Name ?? r.Program ?? "slot " + r.Slot}")));
+                lacking.AddRange((r.Lacks ?? []).Select(id => (id, $"{s.Name}: {r.Name ?? (r.Program == null ? "" : r.Program + ", ") + "slot " + r.Slot}")));
                 var (st, reason) = Judge(r);
                 var silent = (r.Devices ?? []).Where(d => d.State == FleetDevice.NotAnswering).ToList();
                 down += silent.Count;

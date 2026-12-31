@@ -748,7 +748,7 @@ function drawSetup(d) {
     const g = list[0][1], el = document.createElement("section"); el.className = "card"; el.setAttribute("aria-label", g.title);
     el.innerHTML = `<h2>${pill(...(SEV[g.severity] || ["", g.severity]))} <span>${esc(g.title)}</span>${list[0][0] ? `<span class="muted" style="font-weight:400">${plural(list.length, "room", "rooms")}</span>` : ""}</h2><div class="muted">${esc(g.why)}</div>`;
     for (const [r, x] of list) {
-      const row = document.createElement("div"), f = FIX[x.fix], more = x.missing.filter(m => m !== x.text); row.className = "com-i";
+      const row = document.createElement("div"), f = FIX[x.fix], more = /^Nobody is told/.test(x.text) ? [] : x.missing.filter(m => m !== x.text); row.className = "com-i";
       row.innerHTML = `${r ? `<b>${esc(nameOf(r))}</b> ` : ""}${x.state === "unknown" ? pill("", "can't tell") + " " : ""}${esc(x.text)}${more.length > 1 ? `<details><summary>${plural(more.length, "thing", "things")}</summary><ul>${more.map(m => `<li>${esc(m)}</li>`).join("")}</ul></details>` : ""}<div class="acts"></div>`;
       const a = row.querySelector(".acts"), offer = x.fix === "nightly-check" && rooms.find(o => o.slot === r.slot), quiet = offer && offer.offers.find(o => o.depth === "quiet");
       if (f) act(a, f.label, x.title, async () => {

@@ -26,7 +26,7 @@ public sealed record SetupTopic(string Id, string Severity, string Title, string
         new(SetupChecks.CertificateId, High, "The certificate runs out", "After that day browsers refuse or warn about OpenVP's pages and panels over https.", "security.html#https", true),
         new(SetupChecks.NightlyCheckId, Medium, "No check runs by itself", "A check at night finds what broke before the first meeting does.", "health.html"),
         new(SetupChecks.RecentGreenId, Medium, "The last checks didn't pass", "Until a check has passed lately, nobody knows whether the room works.", "health.html"),
-        new(SetupChecks.CrashPolicyId, Medium, "A crashed program stays stopped", "The room is dead until somebody starts the program by hand. Most crashes are over after a restart.", "/#slot:{slot}"),
+        new(SetupChecks.CrashPolicyId, Medium, "A crashed program stays stopped", "The room is dead until somebody starts the program by hand.", "/#slot:{slot}"),
         new(SetupChecks.KnownGoodId, Medium, "No known-good version to go back to", "When a new version of the program breaks the room, there is no version of which everybody knows that it works.", "versions.html?slot={slot}"),
         new(SetupChecks.DeviceWatchesId, Medium, "No device is watched", "Nobody notices when a display or a DSP stops answering until somebody needs it.", "devices.html?slot={slot}#watch"),
         new(OldVersion, Medium, "An older OpenVP than other sites", "It lacks fixes that your other sites have.", "", true),
