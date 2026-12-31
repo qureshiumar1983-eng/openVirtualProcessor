@@ -67,6 +67,7 @@ namespace UserModule_SAMPLE_SPLUS
             try
             {
                 SplusExecutionContext ctx = SplusThreadStartCode(args);
+                ctx.SourceCodeLine = 12; // the SIMPL+ compiler writes the source line before each statement
                 DOUBLED.Value = (ushort)(LEVEL.UshortValue * 2);
             }
             catch (Exception e) { ObjectCatchHandler(e); }
