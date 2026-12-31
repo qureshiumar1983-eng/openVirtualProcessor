@@ -27,7 +27,7 @@ public static class OidcMapper
         var have = Values(s.RoleClaim).ToList();
         Role? best = null;
         foreach (var m in s.Mappings)
-            if (!string.IsNullOrWhiteSpace(m.Value) && have.Any(h => string.Equals(h, m.Value.Trim(), StringComparison.OrdinalIgnoreCase)) && (best == null || m.Role > best)) best = m.Role;
+            if (!string.IsNullOrWhiteSpace(m.Value) && have.Any(h => string.Equals(h, m.Value.Trim(), StringComparison.OrdinalIgnoreCase)) && (best == null || Permissions.Rank(m.Role) > Permissions.Rank(best.Value))) best = m.Role;
         best ??= s.DefaultRole;
         if (best == null) return new(false, name, null, Role.Viewer, "Your account isn't in a group that may use OpenVP.");
         return new(true, name, First("name"), best.Value, null);

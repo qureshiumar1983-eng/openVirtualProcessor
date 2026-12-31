@@ -178,7 +178,7 @@ public static class OpenVpServer
                 o.ServerInfo = new ModelContextProtocol.Protocol.Implementation { Name = "openvp", Version = typeof(OpenVpServer).Assembly.GetName().Version?.ToString(3) ?? "0.1.0" };
                 o.ServerInstructions = OpenVP.Server.Mcp.McpInstructions.Text;
             })
-                .WithHttpTransport(o => o.Stateless = true)
+                .WithHttpTransport(o => { o.Stateless = true; o.ConfigureSessionOptions = (c, options, _) => { OpenVP.Server.Mcp.ClientTools.Limit(options, authz.Resolve(c), mcp); return Task.CompletedTask; }; })
                 .WithTools<OpenVP.Server.Mcp.OpenVpTools>()
                 .WithPrompts<OpenVP.Server.Mcp.OpenVpPrompts>()
                 .WithResources<OpenVP.Server.Mcp.OpenVpResources>()
@@ -1090,7 +1090,7 @@ public static class OpenVpServer
         var roomStatus = new RoomStatusService(processor, roomChecks, rooms, alerts?.Config, alerts?.Engine, activity, checksApi.MissedAt, zone: scheduler.Zone);
         mcp.RoomStatus = roomStatus;
         roomStatus.WorkingAround = workarounds.Summary;
-        RoomStatusEndpoints.Map(app, processor, roomStatus, Who, (c, a, t, sl) => Note(c, a, t, sl), checksApi, () => mcp.NextSteps);
+        RoomStatusEndpoints.Map(app, processor, roomStatus, Who, (c, a, t, sl) => Note(c, a, t, sl), checksApi, () => mcp.NextSteps, () => mcp.ClientRooms);
         // History and wear (docs/history-and-wear.md): hours, power cycles, movements and faults from the confirmed feedback.
         var wear = new OpenVP.Core.Rooms.RoomWearService(processor, rooms, alerts?.Engine, deviceFaults, alerts == null ? null : (from, to) => alerts.Uptime.Report(from, to, 1), roomStatus.NameOf, recordings.Busy, zone: scheduler.Zone);
         wear.Noted += (n, text) => activity.Add("wear.limit", $"Slot {n}: {text}", n, Actors.Auto);
@@ -1214,6 +1214,8 @@ public static class OpenVpServer
         gitQuiet.Add("troubleshoot.fix");
         mcp.Troubleshooter = new OpenVP.Core.Troubleshooting.Troubleshooter(processor, rooms, playbooks.Engine, deviceFaults);
         mcp.NextSteps = new NextSteps(processor, roomChecks, rooms, playbooks.Engine, mcp.Troubleshooter);   // docs/next-step.md
+        mcp.ClientRooms = new OpenVP.Core.RoomHelp.ClientRooms(roomStatus, rooms, problems, mcp.NextSteps, mcp.Troubleshooter, id => playbooks.Store.Get(id)?.Playbook);   // docs/client-access.md
+        ClientEndpoints.Map(slotApi, mcp.ClientRooms);
         mcp.Activity = activity;
         TroubleshootEndpoints.Map(slotApi, mcp.Troubleshooter, activity);
 

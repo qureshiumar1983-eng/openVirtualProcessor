@@ -184,6 +184,8 @@ public sealed class UserStore
                 _data.Users.Add(u);
             }
             if (u.Disabled) throw new InvalidOperationException("This account is disabled.");
+            // Somebody at a client sees no room until an Admin chose which: with none chosen that would be everybody's.
+            if (role == Role.Client && (u.Role != Role.Client || u.LastLogin == null)) u.Slots ??= [];
             u.Role = role; u.Display = display; u.LastLogin = _now();
             Save();
             return Copy(u);

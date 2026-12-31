@@ -52,6 +52,7 @@
         <dt>Programmer</dt><dd>Load, unload and roll back programs, the debugger, files, recordings, snapshots, simulators, a slot's integrations and schedules, plus everything a Technician can.</dd>
         <dt>Technician</dt><dd>Start, stop and restart, panels and signals, the IP table, shared links, acknowledging alerts, locking a slot, and viewing everything.</dd>
         <dt>Viewer</dt><dd>Read-only.</dd>
+        <dt>Client</dt><dd>For a client's IT team: only how the rooms are, in plain words, on the Room status page. No signals, programs, logs or settings.</dd>
       </dl>
       <p class="muted">A user limited to some slots only sees and changes those. The server checks every request; the buttons you can't use are only dimmed for your convenience.</p>
     </div>
@@ -68,6 +69,7 @@
     <div class="card">
       <h2>Scopes</h2>
       <dl class="kv">
+        <dt>client</dt><dd>Only how the rooms are, in plain words: for a client's IT team or their AI assistant, which then gets two tools instead of all of them. Tick only the client's own slots.</dd>
         <dt>read-only</dt><dd>Read everything that isn't a secret.</dd>
         <dt>operator</dt><dd>Read, start/stop/restart, set and pulse signals.</dd>
         <dt>programmer</dt><dd>Operator plus load programs, the debugger, files, recordings, snapshots, simulators and integrations.</dd>
@@ -164,7 +166,7 @@
   <h2 id="u-title">Add user</h2>
   <label>User name<input id="u-name" required maxlength="64"></label>
   <label id="u-pw-l">Password (at least 8 characters)<input id="u-pw" type="password" autocomplete="new-password" minlength="8"></label>
-  <label>Role<select id="u-role"><option value="viewer">Viewer</option><option value="technician">Technician</option><option value="programmer">Programmer</option><option value="admin">Admin</option></select></label>
+  <label>Role<select id="u-role"><option value="client">Client</option><option value="viewer">Viewer</option><option value="technician">Technician</option><option value="programmer">Programmer</option><option value="admin">Admin</option></select></label>
   <label class="inline"><input type="checkbox" id="u-all" checked> All slots</label>
   <div class="checks" id="u-slots" hidden></div>
   <div class="err" id="u-err" role="alert"></div>
@@ -182,7 +184,7 @@
 <dialog id="t-dlg" aria-labelledby="t-title"><form method="dialog" id="t-form" onsubmit="return false" autocomplete="off">
   <h2 id="t-title">New API token</h2>
   <label>Name (what it is for)<input id="t-name" required maxlength="64" placeholder="CI pipeline"></label>
-  <label>Scope<select id="t-scope"><option value="read-only">read-only</option><option value="operator">operator</option><option value="programmer">programmer</option><option value="admin">admin</option><option value="eisc-link">eisc-link (only opens a remote EISC link)</option></select></label>
+  <label>Scope<select id="t-scope"><option value="read-only">read-only</option><option value="operator">operator</option><option value="programmer">programmer</option><option value="admin">admin</option><option value="client">client (only how the rooms are, also for an AI assistant)</option><option value="eisc-link">eisc-link (only opens a remote EISC link)</option></select></label>
   <label>Expires<select id="t-exp"><option value="">Never</option><option value="1">in 1 day</option><option value="7">in 7 days</option><option value="30" selected>in 30 days</option><option value="90">in 90 days</option><option value="365">in 1 year</option></select></label>
   <label class="inline"><input type="checkbox" id="t-all" checked> All slots</label>
   <div class="checks" id="t-slots" hidden></div>
@@ -217,7 +219,7 @@
 <script>
 openvpAuth.init();
 let slotCount = 10, me = null, users = [], tokens = [], editing = null, pwFor = null;
-const ROLES = ["viewer", "technician", "programmer", "admin"];
+const ROLES = ["client", "viewer", "technician", "programmer", "admin"];
 const isAdmin = () => openvpAuth.can("Admin");
 
 for (const b of $$("#tabs button")) b.onclick = () => show(b.dataset.t);
@@ -232,6 +234,9 @@ function slotBoxes(el, chosen) {
 const picked = el => [...el.querySelectorAll("input:checked")].map(i => +i.value);
 $("#u-all").onchange = () => $("#u-slots").hidden = $("#u-all").checked;
 $("#t-all").onchange = () => $("#t-slots").hidden = $("#t-all").checked;
+// A client's rooms have to be chosen: "All slots" would show them everybody's.
+$("#u-role").onchange = () => { if ($("#u-role").value === "client") { $("#u-all").checked = false; $("#u-all").onchange(); } };
+$("#t-scope").onchange = () => { if ($("#t-scope").value === "client") { $("#t-all").checked = false; $("#t-all").onchange(); } };
 
 // ---------------------------------------------------------------- users
 async function loadUsers() {
@@ -243,7 +248,7 @@ async function loadUsers() {
     const tr = document.createElement("tr");
     tr.innerHTML = `<td data-l="Name"><b>${esc(u.name)}</b>${u.source === "oidc" ? ' ' + pill("info", "single sign-on") : ""}${u.display ? `<br><span class="muted">${esc(u.display)}</span>` : ""}</td>
       <td data-l="Role">${pill(u.role === "admin" ? "warn" : "", u.role)}</td>
-      <td data-l="Slots">${u.slots ? esc(u.slots.join(", ")) : "all"}</td><td data-l="Status">${st}</td>
+      <td data-l="Slots">${u.slots ? esc(u.slots.join(", ") || "none yet") : "all"}</td><td data-l="Status">${st}</td>
       <td data-l="Last sign-in">${u.lastLogin ? esc(ago(u.lastLogin)) : "never"}</td>
       <td class="act"><button class="small" data-a="edit">Edit</button> ${u.source === "local" ? '<button class="small" data-a="pw">Password</button> ' : ""}${u.locked ? '<button class="small" data-a="unlock">Unlock</button> ' : ""}<button class="small" data-a="out" title="End all of this user's sessions">Sign out</button> <button class="small danger" data-a="del">Delete</button></td>`;
     tr.querySelector('[data-a="edit"]').onclick = () => editUser(u);
@@ -309,7 +314,7 @@ $("#t-form").onsubmit = async () => {
   try {
     const r = await api("/api/tokens", "POST", body);
     $("#t-dlg").close(); $("#tv-val").textContent = r.token;
-    $("#tv-curl").textContent = `curl -H "Authorization: Bearer ${r.token}" ${location.origin}/api/slots`;
+    $("#tv-curl").textContent = `curl -H "Authorization: Bearer ${r.token}" ${location.origin}${body.scope === "client" ? "/api/status/rooms" : "/api/slots"}`;
     $("#tv-dlg").showModal(); loadTokens();
   } catch (e) { $("#t-err").textContent = e.message; }
 };

@@ -37,7 +37,8 @@ public static class PolicyTable
         cws * /cws/{n:int}/{**path}
 
         # MCP for AI assistants (OpenVP:McpEnabled): sign-in as for the API; each tool then checks the permission, slot and lock its REST twin needs (see Mcp/OpenVpTools).
-        View POST /mcp/
+        # A client's IT team (Rooms) gets a profile of its own there, with two tools (Mcp/ClientTools.cs).
+        Rooms POST /mcp/
 
         # Prometheus: open with OpenVP:MetricsPublic, else View.
         metrics GET /metrics
@@ -69,7 +70,7 @@ public static class PolicyTable
         View GET /api/log/status
         Admin PUT /api/log/settings
         Admin GET /api/cip/trace
-        View POST /api/me/password
+        Rooms POST /api/me/password
         View GET /api/metrics
         View GET /api/metrics/history
         View GET /api/network
@@ -186,7 +187,9 @@ public static class PolicyTable
         LoadProgram DELETE /api/slots/{n:int}/commissioning/items/{item} +lock
         LoadProgram POST /api/slots/{n:int}/commissioning/sign +lock
         # The room status in plain words, and its morning message (about every room, so RoomStatusEndpoints refuses an account limited to some slots).
-        View GET /api/status/rooms
+        # A client's IT team has only Rooms: these two, its own password and /mcp. Never give Rooms to anything that acts or shows more than plain words.
+        Rooms GET /api/status/rooms
+        Rooms GET /api/slots/{n:int}/about
         Admin GET /api/status/settings
         Admin PUT /api/status/settings
         Admin GET /api/status/preview

@@ -173,7 +173,7 @@ public static class SecurityEndpoints
                     {
                         var v = Str(m, "value")?.Trim();
                         if (string.IsNullOrEmpty(v)) continue;
-                        if (!Permissions.TryParseRole(Str(m, "role"), out var role)) return Error(400, $"“{Str(m, "role")}” isn't a role (admin, programmer, technician or viewer).");
+                        if (!Permissions.TryParseRole(Str(m, "role"), out var role)) return Error(400, $"“{Str(m, "role")}” isn't a role (admin, programmer, technician, viewer or client).");
                         mappings.Add(new RoleMapping { Value = v, Role = role });
                     }
                 Role? dflt = null;
@@ -212,7 +212,7 @@ public static class SecurityEndpoints
             var p = z.Resolve(ctx);
             try
             {
-                if (!Permissions.TryParseRole(Str(body, "role"), out var role)) return Error(400, "Choose a role: admin, programmer, technician or viewer.");
+                if (!Permissions.TryParseRole(Str(body, "role"), out var role)) return Error(400, "Choose a role: admin, programmer, technician, viewer or client.");
                 var u = z.Users.Create(Str(body, "name") ?? "", Str(body, "password"), role, SlotsOf(body, "slots", processor), "local", Str(body, "display"));
                 z.Audit.Add("user.create", $"Created the user {u.Name} ({Permissions.RoleName(u.Role)}{(u.Slots != null ? ", slots " + string.Join(",", u.Slots) : "")})", p.ActivityUser ?? p.Name, p.Ip);
                 return Results.Ok(UserDto(u, DateTimeOffset.UtcNow));
@@ -225,7 +225,7 @@ public static class SecurityEndpoints
             try
             {
                 Role? role = null;
-                if (Has(body, "role")) { if (!Permissions.TryParseRole(Str(body, "role"), out var r)) return Error(400, "Choose a role: admin, programmer, technician or viewer."); role = r; }
+                if (Has(body, "role")) { if (!Permissions.TryParseRole(Str(body, "role"), out var r)) return Error(400, "Choose a role: admin, programmer, technician, viewer or client."); role = r; }
                 var before = z.Users.Get(id);
                 if (before == null) return Error(404, "There's no such user.");
                 if (id == p.UserId && (Bool(body, "disabled") == true)) return Error(400, "You can't disable your own account.");
@@ -298,7 +298,7 @@ public static class SecurityEndpoints
             var p = z.Resolve(ctx);
             try
             {
-                if (!Permissions.TryParseScope(Str(body, "scope"), out var scope)) return Error(400, "Choose a scope: read-only, operator, programmer, admin or eisc-link.");
+                if (!Permissions.TryParseScope(Str(body, "scope"), out var scope)) return Error(400, "Choose a scope: read-only, operator, programmer, admin, eisc-link or client.");
                 DateTimeOffset? expires = null;
                 if (Str(body, "expires") is { Length: > 0 } es) { if (!DateTimeOffset.TryParse(es, out var d)) return Error(400, "The expiry isn't a date and time."); expires = d; }
                 else if (Int(body, "expiresInDays") is { } days && days > 0) expires = DateTimeOffset.UtcNow.AddDays(days);

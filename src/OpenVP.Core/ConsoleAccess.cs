@@ -222,6 +222,11 @@ public sealed class UserConsoleAuth : IConsoleAuth
                 _throttle.Succeeded(remote);
                 var role = r.User!.Role;
                 var p = Security.Principal.ForRole(role, r.User.Name, remote, r.User.Slots, r.User.Id);
+                if (!p.Has(Security.Perm.View))
+                {
+                    _audit?.Add("login.failed", $"Sign-in to the telnet/SSH console refused: {r.User.Name} may only see how the rooms are", r.User.Name, remote);
+                    return new(false, null, "This account can't use the console.");
+                }
                 _audit?.Add("login", $"Signed in to the telnet/SSH console as {r.User.Name} ({Security.Permissions.RoleName(role)})", r.User.Name, remote);
                 return new(true, r.User.Name, null, new PrincipalConsoleAccess(p, _locks));
             }

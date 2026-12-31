@@ -955,6 +955,7 @@
     <dt>Programmer</dt><dd>Load, unload and roll back programs; the debugger and forcing signals; files; recordings; snapshots; simulators; a slot's integrations and schedules; plus a Technician's abilities.</dd>
     <dt>Technician</dt><dd>Start, stop and restart; panels and signals; the IP table; shared links; acknowledging alerts; locking a slot; viewing everything.</dd>
     <dt>Viewer</dt><dd>Read-only.</dd>
+    <dt>Client</dt><dd>For a client's IT team. They see only the <b>Room status</b> page: how their rooms are in plain words, what is wrong, what was reported and what to do. Nothing in a room can be changed with it. Limit the user to that client's slots.</dd>
     <dt><span class="b">Edit</span></dt><dd>Change a role, slots, or turn the account off. OpenVP won't let you leave without an enabled Admin.</dd>
     <dt><span class="b">Password</span> · <span class="b">Unlock</span> · <span class="b">Sign out</span></dt><dd>Set a new password (their sessions end) · clear a lock-out (5 wrong passwords lock an account for 15 minutes) · end every session of that user.</dd>
     <dt><span class="b">Password…</span> (header)</dt><dd>Change your own password. Your other browsers are signed out.</dd>
@@ -966,7 +967,7 @@
 
   <h3 id="tokens">API tokens</h3>
   <dl>
-    <dt><span class="b">New token…</span></dt><dd>A name, a scope (<b>read-only</b>, <b>operator</b>: start/stop/restart and signals, <b>programmer</b>: plus programs, debugger and files, or <b>admin</b>), optionally the slots and an expiry. The token is shown <b>once</b>; copy it then. Use it as <code>Authorization: Bearer ovp_…</code> or <code>X-OpenVP-Key</code>.</dd>
+    <dt><span class="b">New token…</span></dt><dd>A name, a scope (<b>read-only</b>, <b>operator</b>: start/stop/restart and signals, <b>programmer</b>: plus programs, debugger and files, <b>admin</b>, or <b>client</b>: only how the rooms are, for a client's AI assistant at <code>/mcp</code>), optionally the slots and an expiry. The token is shown <b>once</b>; copy it then. Use it as <code>Authorization: Bearer ovp_…</code> or <code>X-OpenVP-Key</code>.</dd>
     <dt><span class="b">Revoke</span></dt><dd>Stops it at once. The list shows when and from where each was last used.</dd>
     <dt>Push targets</dt><dd>On the Push page a target's key can be a token made on the other machine: <b>programmer</b> to push a program, <b>admin</b> to push an export.</dd>
   </dl>

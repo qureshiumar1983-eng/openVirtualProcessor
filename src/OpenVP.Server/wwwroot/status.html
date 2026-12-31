@@ -25,6 +25,7 @@
   .nx-acts { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:8px; } .nx-acts:empty { display:none; }
   .nx { font-size:16px; line-height:1.4; } .nx-acts button { font-size:16px; padding:9px 16px; }
   .rate { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:8px; font-size:14px; color:var(--muted); } .rate button { font-size:14px; padding:7px 12px; }
+  .more { margin-top:8px; font-size:16px; line-height:1.4; } .more summary { cursor:pointer; padding:6px 0; } .more h3 { font-size:15px; margin:10px 0 2px; } .more ul { margin:2px 0; padding-left:20px; overflow-wrap:anywhere; } .more select { font-size:16px; padding:7px; max-width:100%; }
   @media (max-width:560px) { #rooms li { grid-template-columns:1fr; } }
   @media print {
     header, #fail, .nx-acts, .rate { display:none !important; }
@@ -40,8 +41,9 @@
   <span class="sp"></span>
   <button type="button" id="print">Print</button>
   <button class="theme-btn" data-theme-toggle></button>
-  <a href="health.html">Details</a>
-  <a href="/">Console</a>
+  <a href="health.html" data-perm="View" data-perm-hide>Details</a>
+  <a href="/" data-perm="View" data-perm-hide>Console</a>
+  <span id="who-chip"></span>
 </header>
 <main>
   <div id="fail" class="note" role="alert" hidden></div>
@@ -81,9 +83,30 @@ async function load() {
   $("#asof").textContent = `As of ${when(d.time)}`;
   // Only draw when something changed, so the keyboard focus stays where it is.
   const key = JSON.stringify([d.rooms, Math.floor(Date.now() / 60000)]); if (key === drawn) return; drawn = key;
-  $("#rooms").innerHTML = d.rooms.map(r => `<li data-slot="${Number(r.slot)}" class="${WORD[r.status] ? r.status : ""}"><span class="word">${esc(r.workaround && r.status === "amber" ? "Workaround" : WORD[r.status] || r.status)}</span><div><div class="name">${esc(r.name)}</div>${r.text.map(t => `<div class="text">${esc(t)}</div>`).join("")}<div class="at">${r.checking ? "Being checked now. " : ""}${r.lastChecked ? "Last checked " + esc(when(r.lastChecked)) : "Never checked"}</div>${nextHtml(r)}<div class="rate"><span>Rate this room:</span><button type="button" data-up aria-label="Good: ${esc(r.name)}">👍 Good</button><button type="button" data-down aria-label="Not good: ${esc(r.name)}">👎 Not good</button><span role="status"></span></div></div></li>`).join("");
+  $("#rooms").innerHTML = d.rooms.map(r => `<li data-slot="${Number(r.slot)}" class="${WORD[r.status] ? r.status : ""}"><span class="word">${esc(r.workaround && r.status === "amber" ? "Workaround" : WORD[r.status] || r.status)}</span><div><div class="name">${esc(r.name)}</div>${r.text.map(t => `<div class="text">${esc(t)}</div>`).join("")}<div class="at">${r.checking ? "Being checked now. " : ""}${r.lastChecked ? "Last checked " + esc(when(r.lastChecked)) : "Never checked"}</div>${nextHtml(r)}${d.client ? `<details class="more"${more[r.slot]?.open ? " open" : ""}><summary>More about this room</summary><div></div></details>` : `<div class="rate"><span>Rate this room:</span><button type="button" data-up aria-label="Good: ${esc(r.name)}">👍 Good</button><button type="button" data-down aria-label="Not good: ${esc(r.name)}">👎 Not good</button><span role="status"></span></div>`}</div></li>`).join("");
+  if (d.client) { d.rooms.forEach((r, i) => moreOf($("#rooms").children[i], r)); return; }
   d.rooms.forEach((r, i) => nextButtons($("#rooms").children[i], r, load));
   d.rooms.forEach((r, i) => { const li = $("#rooms").children[i]; li.querySelector("[data-up]").onclick = () => rate(r, { up: true }).then(t => tell(r, t), e => tell(r, e.message)); li.querySelector("[data-down]").onclick = () => rateDown(r); if (told[r.slot]) li.querySelector(".rate [role=status]").textContent = told[r.slot]; });
+}
+// ---- for a client's IT team: what the room is doing, what is wrong, what was reported and what to do
+const more = {};
+function moreOf(li, r) {
+  const el = li.querySelector(".more"), box = el.querySelector("div"), m = more[r.slot] ??= { open: false, ask: {} };
+  const list = (title, l) => l?.length ? `<h3>${title}</h3><ul>${l.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : "";
+  const draw = async () => {
+    let a;
+    try { a = await api(`/api/slots/${r.slot}/about?${new URLSearchParams(m.ask)}`); } catch (e) { if (!box.innerHTML) box.textContent = e.message; else fail(e.message); return; }
+    const g = a.guidance;
+    box.innerHTML = list("Now", a.now) + list("Known faults", a.faults.map(f => `${f.device ? f.device + ": " : ""}${f.text}${f.action ? " " + f.action : ""}`))
+      + list("Reported", a.reports.map(p => `${when(p.time)}: ${p.what}${p.said ? ` (“${p.said}”)` : ""}. ${p.open ? "Open" : "Dealt with"}`))
+      + `<h3><label for="sy-${Number(r.slot)}">What is wrong?</label></h3><select id="sy-${Number(r.slot)}"><option value="">Go by what OpenVP knows</option>${a.problems.map(p => `<option value="${esc(p.id)}">${esc(p.text)}</option>`).join("")}</select>`
+      + (g ? `<p>${esc(g.text)}</p>${list("Because", g.because)}${list("What may cause it", g.causes?.map(c => `${c.text} ${c.advice}`))}${list("Also", g.also)}` : "<p>Nothing to do.</p>")
+      + (g?.question ? `<h3>${esc(g.question.text)}</h3><div class="nx-acts">${g.question.choices.map(c => `<button type="button" data-q="${esc(g.question.id)}" data-c="${esc(c.id)}">${esc(c.text)}</button>`).join("")}</div>` : "")
+      + list("Things to try in the room", g?.tryInTheRoom);
+    const s = box.querySelector("select"); s.value = m.ask.problem || ""; s.onchange = () => { m.ask = s.value ? { problem: s.value } : {}; draw(); };
+    box.querySelectorAll("[data-q]").forEach(b => b.onclick = () => { m.ask[b.dataset.q] = b.dataset.c; draw(); });
+  };
+  el.ontoggle = () => { m.open = el.open; if (el.open) draw(); };
 }
 // ---- a thumbs up or down
 const told = {}; let rated = null;

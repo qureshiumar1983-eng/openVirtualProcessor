@@ -59,7 +59,7 @@ $("#f").onsubmit = async e => {
   e.preventDefault(); $("#err").textContent = ""; $("#go").disabled = true;
   try {
     const r = await post({ user: $("#u").value, password: $("#p").value });
-    if (r.ok) location.href = next; else { $("#err").textContent = r.j.error || "Couldn't sign in."; $("#p").select(); }
+    if (r.ok) location.href = r.j.user?.role === "client" ? "/status.html" : next; else { $("#err").textContent = r.j.error || "Couldn't sign in."; $("#p").select(); }
   } catch { $("#err").textContent = "Couldn't reach the server."; }
   $("#go").disabled = false;
 };

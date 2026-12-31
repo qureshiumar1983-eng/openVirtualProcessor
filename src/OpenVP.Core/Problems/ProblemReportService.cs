@@ -139,6 +139,9 @@ public sealed class ProblemReportService : IDisposable
         return Cut(string.Join("\n", items.Select(i => i.Known || i.Reason == null || i.Text.LastIndexOf(": " + i.Reason.TrimEnd('.'), StringComparison.Ordinal) is not (> 0 and var at) ? i.Text : i.Text[..at] + ".")), MaxState);
     }
 
+    /// <summary>What OpenVP knows is wrong in the room now, in plain words.</summary>
+    public IReadOnlyList<ProblemFault> Faults(int slot) => FaultsOf(_processor.Slot(slot));
+
     private List<ProblemFault> FaultsOf(ProgramSlot slot)
     {
         var list = new List<ProblemFault>();
