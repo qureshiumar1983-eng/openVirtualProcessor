@@ -56,7 +56,7 @@ internal static class GuideEndpoints
     {
         var guides = api.Guides;
         static IResult Error(int status, string message) => Results.Json(new { error = message }, statusCode: status);
-        static bool Person() => Principal.Current is { Kind: not PrincipalKind.Token, ViaHub: false };
+        static bool Person() => PersonOnly.Is(Principal.Current);
 
         async Task<IResult> Do(int n, Func<Task> work)
         {
@@ -91,7 +91,7 @@ internal static class GuideEndpoints
             if (body.ValueKind != JsonValueKind.Object || !body.TryGetProperty("shown", out var v) || v.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) return Error(400, "Send {\"shown\": true} or false.");
             var shown = v.GetBoolean();
             // It is for strangers, so somebody has to have looked at it.
-            if (shown && !Person()) return Error(403, "Only a person can turn this on, not an API token. Look at the guide in the console and do it there.");
+            if (shown && PersonOnly.WhyNot(Principal.Current, "show the guide to everybody") is { } no) return Error(403, no);
             return await Do(n, () =>
             {
                 var was = guides.Get(n)?.Shown;

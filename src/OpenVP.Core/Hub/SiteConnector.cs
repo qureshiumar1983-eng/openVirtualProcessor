@@ -15,7 +15,7 @@ public sealed record SiteLinkSettings
     public string SiteId { get; init; } = "";
     public string Name { get; init; } = "";
     public bool Enabled { get; init; } = true;
-    /// <summary>The most any person may do here through the hub: read-only, operator or programmer.</summary>
+    /// <summary>The most any person may do here through the hub: read-only, operator, technician or programmer.</summary>
     public string Scope { get; init; } = "read-only";
     /// <summary>The slots the hub may see; null means all.</summary>
     public IReadOnlyList<int>? Slots { get; init; }
@@ -92,7 +92,7 @@ public sealed class SiteConnector : IDisposable
 
     private static SiteLinkSettings Check(SiteLinkSettings s, int slotCount)
     {
-        if (!HubLink.TryScope(s.Scope, out var sc)) throw new ArgumentException("Access is read-only, operator or programmer.");
+        if (!HubLink.TryScope(s.Scope, out var sc)) throw new ArgumentException($"Access is {HubLink.LevelNames}.");
         var slots = s.Slots?.Distinct().Order().ToArray();
         if (slots != null && (slots.Length == 0 || slots.Any(n => n < 1 || n > slotCount))) throw new ArgumentException($"Slots are numbers from 1 to {slotCount}; leave them out to share all.");
         return s with { Scope = Permissions.ScopeName(sc), Slots = slots };
@@ -196,7 +196,7 @@ public sealed class SiteConnector : IDisposable
 
     private HubFrame Report(string t, SiteLinkSettings s) => new()
     {
-        T = t, V = HubLink.Version, Instance = _instance, Version = _version, Scope = s.Scope, Slots = s.Slots,
+        T = t, V = HubLink.Version, Instance = _instance, Version = _version, Scope = s.Scope, Levels = HubLink.Levels.Select(Permissions.ScopeName).ToList(), Slots = s.Slots,
         Programs = _programs().Where(p => s.Slots == null || s.Slots.Contains(p.Slot)).ToList()
     };
 

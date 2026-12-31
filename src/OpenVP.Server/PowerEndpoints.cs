@@ -67,8 +67,8 @@ internal static class PowerEndpoints
     {
         static Principal Me() => Principal.Current ?? Principal.Anonymous("");
         var svc = api.Service;
-        // What a person has to look at and agree to: never a token, and never through the hub.
-        static Task<IResult>? NotAPerson() => PersonOnly.Is(Principal.Current) ? null : Task.FromResult(Error(403, PersonOnly.Message));
+        // What a person has to look at and agree to: never a program, see PersonOnly.
+        static Task<IResult>? NotAPerson() => PersonOnly.WhyNot(Principal.Current) is { } no ? Task.FromResult(Error(403, no)) : null;
 
         app.MapGet("/api/power-cycle/allowed", () => new { allowed = svc.Network.Allowed });
         app.MapPut("/api/power-cycle/allowed", (HttpContext ctx, JsonElement body) => NotAPerson() ?? Try(() =>

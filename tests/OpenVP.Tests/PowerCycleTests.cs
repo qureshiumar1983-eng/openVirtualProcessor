@@ -338,23 +338,23 @@ public static class PowerCycleTests
         object Dev(string name, string? password = null) => new { device = name, off = new { kind = "signal", signal = "toggle_press", value = "0" }, on = new { kind = "signal", signal = "toggle_press", value = "1" }, offSeconds = 3, username = password == null ? null : "admin", password };
 
         Assert.True(prog.Post(Url, Dev("Codec")).Status == 403 && prog.Put("/api/power-cycle/allowed", new { allowed = new[] { "10.0.0.1" } }).Status == 403, "a token can't approve");
-        Assert.Equal(400, s.Put("/api/power-cycle/allowed", new { allowed = new[] { "127.0.0.1" } }).Status, "this computer is never allowed");
-        Assert.Equal(200, s.Put("/api/power-cycle/allowed", new { allowed = new[] { "10.99.0.1" } }).Status, "an Admin sets the list");
-        var made = s.Post(Url, Dev("Codec", "hunter2"));
+        Assert.Equal(400, s.Person.Put("/api/power-cycle/allowed", new { allowed = new[] { "127.0.0.1" } }).Status, "this computer is never allowed");
+        Assert.Equal(200, s.Person.Put("/api/power-cycle/allowed", new { allowed = new[] { "10.99.0.1" } }).Status, "an Admin sets the list");
+        var made = s.Person.Post(Url, Dev("Codec", "hunter2"));
         Assert.True(made.Status == 200 && !made.Text.Contains("hunter2"), "made: " + made.Text);
         var id = made.Json.GetProperty("id").GetString();
         Assert.True(viewer.Get(Url).Json.GetProperty("devices")[0].GetProperty("setup").ValueKind == System.Text.Json.JsonValueKind.Null, "a viewer doesn't see how");
         Assert.True(limited.Get(Url).Status == 403 && limited.Delete($"{Url}/{id}").Status == 403 && viewer.Delete($"{Url}/{id}").Status == 403, "slots and permissions");
         Assert.Equal(403, prog.Post($"{Url}/{id}/start", new { confirm = true }).Status, "a token isn't a person");
-        Assert.Equal(400, s.Post($"{Url}/{id}/start").Status, "it has to be confirmed");
+        Assert.Equal(400, s.Person.Post($"{Url}/{id}/start").Status, "it has to be confirmed");
         // OpenVP has only just started, so it can't tell that nobody is there.
-        var used = s.Post($"{Url}/{id}/start", new { confirm = true });
+        var used = s.Person.Post($"{Url}/{id}/start", new { confirm = true });
         Assert.True(used.Status == 409 && used.Json.GetProperty("reason").GetString() == "inUse", used.Text);
-        Assert.Equal(200, s.Post($"{Url}/{id}/start", new { confirm = true, evenIfInUse = true }).Status, "started");
+        Assert.Equal(200, s.Person.Post($"{Url}/{id}/start", new { confirm = true, evenIfInUse = true }).Status, "started");
         Assert.Eventually(() => s.Get(Url).Json.GetProperty("runs")[0].TryGetProperty("result", out var x) && x.GetString() == "unknown", "done", 10000);
         var act = s.Get("/api/activity").Text;
         Assert.True(act.Contains("power.cycle") && act.Contains("power.approve") && act.Contains("power.allowed") && !act.Contains("hunter2"), "all of it is noted");
-        Assert.Equal(404, s.Put($"{Url}/nope", Dev("X")).Status, "no such device");
+        Assert.Equal(404, s.Person.Put($"{Url}/nope", Dev("X")).Status, "no such device");
         Assert.Equal(200, s.Delete($"{Url}/{id}").Status, "deleted");
         Assert.True(!File.ReadAllText(Path.Combine(s.Dir, "integrations", "secrets.json")).Contains("power.1"), "and its password");
         Assert.True(s.Get("/openvp-power.js").Status == 200, "the page's script is served");

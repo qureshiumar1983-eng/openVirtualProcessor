@@ -119,7 +119,7 @@ public static class RoomGuideTests
         using var viewer = Token("read-only"); using var prog = Token("programmer"); using var limited = Token("programmer", [2]); using var phone = new SecClient(s);
         const string G = "/api/slots/1/guide";
         Assert.True(phone.Get(G).Status == 401 && viewer.Post(G).Status == 403 && limited.Get(G).Status == 403 && limited.Post(G).Status == 403 && limited.Get(G + "/print").Status == 403, "who may not");
-        Assert.True(viewer.Get(G).Json.GetProperty("guide").ValueKind == JsonValueKind.Null && viewer.Get(G + "/print").Status == 404 && prog.Put(G, new { revision = 1, parts = new[] { new { id = "on" } } }).Status == 404 && s.Put(G + "/shown", new { shown = true }).Status == 404, "none yet");
+        Assert.True(viewer.Get(G).Json.GetProperty("guide").ValueKind == JsonValueKind.Null && viewer.Get(G + "/print").Status == 404 && prog.Put(G, new { revision = 1, parts = new[] { new { id = "on" } } }).Status == 404 && s.Person.Put(G + "/shown", new { shown = true }).Status == 404, "none yet");
         Assert.Equal(400, limited.Post("/api/slots/2/guide").Status, "nothing is confirmed in room 2");
         s.Post("/api/slots/1/lock", new { reason = "live event" }); Assert.Equal(423, prog.Post(G).Status, "locked"); s.Delete("/api/slots/1/lock");
 
@@ -139,7 +139,7 @@ public static class RoomGuideTests
         JsonElement? Guide(string at) => phone.Get(at + "/now").Json.GetProperty("sections").EnumerateArray().Where(x => S(x, "id") == "guide").Select(x => (JsonElement?)x.GetProperty("data")).FirstOrDefault();
         int Pic(string at, string id) => PhotoTests.Raw(s.Url + at + "/photo/" + id, HttpMethod.Get).Status;
         Assert.True(Guide(one) == null && Pic(one, "guide-on") == 404, "not until a person turns it on");
-        Assert.True(prog.Put(G + "/shown", new { shown = true }).Status == 403 && viewer.Put(G + "/shown", new { shown = true }).Status == 403 && s.Put(G + "/shown", new { shown = "yes" }).Status == 400 && s.Put(G + "/shown", new { shown = true }).Status == 200, "a person does");
+        Assert.True(prog.Put(G + "/shown", new { shown = true }).Status == 403 && viewer.Put(G + "/shown", new { shown = true }).Status == 403 && s.Person.Put(G + "/shown", new { shown = "yes" }).Status == 400 && s.Person.Put(G + "/shown", new { shown = true }).Status == 200, "a person does");
         var d = Guide(one)!.Value;
         Assert.True(d.GetProperty("parts").EnumerateArray().Select(p => S(p, "title")).SequenceEqual(["Turn the room on", "Show your laptop", "Change what is on the screen", "Make a call", "When you leave", "Good to know"]) && S(d.GetProperty("parts")[0].GetProperty("photo"), "id") == "guide-on", "there: " + d.GetRawText());
         foreach (var no in new[] { "IPID", "note\":\"OpenVP", "madeBy", "auto", "pg_" }) Assert.True(!d.GetRawText().Contains(no), "nothing for others: " + no);
@@ -164,7 +164,7 @@ public static class RoomGuideTests
         // Another program.
         s.LoadSample(1);
         Assert.True(s.Get(G).Json.GetProperty("outdated").EnumerateArray().Any(x => x.GetString()!.Contains("Another program")), "outdated: " + s.Get(G).Text);
-        s.Put(G + "/shown", new { shown = true }); Assert.True(S(Guide(one)!.Value, "note").Contains("may be different"), "and the page says so");
+        s.Person.Put(G + "/shown", new { shown = true }); Assert.True(S(Guide(one)!.Value, "note").Contains("may be different"), "and the page says so");
         Assert.True(s.Delete(G).Status == 200 && s.Delete(G).Status == 404 && Guide(one) == null, "deleted");
     }
 }

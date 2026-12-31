@@ -38,11 +38,12 @@
         <select id="f-scope">
           <option value="read-only">Read-only: look at logs, signals and panels</option>
           <option value="operator">Operator: also press, set values, start and stop</option>
+          <option value="technician">Technician: also assign, note and close on the service desk, reports, known issues and care tasks</option>
           <option value="programmer">Programmer: also load programs, which is running code on this computer</option>
         </select></label>
       <label class="inline"><input type="checkbox" id="f-all" checked> Share every slot</label>
       <div class="checks" id="f-slots" hidden></div>
-      <div class="note">Whatever you choose, a slot can only be changed through the hub when <b>Allow AI testing (MCP)</b> is ticked in that slot's settings.</div>
+      <div class="note">Whatever you choose, a room can only be changed through the hub when <b>Allow AI testing (MCP)</b> is ticked in that slot's settings.</div>
       <div class="err" id="err" role="alert"></div>
       <div class="bar"><button class="primary" id="go">Connect</button></div>
     </div>

@@ -19,7 +19,7 @@ The guide says it is **outdated** when another program is loaded, or when the ro
 
 ## Who sees it
 
-People who may see the slot. **Show it on the page behind the room's QR code** is off until a person turns it on; an API token is refused. Anyone with the code can then read it, so look at the pictures first: a panel can show names or a meeting's title. If a program or an assistant makes or changes the guide, it is taken off that page until a person turns it on again.
+People who may see the slot. **Show it on the page behind the room's QR code** is off until [a person](room-model.md#who-is-a-person) turns it on; the access key and API tokens are refused. Anyone with the code can then read it, so look at the pictures first: a panel can show names or a meeting's title. If a program or an assistant makes or changes the guide, it is taken off that page until a person turns it on again.
 
 ## REST and MCP
 

@@ -152,6 +152,8 @@ Send and get JSON. Words are written as in the file (`not-fixed`, `built-in`).
 | `POST /api/slots/{n}/test-picture` | View | The test picture page says that it is open: `screen`, `source`, `visible`. Returns the `sources` to choose from |
 | `POST …/{sid}/continue`, `/answer`, `/decline`, `/stop` | View | Send the `seq` of the step you see (and `answer`). 409 when it is out of date |
 
+Once a room has a [QR code](room-help.md), visitors read the playbooks for what they notice, so only [a person](room-model.md#who-is-a-person) can save one of those. A program or an assistant can save it with `"enabled": false`.
+
 View is enough to read along; each action then needs Signal (a restart: Operate) on that slot, and a locked slot refuses it.
 
 ## MCP

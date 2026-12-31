@@ -49,7 +49,7 @@ internal static class RouteAroundEndpoints
             return Results.Json(new
             {
                 slot = n, alternatives = list.Select(a => new { alternative = a, problem = routes.Problem(n, a) }), suggestions = routes.Suggestions(n), switchBack = routes.Back(n, PlaybooksHost.Actor(Who())),
-                loadError = error, whyNotConfirm = RoomEndpoints.WhyNotConfirm(ctx, Principal.Current),
+                loadError = error, whyNotConfirm = RoomEndpoints.WhyNotConfirm(Principal.Current),
                 devices = (model?.DeviceList ?? []).Where(d => d.Origin.Confirmed).Select(d => new { id = d.Id, name = d.Name, kind = d.Kind }), sources = model == null ? [] : RouteAlternative.Sources(model),
                 choices = model == null ? [] : Choices(model).Distinct()
             }, PlaybooksHost.Json);
@@ -60,7 +60,7 @@ internal static class RouteAroundEndpoints
         IResult Save(int n, string id, HttpContext ctx, JsonElement body)
         {
             var p = Principal.Current;
-            if (RoomEndpoints.WhyNotConfirm(ctx, p) is { } no) return Error(403, no);
+            if (RoomEndpoints.WhyNotConfirm(p) is { } no) return Error(403, no);
             if (routes.Save(n, Parse(body, id), p!.Display) is not { } a) return Error(404, "There's no such alternative.");
             note(ctx, "alternative.confirm", $"Confirmed what slot {n} can use instead of “{rooms.Get(n)?.DeviceList.FirstOrDefault(d => d.Id == a.Device)?.Name ?? a.Device}”: {a.Name}", n);
             return Results.Json(a, PlaybooksHost.Json);

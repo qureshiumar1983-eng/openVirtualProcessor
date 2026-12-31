@@ -29,6 +29,8 @@ public sealed record SharedWords(string Text, string? Symptom = null, string? Ki
 public sealed record FixShare(int V, bool On, bool Name = false, IReadOnlyList<FixRow>? Rows = null, IReadOnlyList<SharedWords>? Words = null, int Sites = 0)
 {
     public const int Version = 1, MaxRows = 500, MaxWords = 100, MaxText = 300, MaxCount = 9999, MaxSites = 1000;
+    /// <summary>The most incidents one site counts for at the others: of one model with one trouble, and of one trouble altogether. So no site's numbers pass for everybody's.</summary>
+    public const int MaxFromSite = 50, MaxFromSiteInAll = 200;
     private static readonly Regex Port = new(@"\bCOM[- ]?\d+\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     /// <summary>What this site sends.</summary>
@@ -70,6 +72,13 @@ public sealed record FixShare(int V, bool On, bool Name = false, IReadOnlyList<F
         return new(Version, On, Name, On ? Merge(rows).Take(MaxRows).ToList() : null, (On ? Words ?? [] : []).Where(w => w != null).Take(MaxWords)
             .Select(w => new SharedWords(FleetReport.Text(w.Text, MaxText) ?? "", Symptom(w.Symptom), Kind(w.Kind), T(w.Maker), T(w.Model), FixWords.IsFix(w.Fix) ? w.Fix : null, FixWords.IsCause(w.Cause) ? w.Cause : null, w.Worked, T(w.Site))).Where(w => w.Text.Length > 0).ToList() is { Count: > 0 } said ? said : null, Math.Clamp(Sites, 0, MaxSites));
     }
+
+    /// <summary>One site's rows as they count for the others.</summary>
+    public static IEnumerable<FixRow> Weigh(IEnumerable<FixRow> rows) => rows.GroupBy(r => (r.Symptom, r.Alert)).SelectMany(g =>
+    {
+        var left = MaxFromSiteInAll;
+        return g.OrderByDescending(r => r.Seen).Select(r => { var c = FixMath.Cap(r, Math.Min(MaxFromSite, left)); left -= c.Seen; return c; }).Where(r => r.Seen > 0).ToList();
+    });
 
     /// <summary>Rows about the same thing as one, the most seen first.</summary>
     public static IEnumerable<FixRow> Merge(IEnumerable<FixRow> rows) => rows.GroupBy(r => (r.Symptom, r.Alert, r.Kind, r.Maker?.ToLowerInvariant(), r.Model?.ToLowerInvariant())).Select(FixMath.Sum)

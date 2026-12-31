@@ -26,6 +26,10 @@ public static class SecurityEndpoints
         return list;
     }
 
+    /// <summary>Nobody gives an account or token, or takes over one with, more slots or permissions than they have themselves.</summary>
+    private const string TooMuch = "You can't give more than you have: this account or token would have slots or permissions that yours doesn't.";
+    private static bool May(Principal p, Role role, IReadOnlyList<int>? slots) => p.CanGive(Permissions.ForRole(role), slots);
+
     public static void SetSessionCookie(HttpContext ctx, string token) =>
         ctx.Response.Cookies.Append(Authz.SessionCookie, token, new CookieOptions { HttpOnly = true, SameSite = SameSiteMode.Strict, Secure = ctx.Request.IsHttps, IsEssential = true, Path = "/" });
 
@@ -214,7 +218,9 @@ public static class SecurityEndpoints
             try
             {
                 if (!Permissions.TryParseRole(Str(body, "role"), out var role)) return Error(400, "Choose a role: admin, programmer, technician, viewer or client.");
-                var u = z.Users.Create(Str(body, "name") ?? "", Str(body, "password"), role, SlotsOf(body, "slots", processor), "local", Str(body, "display"));
+                var slots = SlotsOf(body, "slots", processor);
+                if (!May(p, role, slots)) return Error(403, TooMuch);
+                var u = z.Users.Create(Str(body, "name") ?? "", Str(body, "password"), role, slots, "local", Str(body, "display"));
                 z.Audit.Add("user.create", $"Created the user {u.Name} ({Permissions.RoleName(u.Role)}{(u.Slots != null ? ", slots " + string.Join(",", u.Slots) : "")})", p.ActivityUser ?? p.Name, p.Ip);
                 return Results.Ok(UserDto(u, DateTimeOffset.UtcNow));
             }
@@ -230,7 +236,9 @@ public static class SecurityEndpoints
                 var before = z.Users.Get(id);
                 if (before == null) return Error(404, "There's no such user.");
                 if (id == p.UserId && (Bool(body, "disabled") == true)) return Error(400, "You can't disable your own account.");
-                var u = z.Users.Update(id, role, Has(body, "slots"), SlotsOf(body, "slots", processor), Bool(body, "disabled"), Str(body, "display"));
+                var slots = SlotsOf(body, "slots", processor);
+                if (!May(p, before.Role, before.Slots) || !May(p, role ?? before.Role, Has(body, "slots") ? slots : before.Slots)) return Error(403, TooMuch);
+                var u = z.Users.Update(id, role, Has(body, "slots"), slots, Bool(body, "disabled"), Str(body, "display"));
                 if (u.Disabled) z.Sessions.DestroyFor(id);
                 z.AccountsChanged();
                 var what = new List<string>();
@@ -252,6 +260,7 @@ public static class SecurityEndpoints
             {
                 var u = z.Users.Get(id);
                 var ran = z.RunsFor(Author.User, id);
+                if (u != null && !May(p, u.Role, u.Slots)) return Error(403, TooMuch);
                 z.Users.Delete(id);
                 z.Sessions.DestroyFor(id);
                 z.AccountsChanged();
@@ -269,6 +278,7 @@ public static class SecurityEndpoints
             try
             {
                 var u = z.Users.Get(id) ?? throw new KeyNotFoundException("There's no such user.");
+                if (!May(p, u.Role, u.Slots)) return Error(403, TooMuch);
                 z.Users.SetPassword(id, Str(body, "password") ?? "");
                 z.Sessions.DestroyFor(id);
                 z.Audit.Add("password.reset", $"Set a new password for {u.Name}", p.ActivityUser ?? p.Name, p.Ip);
@@ -304,11 +314,13 @@ public static class SecurityEndpoints
             var p = z.Resolve(ctx);
             try
             {
-                if (!Permissions.TryParseScope(Str(body, "scope"), out var scope)) return Error(400, "Choose a scope: read-only, operator, programmer, admin, eisc-link or client.");
+                if (!Permissions.TryParseScope(Str(body, "scope"), out var scope) || scope == Scope.Technician) return Error(400, "Choose a scope: read-only, operator, programmer, admin, eisc-link or client.");
                 DateTimeOffset? expires = null;
                 if (Str(body, "expires") is { Length: > 0 } es) { if (!DateTimeOffset.TryParse(es, out var d)) return Error(400, "The expiry isn't a date and time."); expires = d; }
                 else if (Int(body, "expiresInDays") is { } days && days > 0) expires = DateTimeOffset.UtcNow.AddDays(days);
-                var (t, secret) = z.Tokens.Create(Str(body, "name") ?? "", scope, SlotsOf(body, "slots", processor), expires, p.ActivityUser ?? p.Name);
+                var slots = SlotsOf(body, "slots", processor);
+                if (!p.CanGive(Permissions.ForScope(scope), slots)) return Error(403, TooMuch);
+                var (t, secret) = z.Tokens.Create(Str(body, "name") ?? "", scope, slots, expires, p.ActivityUser ?? p.Name);
                 z.Audit.Add("token.create", $"Created the token “{t.Name}” ({Permissions.ScopeName(t.Scope)}{(t.Slots != null ? ", slots " + string.Join(",", t.Slots) : "")}{(t.Expires != null ? ", expires " + t.Expires.Value.ToString("yyyy-MM-dd") : "")})", p.ActivityUser ?? p.Name, p.Ip);
                 var dto = JsonSerializer.SerializeToNode(TokenDto(t, DateTimeOffset.UtcNow), new JsonSerializerOptions(JsonSerializerDefaults.Web))!.AsObject();
                 dto["token"] = secret; // shown once; only its hash is kept

@@ -299,8 +299,8 @@ public static class SelfHealTests
 
         Assert.True(admin.Put(Url, On()).Status == 403 && admin.Post(Url + "/resume").Status == 403, "not even an admin's token");
         Assert.True(viewer.Put(Url, On()).Status == 403 && viewer.Post(Url + "/pause").Status == 403 && limited.Get(Url).Status == 403, "permissions and slots");
-        Assert.True(s.Put(Url, On(version: 7)).Status == 409 && s.Put(Url, On("always")).Status == 400, "another version, and nonsense");
-        var on = s.Put(Url, On());
+        Assert.True(s.Person.Put(Url, On(version: 7)).Status == 409 && s.Person.Put(Url, On("always")).Status == 400, "another version, and nonsense");
+        var on = s.Person.Put(Url, On());
         Assert.True(on.Status == 200 && on.Json.GetProperty("settings").GetProperty("mode").GetString() == "on" && on.Json.GetProperty("playbooks")[0].GetProperty("steps")[0].GetProperty("inUse").GetBoolean(), "on: " + on.Text);
         Assert.True(viewer.Get(Url).Text.Contains("\"on\""), "a viewer sees it");
 
@@ -308,7 +308,7 @@ public static class SelfHealTests
         s.App.Services.GetRequiredService<McpBridge>().Alerts!.Engine.Raise(new AlertCandidate(AlertKinds.DeviceSilent, "t:1", AlertSeverity.Warning, "Codec isn't answering", "x", 1, false, [new("Device", "Codec")]));
         Assert.Eventually(() => s.Get(Url).Json.GetProperty("now").GetArrayLength() == 1, "it has seen the alert");
         Assert.Equal(200, admin.Post(Url + "/pause").Status, "anyone who operates the room can stop it");
-        Assert.True(s.Get(Url).Json.GetProperty("stopped").ValueKind == JsonValueKind.Object && s.Post(Url + "/resume").Json.TryGetProperty("stopped", out var st) && st.ValueKind == JsonValueKind.Null, "and a person starts it again");
+        Assert.True(s.Get(Url).Json.GetProperty("stopped").ValueKind == JsonValueKind.Object && s.Person.Post(Url + "/resume").Json.TryGetProperty("stopped", out var st) && st.ValueKind == JsonValueKind.Null, "and a person starts it again");
         var act = s.Get("/api/activity").Text;
         Assert.True(act.Contains("selfheal.settings") && act.Contains("selfheal.stop") && act.Contains("selfheal.resume"), "noted");
         Assert.True(!File.Exists(Path.Combine(s.P.Slot(1).Io.Folder, "selfheal", "settings.json")) && File.Exists(Path.Combine(s.Dir, "selfheal", "settings.json")), "not in the slot's folder");

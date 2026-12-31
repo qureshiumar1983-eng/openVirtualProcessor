@@ -21,6 +21,8 @@ public sealed record HubFrame
     public string? Version { get; init; }
     public string? Name { get; init; }
     public string? Scope { get; init; }
+    /// <summary>From a site: the access levels it knows. An older one doesn't say, and knows only read-only, operator and programmer.</summary>
+    public IReadOnlyList<string>? Levels { get; init; }
     public IReadOnlyList<int>? Slots { get; init; }
     public IReadOnlyList<HubProgram>? Programs { get; init; }
     public string? User { get; init; }
@@ -43,11 +45,14 @@ public static class HubLink
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
 
     /// <summary>The access levels a site or a person can have through the hub. Never admin, and never eisc-link.</summary>
-    public static bool TryScope(string? s, out Scope scope) => Permissions.TryParseScope(s, out scope) && scope is Scope.ReadOnly or Scope.Operator or Scope.Programmer;
+    public static bool TryScope(string? s, out Scope scope) => Permissions.TryParseScope(s, out scope) && Levels.Contains(scope);
+    /// <summary>Those levels, lowest first.</summary>
+    public static readonly IReadOnlyList<Scope> Levels = [Scope.ReadOnly, Scope.Operator, Scope.Technician, Scope.Programmer];
+    public const string LevelNames = "read-only, operator, technician or programmer";
 
-    /// <summary>The lower of two access levels.</summary>
-    public static Scope Lower(Scope a, Scope b) => Rank(a) <= Rank(b) ? a : b;
-    private static int Rank(Scope s) => s switch { Scope.Operator => 1, Scope.Programmer => 2, _ => 0 };
+    /// <summary>The lower of two access levels. One that isn't a level here counts as read-only.</summary>
+    public static Scope Lower(Scope a, Scope b) => Levels[Math.Min(Rank(a), Rank(b))];
+    private static int Rank(Scope s) => Math.Max(0, Levels.ToList().IndexOf(s));
 
     public static string NewSecret(string prefix) => prefix + Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).Replace('+', '-').Replace('/', '_').TrimEnd('=');
     public static string Hash(string secret) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(secret))).ToLowerInvariant();

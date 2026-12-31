@@ -126,6 +126,27 @@ public static class HeadlessBrowser
 
     public const int MaxHeight = 4000;
 
+    /// <summary>What the browser is started with. It opens one page of this OpenVP and nothing else, so everything it would do on the internet by itself is off: updates of itself and its parts, sync, first-run checks, reports. See also <see cref="Quiet"/>.</summary>
+    public static List<string> Arguments(Shot shot, string profile) =>
+    [
+        "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--hide-scrollbars", "--mute-audio",
+        "--no-proxy-server", "--disable-extensions", "--disable-background-networking", "--disable-sync", "--disable-component-update",
+        "--disable-default-apps", "--disable-domain-reliability", "--no-pings",
+        "--ignore-certificate-errors", "--remote-debugging-port=0", "--remote-debugging-address=127.0.0.1",
+        $"--user-data-dir={profile}", $"--window-size={shot.Width},{shot.Height}", "about:blank"
+    ];
+
+    // The languages Chrome has spelling dictionaries for.
+    private static readonly string[] Dictionaries = ("af bg ca cs cy da de de-AT de-CH de-DE el en en-AU en-CA en-GB en-US es es-419 es-AR es-ES es-MX es-US et fa fo fr fr-FR he hi hr hu hy id it it-IT ko "
+        + "lt lv nb nl pl pt pt-BR pt-PT ro ru sh sk sl sq sr sv ta tg tr uk vi").Split(' ');
+
+    /// <summary>No switch stops this one: for a page with a text field Chrome downloads a spelling dictionary (from redirector.gvt1.com), unless the new profile says that the language is blocked.</summary>
+    public static void Quiet(string profile)
+    {
+        var dir = Directory.CreateDirectory(Path.Combine(profile, "Default")).FullName;
+        File.WriteAllText(Path.Combine(dir, "Preferences"), JsonSerializer.Serialize(new { browser = new { enable_spellchecking = false }, spellcheck = new { blocked_dictionaries = Dictionaries } }));
+    }
+
     /// <summary>A PNG of the page. Throws <see cref="HeadlessBrowserException"/> if it can't be taken within <paramref name="timeout"/>.</summary>
     public static async Task<byte[]> Screenshot(string browser, Shot shot, TimeSpan timeout)
     {
@@ -135,13 +156,8 @@ public static class HeadlessBrowser
         using var cts = new CancellationTokenSource(timeout);
         try
         {
-            var args = new List<string>
-            {
-                "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--hide-scrollbars", "--mute-audio",
-                "--no-proxy-server", "--disable-extensions", "--disable-background-networking", "--disable-sync", "--disable-component-update",
-                "--ignore-certificate-errors", "--remote-debugging-port=0", "--remote-debugging-address=127.0.0.1",
-                $"--user-data-dir={profile}", $"--window-size={shot.Width},{shot.Height}", "about:blank"
-            };
+            Quiet(profile);
+            var args = Arguments(shot, profile);
             // Chromium refuses to start its sandbox as root (in a container, typically).
             if (OperatingSystem.IsLinux() && Environment.UserName == "root") args.Insert(0, "--no-sandbox");
             var psi = new ProcessStartInfo(browser) { UseShellExecute = false, RedirectStandardError = true, RedirectStandardOutput = true, CreateNoWindow = true };

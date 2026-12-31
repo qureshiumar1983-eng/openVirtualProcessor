@@ -23,7 +23,8 @@ The code holds a random 192-bit token. It opens the calls of this page for one s
 
 - **Changing the room is off.** With **May carry out playbook steps that are approved for users**, the page can do those steps, after the person says yes. A locked slot refuses them. The troubleshooter's own fix is never offered here.
 - **Only your own network.** With **Also works from outside this network**, this room's page is also served through Internet access. The free tunnel gets a new address each time it starts, so a printed code for it stops working then.
-- Turning either on takes a person: an API token is refused, and there is no MCP tool for it.
+- Turning either on takes [a person](room-model.md#who-is-a-person): the access key and API tokens are refused, and there is no MCP tool for it.
+- What visitors read there is only written by a person too: care tasks and known issues on the page, the guide, and the photos and playbooks the page can show. A program that changes the guide takes it off the page; the others it can't change. It can save a playbook with `"enabled": false` for a person to look at and turn on.
 - **Make a new code** and **Turn it off** stop the old sticker at once, and end what it had open.
 
 The code belongs to the slot. If you load another room's program into the slot, the sticker shows that room: make new codes when rooms move.

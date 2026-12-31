@@ -144,7 +144,7 @@ public static class PlaybookEndpoints
         return n > Playbook.MaxBytes ? null : Encoding.UTF8.GetString(buffer, 0, n).TrimStart('\uFEFF');
     }
 
-    public static void Map(WebApplication app, RouteGroupBuilder slotApi, PlaybooksHost host, Action<HttpContext, string, string, int?> note)
+    public static void Map(WebApplication app, RouteGroupBuilder slotApi, PlaybooksHost host, Func<QrPageWords?> qrPage, Action<HttpContext, string, string, int?> note)
     {
         static Principal Who() => Principal.Current ?? Principal.Anonymous("");
         static IResult TooLarge() => Error(400, $"The playbook is too large ({Playbook.MaxBytes / 1024} KB at most).");
@@ -159,6 +159,7 @@ public static class PlaybookEndpoints
             try
             {
                 if (Playbook.Parse(json).Id != id) return Error(400, "The id in the playbook isn't the one in the address.");
+                if (qrPage()?.WhyNotPlaybook(json, Principal.Current) is { } no) return Error(403, no);
                 var before = host.Store.Get(id)?.Playbook.Version;
                 var saved = host.Store.Save(json, expectedVersion);
                 if (saved.Playbook.Version != before) note(ctx, "playbook.save", $"Saved the playbook “{saved.Playbook.Title}” (version {saved.Playbook.Version})", null);

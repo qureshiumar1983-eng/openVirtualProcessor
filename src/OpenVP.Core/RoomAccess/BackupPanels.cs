@@ -37,7 +37,12 @@ public sealed class BackupPanels : IDisposable
     /// <summary>So long it has to be back before the phone's link ends.</summary>
     public static readonly TimeSpan BackFor = TimeSpan.FromSeconds(5);
 
-    private sealed record Session(ShareLink Link, uint IpId, string Name, string Program, string? Source) { public DateTimeOffset? BackSince; }
+    private sealed record Session(ShareLink Link, uint IpId, string Name, string Program)
+    {
+        public DateTimeOffset? BackSince;
+        /// <summary>Every QR code it was opened with: whoever comes second gets the same link, so taking back any of them ends it.</summary>
+        public readonly HashSet<string> Sources = new(StringComparer.Ordinal);
+    }
 
     private readonly Processor _processor;
     private readonly ShareStore _shares;
@@ -152,10 +157,15 @@ public sealed class BackupPanels : IDisposable
             if (_disposed || !_processor.IsValidSlot(slot) || !_rules.TryGetValue((slot, ipId), out var rule) || (fromInternet && !rule.Internet)) throw new RoomAccessException("A phone isn't allowed for this panel.", 403);
             var s = _processor.Slot(slot);
             var v = View(s, ipId);
-            if (_open.TryGetValue((slot, ipId), out var o) && v.Until != null) return (o.Link, o.Name, false);
+            if (_open.TryGetValue((slot, ipId), out var o) && v.Until != null)
+            {
+                if (source != null) o.Sources.Add(source);
+                return (o.Link, o.Name, false);
+            }
             if (!v.Offered) throw new RoomAccessException(v.WhyNot ?? (v.Connected ? "The touch panel is connected again. Use the panel itself." : "This isn't possible right now. Try again in a minute."));
             var link = _shares.CreateTemporary(slot, s.PublicIpId(ipId), v.Name + " on a phone", ShareLink.BackupPanel, TimeSpan.FromMinutes(rule.Minutes), rule.Internet);
-            _open[(slot, ipId)] = new Session(link, ipId, v.Name, s.Runtime?.ProgramName ?? "", source);
+            var made = _open[(slot, ipId)] = new Session(link, ipId, v.Name, s.Runtime?.ProgramName ?? "");
+            if (source != null) made.Sources.Add(source);
             return (link, v.Name, true);
         }
     }
@@ -166,8 +176,8 @@ public sealed class BackupPanels : IDisposable
         lock (_gate) return Close((slot, ipId), "") != null;
     }
 
-    /// <summary>Ends everything that was opened with this QR code.</summary>
-    public void EndFrom(string source) => EndWhere((_, o) => o.Source == source ? "the room's QR code was taken back" : null);
+    /// <summary>Ends everything that was opened with this QR code, also when somebody else opened it first.</summary>
+    public void EndFrom(string source) => EndWhere((_, o) => o.Sources.Contains(source) ? "the room's QR code was taken back" : null);
 
     /// <summary>Looks at the panels: who has been gone for how long, and whether an open link has to end.</summary>
     public void Tick()

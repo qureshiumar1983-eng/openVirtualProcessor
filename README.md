@@ -1079,6 +1079,7 @@ A SIMPL# program is .NET code that runs inside the OpenVP process, so anyone who
 - In a browser, open `http://host:8080/?key=KEY` once, or type the key into the login box. You get an HttpOnly, SameSite=Strict cookie.
 - From scripts, send `Authorization: Bearer KEY` or `X-OpenVP-Key: KEY`.
 - `OpenVP:ApiKey=off` turns the key off. Only do that on a network you trust completely; once a user exists, "off" no longer opens anything.
+- What only a person may decide takes a user who signed in, or somebody at the OpenVP computer: confirming a room model, what a room's QR page shows and allows, backup panels, live help, self-healing, approving how a device's power is switched, writing to meeting organizers, and switching on a trigger that acts. The access key, API tokens, MCP and the hub are refused. If you only use the key, make yourself a user on the Security page.
 - Wrong keys are limited: 5 wrong tries from one address, and that address waits 5 minutes (even with the right key).
 - Requests from a web page on another site are refused (403) even when the browser has the cookie, and even from localhost. So a malicious page open in your browser can't upload a program or drive the debugger stream.
 
@@ -1095,6 +1096,9 @@ Add users on the **Security** page (the console's header, Admins only). Password
 | **Client** | For a client's IT team: only how their rooms are, in plain words. Changes nothing. See [docs/client-access.md](docs/client-access.md). |
 
 - A user limited to slots sees and changes only those: other slots return 403, lists leave them out, and the debugger stream of another slot won't open. Things that reach every slot (schedules, incoming hooks, whole-processor settings) are closed to a limited user.
+- Settings of the whole server take an Admin with every slot. Nobody can give an account or token more slots or permissions than they have.
+- **Confirmations stay where they were given.** They are signed per installation, so an import brings the items but not the yes, and a saved secret only goes to the address it was entered for. See [docs/confirmations.md](docs/confirmations.md).
+- Triggers, schedules, deploys and self-healing stop when the account that set them up is removed or loses the rights they need. Someone with the rights can take them over.
 - **Sessions** are a random 256-bit id in an HttpOnly, `SameSite=Strict` cookie (`Secure` on https), kept on the server only as a hash. A session ends after 60 idle minutes or 12 hours after sign-in, whichever is first (Security, Settings). Changing your password ends your other sessions; so does an Admin resetting, disabling or deleting you.
 - **Lock-out.** 5 wrong passwords in a row lock that account for 15 minutes, even for the right password; an Admin can unlock it at once. Wrong tries are also limited per address. A wrong user name and a wrong password look the same.
 - **Change your own password** with *Password…* in the console's header. Admins reset others' on the Users tab. There is no e-mail reset, because OpenVP sends none: an Admin or the access key resets a forgotten password. If every Admin is lost, the access key still works; deleting `data/security/users.json` returns OpenVP to the no-users mode.

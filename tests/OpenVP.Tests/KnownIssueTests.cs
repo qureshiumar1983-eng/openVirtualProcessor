@@ -199,7 +199,7 @@ public static class KnownIssueTests
         Assert.True(!made.Error && !JsonDocument.Parse(made.Text).RootElement.GetProperty("helpPage").GetBoolean() && made.Text.Contains("(MCP)"), made.Text);
         var id = Id(JsonDocument.Parse(made.Text).RootElement);
         Assert.True(Ask(ro, new { }).Text.Contains("projector") && !Ask(two, new { }).Text.Contains("projector") && Ask(two, new { slot = 1 }).Error, "listed, for whom it is");
-        s.Put($"{Url}/{id}", new { helpPage = true });
+        Assert.Equal(200, s.Person.Put($"{Url}/{id}", new { helpPage = true }).Status, "a person puts it there");
         Assert.True(Ask(s.Key, new { action = "save", slot = 1, id, title = "x" }) is { Error: true } no && no.Text.Contains("person"), "not once it is on the QR page");
         Assert.True(!Ask(s.Key, new { action = "close", slot = 1, id, note = "Back" }).Error && Ask(s.Key, new { action = "reopen", slot = 1, id }).Error && Ask(s.Key, new { action = "close", slot = 1, id = "nope" }).Error, "closed");
         var zip = Path.Combine(s.Dir, "x.openvp");

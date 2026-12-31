@@ -60,4 +60,6 @@ Triggers are saved in `program01/triggers`, and are part of exports and git-back
   "then": [ { "type": "flight" }, { "type": "script", "scriptId": "0a1b2c3d4e" } ], "cooldownSeconds": 600, "maxPerHour": 2 }
 ```
 
+Switching on a trigger whose script acts on the room takes [a person](room-model.md#who-is-a-person), over REST too: the access key and API tokens can only save it switched off.
+
 MCP: `list_triggers`, `save_trigger`. An assistant can't delete a trigger, nor switch on one whose script acts on the room: a person does that in the console.

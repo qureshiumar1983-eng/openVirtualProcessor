@@ -74,10 +74,12 @@ A call must pass all of these. The first two are checked by the hub and the rest
 |---|---|
 | The person may use this site | Hub, People |
 | A read-only person can't call a tool that changes something | Hub, People |
-| The lower of the person's access and the site's limit: `read-only`, `operator` or `programmer` | Site, Hub page (read-only until changed). Never `admin` |
+| The lower of the person's access and the site's limit: `read-only`, `operator`, `technician` or `programmer` | Site, Hub page (read-only until changed). Never `admin` |
 | The slot is one the site shares with the hub | Site, Hub page (all, or a list) |
-| To change anything, the slot is ticked **Allow AI testing (MCP)** | Site, slot settings. Always required for the hub, even with `OpenVP:McpRequireTestSlot` off |
+| To change anything in a room, the slot is ticked **Allow AI testing (MCP)** | Site, slot settings. Always required for the hub, even with `OpenVP:McpRequireTestSlot` off. Not for what only writes something down: the service desk, notes on reports, known issues, care tasks and what fixed a problem |
 | The slot isn't locked | Site, as for everyone |
+
+`technician` is for the [service desk](service-desk.md): assign, note and close, acknowledge alerts, tick off care tasks. It can load nothing.
 
 `programmer` lets a person load programs, which is running code on that machine. Give it with care.
 
@@ -97,9 +99,9 @@ The site refuses a hub address that isn't `https`, except on the same computer.
 
 | Frame | From | Fields |
 |---|---|---|
-| `hello` | site | `v`, `instance`, `version`, `scope`, `slots`, `programs` |
+| `hello` | site | `v`, `instance`, `version`, `scope`, `levels` (the access levels it knows), `slots`, `programs` |
 | `welcome` | hub | `name` |
-| `status` | site | `scope`, `slots`, `programs`; every 20 s |
+| `status` | site | `scope`, `levels`, `slots`, `programs`; every 20 s |
 | `ok` | hub | answers `status` |
 | `health` | site | `body`: a [health summary](fleet-health.md#what-a-site-sends) of the shared slots; when it changed, and every 5 minutes |
 | `call` | hub | `id`, `user`, `scope`, `tool`, `body` (the arguments) |
@@ -109,7 +111,7 @@ The site refuses a hub address that isn't `https`, except on the same computer.
 - **Dead links:** either end that hears nothing for 70 s closes the connection.
 - **Reconnecting:** after 1 s, doubling to 60 s, with jitter so 100 sites don't return at the same moment. A refused key is tried again every 5 minutes.
 - **One link per site:** a newer connection from the same installation replaces the older one.
-- **Versions:** the frames carry tool names and JSON, not MCP messages, so the hub and the sites can run different OpenVP versions. A tool an older site doesn't have is a plain error.
+- **Versions:** the frames carry tool names and JSON, not MCP messages, so the hub and the sites can run different OpenVP versions. A tool an older site doesn't have is a plain error. An access level the other end doesn't know gives less, never more: a site refuses a call with one, so the hub asks a site from before `technician` with `operator` instead, and a hub from before it shows such a site as read-only.
 
 ### At the site
 

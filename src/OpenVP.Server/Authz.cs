@@ -74,6 +74,9 @@ public sealed class Authz
     {
         if (ctx.Items[ItemKey] is Principal cached) return cached;
         var p = ResolveCore(ctx);
+        // For PersonOnly: a program's credentials, and "this computer" when it is only that because sign-in is off.
+        p.ByProgram = ctx.Request.Headers.Authorization.ToString().StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) || ctx.Request.Headers.ContainsKey(ApiAuth.HeaderName)
+            || ctx.Request.Path.StartsWithSegments("/mcp") || (p.Kind == PrincipalKind.Local && !ApiAuth.IsDirectLocal(ctx));
         ctx.Items[ItemKey] = p;
         return p;
     }
@@ -183,7 +186,7 @@ public sealed class Authz
             return;
         }
 
-        var policy = EndpointPolicy.For(ctx.Request.Method, ep) ?? EndpointPolicy.For("*", ep) ?? Policy.Needs(Perm.Admin); // no line: Admin only
+        var policy = EndpointPolicy.For(ctx.Request.Method, ep) ?? EndpointPolicy.For("*", ep) ?? Policy.Needs(Perm.Admin, allSlots: true); // no line: Admin only
         if (p.RoomsOnly && policy.Kind is ("panel" or "metrics" or "cws"))
         {
             // Open to others without a sign-in, perhaps, but never to an account that is only for looking at rooms.

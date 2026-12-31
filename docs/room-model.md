@@ -44,7 +44,11 @@ OpenVP can propose a model from signal names, panel labels, the program's device
 
 Every proposal is **unconfirmed** until a person confirms it. Unconfirmed roles are never used for actions, and are left out of the state unless asked for (then they are marked). Changing a confirmed role makes it unconfirmed again.
 
-Only a person can confirm: someone signed in with their own user name, or someone at the OpenVP computer (a direct request from `localhost` that needs no login). An API token, the access key, an MCP client and a call through the Hub are refused by the server, whatever their permissions, and there is no MCP tool for it. With no user accounts and no browser on the OpenVP computer, make an account first (Security). A confirmation also names the revision that was looked at, so an item that changed meanwhile isn't confirmed by mistake.
+### Who is a person
+
+Some things OpenVP takes only from a person: confirming a room model, what strangers get to see or do behind a [QR code](room-help.md), and what OpenVP may do by itself. The rule is the same everywhere. A person is someone signed in with their own user name, or someone at the OpenVP computer (a direct request from `localhost` that needs no login). An API token, the access key, an MCP client, a call through the Hub and any request with a key or token in a header are refused by the server, whatever their permissions, and there is no MCP tool for it.
+
+If you only use the access key, make yourself a user on the **Security** page and sign in with it, or do it on the OpenVP computer itself (sign out of the access key there first).
 
 Two limits. OpenVP can't tell a program running on the OpenVP computer from a person sitting at it, so switch off "this computer needs no login" (Security) if an assistant runs commands there. And confirmations count only on the installation where they were given: after an import from elsewhere, or a change to the file by hand, the items are suggestions again ([confirmations](confirmations.md)).
 

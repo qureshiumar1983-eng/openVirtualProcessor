@@ -33,7 +33,7 @@ A playbook that fixed the same trouble before moves up: two points for each time
 
 ## Other sites
 
-With an [OpenVP Hub](hub.md), sites can share their counts. It is **off** until an Admin switches it on, on the **Hub** page of that site; only sites that share get the others' counts. They are shown apart from your own.
+With an [OpenVP Hub](hub.md), sites can share their counts. It is **off** until an Admin switches it on, on the **Hub** page of that site; only sites that share get the others' counts. They are shown apart from your own, with how many of the other sites they are from ("At 2 of the 12 other sites"; "at least" when it can't be told). No site counts for more than 50 incidents of one model with one trouble, or 200 of one trouble, so one site can't speak for all.
 
 | Switch | What the hub and the other sites get |
 |---|---|

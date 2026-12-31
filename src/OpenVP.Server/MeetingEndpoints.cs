@@ -9,7 +9,6 @@ namespace OpenVP.Server;
 /// <summary>Heads-up before a meeting (docs/meetings.md) for the Room health page and REST; the MCP tool reads the same. Never the calendar's address, and of a meeting only its times.</summary>
 internal static class MeetingEndpoints
 {
-    public const string OnlyAPerson = "Only a person who is an Admin can turn on writing to organizers, not an API token or an assistant. Do it on the Room health page.";
     private static readonly TimeSpan Shown = TimeSpan.FromDays(7);
 
     /// <summary>The rooms the caller may see that have a calendar, or one room; and which are free in a span of time if one is given.</summary>
@@ -89,7 +88,7 @@ internal static class MeetingEndpoints
         {
             int? minutes = Of(body, "minutesBefore", JsonValueKind.Number) is not { } m ? null : m.TryGetInt32(out var i) ? i : throw new ArgumentException("\"minutesBefore\" must be a whole number.");
             var organizers = Of(body, "organizers", JsonValueKind.True, JsonValueKind.False)?.GetBoolean();
-            if (organizers == true && !meetings.Settings.Organizers && !CareEndpoints.MayShow(Principal.Current)) return Error(403, OnlyAPerson);
+            if (organizers == true && !meetings.Settings.Organizers && PersonOnly.WhyNot(Principal.Current, "turn on writing to organizers") is { } no) return Error(403, no);
             var s = meetings.Save(minutes, organizers, Of(body, "mail", JsonValueKind.String)?.GetString());
             note(ctx, "meeting.settings", $"Changed the heads-up before a meeting (writing to organizers is {(s.Organizers ? "on" : "off")})", null);
             return Results.Ok(Settings());

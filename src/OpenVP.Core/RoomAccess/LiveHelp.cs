@@ -50,7 +50,7 @@ public sealed class LiveHelp : IDisposable
     private readonly Dictionary<int, Session> _open = new();
     private bool _disposed;
 
-    /// <param name="stillMay">Whether this person may still see the slot: their account wasn't switched off or limited to other slots since.</param>
+    /// <param name="stillMay">Whether this person may still see the slot: their account wasn't switched off, limited to other slots or given a role that can't see rooms since.</param>
     /// <param name="timer">Look every second while something is open; off in tests, which call <see cref="Tick"/>.</param>
     public LiveHelp(Processor processor, ShareStore shares, RoomModels rooms, RoomHelpLinks links, SlotLocks locks, Func<Principal, int, bool> stillMay, Func<DateTimeOffset>? clock = null, bool timer = true)
     {
@@ -90,7 +90,7 @@ public sealed class LiveHelp : IDisposable
     public LiveHelpView Claim(int slot, string? code, Principal helper)
     {
         // The consent is for a person. A token or an assistant has nobody to answer for what it presses.
-        if (helper is { Kind: PrincipalKind.Token or PrincipalKind.Anonymous } or { ViaHub: true }) throw new RoomAccessException("Only a person can be let in, signed in on this OpenVP itself.", 403);
+        if (PersonOnly.WhyNot(helper, "be let in") is { } no) throw new RoomAccessException(no, 403);
         if (!helper.CanSlot(slot)) throw new RoomAccessException($"Your account isn't allowed to use slot {slot}.", 403);
         if (_locks.Blocking(slot, helper) is { } l) throw new RoomAccessException(SlotLocks.Message(l), 423);
         Tick();

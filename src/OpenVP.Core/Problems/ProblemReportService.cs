@@ -102,7 +102,7 @@ public sealed class ProblemReportService : IDisposable
             if (TooSoon(n, now) is { } refused) return refused;
             r = new ProblemReport
             {
-                Slot = n, Room = RoomName(n), Time = now, What = what, Text = text, By = FlightRecorder.OneLine(request.By) is { Length: > 0 } by ? by : Actors.Unknown, Source = request.Source,
+                Id = Security.SecurityFiles.NewId(), Slot = n, Room = RoomName(n), Time = now, What = what, Text = text, By = FlightRecorder.OneLine(request.By) is { Length: > 0 } by ? by : Actors.Unknown, Source = request.Source,
                 Program = e.Slot.Runtime?.ProgramName, State = StateOf(n), Faults = FaultsOf(e.Slot), Issue = known?.Id
             };
             r = Capture(r);
@@ -140,7 +140,8 @@ public sealed class ProblemReportService : IDisposable
             if (Store.List(r.Slot).FirstOrDefault(x => x.CaptureId != null)?.CaptureId is { } last && Store.List(r.Slot).Last(x => x.CaptureId == last) is var first
                 && first.Time <= r.Time && r.Time - first.Time < SameCapture && (_flight!.Status(r.Slot).PendingId == last || _flight.List(r.Slot).Any(c => c.Id == last)))
                 return r with { CaptureId = last, CaptureReadyAt = first.CaptureReadyAt };
-            var t = _flight!.Trigger(r.Slot, $"Reported problem: {r.Summary}", r.By, report: true);
+            // Not what a stranger typed: the reason is shown and listed where nobody expects their words. The report has them.
+            var t = _flight!.Trigger(r.Slot, $"Reported problem {r.Id}" + (r.What == null ? "" : ": " + r.Summary), r.By, report: true);
             return t.Accepted ? r with { CaptureId = t.Id, CaptureReadyAt = t.ReadyAt } : r with { CaptureProblem = $"The flight recorder has made too many captures lately, {gone}" };
         }
         catch (InvalidOperationException) { return r with { CaptureProblem = $"The flight recorder is off for this room, {gone}" }; } // switched off this moment

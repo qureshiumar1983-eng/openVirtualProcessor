@@ -27,6 +27,8 @@ Everyone who may see the slot, and for a shared photo everyone who is signed in.
 | `PUT …/photos/{id}/caption` | LoadProgram | `{"caption": "The blue cable"}` |
 | `DELETE …/photos/{id}` | LoadProgram | 409 while it is used, unless `?used=1` |
 
+A photo that the page behind a QR code can show (in a guide that is shown there, a care task that is there, or a playbook while a room has a code) is only added, changed or deleted by [a person](room-model.md#who-is-a-person).
+
 A shared photo takes an account for all slots; a room's own follows the slot lock. Over MCP, `list_playbooks` names the photos and the missing ones; there is no tool to add one.
 
 ## Limits and storage

@@ -51,7 +51,7 @@ internal static class PhotoEndpoints
         };
     }
 
-    public static void Map(WebApplication app, RouteGroupBuilder slotApi, PhotoLibrary photos, Action<HttpContext, string, string, int?> note)
+    public static void Map(WebApplication app, RouteGroupBuilder slotApi, PhotoLibrary photos, Func<QrPageWords?> qrPage, Action<HttpContext, string, string, int?> note)
     {
         static string Where(int? slot) => slot is { } n ? $"of slot {n}" : "for every room";
 
@@ -63,8 +63,12 @@ internal static class PhotoEndpoints
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return Error(500, $"This couldn't be saved: {e.Message}"); }
         }
 
+        // What strangers see behind a QR code is only changed by a person.
+        IResult? Refused(int? slot, string id) => qrPage()?.WhyNotPhoto(slot, id, Principal.Current) is { } no ? Error(403, no) : null;
+
         async Task<IResult> Save(HttpContext ctx, int? slot, string id, string? isNew)
         {
+            if (Refused(slot, id) is { } refused) return refused;
             if (await Body(ctx) is not { } data) return Error(413, $"The picture is too large ({PhotoCleaner.MaxBytes / 1024 / 1024} MB at most).");
             return Try(() =>
             {
@@ -78,6 +82,7 @@ internal static class PhotoEndpoints
         IResult Caption(HttpContext ctx, int? slot, string id, JsonElement body) => Try(() =>
         {
             if (body.ValueKind != JsonValueKind.Object || !body.TryGetProperty("caption", out var c) || c.ValueKind != JsonValueKind.String) return Error(400, "Send {\"caption\": \"…\"}.");
+            if (Refused(slot, id) is { } refused) return refused;
             if (photos.For(slot).SetCaption(id, c.GetString()!) is not { } p) return None();
             note(ctx, "photo.save", $"Changed the caption of the photo “{id}” {Where(slot)}", slot);
             return Results.Ok(p);
@@ -86,6 +91,7 @@ internal static class PhotoEndpoints
         IResult Delete(HttpContext ctx, int? slot, string id, string? used) => Try(() =>
         {
             if (photos.For(slot).Get(id) == null) return None();
+            if (Refused(slot, id) is { } refused) return refused; // the photo for every room would take its place
             var by = photos.Uses(slot, n => Principal.Current?.CanSlot(n) ?? true)[id].ToList();
             if (by.Count > 0 && used is not ("1" or "true")) return Results.Json(new { error = "This photo is still used. " + string.Join("; ", by.Take(5)) + ".", usedBy = by }, statusCode: 409);
             if (!photos.For(slot).Delete(id)) return None();

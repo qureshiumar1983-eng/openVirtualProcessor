@@ -67,7 +67,7 @@ public sealed class SharedFixStore
             told = _version;
             var others = _sites.Where(s => s.Key != siteId).ToList();
             return new FixShare(FixShare.Version, true, Sites: others.Count,
-                Rows: FixShare.Merge(others.SelectMany(o => (o.Value.Share.Rows ?? []).Select(r => r with { Sites = 1 }))).Take(FixShare.MaxRows).ToList(),
+                Rows: FixShare.Merge(others.SelectMany(o => FixShare.Weigh(o.Value.Share.Rows ?? []).Select(r => r with { Sites = 1 }))).Take(FixShare.MaxRows).ToList(),
                 Words: others.SelectMany(o => (o.Value.Share.Words ?? []).Take(20).Select(w => w with { Site = o.Value.Share.Name ? _store.Site(o.Key)?.Name : null })).Take(FixShare.MaxWords).ToList());
         }
     }

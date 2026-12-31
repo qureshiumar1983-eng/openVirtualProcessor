@@ -349,7 +349,7 @@ public static class MeetingTests
         Assert.Equal(200, (int)s.Http.Send(file).StatusCode, "a file"); Assert.Equal(400, s.Post("/api/slots/2/calendar/file", new { }).Status, "not one");
         foreach (var bad in new object[] { new { address = 5 }, new { address = "ftp://x" }, new { channels = new[] { "nope" } }, new { enabled = "yes" } }) Assert.Equal(400, s.Put(cal, bad).Status, "bad: " + JsonSerializer.Serialize(bad));
         Assert.True(s.Put(settings, new { minutesBefore = 45 }).Json.GetProperty("minutesBefore").GetInt32() == 45 && s.Put(settings, new { minutesBefore = 1 }).Status == 400, "minutes");
-        Assert.True(admin.Put(settings, new { organizers = true }) is { Status: 403 } no && no.Text.Contains("person") && s.Put(settings, new { organizers = true }) is { Status: 400 } needs && needs.Text.Contains("email"), "organizers take a person, and an email channel");
+        Assert.True(admin.Put(settings, new { organizers = true }) is { Status: 403 } no && no.Text.Contains("person") && s.Person.Put(settings, new { organizers = true }) is { Status: 400 } needs && needs.Text.Contains("email"), "organizers take a person, and an email channel");
         var list = ro.Get("/api/meetings");
         Assert.True(list.Json.GetProperty("rooms").GetArrayLength() == 2 && list.Json.GetProperty("rooms")[0].GetProperty("meetings").GetArrayLength() == 1 && !two.Get("/api/meetings").Text.Contains("\"slot\":1"), "read: " + list.Text);
         Assert.True(ro.Get("/api/meetings?start=2026-03-04T10:00:00Z&end=2026-03-04T11:00:00Z").Json.GetProperty("free").GetArrayLength() == 0 && ro.Get("/api/meetings?start=x&end=y").Status == 400, "nobody checked these rooms, so none is free and OK");

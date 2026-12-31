@@ -40,7 +40,7 @@ public sealed partial class OpenVpTools
         [Description("note, close or reopen.")] string action,
         [Description("The note, up to 1000 characters. Needed for note, optional for the others.")] string? note = null)
     {
-        var p = bridge.Require(Perm.AlertAck, slot);
+        var p = bridge.Require(Perm.AlertAck, slot, changes: false);
         action = Act(action, "note", "close", "reopen");
         try
         {

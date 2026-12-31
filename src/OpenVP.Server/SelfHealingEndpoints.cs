@@ -1,6 +1,5 @@
 using System.Text.Json;
 using OpenVP.Core.Playbooks;
-using OpenVP.Core.Power;
 using OpenVP.Core.Security;
 using OpenVP.Core.SelfHealing;
 
@@ -18,7 +17,7 @@ internal static class SelfHealingEndpoints
         IResult Try(Func<SelfHealService, IResult> work, bool person = true)
         {
             if (service == null) return Error(409, "Alerts are switched off in OpenVP's settings, and self-healing starts from alerts.");
-            if (person && !PersonOnly.Is(Principal.Current)) return Error(403, PersonOnly.Message);
+            if (person && PersonOnly.WhyNot(Principal.Current) is { } no) return Error(403, no);
             try { return work(service); }
             catch (ArgumentException e) { return Error(400, e.Message); }
             catch (PlaybookConflictException e) { return Error(409, e.Message); }

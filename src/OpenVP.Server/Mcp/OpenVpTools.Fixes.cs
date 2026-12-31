@@ -38,7 +38,7 @@ public sealed partial class OpenVpTools
                 return api.Find(new PlaybookSituation { Slot = slot ?? 0, Symptoms = string.IsNullOrWhiteSpace(symptom) ? [] : [symptom.Trim()], DeviceId = slot == null ? null : deviceId, DeviceKind = deviceKind, Maker = maker, Model = model }, 20);
             }
             if (slot is not { } n) throw new McpException("Say which slot.");
-            var by = bridge.Require(Perm.AlertAck, n).Display + " (MCP)";
+            var by = bridge.Require(Perm.AlertAck, n, changes: false).Display + " (MCP)";
             var c = api.Add(new FixNote(n, symptom, deviceId, deviceKind, maker, model, cause, fix, words, worked, report, ticket), false, by);
             bridge.Note?.Invoke("fix.save", FixApi.Note(c) + " (MCP)", n);
             return FixApi.Shape(c);

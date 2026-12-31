@@ -37,7 +37,7 @@ public sealed partial class OpenVpTools
             return new { rooms = (slot is { } one ? [one] : P.Slots.Select(s => s.Number).Where(n => p.CanSlot(n) && issues.List(n).Count > 0)).Select(n => KnownIssueEndpoints.Room(issues, n, bridge.RoomStatus?.NameOf(n) ?? $"Slot {n}")).ToList() };
         }
         if (slot is not { } at) throw new McpException("Say which slot.");
-        var by = bridge.Require(Perm.AlertAck, at).Display + " (MCP)";
+        var by = bridge.Require(Perm.AlertAck, at, changes: false).Display + " (MCP)";
         id = string.IsNullOrWhiteSpace(id) ? null : id.Trim();
         try
         {

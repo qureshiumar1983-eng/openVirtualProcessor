@@ -62,4 +62,4 @@ A step can do it: `"do": "power-cycle", "control": "Codec"`, or `"control": "@de
 | `POST /api/power-cycle/looked` with `{ "confirm": true }`: after the record got lost | Admin, all slots |
 | `GET`, `PUT /api/power-cycle/allowed` | Admin, all slots |
 
-Setting up and switching take a person who is signed in (or the access key): API tokens and calls through the hub are refused. An AI assistant can read this with the `self_healing` tool and can't change or start any of it, also not as a playbook step.
+Setting up and switching take [a person](room-model.md#who-is-a-person): the access key, API tokens and calls through the hub are refused. An AI assistant can read this with the `self_healing` tool and can't change or start any of it, also not as a playbook step.

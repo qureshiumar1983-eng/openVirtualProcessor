@@ -207,8 +207,8 @@ public sealed class TriggerService : IDisposable
     /// Adds a trigger (no id) or changes one; null when there is none with that id. Whoever saves it must be allowed to do everything it does, and that is what its runs may do.
     /// Throws <see cref="ArgumentException"/> for a mistake and <see cref="TriggerNotAllowedException"/> when a permission is missing.
     /// </summary>
-    /// <param name="person">False: an assistant asks. It can't switch on a trigger that changes something in the room.</param>
-    public TriggerView? Save(int slot, string? id, TriggerInput input, Func<Perm, bool> allows, string by, bool person = true, Author? author = null)
+    /// <param name="person">Whether <see cref="Security.PersonOnly"/> says so. A program or an assistant can't switch on a trigger that changes something in the room.</param>
+    public TriggerView? Save(int slot, string? id, TriggerInput input, Func<Perm, bool> allows, string by, bool person, Author? author = null)
     {
         var t = Of(slot);
         TriggerDef? d;

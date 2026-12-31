@@ -153,7 +153,7 @@ public static class BackupPanelTests
         using (var token = Token(s, "admin")) Assert.Equal(403, token.Put(At + "/03", new { allowed = true }).Status, "a token can't");
         using (var wrong = User(s, "wrong", "programmer", [2])) foreach (var m in new[] { HttpMethod.Get, HttpMethod.Put }) Assert.Equal(403, wrong.Call(m, m == HttpMethod.Get ? At : At + "/03", m == HttpMethod.Get ? null : new { allowed = true }).Status, "another room's programmer can't");
         foreach (var (path, body, want) in new (string, object, int)[] { ("/zz", new { allowed = true }, 400), ("/09", new { allowed = true }, 404), ("/03", new { allowed = "yes" }, 400), ("/03", new { allowed = true, minutes = 1000 }, 400), ("/03", new { allowed = true, minutes = "x" }, 400) })
-            Assert.Equal(want, s.Put(At + path, body).Status, path + JsonSerializer.Serialize(body));
+            Assert.Equal(want, s.Person.Put(At + path, body).Status, path + JsonSerializer.Serialize(body));
         using var prog = User(s, "prog", "programmer");
         Assert.Equal(200, prog.Put(At + "/03", new { allowed = true, minutes = 30 }).Status, "a programmer can");
         using (var token = Token(s, "programmer")) Assert.True(token.Put(At + "/03", new { internet = true }).Status == 403 && token.Put(At + "/03", new { minutes = 200 }).Status == 403, "nor make it more");
@@ -164,7 +164,7 @@ public static class BackupPanelTests
         var path1 = opened.Json.GetProperty("path").GetString()!;
         Assert.True(phone.Get(path1 + "/app/").Text.Contains("THE-PANEL"), "the panel's own project");
         // Not from the internet: neither the link nor an offer, although the room's page is.
-        s.Put("/api/slots/1/help-page", new { internet = true });
+        s.Person.Put("/api/slots/1/help-page", new { internet = true });
         using (var outside = new SecClient(s, url: $"http://127.0.0.1:{port}"))
         {
             foreach (var x in new[] { "", "/app/", "/status", "/openvp-crcomlib.js" }) Assert.Equal(410, outside.Get(path1 + x).Status, "not through the tunnel: " + x);

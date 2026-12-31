@@ -45,7 +45,7 @@ public static class TriggerApiTests
         using var s = new OpsTestServer(); using var t = new OpsTestServer();
         s.LoadSample(1);
         var script = S(s.Post("/api/slots/1/scripts", new { source = """{"name":"S","live":{},"steps":[{"press":"toggle_press"}]}""" }).Json.GetProperty("script"), "id");
-        Assert.Equal(200, s.Post(Api, Crash(new { type = "script", scriptId = script }, name: "Acts")).Status, "acts");
+        Assert.Equal(200, s.Person.Post(Api, Crash(new { type = "script", scriptId = script }, name: "Acts")).Status, "acts");
         Assert.Equal(200, s.Post(Api, Crash(Note, name: "Notes")).Status, "notes");
         var res = s.Http.PostAsync(s.Url + "/api/export", new StringContent("{}", System.Text.Encoding.UTF8, "application/json")).GetAwaiter().GetResult();
         var file = Path.Combine(s.Dir, "x.zip");

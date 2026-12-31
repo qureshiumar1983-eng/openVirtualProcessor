@@ -103,6 +103,8 @@ public sealed class McpBridge(Processor processor, Authz authz)
     public OpenVP.Core.ErrorCodes.DeviceFaultEngine? DeviceFaults { get; set; }
     /// <summary>Fix playbooks and their sessions (OpenVpTools.Playbooks.cs).</summary>
     public PlaybooksHost? Playbooks { get; set; }
+    /// <summary>Which playbooks people with a room's QR code can see: only a person changes those.</summary>
+    public QrPageWords? QrPage { get; set; }
     /// <summary>Photos for playbook steps (list_playbooks).</summary>
     public OpenVP.Core.Photos.PhotoLibrary? Photos { get; set; }
     /// <summary>The rooms' how-to guides (OpenVpTools.Guide.cs).</summary>
@@ -175,6 +177,8 @@ public sealed class McpBridge(Processor processor, Authz authz)
             Authz.Denied($"deny:{p.LockId}:mcp:{perm}", "permission.denied", $"{p.Display} tried an MCP tool that needs {perm}", p.ActivityUser ?? p.Name, p.Ip, slot);
             throw new McpException($"Your account isn't allowed to do that (it needs the {perm} permission).");
         }
+        // As the Admin endpoints without a slot (+all in PolicyTable).
+        if (perm == Perm.Admin && slot == null && !p.AllSlots) throw new McpException("Your account is limited to some slots, so it can't do that.");
         if (slot is { } n)
         {
             if (!Processor.IsValidSlot(n)) throw new McpException($"Slot must be 1–{Processor.Slots.Count}.");

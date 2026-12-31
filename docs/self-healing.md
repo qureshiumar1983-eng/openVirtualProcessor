@@ -12,7 +12,7 @@ In the console: **Monitor → Fix a problem → By itself** (`/playbooks.html#au
 2. Choose the room, tick the playbook, and begin with **Only say what it would do**. Read what it says for a while.
 3. Choose **Fix it**.
 
-A playbook is allowed as it is at that moment. When it is changed, or, if it switches power, when the way the slot's devices are switched changes, it isn't used until a person allows it again. API tokens, calls through the hub and AI assistants can't switch self-healing on or start it again; there is no MCP tool for it.
+A playbook is allowed as it is at that moment. When it is changed, or, if it switches power, when the way the slot's devices are switched changes, it isn't used until a person allows it again. It takes [a person](room-model.md#who-is-a-person): the access key, API tokens, calls through the hub and AI assistants can't switch self-healing on or start it again; there is no MCP tool for it.
 
 The settings aren't in the slot's folder: a snapshot, an import, Git or a copied slot never switches it on.
 

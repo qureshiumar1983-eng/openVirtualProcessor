@@ -30,6 +30,7 @@ public sealed class ClientTools(McpBridge bridge)
         var me = new ClientTools(bridge);
         options.ServerInstructions = Instructions;
         options.ToolCollection = [.. Methods.Select(m => McpServerTool.Create(m, me))];
+        McpData.Mark(options.ToolCollection);
         options.PromptCollection = null;
         options.ResourceCollection = null;
         options.Capabilities = null;

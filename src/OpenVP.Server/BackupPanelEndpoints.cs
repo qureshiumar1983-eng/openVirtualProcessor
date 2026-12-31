@@ -54,8 +54,8 @@ internal static class BackupPanelEndpoints
             var rule = (was.Rule ?? new BackupPanelRule()) with { By = Principal.Current?.Display ?? "" };
             rule = rule with { Minutes = minutes ?? rule.Minutes, Internet = Switch("internet") ?? rule.Internet };
             // These hand the panel to people without an account, so a program or an assistant can't decide it.
-            if ((was.Rule == null || (rule.Internet && !was.Rule.Internet) || rule.Minutes > was.Rule.Minutes) && !CareEndpoints.MayShow(Principal.Current))
-                throw new RoomAccessException("Only a person can allow this, not an API token or an assistant. Do it on the page Report a problem, QR code for the room.", 403);
+            if ((was.Rule == null || (rule.Internet && !was.Rule.Internet) || rule.Minutes > was.Rule.Minutes) && PersonOnly.WhyNot(Principal.Current, "allow this") is { } no)
+                throw new RoomAccessException(no, 403);
             panels.Allow(n, ip, rule);
             note(ctx, "share.backup.allow", $"A phone may stand in for “{was.Name}” (IP ID {ip:X2}) in slot {n} while it is offline, {rule.Minutes} minutes at a time{(rule.Internet ? ", also from the internet" : "")}", n);
             return Results.Ok(Dto(panels, n));
@@ -63,7 +63,7 @@ internal static class BackupPanelEndpoints
 
         slotApi.MapPost("/backup-panels/{ipid}/open", (int n, string ipid, HttpContext ctx) => Try(ctx, ipid, ip =>
         {
-            if (!CareEndpoints.MayShow(Principal.Current)) throw new RoomAccessException("Only a person can use the panel this way, not an API token or an assistant.", 403);
+            if (PersonOnly.WhyNot(Principal.Current, "use the panel this way") is { } no) throw new RoomAccessException(no, 403);
             var (link, name, made) = panels.Open(n, ip);
             if (made) note(ctx, "share.backup.open", $"Opened “{name}” of slot {n} in a browser while the panel is offline", n);
             return Results.Ok(new { path = "/s/" + link.Token, until = link.ExpiresAt });

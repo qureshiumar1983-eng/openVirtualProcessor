@@ -109,7 +109,7 @@ public sealed class VisitService : IDisposable
     /// <summary>How much there is to do in a room, to choose from.</summary>
     public (int Desk, int Care) Waiting(int slot) => (_desk.Queue(n => n == slot).Count, _care.List(slot).Count(c => c.State != "off" && c.Days <= CareAheadDays));
 
-    /// <summary>Begins a visit. Throws <see cref="ArgumentException"/>, or <see cref="InvalidOperationException"/> if it can't be saved.</summary>
+    /// <summary>Begins a visit; sent again with the same <paramref name="op"/> by the same person for the same rooms, it is the one that was begun. Throws <see cref="ArgumentException"/>, or <see cref="InvalidOperationException"/> if it can't be saved.</summary>
     public Visit Start(IReadOnlyList<int> slots, VisitChange c, string by, string? op = null)
     {
         slots = slots.Distinct().Order().ToList();
@@ -120,7 +120,7 @@ public sealed class VisitService : IDisposable
         v = v with { Steps = slots.SelectMany(n => Found(n).Append(new VisitStep { Id = NewId(), Slot = n, Kind = VisitStep.Check, Title = "Check the room" })).Take(MaxSteps).ToList() };
         lock (_gate)
         {
-            if (op != null && _visits.Values.FirstOrDefault(x => x.Ops.Contains(op)) is { } same) return Seen(same);
+            if (op != null && _visits.Values.FirstOrDefault(x => x.Ops.Contains(op) && x.StartedBy == by && x.Slots.SequenceEqual(slots)) is { } same) return Seen(same);
             if (_visits.Values.Count(x => x.Finished == null) >= MaxOpen) throw new ArgumentException($"There can be {MaxOpen} open visits. Finish one first.");
             foreach (var old in _visits.Values.Where(x => x.Finished != null).OrderBy(x => x.Finished).Take(Math.Max(0, _visits.Count + 1 - MaxVisits)).ToList()) Remove(old.Id);
             Write(v);

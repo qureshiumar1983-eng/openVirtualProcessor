@@ -9,7 +9,7 @@ namespace OpenVP.Server;
 /// <summary>Known issues (docs/known-issues.md) for the pages and REST; the MCP tool uses the same shapes. Nothing here touches the room.</summary>
 internal static class KnownIssueEndpoints
 {
-    public const string OnlyAPerson = "Only a person can put words on the page behind the QR code, not an API token or an assistant. Do it on the Room health page.";
+    public const string OnlyAPerson = "Only a person can put or change words on the page behind the QR code, not an API token, the access key or an assistant. " + PersonOnly.How;
 
     /// <summary>For the people who look after the rooms.</summary>
     public static object Shape(KnownIssueService s, KnownIssue i) => new
@@ -59,7 +59,7 @@ internal static class KnownIssueEndpoints
         IResult Put(int n, string? id, HttpContext ctx, JsonElement body) => Try(() =>
         {
             var c = new KnownIssueChange(Text(body, "title"), Text(body, "workaround"), Text(body, "symptom"), Text(body, "expected"), Text(body, "start"), Text(body, "end"), Switch(body, "autoClose"), Switch(body, "helpPage"));
-            var i = Save(issues, n, id, c, By(ctx), id == null ? Text(body, "report") : null, id == null ? Text(body, "alert") : null, CareEndpoints.MayShow(Principal.Current));
+            var i = Save(issues, n, id, c, By(ctx), id == null ? Text(body, "report") : null, id == null ? Text(body, "alert") : null, PersonOnly.Is(Principal.Current));
             note(ctx, "issue.save", $"{(id == null ? "Added" : "Changed")} the known issue “{i.Title}” in slot {n}{(i.HelpPage ? ", also on the room's QR page" : "")}", n);
             return Results.Ok(Shape(issues, i));
         });
@@ -81,7 +81,7 @@ internal static class KnownIssueEndpoints
         }));
         slotApi.MapPost("/known-issues/{id}/reopen", (int n, string id, HttpContext ctx) => Try(() =>
         {
-            if (Reopen(issues, n, id, CareEndpoints.MayShow(Principal.Current)) is not { } i) return Error(404, KnownIssueService.NotThere);
+            if (Reopen(issues, n, id, PersonOnly.Is(Principal.Current)) is not { } i) return Error(404, KnownIssueService.NotThere);
             note(ctx, "issue.reopen", $"Opened the known issue “{i.Title}” in slot {n} again", n);
             return Results.Ok(Shape(issues, i));
         }));

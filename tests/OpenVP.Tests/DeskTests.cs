@@ -203,11 +203,13 @@ public static class DeskTests
             Assert.True(Ask(hubUrl, reader, "get_fleet_desk", new()).Text.Contains("no picture") && !Ask(hubUrl, other, "get_fleet_desk", new()).Text.Contains("no picture"), "their sites only");
             var at = $"/admin/api/desk/torys/1/{id}";
             Assert.True(admin.Post(at + "/assign", new { to = "Lee" }) is { Status: 502 } no && no.Text.Contains("AlertAck") && admin.Post(at + "/delete", new { }).Status == 404 && ro.Get(url).Json.GetProperty("assignee").GetString() == "Kim", "a site that only lets the hub read says no");
-            s.Put("/api/hub-link", new { scope = "programmer" });
-            Assert.Eventually(() => hub.Sessions.Online("torys")?.Scope == "programmer", "raised", 8000);
-            Assert.True(admin.Post(at + "/assign", new { to = "Lee" }).Text.Contains("Allow AI testing"), "nor in a slot that isn't marked");
-            s.Put("/api/slots/1/settings", new { mcpTesting = true });
-            Assert.True(admin.Post(at + "/assign", new { to = "Lee" }) is { Status: 200 } yes && yes.Text.Contains("Lee"), "and then it works");
+            s.Put("/api/hub-link", new { scope = "technician" });
+            Assert.Eventually(() => hub.Sessions.Online("torys")?.Scope == "technician", "raised", 8000);
+            Assert.True(admin.Post(at + "/assign", new { to = "Lee" }) is { Status: 200 } yes && yes.Text.Contains("Lee"), "a technician's access is enough, and the slot needn't be marked for testing: nothing in the room changes");
+            var tech = hub.Store.AddPerson("Tech", "technician", ["torys"]).Token;
+            Assert.True(!Ask(hubUrl, tech, "service_desk", new() { ["site"] = "torys", ["slot"] = 1, ["action"] = "note", ["id"] = id, ["text"] = "On my way" }).Error, "a note through the hub");
+            var press = Ask(hubUrl, tech, "control_slot", new() { ["site"] = "torys", ["slot"] = 1, ["action"] = "restart" });
+            Assert.True(press.Error && press.Text.Contains("Allow AI testing"), "what touches the room still needs the mark: " + press.Text);
             var t = admin.Post("/admin/api/talk/torys/1", new { playbook = "no-picture", symptom = "no-picture" });
             Assert.True(t.Status == 200 && t.Json.GetProperty("caller").GetString() == "user", "read aloud from the hub: " + t.Text);
             Assert.True(admin.Post($"/admin/api/talk/torys/1/{t.Json.GetProperty("id").GetString()}", new { seq = 0, action = "stop" }).Status == 200 && new SecClient(s, "wrong", hubUrl).Get("/admin/api/desk").Status == 401, "stopped");
