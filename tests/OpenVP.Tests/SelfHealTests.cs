@@ -240,7 +240,7 @@ public static class SelfHealTests
         // Saving the settings starts over with them; that is no failure.
         r.On(change: s => s with { MaxPerIncident = 5 }); r.Pass(60);
         Assert.True(!r.Called && r.S.View(1).Now.Single() is { Running: false, Waiting: "The settings were changed." }, "starts over");
-        r.Pass(90);
+        r.Pass(70);
         Assert.True(r.Ran == "press,press" && r.S.View(1).Now.Single().Running, "at work again: " + r.Ran);
         r.S.Pause(1, "Tess"); r.Pass(60);
         Assert.True(r.Ran == "press,press" && r.Engine.List(1, activeOnly: true).Count == 0 && r.S.View(1).Stopped!.By == "Tess" && r.Last.Outcome == "left", "stopped: " + r.Last.Text);
