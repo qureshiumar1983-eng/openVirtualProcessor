@@ -6,62 +6,61 @@ using OpenVP.SimplSharp;
 namespace Crestron.SimplSharpPro.DM
 {
     /// <summary>
-    /// Event IDs of <see cref="Switch.DMInputChange"/>. These are OpenVP's own numbers: a program compiled against Crestron's SDK
-    /// has the SDK's numbers built in, so a handler that compares <see cref="DMInputEventArgs.EventId"/> with them may not match.
-    /// Reading the feedback (<see cref="DMInput.VideoDetectedFeedback"/> ...) always gives the current value.
+    /// Event IDs of <see cref="Switch.DMInputChange"/>: the SDK's numbers, which a program compiled against it has built in, so a
+    /// handler that compares <see cref="DMInputEventArgs.EventId"/> with them matches.
     /// </summary>
     public static class DMInputEventIds
     {
-        public const int VideoDetectedEventId = 1;
-        public const int InputNameEventId = 2;
-        public const int NameFeedbackEventId = 3;
-        public const int InputNameFeedbackEventId = 4;
-        public const int EndpointOnlineEventId = 5;
-        public const int OnlineFeedbackEventId = 6;
-        public const int SourceSyncEventId = 7;
+        public const int VideoDetectedEventId = 9;
+        public const int InputNameEventId = 3;
+        public const int NameFeedbackEventId = 176;
+        public const int InputNameFeedbackEventId = 346;
+        public const int EndpointOnlineEventId = 7;
+        public const int OnlineFeedbackEventId = 19;
+        public const int SourceSyncEventId = 14;
         public const int UsbRoutedToEventId = 8;
-        public const int ResolutionEventId = 9;
-        public const int HorizontalResolutionFeedbackEventId = 10;
-        public const int VerticalResolutionFeedbackEventId = 11;
-        public const int FramesPerSecondFeedbackEventId = 12;
-        public const int HdcpSupportOnEventId = 13;
-        public const int HdcpSupportOffEventId = 14;
-        public const int HdcpCapabilityFeedbackEventId = 15;
-        public const int StartEventId = 16;
-        public const int StopEventId = 17;
-        public const int PauseEventId = 18;
-        public const int ServerUrlEventId = 19;
-        public const int MulticastAddressEventId = 20;
+        public const int ResolutionEventId = 120;
+        public const int HorizontalResolutionFeedbackEventId = 268;
+        public const int VerticalResolutionFeedbackEventId = 267;
+        public const int FramesPerSecondFeedbackEventId = 266;
+        public const int HdcpSupportOnEventId = 10;
+        public const int HdcpSupportOffEventId = 11;
+        public const int HdcpCapabilityFeedbackEventId = 238;
+        public const int StartEventId = 93;
+        public const int StopEventId = 94;
+        public const int PauseEventId = 95;
+        public const int ServerUrlEventId = 97;
+        public const int MulticastAddressEventId = 101;
     }
 
-    /// <summary>Event IDs of <see cref="Switch.DMOutputChange"/> (OpenVP's own numbers; see <see cref="DMInputEventIds"/>).</summary>
+    /// <summary>Event IDs of <see cref="Switch.DMOutputChange"/> (the SDK's numbers; see <see cref="DMInputEventIds"/>).</summary>
     public static class DMOutputEventIds
     {
-        public const int VideoOutEventId = 1;
-        public const int AudioOutEventId = 2;
-        public const int UsbRoutedToEventId = 3;
-        public const int OutputNameEventId = 4;
-        public const int NameFeedbackEventId = 5;
-        public const int EndpointOnlineEventId = 6;
-        public const int OnlineFeedbackEventId = 7;
-        public const int VolumeEventId = 8;
-        public const int DisabledByHdcpEventId = 9;
-        public const int ResolutionEventId = 10;
-        public const int HdcpTransmitterModeFeedbackEventId = 11;
-        public const int StartEventId = 12;
-        public const int StopEventId = 13;
-        public const int PauseEventId = 14;
+        public const int VideoOutEventId = 12;
+        public const int AudioOutEventId = 10;
+        public const int UsbRoutedToEventId = 11;
+        public const int OutputNameEventId = 2;
+        public const int NameFeedbackEventId = 122;
+        public const int EndpointOnlineEventId = 7;
+        public const int OnlineFeedbackEventId = 17;
+        public const int VolumeEventId = 41;
+        public const int DisabledByHdcpEventId = 4;
+        public const int ResolutionEventId = 92;
+        public const int HdcpTransmitterModeFeedbackEventId = 125;
+        public const int StartEventId = 67;
+        public const int StopEventId = 68;
+        public const int PauseEventId = 69;
     }
 
-    /// <summary>Event IDs of <see cref="Switch.DMSystemChange"/> (OpenVP's own numbers; see <see cref="DMInputEventIds"/>).</summary>
+    /// <summary>Event IDs of <see cref="Switch.DMSystemChange"/> (the SDK's numbers; see <see cref="DMInputEventIds"/>).</summary>
     public static class DMSystemEventIds
     {
-        public const int AudioBreakawayEventId = 1;
-        public const int USBBreakawayEventId = 2;
-        public const int SystemIdEventId = 3;
-        public const int SystemIdBusyEventId = 4;
-        public const int FrontPanelLockOnEventId = 5;
-        public const int FrontPanelLockOffEventId = 6;
+        public const int AudioBreakawayEventId = 4;
+        public const int USBBreakawayEventId = 6;
+        public const int SystemIdEventId = 8;
+        public const int SystemIdBusyEventId = 7;
+        public const int FrontPanelLockOnEventId = 11;
+        public const int FrontPanelLockOffEventId = 10;
     }
 
     /// <summary>Something about a switcher input changed: <see cref="Number"/> says which input, <see cref="EventId"/> what.</summary>

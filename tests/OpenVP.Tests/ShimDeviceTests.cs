@@ -457,6 +457,16 @@ public static class ShimDeviceTests
         lock (online) Assert.True(online.SequenceEqual([true, false]), "the program sees it go offline");
     }
 
+    [Test]
+    public static void Switcher_event_numbers_are_the_sdks()
+    {
+        // Compiled programs have these built in.
+        Assert.Equal(12, Crestron.SimplSharpPro.DM.DMOutputEventIds.VideoOutEventId, "video route");
+        Assert.Equal(10, Crestron.SimplSharpPro.DM.DMOutputEventIds.AudioOutEventId, "audio route");
+        Assert.Equal(9, Crestron.SimplSharpPro.DM.DMInputEventIds.VideoDetectedEventId, "video detected");
+        Assert.Equal(4, Crestron.SimplSharpPro.DM.DMSystemEventIds.AudioBreakawayEventId, "audio breakaway");
+    }
+
     private static (byte type, byte[] payload) Read(NetworkStream net)
     {
         var h = new byte[3];
