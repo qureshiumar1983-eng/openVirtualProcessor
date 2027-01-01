@@ -24,7 +24,9 @@ L '| | |'; L '|---|---|'
 L "| Device class | ``$($m.device.class)`` at IP ID $($m.device.ipId), slot $($m.device.slot) |"
 if (@($m.device.cards | Where-Object { $_ }).Count) { L "| Cards | $(@($m.device.cards) -join ', ') |" }
 if ($m.device.sample) { L "| Tested | The first $($m.device.sample) and the last of each set of inputs, outputs or ports |" }
-L "| Processor | $($m.processor.address): $($m.processor.version) |"
+# The model and firmware only: the full text has the processor's serial number and MAC address.
+$pv = [regex]::Match([string]$m.processor.version, '^(\S+).*?\[(v[\d.]+)')
+L "| Processor | $($pv.Groups[1].Value), $($pv.Groups[2].Value) |"
 L "| Sign-on | $($m.signOn.used) ($($m.signOn.connectResult)); tried: $((@($m.signOn.tried) | ForEach-Object { "$($_.form) = $($_.state)" }) -join ', ') |"
 L "| Tests | $($m.tested.commands) commands, $($m.tested.feedback) feedback observations |"
 L
