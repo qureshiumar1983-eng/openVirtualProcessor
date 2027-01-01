@@ -1,0 +1,159 @@
+# CrestronConnectedDisplayV2: joins as a processor uses them. Made by tools/DeviceGen/make-map.py from CrestronConnectedDisplayV2-20270101-170942.
+T	Audio.MuteOff	c03.d4	call
+T	Audio.MuteOn	c03.d3	call
+T	Audio.MuteToggle	c03.d5	call
+T	Audio.Volume	c03.a1	set
+T	Audio.VolumeDown	c03.d2	set
+T	Audio.VolumeUp	c03.d1	set
+T	DeviceInformation.AssignedToName	c06.s2	set
+T	DeviceInformation.Location	c06.s3	set
+T	DeviceInformation.ProjectorName	c06.s1	set
+T	DeviceInformation.ProjectorPosition	c06.s4	set
+T	DeviceInformation.RoomName	c06.s5	set
+T	Messaging.EmergencyAlertCode	c04.a1	set	None=0|General=1|Building=2|Environmental=3|Fire=4|Medical=5|Police=6|Safety=7|Weather=8
+T	Messaging.EmergencyMessage	c04.s3	set
+T	Messaging.HelpMessage	c04.s1	set
+T	Power.PowerOff	c01.d2	call
+T	Power.PowerOn	c01.d1	call
+T	Video.ImageConfiguration.BacklightLevel	c02.c03.a5	set
+T	Video.ImageConfiguration.BacklightMinus	c02.c03.d11	set
+T	Video.ImageConfiguration.BacklightPlus	c02.c03.d10	set
+T	Video.ImageConfiguration.BrightnessLevel	c02.c03.a2	set
+T	Video.ImageConfiguration.BrightnessMinus	c02.c03.d4	set
+T	Video.ImageConfiguration.BrightnessPlus	c02.c03.d3	set
+T	Video.ImageConfiguration.ColorLevel	c02.c03.a1	set
+T	Video.ImageConfiguration.ColorMinus	c02.c03.d2	set
+T	Video.ImageConfiguration.ColorPlus	c02.c03.d1	set
+T	Video.ImageConfiguration.ContrastLevel	c02.c03.a3	set
+T	Video.ImageConfiguration.ContrastMinus	c02.c03.d6	set
+T	Video.ImageConfiguration.ContrastPlus	c02.c03.d5	set
+T	Video.ImageConfiguration.SharpnessLevel	c02.c03.a4	set
+T	Video.ImageConfiguration.SharpnessMinus	c02.c03.d8	set
+T	Video.ImageConfiguration.SharpnessPlus	c02.c03.d7	set
+T	Video.ImageControl.AvMuteOff	c02.c02.d9	call
+T	Video.ImageControl.AvMuteOn	c02.c02.d8	call
+T	Video.ImageControl.FreezeOff	c02.c02.d6	call
+T	Video.ImageControl.FreezeOn	c02.c02.d5	call
+T	Video.ImageControl.ImageMuteOff	c02.c02.d3	call
+T	Video.ImageControl.ImageMuteOn	c02.c02.d2	call
+T	Video.Source.SourceSelect	c02.c01.a2	set
+F	Audio.MuteOffFeedback	c03.d4
+F	Audio.MuteOnFeedback	c03.d3
+F	Audio.VolumeFeedback	c03.a1
+F	DeviceInformation.AssignedToNameFeedback	c06.s2
+F	DeviceInformation.CrestronVersionFeedback	c06.s16
+F	DeviceInformation.DeviceIdStringFeedback	c06.s25
+F	DeviceInformation.FirmwareVersionFeedback	c06.s15
+F	DeviceInformation.LocationFeedback	c06.s3
+F	DeviceInformation.PresetModeFeedback	c06.s27
+F	DeviceInformation.ProjectorNameFeedback	c06.s1
+F	DeviceInformation.ProjectorPositionFeedback	c06.s4
+F	DeviceInformation.ResolutionFeedback	c06.s26
+F	DeviceInformation.RoomNameFeedback	c06.s5
+F	DeviceInformation.StatusMessageFeedback	c06.s10
+F	DeviceInformation.TemperatureFeedback	c06.a1
+F	DeviceInformation.UpdateAvailableFeedback	c06.d1
+F	Messaging.EmergencyAlertCodeReceivedFeedback	c04.a1
+F	Messaging.EmergencyMessageReceivedFeedback	c04.s3
+F	Messaging.EmergencySupportedMessageFeedback	c04.d1
+F	Messaging.HelpMessageReceivedFeedback	c04.s1
+F	Power.PowerOffFeedback	c01.d2
+F	Power.PowerOnFeedback	c01.d1
+F	Video.ImageConfiguration.BacklightLevelFeedback	c02.c03.a5
+F	Video.ImageConfiguration.BacklightSupportedFeedback	c02.c03.d9
+F	Video.ImageConfiguration.BrightnessLevelFeedback	c02.c03.a2
+F	Video.ImageConfiguration.ColorLevelFeedback	c02.c03.a1
+F	Video.ImageConfiguration.ContrastLevelFeedback	c02.c03.a3
+F	Video.ImageConfiguration.SharpnessLevelFeedback	c02.c03.a4
+F	Video.ImageControl.AvMuteOffFeedback	c02.c02.d9
+F	Video.ImageControl.AvMuteOnFeedback	c02.c02.d8
+F	Video.ImageControl.AvMuteSupportedFeedback	c02.c02.d7
+F	Video.ImageControl.FreezeOffFeedback	c02.c02.d6
+F	Video.ImageControl.FreezeOnFeedback	c02.c02.d5
+F	Video.ImageControl.FreezeSupportedFeedback	c02.c02.d4
+F	Video.ImageControl.ImageMuteOffFeedback	c02.c02.d3
+F	Video.ImageControl.ImageMuteOnFeedback	c02.c02.d2
+F	Video.ImageControl.ImageMuteSupportedFeedback	c02.c02.d1
+F	Video.Source.CurrentSourceFeedback	c02.c01.s1
+F	Video.Source.SourceCountFeedback	c02.c01.a1
+F	Video.Source.SourceSelectFeedback	c02.c01.a2
+F	Video.Source.SourceTypeFeedback[10]	c02.c01.s19
+F	Video.Source.SourceTypeFeedback[11]	c02.c01.s20
+F	Video.Source.SourceTypeFeedback[12]	c02.c01.s21
+F	Video.Source.SourceTypeFeedback[13]	c02.c01.s22
+F	Video.Source.SourceTypeFeedback[14]	c02.c01.s23
+F	Video.Source.SourceTypeFeedback[15]	c02.c01.s24
+F	Video.Source.SourceTypeFeedback[16]	c02.c01.s25
+F	Video.Source.SourceTypeFeedback[17]	c02.c01.s26
+F	Video.Source.SourceTypeFeedback[18]	c02.c01.s27
+F	Video.Source.SourceTypeFeedback[19]	c02.c01.s28
+F	Video.Source.SourceTypeFeedback[1]	c02.c01.s10
+F	Video.Source.SourceTypeFeedback[20]	c02.c01.s29
+F	Video.Source.SourceTypeFeedback[2]	c02.c01.s11
+F	Video.Source.SourceTypeFeedback[3]	c02.c01.s12
+F	Video.Source.SourceTypeFeedback[4]	c02.c01.s13
+F	Video.Source.SourceTypeFeedback[5]	c02.c01.s14
+F	Video.Source.SourceTypeFeedback[6]	c02.c01.s15
+F	Video.Source.SourceTypeFeedback[7]	c02.c01.s16
+F	Video.Source.SourceTypeFeedback[8]	c02.c01.s17
+F	Video.Source.SourceTypeFeedback[9]	c02.c01.s18
+E	Audio.MuteOffFeedback	Device	BaseEvent	18	0
+E	Audio.MuteOnFeedback	Device	BaseEvent	17	0
+E	Audio.VolumeFeedback	Device	BaseEvent	37	0
+E	DeviceInformation.AssignedToNameFeedback	Device	BaseEvent	52	0
+E	DeviceInformation.CrestronVersionFeedback	Device	BaseEvent	64	0
+E	DeviceInformation.DeviceIdStringFeedback	Device	BaseEvent	45	0
+E	DeviceInformation.FirmwareVersionFeedback	Device	BaseEvent	57	0
+E	DeviceInformation.LocationFeedback	Device	BaseEvent	53	0
+E	DeviceInformation.PresetModeFeedback	Device	BaseEvent	56	0
+E	DeviceInformation.ProjectorNameFeedback	Device	BaseEvent	51	0
+E	DeviceInformation.ProjectorPositionFeedback	Device	BaseEvent	54	0
+E	DeviceInformation.ResolutionFeedback	Device	BaseEvent	55	0
+E	DeviceInformation.RoomNameFeedback	Device	BaseEvent	58	0
+E	DeviceInformation.StatusMessageFeedback	Device	BaseEvent	40	0
+E	DeviceInformation.TemperatureFeedback	Device	BaseEvent	38	0
+E	DeviceInformation.UpdateAvailableFeedback	Device	BaseEvent	69	0
+E	Messaging.EmergencyAlertCodeReceivedFeedback	Device	BaseEvent	30	0
+E	Messaging.EmergencyMessageReceivedFeedback	Device	BaseEvent	44	0
+E	Messaging.EmergencySupportedMessageFeedback	Device	BaseEvent	4	0
+E	Messaging.HelpMessageReceivedFeedback	Device	BaseEvent	39	0
+E	Power.PowerOffFeedback	Device	BaseEvent	3	0
+E	Power.PowerOnFeedback	Device	BaseEvent	2	0
+E	Video.ImageConfiguration.BacklightLevelFeedback	Device	BaseEvent	73	0
+E	Video.ImageConfiguration.BacklightSupportedFeedback	Device	BaseEvent	72	0
+E	Video.ImageConfiguration.BrightnessLevelFeedback	Device	BaseEvent	32	0
+E	Video.ImageConfiguration.ColorLevelFeedback	Device	BaseEvent	31	0
+E	Video.ImageConfiguration.ContrastLevelFeedback	Device	BaseEvent	33	0
+E	Video.ImageConfiguration.SharpnessLevelFeedback	Device	BaseEvent	34	0
+E	Video.ImageControl.AvMuteOffFeedback	Device	BaseEvent	22	0
+E	Video.ImageControl.AvMuteOnFeedback	Device	BaseEvent	21	0
+E	Video.ImageControl.AvMuteSupportedFeedback	Device	BaseEvent	71	0
+E	Video.ImageControl.FreezeOffFeedback	Device	BaseEvent	62	0
+E	Video.ImageControl.FreezeOnFeedback	Device	BaseEvent	61	0
+E	Video.ImageControl.FreezeSupportedFeedback	Device	BaseEvent	63	0
+E	Video.ImageControl.ImageMuteOffFeedback	Device	BaseEvent	6	0
+E	Video.ImageControl.ImageMuteOnFeedback	Device	BaseEvent	5	0
+E	Video.ImageControl.ImageMuteSupportedFeedback	Device	BaseEvent	70	0
+E	Video.Source.CurrentSourceFeedback	Device	BaseEvent	43	0
+E	Video.Source.SourceCountFeedback	Device	BaseEvent	66	0
+E	Video.Source.SourceSelectFeedback	Device	BaseEvent	60	0
+E	Video.Source.SourceTypeFeedback[10]	Device	BaseEvent	67	10
+E	Video.Source.SourceTypeFeedback[11]	Device	BaseEvent	67	11
+E	Video.Source.SourceTypeFeedback[12]	Device	BaseEvent	67	12
+E	Video.Source.SourceTypeFeedback[13]	Device	BaseEvent	67	13
+E	Video.Source.SourceTypeFeedback[14]	Device	BaseEvent	67	14
+E	Video.Source.SourceTypeFeedback[15]	Device	BaseEvent	67	15
+E	Video.Source.SourceTypeFeedback[16]	Device	BaseEvent	67	16
+E	Video.Source.SourceTypeFeedback[17]	Device	BaseEvent	67	17
+E	Video.Source.SourceTypeFeedback[18]	Device	BaseEvent	67	18
+E	Video.Source.SourceTypeFeedback[19]	Device	BaseEvent	67	19
+E	Video.Source.SourceTypeFeedback[1]	Device	BaseEvent	67	1
+E	Video.Source.SourceTypeFeedback[20]	Device	BaseEvent	67	20
+E	Video.Source.SourceTypeFeedback[2]	Device	BaseEvent	67	2
+E	Video.Source.SourceTypeFeedback[3]	Device	BaseEvent	67	3
+E	Video.Source.SourceTypeFeedback[4]	Device	BaseEvent	67	4
+E	Video.Source.SourceTypeFeedback[5]	Device	BaseEvent	67	5
+E	Video.Source.SourceTypeFeedback[6]	Device	BaseEvent	67	6
+E	Video.Source.SourceTypeFeedback[7]	Device	BaseEvent	67	7
+E	Video.Source.SourceTypeFeedback[8]	Device	BaseEvent	67	8
+E	Video.Source.SourceTypeFeedback[9]	Device	BaseEvent	67	9

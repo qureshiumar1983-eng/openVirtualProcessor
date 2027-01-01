@@ -73,7 +73,8 @@ NAMED = {'AirMedia.Administration.InfrastructureModeEnabledFeedback': ('AirMedia
 
 NAMED_FOR = {'CenOdtCPoe': {'OrWhenVacatedFeedback': ('Device', 'CenOccupancySensorChange', 16, 0),
                             'RoomIsDarkFeedback': ('Device', 'BaseEvent', 30, 0),
-                            'RawOccupancyDetectedByUltrasonicSensorFeedback': ('Device', 'BaseEvent', 6, 0)}}
+                            'RawOccupancyDetectedByUltrasonicSensorFeedback': ('Device', 'BaseEvent', 6, 0)},
+             'CrestronConnectedDisplayV2': {'Power.PowerOffFeedback': ('Device', 'BaseEvent', 3, 0)}}
 
 def assign(seen, back):
     """Which event tells of which feedback. A processor prints now and then an event late, under the next property tested, so the

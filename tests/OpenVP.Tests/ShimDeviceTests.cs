@@ -577,6 +577,28 @@ public static class ShimDeviceTests
     }
 
     [Test]
+    public static void A_connected_display_turns_on_and_switches()
+    {
+        using var s = new AsSlot();
+        var tv = new Crestron.SimplSharpPro.CrestronConnected.CrestronConnectedDisplayV2(0x24, s.Cs);
+        var events = new List<int>();
+        tv.BaseEvent += (_, a) => events.Add(a.EventId);
+        Assert.Equal(eDeviceRegistrationUnRegistrationResponse.Success, tv.Register(), "registers"); s.Flush();
+        var dev = s.Slot.FindDevice(0x24)!;
+        tv.Power.PowerOn(); s.Flush();
+        Assert.True(tv.Power.PowerOnFeedback.BoolValue && !tv.Power.PowerOffFeedback.BoolValue, "on");
+        tv.Power.PowerOff(); s.Flush();
+        Assert.True(!tv.Power.PowerOnFeedback.BoolValue && tv.Power.PowerOffFeedback.BoolValue && events.Contains(3), "off: " + string.Join(",", events));
+        tv.Video.Source.SourceSelect.UShortValue = 2; s.Flush();
+        Assert.Equal((ushort)2, dev.GetFeedback(new JoinKey(SigKind.Analog, 2) { Component = "c02.c01" }), "source is c02.c01.a2");
+        Assert.Equal((ushort)2, tv.Video.Source.SourceSelectFeedback.UShortValue, "source answered");
+        tv.Audio.Volume.UShortValue = 20000; s.Flush();
+        Assert.Equal((ushort)20000, tv.Audio.VolumeFeedback.UShortValue, "volume answered");
+        tv.Audio.MuteOn(); s.Flush(); Assert.True(tv.Audio.MuteOnFeedback.BoolValue, "muted");
+        tv.Audio.MuteOff(); s.Flush(); Assert.True(!tv.Audio.MuteOnFeedback.BoolValue, "unmuted");
+    }
+
+    [Test]
     public static void A_flex_systems_extenders_get_their_reserved_joins()
     {
         using var s = new AsSlot();

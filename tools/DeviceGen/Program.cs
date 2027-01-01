@@ -251,6 +251,6 @@ sealed class Generator(List<Type> sdk, Dictionary<string, Type> have)
 
     static string Model(Type t) => t.Name switch
     {
-        "Am3200" => "AM-3200", "Am3100" => "AM-3100", "DmNax8Zsa" => "DM-NAX-8ZSA", "CenOdtCPoe" => "CEN-ODT-C-POE", "UcEngineFlexTeams" => "UC-ENGINE (Flex, Teams)", "UcEngineFlexZoom" => "UC-ENGINE (Flex, Zoom)", _ => t.Name
+        "Am3200" => "AM-3200", "Am3100" => "AM-3100", "DmNax8Zsa" => "DM-NAX-8ZSA", "CenOdtCPoe" => "CEN-ODT-C-POE", "CrestronConnectedDisplayV2" => "Crestron Connected display", "UcEngineFlexTeams" => "UC-ENGINE (Flex, Teams)", "UcEngineFlexZoom" => "UC-ENGINE (Flex, Zoom)", _ => t.Name
     };
 }

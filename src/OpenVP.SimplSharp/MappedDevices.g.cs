@@ -741,6 +741,321 @@ namespace Crestron.SimplSharpPro.AudioDistribution
     public enum eZoneConfigurationSupportLevel { Level1 = 1, Level2 = 2, Level3 = 3 }
 }
 
+namespace Crestron.SimplSharpPro.CrestronConnected
+{
+    public class CrestronConnectedDisplayV2 : MappedDevice
+    {
+        public class CCAudio : global::Crestron.SimplSharpPro.CrestronConnected.CrestronInternalDevice
+        {
+            public class CCDecoding : global::Crestron.SimplSharpPro.CrestronConnected.CrestronInternalDevice
+            {
+                internal CCDecoding(object parent, PartJoins joins) : base(parent, joins) { }
+                public global::System.Object Parent => ParentPart;
+                public global::System.Object UserSpecifiedObject { get; set; }
+                public global::Crestron.SimplSharpPro.UShortInputSig AudioDecodingMethod => J.UShortIn("AudioDecodingMethod");
+                public global::Crestron.SimplSharpPro.UShortOutputSig AudioDecodingMethodFeedback => J.UShortOut("AudioDecodingMethodFeedback");
+                public global::Crestron.SimplSharpPro.StringOutputSig AvailableAudioDecodingFeedback => J.StringOut("AvailableAudioDecodingFeedback");
+                public global::Crestron.SimplSharpPro.StringOutputSig CurrentAudioDecodingDetailNameFeedback => J.StringOut("CurrentAudioDecodingDetailNameFeedback");
+            }
+            internal CCAudio(object parent, PartJoins joins) : base(parent, joins) { }
+            public global::System.Object Parent => ParentPart;
+            public global::System.Object UserSpecifiedObject { get; set; }
+            public global::Crestron.SimplSharpPro.CrestronConnected.CrestronConnectedDisplayV2.CCAudio.CCDecoding Decoding => J.Once("Decoding", () => new global::Crestron.SimplSharpPro.CrestronConnected.CrestronConnectedDisplayV2.CCAudio.CCDecoding(this, J.Child("Decoding")));
+            public global::Crestron.SimplSharpPro.BoolInputSig VolumeUp => J.BoolIn("VolumeUp");
+            public global::Crestron.SimplSharpPro.BoolInputSig VolumeDown => J.BoolIn("VolumeDown");
+            public global::Crestron.SimplSharpPro.UShortInputSig Volume => J.UShortIn("Volume");
+            public global::Crestron.SimplSharpPro.UShortOutputSig VolumeFeedback => J.UShortOut("VolumeFeedback");
+            public global::Crestron.SimplSharpPro.BoolOutputSig MuteOnFeedback => J.BoolOut("MuteOnFeedback");
+            public global::Crestron.SimplSharpPro.BoolOutputSig MuteOffFeedback => J.BoolOut("MuteOffFeedback");
+            public void MuteOn() { J.Call("MuteOn"); }
+            public void MuteOff() { J.Call("MuteOff"); }
+            public void MuteToggle() { J.Call("MuteToggle"); }
+        }
+        public class CCConsumables : DevicePart
+        {
+            public class CCLamps : DevicePart
+            {
+                internal CCLamps(object parent, PartJoins joins) : base(parent, joins) { }
+                public global::System.Object Parent => ParentPart;
+                public global::System.Object UserSpecifiedObject { get; set; }
+                public global::Crestron.SimplSharpPro.UShortOutputSig LampCountFeedback => J.UShortOut("LampCountFeedback");
+                public global::Crestron.SimplSharpPro.CrestronCollection<global::Crestron.SimplSharpPro.UShortOutputSig> LampHoursFeedback => J.Collection<global::Crestron.SimplSharpPro.UShortOutputSig>("LampHoursFeedback", i => J.UShortOut($"LampHoursFeedback[{i}]"));
+                public global::Crestron.SimplSharpPro.CrestronCollection<global::Crestron.SimplSharpPro.StringOutputSig> LampHoursTextFeedback => J.Collection<global::Crestron.SimplSharpPro.StringOutputSig>("LampHoursTextFeedback", i => J.StringOut($"LampHoursTextFeedback[{i}]"));
+            }
+            internal CCConsumables(object parent, PartJoins joins) : base(parent, joins) { }
+            public global::System.Object Parent => ParentPart;
+            public global::System.Object UserSpecifiedObject { get; set; }
+            public global::Crestron.SimplSharpPro.CrestronConnected.CrestronConnectedDisplayV2.CCConsumables.CCLamps Lamps => J.Once("Lamps", () => new global::Crestron.SimplSharpPro.CrestronConnected.CrestronConnectedDisplayV2.CCConsumables.CCLamps(this, J.Child("Lamps")));
+        }
+        public class CCDeviceInformation : global::Crestron.SimplSharpPro.CrestronConnected.CrestronInternalDevice
+        {
+            internal CCDeviceInformation(object parent, PartJoins joins) : base(parent, joins) { }
+            public global::System.Object Parent => ParentPart;
+            public global::System.Object UserSpecifiedObject { get; set; }
+            public global::Crestron.SimplSharpPro.BoolOutputSig UpdateAvailableFeedback => J.BoolOut("UpdateAvailableFeedback");
+            public global::Crestron.SimplSharpPro.UShortOutputSig TemperatureFeedback => J.UShortOut("TemperatureFeedback");
+            public global::Crestron.SimplSharpPro.StringInputSig ProjectorName => J.StringIn("ProjectorName");
+            public global::Crestron.SimplSharpPro.StringInputSig AssignedToName => J.StringIn("AssignedToName");
+            public global::Crestron.SimplSharpPro.StringInputSig Location => J.StringIn("Location");
+            public global::Crestron.SimplSharpPro.StringInputSig ProjectorPosition => J.StringIn("ProjectorPosition");
+            public global::Crestron.SimplSharpPro.StringInputSig RoomName => J.StringIn("RoomName");
+            public global::Crestron.SimplSharpPro.StringOutputSig ProjectorNameFeedback => J.StringOut("ProjectorNameFeedback");
+            public global::Crestron.SimplSharpPro.StringOutputSig AssignedToNameFeedback => J.StringOut("AssignedToNameFeedback");
+            public global::Crestron.SimplSharpPro.StringOutputSig LocationFeedback => J.StringOut("LocationFeedback");
+            public global::Crestron.SimplSharpPro.StringOutputSig ProjectorPositionFeedback => J.StringOut("ProjectorPositionFeedback");
+            public global::Crestron.SimplSharpPro.StringOutputSig RoomNameFeedback => J.StringOut("RoomNameFeedback");
+            public global::Crestron.SimplSharpPro.StringOutputSig StatusMessageFeedback => J.StringOut("StatusMessageFeedback");
+            public global::Crestron.SimplSharpPro.StringOutputSig FirmwareVersionFeedback => J.StringOut("FirmwareVersionFeedback");
+            public global::Crestron.SimplSharpPro.StringOutputSig CrestronVersionFeedback => J.StringOut("CrestronVersionFeedback");
+            public global::Crestron.SimplSharpPro.StringOutputSig DeviceIdStringFeedback => J.StringOut("DeviceIdStringFeedback");
+            public global::Crestron.SimplSharpPro.StringOutputSig ResolutionFeedback => J.StringOut("ResolutionFeedback");
+            public global::Crestron.SimplSharpPro.StringOutputSig PresetModeFeedback => J.StringOut("PresetModeFeedback");
+        }
+        public class CCMessaging : DevicePart
+        {
+            internal CCMessaging(object parent, PartJoins joins) : base(parent, joins) { }
+            public global::System.Object Parent => ParentPart;
+            public global::System.Object UserSpecifiedObject { get; set; }
+            public global::Crestron.SimplSharpPro.BoolOutputSig EmergencySupportedMessageFeedback => J.BoolOut("EmergencySupportedMessageFeedback");
+            public global::Crestron.SimplSharpPro.CrestronConnected.RoomViewConnectedDisplay.eEmergencyAlertCodes EmergencyAlertCode { get => J.Get<global::Crestron.SimplSharpPro.CrestronConnected.RoomViewConnectedDisplay.eEmergencyAlertCodes>("EmergencyAlertCode"); set => J.Set("EmergencyAlertCode", value); }
+            public global::Crestron.SimplSharpPro.CrestronConnected.RoomViewConnectedDisplay.eEmergencyAlertCodes EmergencyAlertCodeReceivedFeedback { get => J.Get<global::Crestron.SimplSharpPro.CrestronConnected.RoomViewConnectedDisplay.eEmergencyAlertCodes>("EmergencyAlertCodeReceivedFeedback"); }
+            public global::Crestron.SimplSharpPro.StringInputSig HelpMessage => J.StringIn("HelpMessage");
+            public global::Crestron.SimplSharpPro.StringInputSig EmergencyMessage => J.StringIn("EmergencyMessage");
+            public global::Crestron.SimplSharpPro.StringOutputSig HelpMessageReceivedFeedback => J.StringOut("HelpMessageReceivedFeedback");
+            public global::Crestron.SimplSharpPro.StringOutputSig EmergencyMessageReceivedFeedback => J.StringOut("EmergencyMessageReceivedFeedback");
+        }
+        public class CCNetwork : DevicePart
+        {
+            internal CCNetwork(object parent, PartJoins joins) : base(parent, joins) { }
+            public global::System.Object Parent => ParentPart;
+            public global::System.Object UserSpecifiedObject { get; set; }
+            public global::Crestron.SimplSharpPro.BoolOutputSig DhcpEnableFeedback => J.BoolOut("DhcpEnableFeedback");
+            public global::Crestron.SimplSharpPro.BoolOutputSig DhcpDisableFeedback => J.BoolOut("DhcpDisableFeedback");
+            public global::Crestron.SimplSharpPro.StringOutputSig IpAddressFeedback => J.StringOut("IpAddressFeedback");
+            public global::Crestron.SimplSharpPro.StringOutputSig SubnetMaskFeedback => J.StringOut("SubnetMaskFeedback");
+            public global::Crestron.SimplSharpPro.StringOutputSig DefaultGatewayFeedback => J.StringOut("DefaultGatewayFeedback");
+            public global::Crestron.SimplSharpPro.StringOutputSig DnsServerFeedback => J.StringOut("DnsServerFeedback");
+            public global::Crestron.SimplSharpPro.StringOutputSig MacAddressFeedback => J.StringOut("MacAddressFeedback");
+        }
+        public class CCPower : global::Crestron.SimplSharpPro.CrestronConnected.CrestronInternalDevice
+        {
+            public class CCWarmUpCoolDown : DevicePart
+            {
+                internal CCWarmUpCoolDown(object parent, PartJoins joins) : base(parent, joins) { }
+                public global::System.Object Parent => ParentPart;
+                public global::System.Object UserSpecifiedObject { get; set; }
+                public global::Crestron.SimplSharpPro.BoolOutputSig WarmingUpFeedback => J.BoolOut("WarmingUpFeedback");
+                public global::Crestron.SimplSharpPro.BoolOutputSig CoolingDownFeedback => J.BoolOut("CoolingDownFeedback");
+                public global::Crestron.SimplSharpPro.UShortOutputSig WarmingUpProgressFeedback => J.UShortOut("WarmingUpProgressFeedback");
+                public global::Crestron.SimplSharpPro.UShortOutputSig CoolingDownProgressFeedback => J.UShortOut("CoolingDownProgressFeedback");
+            }
+            internal CCPower(object parent, PartJoins joins) : base(parent, joins) { }
+            public global::System.Object Parent => ParentPart;
+            public global::System.Object UserSpecifiedObject { get; set; }
+            public global::Crestron.SimplSharpPro.CrestronConnected.CrestronConnectedDisplayV2.CCPower.CCWarmUpCoolDown WarmUpCoolDown => J.Once("WarmUpCoolDown", () => new global::Crestron.SimplSharpPro.CrestronConnected.CrestronConnectedDisplayV2.CCPower.CCWarmUpCoolDown(this, J.Child("WarmUpCoolDown")));
+            public global::Crestron.SimplSharpPro.BoolOutputSig PowerOnFeedback => J.BoolOut("PowerOnFeedback");
+            public global::Crestron.SimplSharpPro.BoolOutputSig PowerOffFeedback => J.BoolOut("PowerOffFeedback");
+            public void PowerOn() { J.Call("PowerOn"); }
+            public void PowerOff() { J.Call("PowerOff"); }
+        }
+        public class CCVideo : global::Crestron.SimplSharpPro.CrestronConnected.CrestronInternalDevice
+        {
+            public class CCImageConfiguration : DevicePart
+            {
+                internal CCImageConfiguration(object parent, PartJoins joins) : base(parent, joins) { }
+                public global::System.Object Parent => ParentPart;
+                public global::System.Object UserSpecifiedObject { get; set; }
+                public global::Crestron.SimplSharpPro.BoolInputSig ColorPlus => J.BoolIn("ColorPlus");
+                public global::Crestron.SimplSharpPro.BoolInputSig ColorMinus => J.BoolIn("ColorMinus");
+                public global::Crestron.SimplSharpPro.BoolInputSig BrightnessPlus => J.BoolIn("BrightnessPlus");
+                public global::Crestron.SimplSharpPro.BoolInputSig BrightnessMinus => J.BoolIn("BrightnessMinus");
+                public global::Crestron.SimplSharpPro.BoolInputSig ContrastPlus => J.BoolIn("ContrastPlus");
+                public global::Crestron.SimplSharpPro.BoolInputSig ContrastMinus => J.BoolIn("ContrastMinus");
+                public global::Crestron.SimplSharpPro.BoolInputSig SharpnessPlus => J.BoolIn("SharpnessPlus");
+                public global::Crestron.SimplSharpPro.BoolInputSig SharpnessMinus => J.BoolIn("SharpnessMinus");
+                public global::Crestron.SimplSharpPro.BoolInputSig BacklightPlus => J.BoolIn("BacklightPlus");
+                public global::Crestron.SimplSharpPro.BoolInputSig BacklightMinus => J.BoolIn("BacklightMinus");
+                public global::Crestron.SimplSharpPro.UShortInputSig ColorLevel => J.UShortIn("ColorLevel");
+                public global::Crestron.SimplSharpPro.UShortInputSig BrightnessLevel => J.UShortIn("BrightnessLevel");
+                public global::Crestron.SimplSharpPro.UShortInputSig ContrastLevel => J.UShortIn("ContrastLevel");
+                public global::Crestron.SimplSharpPro.UShortInputSig SharpnessLevel => J.UShortIn("SharpnessLevel");
+                public global::Crestron.SimplSharpPro.UShortInputSig BacklightLevel => J.UShortIn("BacklightLevel");
+                public global::Crestron.SimplSharpPro.BoolOutputSig BacklightSupportedFeedback => J.BoolOut("BacklightSupportedFeedback");
+                public global::Crestron.SimplSharpPro.UShortOutputSig ColorLevelFeedback => J.UShortOut("ColorLevelFeedback");
+                public global::Crestron.SimplSharpPro.UShortOutputSig BrightnessLevelFeedback => J.UShortOut("BrightnessLevelFeedback");
+                public global::Crestron.SimplSharpPro.UShortOutputSig ContrastLevelFeedback => J.UShortOut("ContrastLevelFeedback");
+                public global::Crestron.SimplSharpPro.UShortOutputSig SharpnessLevelFeedback => J.UShortOut("SharpnessLevelFeedback");
+                public global::Crestron.SimplSharpPro.UShortOutputSig BacklightLevelFeedback => J.UShortOut("BacklightLevelFeedback");
+            }
+            public class CCImageControl : DevicePart
+            {
+                internal CCImageControl(object parent, PartJoins joins) : base(parent, joins) { }
+                public global::System.Object Parent => ParentPart;
+                public global::System.Object UserSpecifiedObject { get; set; }
+                public global::Crestron.SimplSharpPro.BoolOutputSig ImageMuteSupportedFeedback => J.BoolOut("ImageMuteSupportedFeedback");
+                public global::Crestron.SimplSharpPro.BoolOutputSig ImageMuteOnFeedback => J.BoolOut("ImageMuteOnFeedback");
+                public global::Crestron.SimplSharpPro.BoolOutputSig ImageMuteOffFeedback => J.BoolOut("ImageMuteOffFeedback");
+                public global::Crestron.SimplSharpPro.BoolOutputSig FreezeSupportedFeedback => J.BoolOut("FreezeSupportedFeedback");
+                public global::Crestron.SimplSharpPro.BoolOutputSig AvMuteSupportedFeedback => J.BoolOut("AvMuteSupportedFeedback");
+                public global::Crestron.SimplSharpPro.BoolOutputSig FreezeOnFeedback => J.BoolOut("FreezeOnFeedback");
+                public global::Crestron.SimplSharpPro.BoolOutputSig FreezeOffFeedback => J.BoolOut("FreezeOffFeedback");
+                public global::Crestron.SimplSharpPro.BoolOutputSig AvMuteOnFeedback => J.BoolOut("AvMuteOnFeedback");
+                public global::Crestron.SimplSharpPro.BoolOutputSig AvMuteOffFeedback => J.BoolOut("AvMuteOffFeedback");
+                public void ImageMuteOn() { J.Call("ImageMuteOn"); }
+                public void ImageMuteOff() { J.Call("ImageMuteOff"); }
+                public void FreezeOn() { J.Call("FreezeOn"); }
+                public void FreezeOff() { J.Call("FreezeOff"); }
+                public void AvMuteOn() { J.Call("AvMuteOn"); }
+                public void AvMuteOff() { J.Call("AvMuteOff"); }
+            }
+            public class CCSource : global::Crestron.SimplSharpPro.CrestronConnected.CrestronInternalDevice
+            {
+                internal CCSource(object parent, PartJoins joins) : base(parent, joins) { }
+                public global::System.Object Parent => ParentPart;
+                public global::System.Object UserSpecifiedObject { get; set; }
+                public global::Crestron.SimplSharpPro.UShortOutputSig SourceCountFeedback => J.UShortOut("SourceCountFeedback");
+                public global::Crestron.SimplSharpPro.UShortOutputSig SourceSelectFeedback => J.UShortOut("SourceSelectFeedback");
+                public global::Crestron.SimplSharpPro.UShortInputSig SourceSelect => J.UShortIn("SourceSelect");
+                public global::Crestron.SimplSharpPro.StringOutputSig CurrentSourceFeedback => J.StringOut("CurrentSourceFeedback");
+                public global::Crestron.SimplSharpPro.CrestronCollection<global::Crestron.SimplSharpPro.StringOutputSig> SourceTypeFeedback => J.Collection<global::Crestron.SimplSharpPro.StringOutputSig>("SourceTypeFeedback", i => J.StringOut($"SourceTypeFeedback[{i}]"));
+            }
+            public class CCSourceName : global::Crestron.SimplSharpPro.CrestronConnected.CrestronInternalDevice
+            {
+                internal CCSourceName(object parent, PartJoins joins) : base(parent, joins) { }
+                public global::System.Object Parent => ParentPart;
+                public global::System.Object UserSpecifiedObject { get; set; }
+                public global::Crestron.SimplSharpPro.BoolOutputSig SourceNamingSupportFeedback => J.BoolOut("SourceNamingSupportFeedback");
+                public global::Crestron.SimplSharpPro.CrestronCollection<global::Crestron.SimplSharpPro.StringInputSig> SourceNameText => J.Collection<global::Crestron.SimplSharpPro.StringInputSig>("SourceNameText", i => J.StringIn($"SourceNameText[{i}]"));
+                public global::Crestron.SimplSharpPro.CrestronCollection<global::Crestron.SimplSharpPro.StringOutputSig> SourceNameTextFeedback => J.Collection<global::Crestron.SimplSharpPro.StringOutputSig>("SourceNameTextFeedback", i => J.StringOut($"SourceNameTextFeedback[{i}]"));
+            }
+            internal CCVideo(object parent, PartJoins joins) : base(parent, joins) { }
+            public global::System.Object Parent => ParentPart;
+            public global::System.Object UserSpecifiedObject { get; set; }
+            public global::Crestron.SimplSharpPro.CrestronConnected.CrestronConnectedDisplayV2.CCVideo.CCSource Source => J.Once("Source", () => new global::Crestron.SimplSharpPro.CrestronConnected.CrestronConnectedDisplayV2.CCVideo.CCSource(this, J.Child("Source")));
+            public global::Crestron.SimplSharpPro.CrestronConnected.CrestronConnectedDisplayV2.CCVideo.CCImageControl ImageControl => J.Once("ImageControl", () => new global::Crestron.SimplSharpPro.CrestronConnected.CrestronConnectedDisplayV2.CCVideo.CCImageControl(this, J.Child("ImageControl")));
+            public global::Crestron.SimplSharpPro.CrestronConnected.CrestronConnectedDisplayV2.CCVideo.CCImageConfiguration ImageConfiguration => J.Once("ImageConfiguration", () => new global::Crestron.SimplSharpPro.CrestronConnected.CrestronConnectedDisplayV2.CCVideo.CCImageConfiguration(this, J.Child("ImageConfiguration")));
+            public global::Crestron.SimplSharpPro.CrestronConnected.CrestronConnectedDisplayV2.CCVideo.CCSourceName SourceName => J.Once("SourceName", () => new global::Crestron.SimplSharpPro.CrestronConnected.CrestronConnectedDisplayV2.CCVideo.CCSourceName(this, J.Child("SourceName")));
+        }
+        public CrestronConnectedDisplayV2(uint ipId, global::Crestron.SimplSharpPro.CrestronControlSystem controlSystem) : base(ipId, "CrestronConnectedDisplayV2", "Crestron Connected display", controlSystem) { }
+        public global::Crestron.SimplSharpPro.CrestronConnected.CrestronConnectedDisplayV2.CCPower Power => J.Once("Power", () => new global::Crestron.SimplSharpPro.CrestronConnected.CrestronConnectedDisplayV2.CCPower(this, J.Child("Power")));
+        public global::Crestron.SimplSharpPro.CrestronConnected.CrestronConnectedDisplayV2.CCVideo Video => J.Once("Video", () => new global::Crestron.SimplSharpPro.CrestronConnected.CrestronConnectedDisplayV2.CCVideo(this, J.Child("Video")));
+        public global::Crestron.SimplSharpPro.CrestronConnected.CrestronConnectedDisplayV2.CCAudio Audio => J.Once("Audio", () => new global::Crestron.SimplSharpPro.CrestronConnected.CrestronConnectedDisplayV2.CCAudio(this, J.Child("Audio")));
+        public global::Crestron.SimplSharpPro.CrestronConnected.CrestronConnectedDisplayV2.CCMessaging Messaging => J.Once("Messaging", () => new global::Crestron.SimplSharpPro.CrestronConnected.CrestronConnectedDisplayV2.CCMessaging(this, J.Child("Messaging")));
+        public global::Crestron.SimplSharpPro.CrestronConnected.CrestronConnectedDisplayV2.CCNetwork Network => J.Once("Network", () => new global::Crestron.SimplSharpPro.CrestronConnected.CrestronConnectedDisplayV2.CCNetwork(this, J.Child("Network")));
+        public global::Crestron.SimplSharpPro.CrestronConnected.CrestronConnectedDisplayV2.CCDeviceInformation DeviceInformation => J.Once("DeviceInformation", () => new global::Crestron.SimplSharpPro.CrestronConnected.CrestronConnectedDisplayV2.CCDeviceInformation(this, J.Child("DeviceInformation")));
+        public global::Crestron.SimplSharpPro.CrestronConnected.CrestronConnectedDisplayV2.CCConsumables Consumables => J.Once("Consumables", () => new global::Crestron.SimplSharpPro.CrestronConnected.CrestronConnectedDisplayV2.CCConsumables(this, J.Child("Consumables")));
+    }
+    public class CrestronInternalDevice : DevicePart
+    {
+        internal CrestronInternalDevice(object parent, PartJoins joins) : base(parent, joins) { }
+    }
+    public abstract class RoomViewConnectedDisplay : MappedDevice
+    {
+        public enum eEmergencyAlertCodes { None = 0, General = 1, Building = 2, Environmental = 3, Fire = 4, Medical = 5, Police = 6, Safety = 7, Weather = 8 }
+        internal RoomViewConnectedDisplay(uint id, string map, string model, global::Crestron.SimplSharpPro.CrestronControlSystem cs) : base(id, map, model, cs) { }
+        public global::Crestron.SimplSharpPro.CrestronCollection<global::Crestron.SimplSharpPro.BoolInputSig> SourceSelectSigs => J.Collection<global::Crestron.SimplSharpPro.BoolInputSig>("SourceSelectSigs", i => J.BoolIn($"SourceSelectSigs[{i}]"));
+        public global::Crestron.SimplSharpPro.BoolOutputSig OnlineFeedback => J.BoolOut("OnlineFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig PowerOnFeedback => J.BoolOut("PowerOnFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig PowerOffFeedback => J.BoolOut("PowerOffFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig EmergencyMessageSupportedFeedback => J.BoolOut("EmergencyMessageSupportedFeedback");
+        public global::Crestron.SimplSharpPro.CrestronCollection<global::Crestron.SimplSharpPro.BoolOutputSig> SourceSelectFeedbackSigs => J.Collection<global::Crestron.SimplSharpPro.BoolOutputSig>("SourceSelectFeedbackSigs", i => J.BoolOut($"SourceSelectFeedbackSigs[{i}]"));
+        public global::Crestron.SimplSharpPro.BoolOutputSig ImageMuteOnFeedback => J.BoolOut("ImageMuteOnFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig ImageMuteOffFeedback => J.BoolOut("ImageMuteOffFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig ColorPlusFeedback => J.BoolOut("ColorPlusFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig ColorMinusFeedback => J.BoolOut("ColorMinusFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig BrightnessPlusFeedback => J.BoolOut("BrightnessPlusFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig BrightnessMinusFeedback => J.BoolOut("BrightnessMinusFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig ContrastPlusFeedback => J.BoolOut("ContrastPlusFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig ContrastMinusFeedback => J.BoolOut("ContrastMinusFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig SharpnessPlusFeedback => J.BoolOut("SharpnessPlusFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig SharpnessMinusFeedback => J.BoolOut("SharpnessMinusFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig VolumeUpFeedback => J.BoolOut("VolumeUpFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig VolumeDownFeedback => J.BoolOut("VolumeDownFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig MuteOnFeedback => J.BoolOut("MuteOnFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig MuteOffFeedback => J.BoolOut("MuteOffFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig WarmingUpFeedback => J.BoolOut("WarmingUpFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig CoolingDownFeedback => J.BoolOut("CoolingDownFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig AvMuteOffFeedback => J.BoolOut("AvMuteOffFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig AvMuteOnFeedback => J.BoolOut("AvMuteOnFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig DhcpEnableFeedback => J.BoolOut("DhcpEnableFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig DhcpDisableFeedback => J.BoolOut("DhcpDisableFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig UserPasswordEnableFeedback => J.BoolOut("UserPasswordEnableFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig UserPasswordDisableFeedback => J.BoolOut("UserPasswordDisableFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig AdminPasswordEnableFeedback => J.BoolOut("AdminPasswordEnableFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig AdminPasswordDisableFeedback => J.BoolOut("AdminPasswordDisableFeedback");
+        public global::Crestron.SimplSharpPro.CrestronConnected.RoomViewConnectedDisplay.eEmergencyAlertCodes EmergencyAlertCode { get => J.Get<global::Crestron.SimplSharpPro.CrestronConnected.RoomViewConnectedDisplay.eEmergencyAlertCodes>("EmergencyAlertCode"); set => J.Set("EmergencyAlertCode", value); }
+        public global::Crestron.SimplSharpPro.UShortInputSig ColorLevel => J.UShortIn("ColorLevel");
+        public global::Crestron.SimplSharpPro.UShortInputSig BrightnessLevel => J.UShortIn("BrightnessLevel");
+        public global::Crestron.SimplSharpPro.UShortInputSig ContrastLevel => J.UShortIn("ContrastLevel");
+        public global::Crestron.SimplSharpPro.UShortInputSig SharpnessLevel => J.UShortIn("SharpnessLevel");
+        public global::Crestron.SimplSharpPro.UShortInputSig Volume => J.UShortIn("Volume");
+        public global::Crestron.SimplSharpPro.UShortOutputSig LampHoursFeedback => J.UShortOut("LampHoursFeedback");
+        public global::Crestron.SimplSharpPro.CrestronConnected.RoomViewConnectedDisplay.eEmergencyAlertCodes EmergencyAlertCodeReceivedFeedback { get => J.Get<global::Crestron.SimplSharpPro.CrestronConnected.RoomViewConnectedDisplay.eEmergencyAlertCodes>("EmergencyAlertCodeReceivedFeedback"); }
+        public global::Crestron.SimplSharpPro.UShortOutputSig ColorLevelFeedback => J.UShortOut("ColorLevelFeedback");
+        public global::Crestron.SimplSharpPro.UShortOutputSig BrightnessLevelFeedback => J.UShortOut("BrightnessLevelFeedback");
+        public global::Crestron.SimplSharpPro.UShortOutputSig ContrastLevelFeedback => J.UShortOut("ContrastLevelFeedback");
+        public global::Crestron.SimplSharpPro.UShortOutputSig SharpnessLevelFeedback => J.UShortOut("SharpnessLevelFeedback");
+        public global::Crestron.SimplSharpPro.UShortOutputSig WarmingUpProgressFeedback => J.UShortOut("WarmingUpProgressFeedback");
+        public global::Crestron.SimplSharpPro.UShortOutputSig CoolingDownProgressFeedback => J.UShortOut("CoolingDownProgressFeedback");
+        public global::Crestron.SimplSharpPro.UShortOutputSig VolumeFeedback => J.UShortOut("VolumeFeedback");
+        public global::Crestron.SimplSharpPro.UShortOutputSig TemperatureFeedback => J.UShortOut("TemperatureFeedback");
+        public global::Crestron.SimplSharpPro.StringInputSig HelpMessage => J.StringIn("HelpMessage");
+        public global::Crestron.SimplSharpPro.StringInputSig EmergencyMessage => J.StringIn("EmergencyMessage");
+        public global::Crestron.SimplSharpPro.StringInputSig ProjectorName => J.StringIn("ProjectorName");
+        public global::Crestron.SimplSharpPro.StringInputSig AssignedToName => J.StringIn("AssignedToName");
+        public global::Crestron.SimplSharpPro.StringInputSig Location => J.StringIn("Location");
+        public global::Crestron.SimplSharpPro.StringInputSig ProjectorPosition => J.StringIn("ProjectorPosition");
+        public global::Crestron.SimplSharpPro.StringInputSig RoomName => J.StringIn("RoomName");
+        public global::Crestron.SimplSharpPro.StringInputSig UserNewPassword => J.StringIn("UserNewPassword");
+        public global::Crestron.SimplSharpPro.StringInputSig AdminNewPassword => J.StringIn("AdminNewPassword");
+        public global::Crestron.SimplSharpPro.CrestronCollection<global::Crestron.SimplSharpPro.StringInputSig> SourceNameTextSigs => J.Collection<global::Crestron.SimplSharpPro.StringInputSig>("SourceNameTextSigs", i => J.StringIn($"SourceNameTextSigs[{i}]"));
+        public global::Crestron.SimplSharpPro.StringOutputSig HelpMessageReceivedFeedback => J.StringOut("HelpMessageReceivedFeedback");
+        public global::Crestron.SimplSharpPro.StringOutputSig StatusMessageFeedback => J.StringOut("StatusMessageFeedback");
+        public global::Crestron.SimplSharpPro.StringOutputSig PowerStatusFeedback => J.StringOut("PowerStatusFeedback");
+        public global::Crestron.SimplSharpPro.StringOutputSig LampHoursTextFeedback => J.StringOut("LampHoursTextFeedback");
+        public global::Crestron.SimplSharpPro.StringOutputSig CurrentSourceFeedback => J.StringOut("CurrentSourceFeedback");
+        public global::Crestron.SimplSharpPro.StringOutputSig EmergencyMessageReceivedFeedback => J.StringOut("EmergencyMessageReceivedFeedback");
+        public global::Crestron.SimplSharpPro.StringOutputSig DeviceIdStringFeedback => J.StringOut("DeviceIdStringFeedback");
+        public global::Crestron.SimplSharpPro.StringOutputSig IpAddressFeedback => J.StringOut("IpAddressFeedback");
+        public global::Crestron.SimplSharpPro.StringOutputSig SubnetMaskFeedback => J.StringOut("SubnetMaskFeedback");
+        public global::Crestron.SimplSharpPro.StringOutputSig DefaultGatewayFeedback => J.StringOut("DefaultGatewayFeedback");
+        public global::Crestron.SimplSharpPro.StringOutputSig DnsServerFeedback => J.StringOut("DnsServerFeedback");
+        public global::Crestron.SimplSharpPro.StringOutputSig MacAddressFeedback => J.StringOut("MacAddressFeedback");
+        public global::Crestron.SimplSharpPro.StringOutputSig ProjectorNameFeedback => J.StringOut("ProjectorNameFeedback");
+        public global::Crestron.SimplSharpPro.StringOutputSig AssignedToNameFeedback => J.StringOut("AssignedToNameFeedback");
+        public global::Crestron.SimplSharpPro.StringOutputSig LocationFeedback => J.StringOut("LocationFeedback");
+        public global::Crestron.SimplSharpPro.StringOutputSig ProjectorPositionFeedback => J.StringOut("ProjectorPositionFeedback");
+        public global::Crestron.SimplSharpPro.StringOutputSig ResolutionFeedback => J.StringOut("ResolutionFeedback");
+        public global::Crestron.SimplSharpPro.StringOutputSig PresetModeFeedback => J.StringOut("PresetModeFeedback");
+        public global::Crestron.SimplSharpPro.StringOutputSig FirmwareVersionFeedback => J.StringOut("FirmwareVersionFeedback");
+        public global::Crestron.SimplSharpPro.StringOutputSig RoomNameFeedback => J.StringOut("RoomNameFeedback");
+        public global::Crestron.SimplSharpPro.CrestronCollection<global::Crestron.SimplSharpPro.StringOutputSig> SourceNameTextFeedbackSigs => J.Collection<global::Crestron.SimplSharpPro.StringOutputSig>("SourceNameTextFeedbackSigs", i => J.StringOut($"SourceNameTextFeedbackSigs[{i}]"));
+        public void PowerOn() { J.Call("PowerOn"); }
+        public void PowerOff() { J.Call("PowerOff"); }
+        public void ImageMuteOn() { J.Call("ImageMuteOn"); }
+        public void ImageMuteOff() { J.Call("ImageMuteOff"); }
+        public void ColorPlus() { J.Call("ColorPlus"); }
+        public void ColorMinus() { J.Call("ColorMinus"); }
+        public void BrightnessPlus() { J.Call("BrightnessPlus"); }
+        public void BrightnessMinus() { J.Call("BrightnessMinus"); }
+        public void ContrastPlus() { J.Call("ContrastPlus"); }
+        public void ContrastMinus() { J.Call("ContrastMinus"); }
+        public void SharpnessPlus() { J.Call("SharpnessPlus"); }
+        public void SharpnessMinus() { J.Call("SharpnessMinus"); }
+        public void VolumeUp() { J.Call("VolumeUp"); }
+        public void VolumeDown() { J.Call("VolumeDown"); }
+        public void MuteOn() { J.Call("MuteOn"); }
+        public void MuteOff() { J.Call("MuteOff"); }
+        public void MuteToggle() { J.Call("MuteToggle"); }
+        public void AvMuteOff() { J.Call("AvMuteOff"); }
+        public void AvMuteOn() { J.Call("AvMuteOn"); }
+        public void UserPasswordEnable() { J.Call("UserPasswordEnable"); }
+        public void UserPasswordDisable() { J.Call("UserPasswordDisable"); }
+        public void AdminPasswordEnable() { J.Call("AdminPasswordEnable"); }
+        public void AdminPasswordDisable() { J.Call("AdminPasswordDisable"); }
+    }
+}
+
 namespace Crestron.SimplSharpPro.DM
 {
     public class Cec : DevicePart
