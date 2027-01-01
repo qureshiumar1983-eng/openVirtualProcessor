@@ -267,11 +267,12 @@ function NewTests([string[]]$entries) {
         }
         $options.Add(@($o))
       }
-      # One argument changes at a time, the others hold their last option.
+      # One argument changes at a time, the others hold their last option, or their first in a long list like a COM spec
+      # (whose last options, RS-485 among them, many ports refuse).
       $done = @{}
       for ($p = 0; $p -lt $options.Count; $p++) {
         foreach ($o in $options[$p]) {
-          $use = @(for ($q = 0; $q -lt $options.Count; $q++) { if ($q -eq $p) { $o } else { $options[$q][-1] } })
+          $use = @(for ($q = 0; $q -lt $options.Count; $q++) { if ($q -eq $p) { $o } elseif ($options.Count -ge 5) { $options[$q][0] } else { $options[$q][-1] } })
           $send = @($use | ForEach-Object { $_.send }) -join ' '
           if ($done[$send]) { continue }; $done[$send] = $true
           $plain.Add(@{ path = "$path($($kinds -join ', '))"; value = (@($use | ForEach-Object { $_.show }) -join ', '); console = "psargs $path $send" })
