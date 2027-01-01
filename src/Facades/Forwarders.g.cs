@@ -363,6 +363,8 @@
 [assembly: System.Runtime.CompilerServices.TypeForwardedTo(typeof(global::Crestron.SimplSharpPro.EthernetCommunication.ThreeSeriesTcpIpEthernetIntersystemCommunications))]
 [assembly: System.Runtime.CompilerServices.TypeForwardedTo(typeof(global::Crestron.SimplSharpPro.eVersiportConfiguration))]
 [assembly: System.Runtime.CompilerServices.TypeForwardedTo(typeof(global::Crestron.SimplSharpPro.eVersiportEvent))]
+[assembly: System.Runtime.CompilerServices.TypeForwardedTo(typeof(global::Crestron.SimplSharpPro.GeneralIO.CenOdtCPoe))]
+[assembly: System.Runtime.CompilerServices.TypeForwardedTo(typeof(global::Crestron.SimplSharpPro.GeneralIO.eSensitivityLevel))]
 [assembly: System.Runtime.CompilerServices.TypeForwardedTo(typeof(global::Crestron.SimplSharpPro.GeneralIO.GlsPartCn))]
 [assembly: System.Runtime.CompilerServices.TypeForwardedTo(typeof(global::Crestron.SimplSharpPro.GenericBase))]
 [assembly: System.Runtime.CompilerServices.TypeForwardedTo(typeof(global::Crestron.SimplSharpPro.GenericDevice))]

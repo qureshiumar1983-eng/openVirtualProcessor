@@ -547,6 +547,36 @@ public static class ShimDeviceTests
     }
 
     [Test]
+    public static void An_occupancy_sensor_tells_who_is_there()
+    {
+        using var s = new AsSlot();
+        var odt = new Crestron.SimplSharpPro.GeneralIO.CenOdtCPoe(0x23, s.Cs);
+        var state = new List<int>(); var setup = new List<int>();
+        odt.BaseEvent += (_, a) => state.Add(a.EventId);
+        odt.CenOccupancySensorChange += (_, a) => setup.Add(a.EventId);
+        Assert.Equal(eDeviceRegistrationUnRegistrationResponse.Success, odt.Register(), "registers"); s.Flush();
+        Assert.True(odt.IsOnline, "online");
+        var dev = s.Slot.FindDevice(0x23)!;
+
+        dev.ReceiveInput(new JoinKey(SigKind.Digital, 1), true); s.Flush();
+        Assert.True(odt.OccupancyDetectedFeedback.BoolValue && state.Contains(1), "occupied in the IP table (d1) raises BaseEvent 1: " + string.Join(",", state));
+        odt.ForceVacant(); s.Flush();
+        Assert.True(!odt.OccupancyDetectedFeedback.BoolValue && odt.VacancyDetectedFeedback.BoolValue && state.Contains(3), "ForceVacant");
+        odt.ForceOccupied(); s.Flush();
+        Assert.True(odt.OccupancyDetectedFeedback.BoolValue && !odt.VacancyDetectedFeedback.BoolValue, "ForceOccupied");
+
+        odt.AndWhenOccupied(); s.Flush();
+        Assert.True(odt.AndWhenOccupiedFeedback.BoolValue && !odt.OrWhenOccupiedFeedback.BoolValue && setup.Contains(25), "both sensors needed: " + string.Join(",", setup));
+        odt.OrWhenOccupied(); s.Flush();
+        Assert.True(!odt.AndWhenOccupiedFeedback.BoolValue && odt.OrWhenOccupiedFeedback.BoolValue, "either sensor");
+
+        odt.RemoteTimeout.UShortValue = 300; s.Flush();
+        Assert.Equal((ushort)300, dev.GetFeedback(new JoinKey(SigKind.Analog, 1)), "timeout is a1");
+        odt.PassiveInfraredSensorSensitivityInOccupiedState = Crestron.SimplSharpPro.GeneralIO.eSensitivityLevel.High; s.Flush();
+        Assert.Equal(Crestron.SimplSharpPro.GeneralIO.eSensitivityLevel.High, odt.PassiveInfraredSensorSensitivityInOccupiedStateFeedback, "sensitivity answered");
+    }
+
+    [Test]
     public static void A_flex_systems_extenders_get_their_reserved_joins()
     {
         using var s = new AsSlot();

@@ -1,0 +1,85 @@
+# CenOdtCPoe: joins as a processor uses them. Made by tools/DeviceGen/make-map.py from CenOdtCPoe-20270101-165420.
+T	AndWhenOccupied	c01.d12	call
+T	AndWhenVacated	c01.d10	call
+T	BrightToDarkThreshold	a12	set
+T	DarkToBrightThreshold	a11	set
+T	DisableLedFlash	c01.d4	call
+T	DisablePassiveInfraredSensor	c01.d18	call
+T	DisableRawStates	d12	call
+T	DisableShortTimeout	c01.d6	call
+T	DisableUltrasonicSensorSideA	c01.d14	call
+T	DisableUltrasonicSensorSideB	c01.d16	call
+T	EnableLedFlash	c01.d3	call
+T	EnablePassiveInfraredSensor	c01.d17	call
+T	EnableRawStates	d11	call
+T	EnableShortTimeout	c01.d5	call
+T	EnableUltrasonicSensorSideA	c01.d13	call
+T	EnableUltrasonicSensorSideB	c01.d15	call
+T	ForceOccupied	d6	call
+T	ForceVacant	d7	call
+T	IdentityModeOff	c01.d52	call
+T	IdentityModeOn	c01.d51	call
+T	InternalPhotoSensorMinimumChange	a4	set
+T	OrWhenOccupied	c01.d11	call
+T	OrWhenVacated	c01.d9	call
+T	PassiveInfraredSensorSensitivityInOccupiedState	c01.a3	set	Low=1|Medium=2|High=3
+T	PassiveInfraredSensorSensitivityInVacantState	c01.a4	set	Low=1|Medium=2|High=3
+T	RemoteTimeout	a1	set
+T	UltrasonicSensorSensitivityInOccupiedState	c01.a1	set	Low=1|Medium=2|High=3|XLow=4|TwoXLow=5|ThreeXLow=6
+T	UltrasonicSensorSensitivityInVacantState	c01.a2	set	Low=1|Medium=2|High=3|XLow=4|TwoXLow=5|ThreeXLow=6
+F	AndWhenOccupiedFeedback	c01.d12
+F	AndWhenVacatedFeedback	c01.d10
+F	BrightToDarkThresholdFeedback	a12
+F	CurrentTimeoutFeedback	a1
+F	DarkToBrightThresholdFeedback	a11
+F	GraceOccupancyDetectedFeedback	d3
+F	IdentityModeOnFeedback	c01.d51
+F	InternalPhotoSensorMinimumChangeFeedback	a4
+F	InternalPhotoSensorValueFeedback	a3
+F	LedFlashEnabledFeedback	c01.d3
+F	OccupancyDetectedFeedback	d1
+F	OrWhenOccupiedFeedback	c01.d11
+F	OrWhenVacatedFeedback	c01.d9
+F	PassiveInfraredSensorEnabledFeedback	c01.d17
+F	PassiveInfraredSensorSensitivityInOccupiedStateFeedback	c01.a3
+F	PassiveInfraredSensorSensitivityInVacantStateFeedback	c01.a4
+F	RawOccupancyDetectedByPassiveInfraredSensorFeedback	d14
+F	RawOccupancyDetectedByUltrasonicSensorFeedback	d15
+F	RawOccupancyDetectedFeedback	d13
+F	RawStatesEnabledFeedback	d11
+F	RoomIsBrightFeedback	d21
+F	RoomIsDarkFeedback	d22
+F	ShortTimeoutEnabledFeedback	c01.d5
+F	UltrasonicSensorSensitivityInOccupiedStateFeedback	c01.a1
+F	UltrasonicSensorSensitivityInVacantStateFeedback	c01.a2
+F	UltrasonicSensorSideAEnabledFeedback	c01.d13
+F	UltrasonicSensorSideBEnabledFeedback	c01.d15
+F	VacancyDetectedFeedback	d2
+E	AndWhenOccupiedFeedback	Device	CenOccupancySensorChange	25	0
+E	AndWhenVacatedFeedback	Device	CenOccupancySensorChange	17	0
+E	BrightToDarkThresholdFeedback	Device	BaseEvent	32	0
+E	CurrentTimeoutFeedback	Device	BaseEvent	7	0
+E	DarkToBrightThresholdFeedback	Device	BaseEvent	31	0
+E	GraceOccupancyDetectedFeedback	Device	BaseEvent	2	0
+E	IdentityModeOnFeedback	Device	CenOccupancySensorChange	27	0
+E	InternalPhotoSensorMinimumChangeFeedback	Device	BaseEvent	28	0
+E	InternalPhotoSensorValueFeedback	Device	BaseEvent	9	0
+E	LedFlashEnabledFeedback	Device	CenOccupancySensorChange	11	0
+E	OccupancyDetectedFeedback	Device	BaseEvent	1	0
+E	OrWhenOccupiedFeedback	Device	CenOccupancySensorChange	24	0
+E	OrWhenVacatedFeedback	Device	CenOccupancySensorChange	16	0
+E	PassiveInfraredSensorEnabledFeedback	Device	CenOccupancySensorChange	13	0
+E	PassiveInfraredSensorSensitivityInOccupiedStateFeedback	Device	CenOccupancySensorChange	14	0
+E	PassiveInfraredSensorSensitivityInVacantStateFeedback	Device	CenOccupancySensorChange	15	0
+E	RawOccupancyDetectedByPassiveInfraredSensorFeedback	Device	BaseEvent	5	0
+E	RawOccupancyDetectedByUltrasonicSensorFeedback	Device	BaseEvent	6	0
+E	RawOccupancyDetectedFeedback	Device	BaseEvent	4	0
+E	RawStatesEnabledFeedback	Device	BaseEvent	26	0
+E	RoomIsBrightFeedback	Device	BaseEvent	29	0
+E	RoomIsDarkFeedback	Device	BaseEvent	30	0
+E	ShortTimeoutEnabledFeedback	Device	CenOccupancySensorChange	12	0
+E	UltrasonicSensorSensitivityInOccupiedStateFeedback	Device	CenOccupancySensorChange	20	0
+E	UltrasonicSensorSensitivityInVacantStateFeedback	Device	CenOccupancySensorChange	21	0
+E	UltrasonicSensorSideAEnabledFeedback	Device	CenOccupancySensorChange	18	0
+E	UltrasonicSensorSideBEnabledFeedback	Device	CenOccupancySensorChange	19	0
+E	VacancyDetectedFeedback	Device	BaseEvent	3	0

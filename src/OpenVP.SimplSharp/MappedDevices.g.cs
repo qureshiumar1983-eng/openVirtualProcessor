@@ -1008,6 +1008,80 @@ namespace Crestron.SimplSharpPro.DeviceSupport
     public enum eStreamType { Receive = 0, Transmit = 1 }
 }
 
+namespace Crestron.SimplSharpPro.GeneralIO
+{
+    public class CenOdtCPoe : MappedDevice
+    {
+        public CenOdtCPoe(uint ipId, global::Crestron.SimplSharpPro.CrestronControlSystem controlSystem) : base(ipId, "CenOdtCPoe", "CEN-ODT-C-POE", controlSystem) { }
+        public global::Crestron.SimplSharpPro.BoolOutputSig OccupancyDetectedFeedback => J.BoolOut("OccupancyDetectedFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig VacancyDetectedFeedback => J.BoolOut("VacancyDetectedFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig GraceOccupancyDetectedFeedback => J.BoolOut("GraceOccupancyDetectedFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig RawStatesEnabledFeedback => J.BoolOut("RawStatesEnabledFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig RawOccupancyDetectedFeedback => J.BoolOut("RawOccupancyDetectedFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig RawOccupancyDetectedByPassiveInfraredSensorFeedback => J.BoolOut("RawOccupancyDetectedByPassiveInfraredSensorFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig RawOccupancyDetectedByUltrasonicSensorFeedback => J.BoolOut("RawOccupancyDetectedByUltrasonicSensorFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig RoomIsBrightFeedback => J.BoolOut("RoomIsBrightFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig RoomIsDarkFeedback => J.BoolOut("RoomIsDarkFeedback");
+        public global::Crestron.SimplSharpPro.UShortInputSig RemoteTimeout => J.UShortIn("RemoteTimeout");
+        public global::Crestron.SimplSharpPro.UShortOutputSig CurrentTimeoutFeedback => J.UShortOut("CurrentTimeoutFeedback");
+        public global::Crestron.SimplSharpPro.UShortOutputSig InternalPhotoSensorValueFeedback => J.UShortOut("InternalPhotoSensorValueFeedback");
+        public global::Crestron.SimplSharpPro.UShortInputSig InternalPhotoSensorMinimumChange => J.UShortIn("InternalPhotoSensorMinimumChange");
+        public global::Crestron.SimplSharpPro.UShortOutputSig InternalPhotoSensorMinimumChangeFeedback => J.UShortOut("InternalPhotoSensorMinimumChangeFeedback");
+        public global::Crestron.SimplSharpPro.UShortInputSig DarkToBrightThreshold => J.UShortIn("DarkToBrightThreshold");
+        public global::Crestron.SimplSharpPro.UShortOutputSig DarkToBrightThresholdFeedback => J.UShortOut("DarkToBrightThresholdFeedback");
+        public global::Crestron.SimplSharpPro.UShortInputSig BrightToDarkThreshold => J.UShortIn("BrightToDarkThreshold");
+        public global::Crestron.SimplSharpPro.UShortOutputSig BrightToDarkThresholdFeedback => J.UShortOut("BrightToDarkThresholdFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig LedFlashEnabledFeedback => J.BoolOut("LedFlashEnabledFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig ShortTimeoutEnabledFeedback => J.BoolOut("ShortTimeoutEnabledFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig OrWhenVacatedFeedback => J.BoolOut("OrWhenVacatedFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig AndWhenVacatedFeedback => J.BoolOut("AndWhenVacatedFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig OrWhenOccupiedFeedback => J.BoolOut("OrWhenOccupiedFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig AndWhenOccupiedFeedback => J.BoolOut("AndWhenOccupiedFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig UltrasonicSensorSideAEnabledFeedback => J.BoolOut("UltrasonicSensorSideAEnabledFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig UltrasonicSensorSideBEnabledFeedback => J.BoolOut("UltrasonicSensorSideBEnabledFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig PassiveInfraredSensorEnabledFeedback => J.BoolOut("PassiveInfraredSensorEnabledFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig IdentityModeOnFeedback => J.BoolOut("IdentityModeOnFeedback");
+        public global::Crestron.SimplSharpPro.GeneralIO.eSensitivityLevel PassiveInfraredSensorSensitivityInOccupiedState { get => J.Get<global::Crestron.SimplSharpPro.GeneralIO.eSensitivityLevel>("PassiveInfraredSensorSensitivityInOccupiedState"); set => J.Set("PassiveInfraredSensorSensitivityInOccupiedState", value); }
+        public global::Crestron.SimplSharpPro.GeneralIO.eSensitivityLevel PassiveInfraredSensorSensitivityInVacantState { get => J.Get<global::Crestron.SimplSharpPro.GeneralIO.eSensitivityLevel>("PassiveInfraredSensorSensitivityInVacantState"); set => J.Set("PassiveInfraredSensorSensitivityInVacantState", value); }
+        public global::Crestron.SimplSharpPro.GeneralIO.eSensitivityLevel UltrasonicSensorSensitivityInOccupiedState { get => J.Get<global::Crestron.SimplSharpPro.GeneralIO.eSensitivityLevel>("UltrasonicSensorSensitivityInOccupiedState"); set => J.Set("UltrasonicSensorSensitivityInOccupiedState", value); }
+        public global::Crestron.SimplSharpPro.GeneralIO.eSensitivityLevel UltrasonicSensorSensitivityInVacantState { get => J.Get<global::Crestron.SimplSharpPro.GeneralIO.eSensitivityLevel>("UltrasonicSensorSensitivityInVacantState"); set => J.Set("UltrasonicSensorSensitivityInVacantState", value); }
+        public global::Crestron.SimplSharpPro.GeneralIO.eSensitivityLevel UltrasonicSensorSensitivityInOccupiedStateFeedback { get => J.Get<global::Crestron.SimplSharpPro.GeneralIO.eSensitivityLevel>("UltrasonicSensorSensitivityInOccupiedStateFeedback"); }
+        public global::Crestron.SimplSharpPro.GeneralIO.eSensitivityLevel UltrasonicSensorSensitivityInVacantStateFeedback { get => J.Get<global::Crestron.SimplSharpPro.GeneralIO.eSensitivityLevel>("UltrasonicSensorSensitivityInVacantStateFeedback"); }
+        public global::Crestron.SimplSharpPro.GeneralIO.eSensitivityLevel PassiveInfraredSensorSensitivityInOccupiedStateFeedback { get => J.Get<global::Crestron.SimplSharpPro.GeneralIO.eSensitivityLevel>("PassiveInfraredSensorSensitivityInOccupiedStateFeedback"); }
+        public global::Crestron.SimplSharpPro.GeneralIO.eSensitivityLevel PassiveInfraredSensorSensitivityInVacantStateFeedback { get => J.Get<global::Crestron.SimplSharpPro.GeneralIO.eSensitivityLevel>("PassiveInfraredSensorSensitivityInVacantStateFeedback"); }
+        public void ForceOccupied() { J.Call("ForceOccupied"); }
+        public void ForceVacant() { J.Call("ForceVacant"); }
+        public void EnableRawStates() { J.Call("EnableRawStates"); }
+        public void DisableRawStates() { J.Call("DisableRawStates"); }
+        public void EnableLedFlash() { J.Call("EnableLedFlash"); }
+        public void DisableLedFlash() { J.Call("DisableLedFlash"); }
+        public void EnableShortTimeout() { J.Call("EnableShortTimeout"); }
+        public void DisableShortTimeout() { J.Call("DisableShortTimeout"); }
+        public void OrWhenVacated() { J.Call("OrWhenVacated"); }
+        public void AndWhenVacated() { J.Call("AndWhenVacated"); }
+        public void OrWhenOccupied() { J.Call("OrWhenOccupied"); }
+        public void AndWhenOccupied() { J.Call("AndWhenOccupied"); }
+        public void EnableUltrasonicSensorSideA() { J.Call("EnableUltrasonicSensorSideA"); }
+        public void DisableUltrasonicSensorSideA() { J.Call("DisableUltrasonicSensorSideA"); }
+        public void EnableUltrasonicSensorSideB() { J.Call("EnableUltrasonicSensorSideB"); }
+        public void DisableUltrasonicSensorSideB() { J.Call("DisableUltrasonicSensorSideB"); }
+        public void EnablePassiveInfraredSensor() { J.Call("EnablePassiveInfraredSensor"); }
+        public void DisablePassiveInfraredSensor() { J.Call("DisablePassiveInfraredSensor"); }
+        public void IdentityModeOn() { J.Call("IdentityModeOn"); }
+        public void IdentityModeOff() { J.Call("IdentityModeOff"); }
+        public event global::Crestron.SimplSharpPro.DeviceSupport.GenericEventHandler CenOccupancySensorChange;
+        internal override void RaiseOnDevice(string name, int id, int index, DevicePart source)
+        {
+            switch (name)
+            {
+                case "CenOccupancySensorChange": CenOccupancySensorChange?.Invoke(this, new global::Crestron.SimplSharpPro.DeviceSupport.GenericEventArgs(id, index, source)); return;
+            }
+            base.RaiseOnDevice(name, id, index, source);
+        }
+    }
+    public enum eSensitivityLevel { Low = 1, Medium = 2, High = 3, XLow = 4, TwoXLow = 5, ThreeXLow = 6 }
+}
+
 namespace Crestron.SimplSharpPro.UC
 {
     public class CcsUcCodec300LyncReservedSigs : global::Crestron.SimplSharpPro.DeviceExtender

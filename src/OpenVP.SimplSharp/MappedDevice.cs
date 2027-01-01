@@ -138,7 +138,7 @@ namespace OpenVP.SimplSharp
         private static string Opposite(string s)
         {
             var body = s.EndsWith("Feedback", StringComparison.Ordinal) ? s.Substring(0, s.Length - 8) : s; var tail = s.Substring(body.Length);
-            foreach (var (a, b) in new[] { ("Enabled", "Disabled"), ("Enable", "Disable"), ("On", "Off") })
+            foreach (var (a, b) in new[] { ("Enabled", "Disabled"), ("Enable", "Disable"), ("On", "Off"), ("OrWhen", "AndWhen") })
                 foreach (var (x, y) in new[] { (a, b), (b, a) })
                 {
                     if (body.EndsWith(x, StringComparison.Ordinal)) return body.Substring(0, body.Length - x.Length) + y + tail;
@@ -149,6 +149,9 @@ namespace OpenVP.SimplSharp
 
         private static IEnumerable<(string on, string off)> Pairs(string name)
         {
+            // An occupancy sensor told what to report: the two states are named after neither call.
+            if (name == "ForceOccupied") { yield return ("OccupancyDetectedFeedback", "VacancyDetectedFeedback"); yield break; }
+            if (name == "ForceVacant") { yield return ("VacancyDetectedFeedback", "OccupancyDetectedFeedback"); yield break; }
             var tries = new List<string> { name + "Feedback" };
             if (name.EndsWith("Enable", StringComparison.Ordinal) || name.EndsWith("Disable", StringComparison.Ordinal)) tries.Insert(0, name + "dFeedback");
             if (name.StartsWith("Enable", StringComparison.Ordinal)) tries.Add(name.Substring(6) + "EnabledFeedback");

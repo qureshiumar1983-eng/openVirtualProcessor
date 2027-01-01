@@ -71,6 +71,10 @@ NAMED = {'AirMedia.Administration.InfrastructureModeEnabledFeedback': ('AirMedia
          'AirMedia.RebootRequiredFeedback': ('AirMedia', 'AirMediaChange', 279, 0),
          'HdmiIn.VideoAttributes.HdcpActiveFeedback': ('HdmiIn.VideoAttributes', 'AttributeChange', 8, 0)}
 
+NAMED_FOR = {'CenOdtCPoe': {'OrWhenVacatedFeedback': ('Device', 'CenOccupancySensorChange', 16, 0),
+                            'RoomIsDarkFeedback': ('Device', 'BaseEvent', 30, 0),
+                            'RawOccupancyDetectedByUltrasonicSensorFeedback': ('Device', 'BaseEvent', 6, 0)}}
+
 def assign(seen, back):
     """Which event tells of which feedback. A processor prints now and then an event late, under the next property tested, so the
     counts are pooled over the ports of a set, and an event another property has a better claim to gives way to one that is its own."""
@@ -128,7 +132,7 @@ def main(run, out, given=None):
         for l in open(f) if os.path.exists(f) else ():
             c = l.rstrip('\n').split('\t')
             if c[0] == 'E' and c[1] in back and c[1] not in ev: ev[c[1]] = (c[2], c[3], int(c[4]), int(c[5]))
-        ev.update({p: e for p, e in NAMED.items() if p in back and p not in ev})
+    ev.update({p: e for p, e in {**NAMED, **NAMED_FOR.get(cls, {})}.items() if p in back and p not in ev})
     ev.update({p: e for (c, p), e in SETTLED.items() if c == cls and p in back})
     with open(out, 'w', newline='\n') as o:
         o.write(f"# {cls}: joins as a {re.sub(r'^.*: ', '', m['processor']) if isinstance(m['processor'], str) else 'processor'} uses them. Made by tools/DeviceGen/make-map.py from {os.path.basename(os.path.normpath(run))}.\n")
