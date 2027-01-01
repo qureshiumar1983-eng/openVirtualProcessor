@@ -300,7 +300,7 @@ public static class ShimDeviceTests
         Assert.Equal(1, new DmNvxE30(0x43, s.Cs).HdmiIn.Count, "an E30 has one");
         Assert.Equal(0, new DmNvxD30(0x44, s.Cs).HdmiIn.Count, "a D30 none");
         var events = new List<(int, uint)>();
-        nvx.BaseEvent += (_, a) => events.Add((a.EventId, a.Index));
+        nvx.BaseEvent += (_, a) => events.Add((a.EventId, (uint)a.Index));
         s.Slot.Dispatcher.Invoke(() => nvx.Register());
         s.Flush();
         var dev = s.Slot.FindDevice(0x41)!;
@@ -411,7 +411,7 @@ public static class ShimDeviceTests
         var nvx = new DmNvx360(0x51, s.Cs);
         var online = new List<bool>(); var events = new List<(int, uint)>();
         nvx.OnlineStatusChange += (_, a) => { lock (online) online.Add(a.DeviceOnLine); };
-        nvx.BaseEvent += (_, a) => { lock (events) events.Add((a.EventId, a.Index)); };
+        nvx.BaseEvent += (_, a) => { lock (events) events.Add((a.EventId, (uint)a.Index)); };
         s.Slot.Dispatcher.Invoke(() => nvx.Register());
         s.Flush();
         var dev = s.Slot.FindDevice(0x51)!;
@@ -455,6 +455,113 @@ public static class ShimDeviceTests
         Assert.Eventually(() => !nvx.IsOnline, "offline when the real device goes");
         s.Flush();
         lock (online) Assert.True(online.SequenceEqual([true, false]), "the program sees it go offline");
+    }
+
+    // ---- devices made from a map (MappedDevices.g.cs)
+
+    [Test]
+    public static void Every_mapped_device_registers_and_every_property_can_be_used()
+    {
+        uint id = 0x20;
+        foreach (var type in new[] { typeof(Crestron.SimplSharpPro.DM.AirMedia.Am3200), typeof(Crestron.SimplSharpPro.DM.AirMedia.Am3100), typeof(Crestron.SimplSharpPro.AudioDistribution.DmNax8Zsa),
+            typeof(Crestron.SimplSharpPro.UC.UcEngineFlexTeams), typeof(Crestron.SimplSharpPro.UC.UcEngineFlexZoom) })
+        {
+            using var s = new AsSlot();
+            var dev = (GenericDevice)Activator.CreateInstance(type, ++id, s.Cs)!;
+            Assert.Equal(eDeviceRegistrationUnRegistrationResponse.Success, dev.Register(), type.Name + " registers");
+            s.Flush();
+            var seen = new HashSet<object>(ReferenceEqualityComparer.Instance);
+            Walk(dev, type.Name, seen, 0);
+            Assert.True(seen.Count > 5, $"{type.Name}: {seen.Count} parts");
+            dev.UnRegister();
+        }
+    }
+
+    private static void Walk(object at, string path, HashSet<object> seen, int depth)
+    {
+        if (depth > 6 || !seen.Add(at)) return;
+        for (var t = at.GetType(); t != null && t.Namespace?.StartsWith("Crestron") == true; t = t.BaseType)
+            foreach (var p in t.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+            {
+                if (p.GetIndexParameters().Length > 0 || !p.CanRead) continue;
+                object? v;
+                try { v = p.GetValue(at); } catch (TargetInvocationException e) { throw new Exception($"{path}.{p.Name}: {e.InnerException}"); }
+                if (v is DevicePart) Walk(v, path + "." + p.Name, seen, depth + 1);
+                else if (v is System.Collections.IEnumerable list and not string) { var n = 0; foreach (var x in list) if (x is DevicePart && ++n <= 2) Walk(x, $"{path}.{p.Name}[{n}]", seen, depth + 1); }
+            }
+    }
+
+    [Test]
+    public static void An_airmedia_uses_the_joins_a_processor_uses()
+    {
+        using var s = new AsSlot();
+        var am = new Crestron.SimplSharpPro.DM.AirMedia.Am3200(0x20, s.Cs);
+        var display = new List<int>(); var air = new List<int>(); var video = new List<int>();
+        am.DisplayControl.DisplayControlChange += (_, a) => display.Add(a.EventId);
+        am.AirMedia.AirMediaChange += (_, a) => air.Add(a.EventId);
+        am.HdmiIn.StreamChange += (_, a) => video.Add(a.EventId);
+        am.Register(); s.Flush();
+        Assert.True(am.IsOnline, "online");
+        var dev = s.Slot.FindDevice(0x20)!;
+
+        am.DisplayControl.VideoOut = Crestron.SimplSharpPro.DM.AirMedia.AmX00DisplayControl.eAirMediaX00VideoSource.HDMI;
+        s.Flush();
+        Assert.Equal((ushort)2, dev.GetFeedback(new JoinKey(SigKind.Analog, 1) { Component = "c08" }), "VideoOut is c08.a1");
+        Assert.Equal(Crestron.SimplSharpPro.DM.AirMedia.AmX00DisplayControl.eAirMediaX00VideoSource.HDMI, am.DisplayControl.VideoOutFeedback, "and is answered");
+        Assert.True(display.Contains(3), "with its event: " + string.Join(",", display));
+
+        am.AirMedia.CanvasEnable(); s.Flush();
+        Assert.True(am.AirMedia.CanvasEnabledFeedback.BoolValue, "canvas enabled");
+        Assert.True(air.Contains(289), "CanvasEnabledFeedback's event: " + string.Join(",", air));
+        am.AirMedia.CanvasDisable(); s.Flush();
+        Assert.True(!am.AirMedia.CanvasEnabledFeedback.BoolValue && am.AirMedia.CanvasDisabledFeedback.BoolValue, "and disabled");
+
+        dev.ReceiveInput(new JoinKey(SigKind.Digital, 1) { Component = "c04" }, true); s.Flush();
+        Assert.True(am.HdmiIn.SyncDetectedFeedback.BoolValue, "HDMI sync set in the IP table");
+        Assert.True(video.Contains(14), "raises StreamChange 14: " + string.Join(",", video));
+    }
+
+    [Test]
+    public static void A_nax_amplifier_runs_its_zones()
+    {
+        using var s = new AsSlot();
+        var nax = new Crestron.SimplSharpPro.AudioDistribution.DmNax8Zsa(0x21, s.Cs);
+        var zones = new List<(int id, bool five)>();
+        Crestron.SimplSharpPro.AudioDistribution.Zone? first = null;
+        nax.OnZoneChange += (_, a) => first ??= a.Zone;
+        nax.Register(); s.Flush();
+        s.Slot.FindDevice(0x21)!.ReceiveInput(new JoinKey(SigKind.Digital, 4) { Component = "c06.c05" }, true); s.Flush();
+        var z5 = nax.Zones[5];
+        Assert.True(first != null && ReferenceEquals(first, z5), "the event brings the zone even if the program never used Zones");
+        z5.MuteOff(); s.Flush();
+        nax.OnZoneChange += (_, a) => zones.Add((a.EventId, ReferenceEquals(a.Zone, z5)));
+        Assert.Equal(8, nax.Zones.Count, "8 zones");
+        var dev = s.Slot.FindDevice(0x21)!;
+        z5.Volume.UShortValue = 30000; s.Flush();
+        Assert.Equal((ushort)30000, dev.GetFeedback(new JoinKey(SigKind.Analog, 1) { Component = "c06.c05" }), "zone 5's volume, a zone the sweep didn't test, is c06.c05.a1");
+        Assert.Equal((ushort)30000, z5.VolumeFeedback.UShortValue, "answered");
+        Assert.True(zones.Contains((6, true)), "OnZoneChange 6 with the zone: " + string.Join(",", zones));
+        z5.MuteOn(); s.Flush(); Assert.True(z5.MuteOnFeedback.BoolValue, "muted");
+        z5.MuteOff(); s.Flush(); Assert.True(!z5.MuteOnFeedback.BoolValue, "unmuted");
+        Assert.True(!nax.Zones[4].MuteOnFeedback.BoolValue && nax.Zones[4].VolumeFeedback.UShortValue == 0, "zone 4 untouched");
+    }
+
+    [Test]
+    public static void A_flex_systems_extenders_get_their_reserved_joins()
+    {
+        using var s = new AsSlot();
+        var flex = new Crestron.SimplSharpPro.UC.UcEngineFlexTeams(0x22, s.Cs);
+        var audio = flex.ExtenderUcEngineTeamsAudioReservedSigs;
+        audio.Use();
+        var got = new List<string>();
+        audio.DeviceExtenderSigChange += (x, a) => got.Add($"{ReferenceEquals(x, audio)}:{a.Sig.Number}:{a.Sig.UShortValue}");
+        flex.Register(); s.Flush();
+        var dev = s.Slot.FindDevice(0x22)!;
+        audio.ConferenceMicVolume.UShortValue = 1234;
+        Assert.Equal((ushort)1234, dev.GetFeedback(new JoinKey(SigKind.Analog, 17347)), "ConferenceMicVolume is a17347");
+        dev.ReceiveInput(new JoinKey(SigKind.Analog, 17347), (ushort)77); s.Flush();
+        Assert.Equal((ushort)77, audio.ConferenceMicVolumeFeedback.UShortValue, "feedback");
+        Assert.True(got.Contains("True:17347:77"), "DeviceExtenderSigChange: " + string.Join(",", got));
     }
 
     [Test]

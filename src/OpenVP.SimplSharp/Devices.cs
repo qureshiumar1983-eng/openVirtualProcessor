@@ -52,10 +52,10 @@ namespace Crestron.SimplSharpPro
     /// <see cref="Index"/> which input, output or port, when that matters.</summary>
     public class BaseEventArgs : EventArgs
     {
-        public BaseEventArgs(int eventId, uint index) { EventId = eventId; Index = index; }
+        public BaseEventArgs(int eventId, int index) { EventId = eventId; Index = index; }
         public BaseEventArgs(int eventId) : this(eventId, 0) { }
         public int EventId { get; }
-        public uint Index { get; }
+        public int Index { get; }   // a signed int in compiled programs
     }
 
     public delegate void BaseEventHandler(GenericBase device, BaseEventArgs args);
@@ -147,7 +147,7 @@ namespace Crestron.SimplSharpPro
 
         protected void RaiseOnline(bool online) => OnlineStatusChange?.Invoke(this, new OnlineOfflineEventArgs(online));
 
-        protected void RaiseBaseEvent(int eventId, uint index = 0) => BaseEvent?.Invoke(this, new BaseEventArgs(eventId, index));
+        protected void RaiseBaseEvent(int eventId, int index = 0) => BaseEvent?.Invoke(this, new BaseEventArgs(eventId, index));
 
         public override string ToString() => $"{Name} ID {ID:X2}";
     }
@@ -463,7 +463,11 @@ namespace Crestron.SimplSharpPro.DeviceSupport
                 _ => eSigEvent.StringChange
             };
             SigChange?.Invoke(this, new SigEventArgs(sig, evt));
+            DeliverReserved(new JoinKey(kind, join), value);
         }
+
+        /// <summary>For a device whose reserved joins have names (a Flex system's extenders): tell those too.</summary>
+        internal virtual void DeliverReserved(JoinKey key, object value) { }
 
         /// <summary>A join of one of the panel's smart objects changed (only panels with smart objects get them).</summary>
         internal virtual void DeliverSmartObjectInput(JoinKey key, object value) { }

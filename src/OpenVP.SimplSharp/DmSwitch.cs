@@ -600,7 +600,7 @@ namespace Crestron.SimplSharpPro.GeneralIO
 namespace Crestron.SimplSharpPro.DeviceSupport
 {
     /// <summary>An HDMI port of a device. <see cref="SyncDetectedFeedback"/> is true while a source is connected.</summary>
-    public class Hdmi
+    public partial class Hdmi
     {
         internal Hdmi(ISigOwner owner, uint number, JoinKey syncKey)
         {
