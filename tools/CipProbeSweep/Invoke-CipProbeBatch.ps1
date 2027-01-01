@@ -99,6 +99,12 @@ if (Test-Path $stateFile) {
 foreach ($d in $list) { if (-not $state.Contains($d.class)) { $state[$d.class] = [ordered]@{ name = $d.name; check = 'not run'; tests = 0; checkError = ''; sweep = 'not run'; minutes = 0; toDevice = 0; fromDevice = 0; routes = 0; sweepError = ''; folder = '' } } }
 
 function Say([string]$m) { $line = (Get-Date).ToString('HH:mm:ss') + ' ' + $m; Write-Host $line -ForegroundColor Cyan; Add-Content -Path (Join-Path $OutDir 'batch.log') -Value $line -Encoding UTF8 }
+# A run whose probe lost its connection, made before the sweep could sign on again, looks done but is not: map it again.
+foreach ($k in @($state.Keys)) {
+  $s = $state[$k]; if ($s.sweep -ne 'done') { continue }
+  $log = Join-Path (Join-Path (Join-Path $OutDir $s.folder) 'raw') 'session.txt'
+  if ((Test-Path $log) -and (Select-String -Path $log -Pattern '(409) Conflict' -SimpleMatch -Quiet)) { $s.sweep = 'failed'; $s.sweepError = 'the probe lost its connection part way' }
+}
 function SaveState {
   [IO.File]::WriteAllText($stateFile, (ConvertTo-Json -InputObject $state -Depth 5), $utf8)
   $l = New-Object Collections.Generic.List[string]

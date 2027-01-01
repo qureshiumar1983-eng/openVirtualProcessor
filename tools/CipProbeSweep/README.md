@@ -94,8 +94,8 @@ Before it registers the device, the program puts in the cards, calls `Use()` on 
 Flex system or a panel) and `Register()` on ports. `raw/notes.txt` says how each went. Feedback sigs whose number
 (`Sig.Number`) lies outside the ranges are sent too.
 
-The changes for routes, cards, IR, extenders and methods with arguments were tested against OpenVP and a pretend switcher,
-not yet against a real processor.
+If the connection to the processor drops, the script signs on again and repeats what it was testing (`reconnects` in
+joinmap.json).
 
 Things learnt the hard way, kept in the script:
 

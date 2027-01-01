@@ -153,7 +153,34 @@ if ($probe.state -ne 'registered') {
 $ipt = Rmc "ipt -p:$Slot"; $ipt | Out-File (Join-Path $raw 'ipt.txt')
 
 $script:cursor = (Api GET "$api`?since=0&max=1" $null).last
-function ProbeSince { $r = Api GET "$api`?since=$($script:cursor)&max=5000" $null; $script:cursor = $r.last; , @($r.records | Where-Object { $_ }) }
+$script:probeState = 'registered'; $script:reconnects = 0; $script:lost = $false
+function ProbeSince { $r = Api GET "$api`?since=$($script:cursor)&max=5000" $null; $script:cursor = $r.last; $script:probeState = $r.probe.state; , @($r.records | Where-Object { $_ }) }
+# In hours of sweeping the connection to the processor can drop. Sign on again if it has; true if that was needed.
+function EnsureProbe {
+  $now = Api GET "$api`?since=$($script:cursor)&max=1" $null
+  if ($now.probe.state -eq 'registered') { $script:probeState = 'registered'; return $false }
+  Say "the probe's connection ended ($($now.probe.ended)): signing on again"
+  try { $null = Api DELETE $api $null } catch { }
+  for ($i = 0; $i -lt 20; $i++) {
+    if ($i) { Start-Sleep 15 }
+    try { $p = Api POST '/api/cip-probes' @{ host = $Processor; port = 41794; ipId = $IpId; signOn = $probe.signOn; waitSeconds = 10 } } catch { continue }
+    if ($p.state -eq 'registered') {
+      $script:api = "/api/cip-probes/$($p.id)"; $script:reconnects++; $script:probeState = 'registered'
+      Start-Sleep 3; $script:cursor = (Api GET "$($script:api)`?since=0&max=5000" $null).last   # past what the processor sends a device that comes online
+      return $true
+    }
+    try { $null = Api DELETE "/api/cip-probes/$($p.id)" $null } catch { }
+  }
+  throw 'the probe lost its connection and could not sign on again'
+}
+# Send a feedback join. If the connection had gone, sign on again, send it then, and set $script:lost: what was sent before it is forgotten.
+function SendJoin($body, [string]$what) {
+  try { $null = Api POST "$($script:api)/joins" $body }
+  catch {
+    $why = $_.Exception.Message
+    if (EnsureProbe) { $script:lost = $true; $null = Api POST "$($script:api)/joins" $body } else { Say "  send $what failed: $why" }
+  }
+}
 # Wait until the probe has had no new record for two polls (at least 0.8 s, at most 4 s), then return what arrived.
 function ProbeSettle {
   $all = New-Object Collections.Generic.List[object]; $quiet = 0; $t0 = Get-Date
@@ -315,9 +342,13 @@ try {
     Say "command sweep: $($tests.Count) tests"
     $k = 0
     foreach ($t in $tests) {
-      $null = ProbeSince
-      Send $t.console
-      $recs = ProbeSettle
+      for ($again = 0; $again -lt 3; $again++) {
+        $null = ProbeSince
+        if ($script:probeState -ne 'registered') { $null = EnsureProbe }
+        Send $t.console
+        $recs = ProbeSettle
+        if ($script:probeState -eq 'registered') { break }   # else it ended during this test: do the test again
+      }
       if ($t.route -and -not @($recs | Where-Object { $_.join }).Count) { Send 'psenter'; $recs = @($recs) + @(ProbeSettle) }   # a switcher that waits for its enter
       $said = @(Drain | Where-Object { $_ -match 'PSWEEP CMD' } | ForEach-Object { $_ -replace '^.*PSWEEP CMD \S+ ', '' })
       $commands.Add([ordered]@{ path = $t.path; value = $t.value; console = $t.console; said = $said; records = @($recs | ForEach-Object { [ordered]@{ seq = $_.seq; dir = $_.direction; frame = $_.frameType; join = $_.join; kind = $_.kind; value = $_.value; hex = $_.hex } }) })
@@ -359,7 +390,7 @@ try {
       foreach ($it in $items) {
         $b = @{ kind = $kind; join = $it.join; value = $it.value }; if ($comp) { $b.component = $comp }
         Start-Sleep -Milliseconds 20   # do not flood the processor
-        try { $null = Api POST "$api/joins" $b } catch { Say "  send $comp $kind $($it.join) failed: $($_.Exception.Message)" }
+        SendJoin $b "$comp $kind $($it.join)"
       }
     }
     function Observe($comp, [string]$kind, $items) {
@@ -378,19 +409,22 @@ try {
         $joins = @($t[$kind]); $size = 40
         for ($i = 0; $i -lt $joins.Count; $i += $size) {
           $items = @($joins[$i..([math]::Min($i + $size, $joins.Count) - 1)] | ForEach-Object { @{ join = $_; value = (NextTag $kind) } })
-          $null = Observe $c $kind $items
+          do { $script:lost = $false; $null = Observe $c $kind $items } while ($script:lost)
         }
       }
       $joins = @($t.digital); $size = 16
       for ($i = 0; $i -lt $joins.Count; $i += $size) {
         $batch = @($joins[$i..([math]::Min($i + $size, $joins.Count) - 1)])
-        SendBatch $c 'digital' @($batch | ForEach-Object { @{ join = $_; value = $true } })
-        $lines = ProgramLogSettle 500 2500
+        do {
+          $script:lost = $false
+          SendBatch $c 'digital' @($batch | ForEach-Object { @{ join = $_; value = $true } })
+          $lines = ProgramLogSettle 500 2500
+        } while ($script:lost)
         SendBatch $c 'digital' @($batch | ForEach-Object { @{ join = $_; value = $false } })
         $null = ProgramLogSettle 300 2500
         if (-not @($lines | Where-Object { $_ -match ' -> true$' }).Count) { continue }
         foreach ($j in $batch) {
-          $null = Observe $c 'digital' @(@{ join = $j; value = $true })
+          do { $script:lost = $false; $null = Observe $c 'digital' @(@{ join = $j; value = $true }) } while ($script:lost)
           SendBatch $c 'digital' @(@{ join = $j; value = $false }); $null = ProgramLogSettle 300 2500
         }
       }
@@ -406,7 +440,7 @@ try {
     $routeHit = @{}
     function SendRoute($comp, [int]$join, [int]$value) {
       $b = @{ kind = 'analog'; join = $join; value = $value }; if ($comp) { $b.component = $comp }
-      try { $null = Api POST "$api/joins" $b } catch { Say "  send $comp a$join failed: $($_.Exception.Message)" }
+      SendJoin $b "$comp a$join"
     }
     function RouteChanges($lines) { foreach ($l in $lines) { if ($l -match '^\s*(\S+): .* -> (.*)$' -and $routeProps -contains $matches[1]) { [ordered]@{ property = $matches[1]; reads = $matches[2] } } } }
     function TryRoute($comp, [int]$join, [switch]$quick) {
@@ -544,6 +578,7 @@ $joinmap = [ordered]@{
   toDeviceNone = $none
   components = $compNames
   fromDevice = @($fromDevice.Values | Sort-Object @{ e = { "$($_.component)" } }, @{ e = { switch ($_.kind) { 'digital' { 0 } 'analog' { 1 } default { 2 } } } }, @{ e = { $_.number } })
+  reconnects = $script:reconnects
   fromDeviceRoutes = $routeSeen.ToArray()
   fromDeviceNone = $fbNone
   unknownFrames = $unknown
