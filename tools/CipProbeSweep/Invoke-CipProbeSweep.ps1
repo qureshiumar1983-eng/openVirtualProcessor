@@ -448,8 +448,8 @@ try {
       foreach ($v in 1, 2, 0) {
         for ($again = 0; $again -lt 2; $again++) {   # the processor drops an update now and then
           SendRoute $comp $join $v
-          $ch = @(RouteChanges (ProgramLogSettle 500 2000))
-          if ($ch.Count) { foreach ($c in $ch) { $values.Add([ordered]@{ sent = $v; property = $c.property; reads = $c.reads }); $routeHit[$c.property] = $true }; break }
+          $log = ProgramLogSettle 500 2000; $ch = @(RouteChanges $log); $told = @($log | Where-Object { $_ -match '^EVENT (?!poll)' } | ForEach-Object { "$_" })
+          if ($ch.Count) { foreach ($c in $ch) { $values.Add([ordered]@{ sent = $v; property = $c.property; reads = $c.reads; events = $told }); $routeHit[$c.property] = $true }; break }
         }
         if ($quick -and $v -eq 1 -and -not $values.Count) { SendRoute $comp $join 0; break }
       }
