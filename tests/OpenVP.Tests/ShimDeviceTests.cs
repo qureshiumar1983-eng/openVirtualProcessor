@@ -246,7 +246,7 @@ public static class ShimDeviceTests
         s.Flush();
         Assert.Equal("DM-RMC-SCALER-C", s.Slot.FindDevice(0x31)!.Type, "a standalone receiver is in the IP table");
         Assert.True(standalone.IsOnline && onOutput.IsOnline, "both online");
-        Assert.True(sw.Outputs[3].EndpointOnlineFeedback.BoolValue, "the switcher output sees its endpoint");
+        Assert.True(sw.Outputs[3].EndpointOnlineFeedback, "the switcher output sees its endpoint");
         Assert.True(standalone.ComPorts[1].Registered, "its COM port is registered with it");
         Assert.Equal(eDeviceRegistrationUnRegistrationResponse.DeviceAlreadyRegistered, standalone.ComPorts[1].Register(), "registering it again says so");
         Assert.Equal(1, standalone.NumberOfIROutputPorts, "one IR port");
@@ -256,7 +256,7 @@ public static class ShimDeviceTests
         Assert.True(s.Slot.Io.Ports.Find("IP-ID-31/COM-01") != null, "a standalone receiver's port is named by its IP ID");
         s.Slot.Dispatcher.Invoke(() => onOutput.UnRegister());
         s.Flush();
-        Assert.True(!sw.Outputs[3].EndpointOnlineFeedback.BoolValue, "endpoint gone");
+        Assert.True(!sw.Outputs[3].EndpointOnlineFeedback, "endpoint gone");
     }
 
     [Test]
@@ -464,7 +464,7 @@ public static class ShimDeviceTests
     {
         uint id = 0x20;
         foreach (var type in new[] { typeof(Crestron.SimplSharpPro.DM.AirMedia.Am3200), typeof(Crestron.SimplSharpPro.DM.AirMedia.Am3100), typeof(Crestron.SimplSharpPro.AudioDistribution.DmNax8Zsa),
-            typeof(Crestron.SimplSharpPro.UC.UcEngineFlexTeams), typeof(Crestron.SimplSharpPro.UC.UcEngineFlexZoom) })
+            typeof(Crestron.SimplSharpPro.UC.UcEngineFlexTeams), typeof(Crestron.SimplSharpPro.UC.UcEngineFlexZoom), typeof(Crestron.SimplSharpPro.DM.HdPs622) })
         {
             using var s = new AsSlot();
             var dev = (GenericDevice)Activator.CreateInstance(type, ++id, s.Cs)!;
@@ -596,6 +596,41 @@ public static class ShimDeviceTests
         Assert.Equal((ushort)20000, tv.Audio.VolumeFeedback.UShortValue, "volume answered");
         tv.Audio.MuteOn(); s.Flush(); Assert.True(tv.Audio.MuteOnFeedback.BoolValue, "muted");
         tv.Audio.MuteOff(); s.Flush(); Assert.True(!tv.Audio.MuteOnFeedback.BoolValue, "unmuted");
+    }
+
+    [Test]
+    public static void A_presentation_switcher_routes_as_a_processor_sees_it()
+    {
+        using var s = new AsSlot();
+        var ps = new Crestron.SimplSharpPro.DM.HdPs622(0x25, s.Cs);
+        Crestron.SimplSharpPro.DM.Switch sw = ps;
+        var system = new List<(int, uint)>(); var inputs = new List<(uint, int)>(); var outputs = new List<(uint, int)>();
+        sw.DMSystemChange += (_, a) => system.Add((a.EventId, a.Index));
+        sw.DMInputChange += (_, a) => inputs.Add((a.Number, a.EventId));
+        sw.DMOutputChange += (_, a) => outputs.Add((a.Number, a.EventId));
+        Assert.Equal(eDeviceRegistrationUnRegistrationResponse.Success, ps.Register(), "registers"); s.Flush();
+        var dev = s.Slot.FindDevice(0x25)!;
+        Assert.True(sw.NumberOfInputs == 8 && sw.NumberOfOutputs == 2 && sw.Inputs.Count == 8 && sw.Outputs.Count == 2, "8 inputs, 2 outputs");
+        Assert.True(ReferenceEquals(sw.Inputs[7], ps.DmLiteInputs[1]) && ReferenceEquals(sw.Inputs[3], ps.HdmiInputs[3]), "DM Lite inputs are 7 and 8");
+        Assert.True(ReferenceEquals(sw.Outputs[2], ps.HdmiDmLiteOutputs[2]) && ps.DmLiteInputs[2].Number == 8, "numbers");
+
+        ps.HdmiDmLiteOutputs[1].VideoOut = ps.DmLiteInputs[1]; s.Flush();
+        Assert.Equal((ushort)7, dev.GetFeedback(new JoinKey(SigKind.Analog, 1)), "the route is a1, input 7");
+        Assert.True(ReferenceEquals(ps.DmLiteInputs[1], ps.HdmiDmLiteOutputs[1].VideoOutFeedback), "reported back");
+        Assert.True(system.Contains((186, 1)), "DMSystemChange 186 for output 1: " + string.Join(",", system));
+        ps.HdmiDmLiteOutputs[1].VideoOut = null; s.Flush();
+        Assert.True(ps.HdmiDmLiteOutputs[1].VideoOutFeedback == null, "cleared");
+        dev.ReceiveInput(new JoinKey(SigKind.Analog, 2), (ushort)3); s.Flush(); // the front panel
+        Assert.True(ReferenceEquals(ps.HdmiInputs[3], sw.Outputs[2].VideoOutFeedback) && system.Contains((186, 2)), "a front-panel switch");
+
+        var sync = ps.HdmiInputs[3].InputPort.SyncDetectedFeedback;
+        dev.ReceiveInput(new JoinKey(SigKind.Digital, 2) { Component = "c01.c03" }, true); s.Flush();
+        Assert.True(sync.BoolValue && inputs.Contains((3, 14)), "a source on input 3: " + string.Join(",", inputs));
+        ps.HdmiDmLiteOutputs[1].AudioOut = ps.HdmiInputs[1];
+        Assert.True(ps.HdmiDmLiteOutputs[1].AudioOutFeedback == null, "no audio route on this switcher, and no failure");
+        ps.HdmiInputs[2].Name.StringValue = "Laptop"; s.Flush();
+        Assert.Equal("Laptop", ps.HdmiInputs[2].NameFeedback.StringValue, "name kept");
+        ps.AutoRouteOn(); s.Flush(); Assert.True(ps.AutoRouteOnFeedback.BoolValue && !ps.AutoRouteOffFeedback.BoolValue, "auto route on");
     }
 
     [Test]

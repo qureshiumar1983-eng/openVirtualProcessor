@@ -14,7 +14,8 @@ namespace OpenVP.SimplSharp
     /// Which join carries what in a device, as observed on a 4-series processor with the CIP device probe (tools/CipProbeSweep) and
     /// condensed by tools/DeviceGen into DeviceMaps/&lt;class&gt;.map. One line each, tab separated:
     /// <c>T path join set|call [name=number|...]</c> the program sets or calls, <c>F path join</c> the device reports,
-    /// <c>E path part event id index</c> the event the program gets for it. A path is the SDK's: <c>HdmiIn.SyncDetectedFeedback</c>.
+    /// <c>E path part event id index</c> the event the program gets for it, <c>I path number</c> and <c>O path number</c> a switcher's inputs
+    /// and outputs by the number a route uses. A path is the SDK's: <c>HdmiIn.SyncDetectedFeedback</c>.
     /// </summary>
     internal sealed class DeviceMap
     {
@@ -68,6 +69,8 @@ namespace OpenVP.SimplSharp
                     case "E":
                         map._events[c[1]] = new Event { Part = c[2], Name = c[3], Id = int.Parse(c[4], CultureInfo.InvariantCulture), Index = int.Parse(c[5], CultureInfo.InvariantCulture) };
                         break;
+                    case "I": map.Inputs[c[1]] = uint.Parse(c[2], CultureInfo.InvariantCulture); map.Count(c[1]); break;
+                    case "O": map.Outputs[c[1]] = uint.Parse(c[2], CultureInfo.InvariantCulture); map.Count(c[1]); break;
                 }
             }
             return map;
@@ -96,6 +99,9 @@ namespace OpenVP.SimplSharp
                 if (!_counts.TryGetValue(name, out var had) || had < n) _counts[name] = n;
             }
         }
+
+        public Dictionary<string, uint> Inputs { get; } = new Dictionary<string, uint>();
+        public Dictionary<string, uint> Outputs { get; } = new Dictionary<string, uint>();
 
         public uint CountOf(string collection) => _counts.TryGetValue(collection, out var n) ? n : 0;
         public To Sent(string path) => _to.TryGetValue(path, out var t) ? t : null;
@@ -309,7 +315,7 @@ namespace OpenVP.SimplSharp
         public void Add(string path, DevicePart part) { lock (_parts) _parts[path] = part; }
         private DevicePart Part(string path) { lock (_parts) return _parts.TryGetValue(path, out var p) ? p : null; }
 
-        private static DevicePart Make(object at, string path)
+        internal static DevicePart Make(object at, string path)
         {
             foreach (var step in path.Split('.'))
             {

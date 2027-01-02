@@ -61,6 +61,14 @@ sealed class Generator(List<Type> sdk, Dictionary<string, Type> have)
         o.AppendLine("// Public names, types and enum numbers as compiled programs expect them. What a property does comes from the device's map.");
         o.AppendLine("#pragma warning disable CS0108, CS0114, CS0067, CS0649, CS1591");
         o.AppendLine("using OpenVP.SimplSharp;");
+        // A nested type of a class OpenVP wrote by hand (which must be partial).
+        foreach (var g in _make.Values.Where(t => t.IsNested && !_make.ContainsKey(t.DeclaringType.FullName)).GroupBy(t => t.DeclaringType).OrderBy(g => g.Key.FullName, StringComparer.Ordinal))
+        {
+            o.AppendLine($"\nnamespace {g.Key.Namespace}\n{{");
+            Line(1, $"partial class {g.Key.Name}"); Line(1, "{");
+            foreach (var t in g.OrderBy(t => t.Name, StringComparer.Ordinal)) Write(t, 2);
+            Line(1, "}"); o.AppendLine("}");
+        }
         foreach (var ns in _make.Values.Where(t => !t.IsNested).GroupBy(t => t.Namespace).OrderBy(g => g.Key, StringComparer.Ordinal))
         {
             o.AppendLine($"\nnamespace {ns.Key}\n{{");
@@ -76,6 +84,7 @@ sealed class Generator(List<Type> sdk, Dictionary<string, Type> have)
     static bool IsDelegate(Type t) => t.BaseType?.FullName == "System.MulticastDelegate";
     static bool Is(Type t, string name) { for (; t != null; t = t.BaseType) if (t.Name == name) return true; return false; }
     bool IsDevice(Type t) => Is(t, "GenericBase") && !Is(t, "PortDevice");
+    static bool IsSwitch(Type t) => Is(t, "Switch");
     static bool IsPanel(Type t) => Is(t, "BasicTriList");
     static bool IsArgs(Type t) => Is(t, "EventArgs");
     bool IsPart(Type t) => t.IsClass && !IsDelegate(t) && !IsArgs(t) && !IsDevice(t) && (_make.ContainsKey(t.FullName) || t.FullName == "Crestron.SimplSharpPro.DeviceExtender");
@@ -119,8 +128,8 @@ sealed class Generator(List<Type> sdk, Dictionary<string, Type> have)
 
         var extend = Extend.Contains(t.FullName); var hand = extend ? have[t.FullName] : null;
         var device = IsDevice(t); var leaf = _devices.Contains(t.FullName);
-        var baseType = t.BaseType; while (baseType != null && !device && baseType.FullName != "System.Object" && !_make.ContainsKey(baseType.FullName) && baseType.Name != "DeviceExtender") baseType = baseType.BaseType;
-        string b = device ? (_make.ContainsKey(t.BaseType.FullName) ? Name(t.BaseType) : IsPanel(t) ? Name(t.BaseType) : "MappedDevice")
+        var baseType = t.BaseType; while (baseType != null && !device && baseType.FullName != "System.Object" && !_make.ContainsKey(baseType.FullName) && baseType.Name is not ("DeviceExtender" or "DMInput" or "DMOutput")) baseType = baseType.BaseType;
+        string b = device ? (_make.ContainsKey(t.BaseType.FullName) ? Name(t.BaseType) : IsPanel(t) || IsSwitch(t) ? Name(t.BaseType) : "MappedDevice")
             : baseType == null || baseType.FullName == "System.Object" ? "DevicePart" : Name(baseType);
         Line(d, $"public {(leaf || !device ? "" : "abstract ")}{(extend ? "partial " : "")}class {t.Name} : {b}{(device && IsPanel(t) && b == Name(t.BaseType) && !_make.ContainsKey(t.BaseType.FullName) ? ", IPartRegistry" : "")}");
         Line(d, "{");
@@ -251,6 +260,6 @@ sealed class Generator(List<Type> sdk, Dictionary<string, Type> have)
 
     static string Model(Type t) => t.Name switch
     {
-        "Am3200" => "AM-3200", "Am3100" => "AM-3100", "DmNax8Zsa" => "DM-NAX-8ZSA", "CenOdtCPoe" => "CEN-ODT-C-POE", "CrestronConnectedDisplayV2" => "Crestron Connected display", "UcEngineFlexTeams" => "UC-ENGINE (Flex, Teams)", "UcEngineFlexZoom" => "UC-ENGINE (Flex, Zoom)", _ => t.Name
+        "Am3200" => "AM-3200", "Am3100" => "AM-3100", "DmNax8Zsa" => "DM-NAX-8ZSA", "CenOdtCPoe" => "CEN-ODT-C-POE", "HdPs622" => "HD-PS622", "CrestronConnectedDisplayV2" => "Crestron Connected display", "UcEngineFlexTeams" => "UC-ENGINE (Flex, Teams)", "UcEngineFlexZoom" => "UC-ENGINE (Flex, Zoom)", _ => t.Name
     };
 }

@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Crestron.SimplSharpPro.DM.Endpoints.Receivers;
 using OpenVP.Core;
 using OpenVP.SimplSharp;
@@ -76,6 +78,8 @@ namespace Crestron.SimplSharpPro.DM
     public class DMOutputEventArgs : EventArgs
     {
         public DMOutputEventArgs(uint number, int eventId) { Number = number; EventId = eventId; }
+        internal DMOutputEventArgs(uint number, int eventId, int index) : this(number, eventId) { Index = (uint)index; }
+        public uint Index { get; }
         public uint Number { get; }
         public int EventId { get; }
         public override string ToString() => $"output {Number}, event {EventId}";
@@ -85,6 +89,9 @@ namespace Crestron.SimplSharpPro.DM
     public class DMSystemEventArgs : EventArgs
     {
         public DMSystemEventArgs(int eventId) { EventId = eventId; }
+        internal DMSystemEventArgs(int eventId, int index) : this(eventId) { Index = (uint)index; }
+        /// <summary>Which one, for an event about an input or output (the output whose route changed).</summary>
+        public uint Index { get; }
         public int EventId { get; }
     }
 
@@ -93,18 +100,33 @@ namespace Crestron.SimplSharpPro.DM
     public delegate void DMSystemEventHandler(Switch device, DMSystemEventArgs args);
 
     /// <summary>What switcher inputs and outputs have in common: a number, a name and whether an endpoint is connected.</summary>
-    public abstract class DMInputOutputBase
+    public abstract class DMInputOutputBase : DevicePart
     {
+        private readonly BoolOutputSig _endpointOnline;
+
         internal DMInputOutputBase(Switch device, uint number, JoinKey nameKey, JoinKey endpointKey)
         {
             Switch = device;
             Number = number;
             Name = new StringInputSig(device, nameKey.Join);
             NameFeedback = new StringOutputSig(device, nameKey.Join);
-            EndpointOnlineFeedback = new BoolOutputSig(device, endpointKey.Join);
+            _endpointOnline = new BoolOutputSig(device, endpointKey.Join);
+        }
+
+        /// <summary>An input or output of a switcher that has a device map.</summary>
+        internal DMInputOutputBase(object parent, PartJoins joins) : base(parent, joins)
+        {
+            Switch = Nearest<Switch>();
+            Number = Switch?.NumberOf(joins.Path) is uint n && n > 0 ? n : (parent as DMInputOutputBase)?.Number ?? 0;
+            Name = joins.StringIn("Name");
+            NameFeedback = joins.StringOut("NameFeedback");
+            _endpointOnline = joins.BoolOut("EndpointOnlineFeedback");
         }
 
         internal Switch Switch { get; }
+
+        /// <summary>The switcher this belongs to.</summary>
+        public Switch BaseDevice => Switch;
 
         /// <summary>The input or output number, from 1.</summary>
         public uint Number { get; }
@@ -114,7 +136,7 @@ namespace Crestron.SimplSharpPro.DM
         public StringOutputSig NameFeedback { get; }
 
         /// <summary>True while a DM endpoint on this port is online.</summary>
-        public BoolOutputSig EndpointOnlineFeedback { get; }
+        public bool EndpointOnlineFeedback => _endpointOnline.BoolValue;
 
         public object UserSpecifiedObject { get; set; }
 
@@ -131,6 +153,8 @@ namespace Crestron.SimplSharpPro.DM
             VideoDetectedFeedback = new BoolOutputSig(device, Switch.InputSyncJoin(number).Join);
         }
 
+        internal DMInput(object parent, PartJoins joins) : base(parent, joins) => VideoDetectedFeedback = joins.BoolOut("VideoDetectedFeedback");
+
         public BoolOutputSig VideoDetectedFeedback { get; }
     }
 
@@ -141,30 +165,37 @@ namespace Crestron.SimplSharpPro.DM
         internal DMOutput(Switch device, uint number)
             : base(device, number, Switch.OutputNameJoin(number), Switch.OutputEndpointJoin(number)) { }
 
+        internal DMOutput(object parent, PartJoins joins) : base(parent, joins) { }
+
+        // Where a route goes. A mapped switcher that has no join for it (the HD-PS622 has none for audio) gives null.
+        private JoinKey? Key(string name, Func<uint, JoinKey> own) => !Switch.Mapped ? own(Number) : J.Map.Sent(J.Full(name))?.Key;
+        private DMInput Get(JoinKey? key, bool reported) => key is JoinKey k ? Switch.InputOrNull(reported ? Switch.GetReported(k) : Switch.GetRequested(k)) : null;
+        private void Set(string name, JoinKey? key, DMInputOutputBase input) { if (key is JoinKey k) Switch.Route(this, input, k); else J.Note(name); }
+
         public DMInput VideoOut
         {
-            get => Switch.InputOrNull(Switch.GetRequested(Switch.VideoRouteJoin(Number)));
-            set => Switch.Route(this, value, Switch.VideoRouteJoin(Number));
+            get => Get(Key(nameof(VideoOut), Switch.VideoRouteJoin), false);
+            set => Set(nameof(VideoOut), Key(nameof(VideoOut), Switch.VideoRouteJoin), value);
         }
 
-        public DMInput VideoOutFeedback => Switch.InputOrNull(Switch.GetReported(Switch.VideoRouteJoin(Number)));
+        public DMInput VideoOutFeedback => Get(Key(nameof(VideoOut), Switch.VideoRouteJoin), true);
 
         public DMInput AudioOut
         {
-            get => Switch.InputOrNull(Switch.GetRequested(Switch.AudioRouteJoin(Number)));
-            set => Switch.Route(this, value, Switch.AudioRouteJoin(Number));
+            get => Get(Key(nameof(AudioOut), Switch.AudioRouteJoin), false);
+            set => Set(nameof(AudioOut), Key(nameof(AudioOut), Switch.AudioRouteJoin), value);
         }
 
-        public DMInput AudioOutFeedback => Switch.InputOrNull(Switch.GetReported(Switch.AudioRouteJoin(Number)));
+        public DMInput AudioOutFeedback => Get(Key(nameof(AudioOut), Switch.AudioRouteJoin), true);
 
         /// <summary>The input this output's USB follows (only inputs are supported here).</summary>
         public DMInputOutputBase USBRoutedTo
         {
-            get => Switch.InputOrNull(Switch.GetRequested(Switch.UsbRouteJoin(Number)));
-            set => Switch.Route(this, value, Switch.UsbRouteJoin(Number));
+            get => Get(Key(nameof(USBRoutedTo), Switch.UsbRouteJoin), false);
+            set => Set(nameof(USBRoutedTo), Key(nameof(USBRoutedTo), Switch.UsbRouteJoin), value);
         }
 
-        public DMInputOutputBase USBRoutedToFeedback => Switch.InputOrNull(Switch.GetReported(Switch.UsbRouteJoin(Number)));
+        public DMInputOutputBase USBRoutedToFeedback => Get(Key(nameof(USBRoutedTo), Switch.UsbRouteJoin), true);
     }
 
     /// <summary>
@@ -173,9 +204,10 @@ namespace Crestron.SimplSharpPro.DM
     /// (OpenVP's own numbers): analog n is output n's video route (the input number, 0 for none), analog 100+n its audio route,
     /// analog 200+n its USB route; digital n is input n's video sync (set it to plug in a source); serial n is input n's name,
     /// serial 100+n output n's name; digital 1001 audio breakaway, 1002 USB breakaway. Setting an output's route in the IP table
-    /// is a front-panel switch: the program gets <see cref="DMOutputChange"/> as from the hardware.
+    /// is a front-panel switch: the program gets <see cref="DMOutputChange"/> as from the hardware. A switcher with a device map (the
+    /// HD-PS622; see <see cref="DeviceMap"/>) uses the real unit's joins and events instead, and a real unit can take over.
     /// </summary>
-    public abstract class Switch : SimulatedDevice
+    public abstract class Switch : SimulatedDevice, IPartRegistry
     {
         internal static JoinKey VideoRouteJoin(uint output) => new JoinKey(SigKind.Analog, output);
         internal static JoinKey AudioRouteJoin(uint output) => new JoinKey(SigKind.Analog, 100 + output);
@@ -191,12 +223,44 @@ namespace Crestron.SimplSharpPro.DM
         internal static readonly JoinKey AudioEnterJoin = new JoinKey(SigKind.Digital, 1012);
         internal static readonly JoinKey UsbEnterJoin = new JoinKey(SigKind.Digital, 1013);
 
+        private readonly PartEvents _parts;
+
+        /// <summary>A switcher with a device map.</summary>
+        internal Switch(uint ipId, string map, string model, CrestronControlSystem cs) : base(ipId, model, cs)
+        {
+            _parts = new PartEvents();
+            J = new PartJoins(this, DeviceMap.Load(map), "");
+            foreach (var path in J.Map.ReportedPaths) { var k = J.Map.Reported(path).Value; Seed(k, SigValue.Default(k.Kind)); }
+            InputCount = (uint)J.Map.Inputs.Count;
+            OutputCount = (uint)J.Map.Outputs.Count;
+            VideoEnter = J.BoolIn("VideoEnter");
+            AudioEnter = J.BoolIn("AudioEnter");
+            USBEnter = J.BoolIn("USBEnter");
+            EnableAudioBreakaway = J.BoolIn("EnableAudioBreakaway");
+            EnableAudioBreakawayFeedback = J.BoolOut("EnableAudioBreakawayFeedback");
+            EnableUSBBreakaway = J.BoolIn("EnableUSBBreakaway");
+            EnableUSBBreakawayFeedback = J.BoolOut("EnableUSBBreakawayFeedback");
+        }
+
+        internal PartJoins J { get; }
+        internal bool Mapped => J != null;
+        internal override bool TakesRealDevice => Mapped;
+        void IPartRegistry.AddPart(string path, DevicePart part) => _parts.Add(path, part);
+        internal uint NumberOf(string path) => J.Map.Inputs.TryGetValue(path, out var i) ? i : J.Map.Outputs.TryGetValue(path, out var o) ? o : 0;
+
+        private CrestronCollection<T> Ports<T>(Dictionary<string, uint> paths) where T : DMInputOutputBase
+        {
+            var c = new CrestronCollection<T>();
+            foreach (var p in paths.OrderBy(p => p.Value)) if (PartEvents.Make(this, p.Key) is T port) c.Add(p.Value, port);
+            return c;
+        }
+
         internal Switch(uint ipId, CrestronControlSystem cs, string model, uint inputs, uint outputs) : base(ipId, model, cs)
         {
             InputCount = inputs;
             OutputCount = outputs;
-            Inputs = new CrestronCollection<DMInput>();
-            Outputs = new CrestronCollection<DMOutput>();
+            _inputs = new CrestronCollection<DMInput>();
+            _outputs = new CrestronCollection<DMOutput>();
             for (uint i = 1; i <= inputs; i++)
             {
                 Inputs.Add(i, CreateInput(i));
@@ -229,10 +293,12 @@ namespace Crestron.SimplSharpPro.DM
         public int NumberOfOutputs => (int)OutputCount;
 
         /// <summary>The inputs, from 1.</summary>
-        public CrestronCollection<DMInput> Inputs { get; }
+        public CrestronCollection<DMInput> Inputs => _inputs ??= Ports<DMInput>(J.Map.Inputs);
+        private CrestronCollection<DMInput> _inputs;
 
         /// <summary>The outputs, from 1.</summary>
-        public CrestronCollection<DMOutput> Outputs { get; }
+        public CrestronCollection<DMOutput> Outputs => _outputs ??= Ports<DMOutput>(J.Map.Outputs);
+        private CrestronCollection<DMOutput> _outputs;
 
         public event DMInputEventHandler DMInputChange;
         public event DMOutputEventHandler DMOutputChange;
@@ -249,7 +315,7 @@ namespace Crestron.SimplSharpPro.DM
         public BoolInputSig EnableUSBBreakaway { get; }
         public BoolOutputSig EnableUSBBreakawayFeedback { get; }
 
-        internal override string Help => $"In the IP table: digital 1-{InputCount} plug a source into an input, analog 1-{OutputCount} route an output as from the front panel";
+        internal override string Help => Mapped ? $"Analog 1-{OutputCount} route an output as from the front panel; set its other joins as the unit would" : $"In the IP table: digital 1-{InputCount} plug a source into an input, analog 1-{OutputCount} route an output as from the front panel";
 
         internal DMInput InputOrNull(object number)
         {
@@ -270,6 +336,20 @@ namespace Crestron.SimplSharpPro.DM
 
         internal override void Requested(JoinKey key, object value)
         {
+            if (Mapped)
+            {
+                if (RealDeviceConnected) return; // it answers for itself
+                foreach (var to in J.Map.SentOn(key))
+                {
+                    if (to.Path.EndsWith(".VideoOut", StringComparison.Ordinal))
+                    {
+                        if (!(value is ushort n) || n > InputCount) { OpenVPBridge.Log("Warning", $"{Label}: there is no input {value}; output {key.Join} route ignored"); continue; }
+                        OpenVPBridge.Log("Info", n == 0 ? $"{Label}: output {key.Join} cleared" : $"{Label}: input {n} → output {key.Join}");
+                    }
+                    foreach (var answer in J.Map.Echo(to, value)) Report(answer.Key, answer.Value);
+                }
+                return;
+            }
             if (key.Kind == SigKind.Analog && key.Join >= 1 && key.Join <= 200 + OutputCount)
             {
                 var kind = key.Join > 200 ? "USB" : key.Join > 100 ? "audio" : "video";
@@ -299,8 +379,21 @@ namespace Crestron.SimplSharpPro.DM
             // VideoEnter, AudioEnter, USBEnter: routes already took effect.
         }
 
+        /// <summary>Raise one of a mapped switcher's own events by name.</summary>
+        internal virtual void RaiseOnDevice(string name, int id, int index, DevicePart source)
+        {
+            switch (name)
+            {
+                case "DMInputChange": DMInputChange?.Invoke(this, new DMInputEventArgs(source?.Nearest<DMInput>()?.Number ?? 0, id)); return;
+                case "DMOutputChange": DMOutputChange?.Invoke(this, new DMOutputEventArgs(source?.Nearest<DMOutput>()?.Number ?? 0, id, index)); return;
+                case "DMSystemChange": DMSystemChange?.Invoke(this, new DMSystemEventArgs(id, index)); return;
+                default: RaiseBaseEvent(id, index); return;
+            }
+        }
+
         internal override void Reported(JoinKey key, object value)
         {
+            if (Mapped) { _parts.Raise(this, J.Map, key, RaiseOnDevice); return; }
             if (key.Kind == SigKind.Analog)
             {
                 if (key.Join >= 1 && key.Join <= OutputCount)
@@ -356,7 +449,7 @@ namespace Crestron.SimplSharpPro.DM
     }
 
     /// <summary>Base of the HD-MD-4KZ-E HDMI matrix switchers (4x4, 8x4, 8x8). See <see cref="Switch"/> for how the simulation works.</summary>
-    public abstract class HdMdNxM4kzE : Switch
+    public abstract partial class HdMdNxM4kzE : Switch
     {
         internal HdMdNxM4kzE(uint ipId, CrestronControlSystem cs, string model, uint inputs, uint outputs) : base(ipId, cs, model, inputs, outputs)
         {

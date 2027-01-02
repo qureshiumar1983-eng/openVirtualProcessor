@@ -111,6 +111,25 @@ def assign(seen, back):
         ev[p] = (part, e[1], e[2], int(re.findall(r'\[(\d+)\]', p)[-1]) if e[3] == 'port' else e[3])
     return ev
 
+def routes(m):
+    """A switcher's inputs and outputs by the number a video route uses, with the inputs -Sample left out."""
+    ins, outs = {}, {}
+    for t in m['toDevice']:
+        j = re.fullmatch(r'a(\d+)', t['join'])
+        if not t['property'].endswith('.VideoOut') or not j: continue
+        outs[t['property'][:-len('.VideoOut')]] = int(j[1])
+        for v in t['values']:
+            if v.get('set') and '[' in v['set'] and str(v['wire']).isdigit(): ins[v['set']] = int(v['wire'])
+    for r in m.get('fromDeviceRoutes') or ():
+        for v in r['values']:
+            if '[' in v['reads']: ins.setdefault(v['reads'], v['sent'])
+    sets = collections.defaultdict(dict)
+    for p, n in ins.items(): sets[p[:p.index('[')]][int(re.search(r'\[(\d+)\]$', p)[1])] = n
+    for name, d in sets.items():
+        if len({n - i for i, n in d.items()}) == 1:
+            for i in range(1, max(d) + 1): ins.setdefault(f'{name}[{i}]', i + d[max(d)] - max(d))
+    return ins, outs
+
 def main(run, out, given=None):
     m = json.load(open(os.path.join(run, 'joinmap.json'), encoding='utf-8-sig')); cls = m['device']['class']
     sent, back = {}, {}
@@ -135,10 +154,15 @@ def main(run, out, given=None):
             if c[0] == 'E' and c[1] in back and c[1] not in ev: ev[c[1]] = (c[2], c[3], int(c[4]), int(c[5]))
     ev.update({p: e for p, e in {**NAMED, **NAMED_FOR.get(cls, {})}.items() if p in back and p not in ev})
     ev.update({p: e for (c, p), e in SETTLED.items() if c == cls and p in back})
+    ins, outs = routes(m)
+    for p, n in outs.items():   # seen for these joins in every switcher's sweep, as an event in which no feedback changed
+        if p + '.VideoOutFeedback' in back and p + '.VideoOutFeedback' not in ev: ev[p + '.VideoOutFeedback'] = ('Device', 'DMSystemChange', 186, n)
     with open(out, 'w', newline='\n') as o:
         o.write(f"# {cls}: joins as a {re.sub(r'^.*: ', '', m['processor']) if isinstance(m['processor'], str) else 'processor'} uses them. Made by tools/DeviceGen/make-map.py from {os.path.basename(os.path.normpath(run))}.\n")
         for p in sorted(sent): o.write(f'T\t{p}\t{sent[p][0]}\t{sent[p][1]}\n')
         for p in sorted(back): o.write(f'F\t{p}\t{back[p][0]}\n')
+        for k, d in (('I', ins), ('O', outs)):
+            for p in sorted(d, key=d.get): o.write(f'{k}\t{p}\t{d[p]}\n')
         for p in sorted(ev):
             if p in back: o.write('E\t%s\t%s\t%s\t%d\t%d\n' % ((p,) + ev[p]))
     print(f"{cls}: {len(sent)} sent, {len(back)} reported, {sum(1 for p in ev if p in back)} events; filled in {a1}+{a2}; not filled {(o1 + o2)[:12]}{len(o1 + o2)}")

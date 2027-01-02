@@ -3,6 +3,14 @@
 #pragma warning disable CS0108, CS0114, CS0067, CS0649, CS1591
 using OpenVP.SimplSharp;
 
+namespace Crestron.SimplSharpPro.DM
+{
+    partial class HdMdNxM4kzE
+    {
+        public enum eHdMdNxM4kzEConfigurationErrorCode { IdleOrdefault = 0, DownloadOrUploadSuccessful = 1, ErrorWritingFile = 2, ErroReadingFile = 3, NoUsbDriveFound = 4, Reserved1 = 5, Reserved2 = 6 }
+    }
+}
+
 namespace Crestron.DeviceSupport.Support
 {
     public class AirMediaInputSlot : DevicePart
@@ -1058,6 +1066,36 @@ namespace Crestron.SimplSharpPro.CrestronConnected
 
 namespace Crestron.SimplSharpPro.DM
 {
+    public class Audio : DevicePart
+    {
+        public class Comp : DevicePart
+        {
+            internal Comp(object parent, PartJoins joins) : base(parent, joins) { }
+            public global::System.Object Owner => ParentPart;
+            public global::Crestron.SimplSharpPro.UShortInputSig AudioCompensation => J.UShortIn("AudioCompensation");
+            public global::Crestron.SimplSharpPro.UShortOutputSig AudioCompensationFeedback => J.UShortOut("AudioCompensationFeedback");
+        }
+        public class Input : global::Crestron.SimplSharpPro.DM.Audio.Comp
+        {
+            internal Input(object parent, PartJoins joins) : base(parent, joins) { }
+            public global::System.UInt32 Number { get => J.Get<global::System.UInt32>("Number"); }
+            public global::Crestron.SimplSharpPro.DM.eDmAudioFormat AudioFormatFeedback { get => J.Get<global::Crestron.SimplSharpPro.DM.eDmAudioFormat>("AudioFormatFeedback"); }
+            public global::Crestron.SimplSharpPro.UShortOutputSig AudioChannelsFeedback => J.UShortOut("AudioChannelsFeedback");
+            public global::Crestron.SimplSharpPro.UShortOutputSig AudioSamplingFrequencyFeedback => J.UShortOut("AudioSamplingFrequencyFeedback");
+        }
+        public class Output : DevicePart
+        {
+            internal Output(object parent, PartJoins joins) : base(parent, joins) { }
+            public global::System.Object Owner => ParentPart;
+            public global::System.UInt32 Number { get => J.Get<global::System.UInt32>("Number"); }
+            public global::Crestron.SimplSharpPro.UShortInputSig Volume => J.UShortIn("Volume");
+            public global::Crestron.SimplSharpPro.UShortOutputSig VolumeFeedback => J.UShortOut("VolumeFeedback");
+            public global::Crestron.SimplSharpPro.DM.eDmAudioFormat AudioFormatFeedback { get => J.Get<global::Crestron.SimplSharpPro.DM.eDmAudioFormat>("AudioFormatFeedback"); }
+            public global::Crestron.SimplSharpPro.UShortOutputSig AudioChannelsFeedback => J.UShortOut("AudioChannelsFeedback");
+            public global::Crestron.SimplSharpPro.UShortOutputSig AudioSamplingFrequencyFeedback => J.UShortOut("AudioSamplingFrequencyFeedback");
+        }
+        internal Audio(object parent, PartJoins joins) : base(parent, joins) { }
+    }
     public class Cec : DevicePart
     {
         internal Cec(object parent, PartJoins joins) : base(parent, joins) { }
@@ -1107,6 +1145,451 @@ namespace Crestron.SimplSharpPro.DM
             base.Raise(name, id, index, source, sig);
         }
     }
+    public class DmCardStreamBase : DevicePart
+    {
+        internal DmCardStreamBase(object parent, PartJoins joins) : base(parent, joins) { }
+        public global::Crestron.SimplSharpPro.DM.eDmStreamType Type { get => J.Get<global::Crestron.SimplSharpPro.DM.eDmStreamType>("Type"); }
+        public global::Crestron.SimplSharpPro.DM.Cards.CardDevice Card { get; }
+        public global::Crestron.SimplSharpPro.DM.DMInputOutputBase InputOutput { get; }
+        public global::System.Object Parent => ParentPart;
+        public global::System.Object UserSpecifiedObject { get; set; }
+    }
+    public class HdMdNxM4kzENetwork : DevicePart
+    {
+        internal HdMdNxM4kzENetwork(object parent, PartJoins joins) : base(parent, joins) { }
+        public global::Crestron.SimplSharpPro.BoolOutputSig EnableDhcpFeedback => J.BoolOut("EnableDhcpFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig DisableDhcpFeedback => J.BoolOut("DisableDhcpFeedback");
+        public global::Crestron.SimplSharpPro.StringInputSig HostName => J.StringIn("HostName");
+        public global::Crestron.SimplSharpPro.StringOutputSig HostNameFeedback => J.StringOut("HostNameFeedback");
+        public global::Crestron.SimplSharpPro.StringOutputSig IpAddressFeedback => J.StringOut("IpAddressFeedback");
+        public global::Crestron.SimplSharpPro.StringOutputSig SubnetMaskFeedback => J.StringOut("SubnetMaskFeedback");
+        public global::Crestron.SimplSharpPro.StringOutputSig DefaultRouterFeedback => J.StringOut("DefaultRouterFeedback");
+        public global::Crestron.SimplSharpPro.StringOutputSig DomainNameFeedback => J.StringOut("DomainNameFeedback");
+        public global::Crestron.SimplSharpPro.CrestronCollection<global::Crestron.SimplSharpPro.StringOutputSig> DomainNameServerFeedback => J.Collection<global::Crestron.SimplSharpPro.StringOutputSig>("DomainNameServerFeedback", i => J.StringOut($"DomainNameServerFeedback[{i}]"));
+        public global::System.Object Parent => ParentPart;
+        public global::System.Object UserSpecifiedObject { get; set; }
+        public void EnableDhcp() { J.Call("EnableDhcp"); }
+        public void DisableDhcp() { J.Call("DisableDhcp"); }
+        public event global::Crestron.SimplSharpPro.DeviceSupport.GenericEventHandler NetworkChange;
+        internal override void Raise(string name, int id, int index, DevicePart source, global::Crestron.SimplSharpPro.Sig sig)
+        {
+            switch (name)
+            {
+                case "NetworkChange": NetworkChange?.Invoke(this, new global::Crestron.SimplSharpPro.DeviceSupport.GenericEventArgs(id, index, source)); return;
+            }
+            base.Raise(name, id, index, source, sig);
+        }
+    }
+    public class HdMdNxMHdmiInputPort : global::Crestron.SimplSharpPro.DM.HdmiInputWithCEC
+    {
+        internal HdMdNxMHdmiInputPort(object parent, PartJoins joins) : base(parent, joins) { }
+        public global::Crestron.SimplSharpPro.DM.eHdcpCapabilityType HdcpVersionFeedback { get => J.Get<global::Crestron.SimplSharpPro.DM.eHdcpCapabilityType>("HdcpVersionFeedback"); }
+    }
+    public class HdPs622 : global::Crestron.SimplSharpPro.DM.HdPsXxx
+    {
+        public HdPs622(uint ipId, global::Crestron.SimplSharpPro.CrestronControlSystem controlSystem) : base(ipId, "HdPs622", "HD-PS622", controlSystem) { }
+    }
+    public abstract class HdPsXxx : global::Crestron.SimplSharpPro.DM.HdPsXxxBase
+    {
+        internal HdPsXxx(uint id, string map, string model, global::Crestron.SimplSharpPro.CrestronControlSystem cs) : base(id, map, model, cs) { }
+        public global::Crestron.SimplSharpPro.CrestronCollection<global::Crestron.SimplSharpPro.DM.HdPsXxxDmLiteInput> DmLiteInputs => J.Collection<global::Crestron.SimplSharpPro.DM.HdPsXxxDmLiteInput>("DmLiteInputs", i => new global::Crestron.SimplSharpPro.DM.HdPsXxxDmLiteInput(this, J.Child($"DmLiteInputs[{i}]")));
+        public global::Crestron.SimplSharpPro.CrestronCollection<global::Crestron.SimplSharpPro.DM.HdPsXxxOutput> HdmiDmLiteOutputs => J.Collection<global::Crestron.SimplSharpPro.DM.HdPsXxxOutput>("HdmiDmLiteOutputs", i => new global::Crestron.SimplSharpPro.DM.HdPsXxxOutput(this, J.Child($"HdmiDmLiteOutputs[{i}]")));
+    }
+    public class HdPsXxxAnalogAuxMixer : DevicePart
+    {
+        internal HdPsXxxAnalogAuxMixer(object parent, PartJoins joins) : base(parent, joins) { }
+        public global::System.Object Parent => ParentPart;
+        public global::System.Object UserSpecifiedObject { get; set; }
+        public global::System.UInt32 MixerNumber { get => J.Get<global::System.UInt32>("MixerNumber"); }
+        public global::Crestron.SimplSharpPro.DM.MuteControl AuxiliaryMuteControl => J.Once("AuxiliaryMuteControl", () => new global::Crestron.SimplSharpPro.DM.MuteControl(this, J.Child("AuxiliaryMuteControl")));
+        public global::Crestron.SimplSharpPro.CrestronCollection<global::Crestron.SimplSharpPro.DM.MuteAndVolumeControl> LineMuteVolumeControl => J.Collection<global::Crestron.SimplSharpPro.DM.MuteAndVolumeControl>("LineMuteVolumeControl", i => new global::Crestron.SimplSharpPro.DM.MuteAndVolumeControl(this, J.Child($"LineMuteVolumeControl[{i}]")));
+        public global::Crestron.SimplSharpPro.CrestronCollection<global::Crestron.SimplSharpPro.DM.MuteAndVolumeControl> SourceMuteVolumeControl => J.Collection<global::Crestron.SimplSharpPro.DM.MuteAndVolumeControl>("SourceMuteVolumeControl", i => new global::Crestron.SimplSharpPro.DM.MuteAndVolumeControl(this, J.Child($"SourceMuteVolumeControl[{i}]")));
+        public global::Crestron.SimplSharpPro.UShortInputSig Volume => J.UShortIn("Volume");
+        public global::Crestron.SimplSharpPro.UShortInputSig Delay => J.UShortIn("Delay");
+        public global::Crestron.SimplSharpPro.BoolOutputSig StereoFeedback => J.BoolOut("StereoFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig MonoFeedback => J.BoolOut("MonoFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig ClippingEnabledFeedback => J.BoolOut("ClippingEnabledFeedback");
+        public global::Crestron.SimplSharpPro.UShortOutputSig VolumeFeedback => J.UShortOut("VolumeFeedback");
+        public global::Crestron.SimplSharpPro.UShortOutputSig DelayFeedback => J.UShortOut("DelayFeedback");
+        public void Stereo() { J.Call("Stereo"); }
+        public void Mono() { J.Call("Mono"); }
+        public event global::Crestron.SimplSharpPro.DeviceSupport.GenericEventHandler AuxMixerPropertyChange;
+        internal override void Raise(string name, int id, int index, DevicePart source, global::Crestron.SimplSharpPro.Sig sig)
+        {
+            switch (name)
+            {
+                case "AuxMixerPropertyChange": AuxMixerPropertyChange?.Invoke(this, new global::Crestron.SimplSharpPro.DeviceSupport.GenericEventArgs(id, index, source)); return;
+            }
+            base.Raise(name, id, index, source, sig);
+        }
+    }
+    public class HdPsXxxAudio : DevicePart
+    {
+        internal HdPsXxxAudio(object parent, PartJoins joins) : base(parent, joins) { }
+        public global::Crestron.SimplSharpPro.CrestronCollection<global::Crestron.SimplSharpPro.DM.HdPsXxxMicrophone> MicrophoneLineChannels => J.Collection<global::Crestron.SimplSharpPro.DM.HdPsXxxMicrophone>("MicrophoneLineChannels", i => new global::Crestron.SimplSharpPro.DM.HdPsXxxMicrophone(this, J.Child($"MicrophoneLineChannels[{i}]")));
+        public global::System.Object Parent => ParentPart;
+        public global::System.Object UserSpecifiedObject { get; set; }
+        public event global::Crestron.SimplSharpPro.DeviceSupport.MicrophoneChangeEventHandler AudioChange;
+        internal override void Raise(string name, int id, int index, DevicePart source, global::Crestron.SimplSharpPro.Sig sig)
+        {
+            switch (name)
+            {
+                case "AudioChange": AudioChange?.Invoke(Nearest<global::Crestron.SimplSharpPro.DeviceSupport.MicrophoneBase>(), new global::Crestron.SimplSharpPro.DeviceSupport.GenericEventArgs(id, index, source)); return;
+            }
+            base.Raise(name, id, index, source, sig);
+        }
+    }
+    public abstract class HdPsXxxBase : global::Crestron.SimplSharpPro.DM.Switch
+    {
+        internal HdPsXxxBase(uint id, string map, string model, global::Crestron.SimplSharpPro.CrestronControlSystem cs) : base(id, map, model, cs) { }
+        public global::Crestron.SimplSharpPro.CrestronCollection<global::Crestron.SimplSharpPro.DM.HdPsXxxHdmiInput> HdmiInputs => J.Collection<global::Crestron.SimplSharpPro.DM.HdPsXxxHdmiInput>("HdmiInputs", i => new global::Crestron.SimplSharpPro.DM.HdPsXxxHdmiInput(this, J.Child($"HdmiInputs[{i}]")));
+        public global::Crestron.SimplSharpPro.DM.HdPsXxxAudio Audio => J.Once("Audio", () => new global::Crestron.SimplSharpPro.DM.HdPsXxxAudio(this, J.Child("Audio")));
+        public global::Crestron.SimplSharpPro.CrestronCollection<global::Crestron.SimplSharpPro.DM.HdPsXxxAnalogAuxMixer> AnalogAuxiliaryMixer => J.Collection<global::Crestron.SimplSharpPro.DM.HdPsXxxAnalogAuxMixer>("AnalogAuxiliaryMixer", i => new global::Crestron.SimplSharpPro.DM.HdPsXxxAnalogAuxMixer(this, J.Child($"AnalogAuxiliaryMixer[{i}]")));
+        public global::Crestron.SimplSharpPro.DM.HdMdNxM4kzENetwork Network => J.Once("Network", () => new global::Crestron.SimplSharpPro.DM.HdMdNxM4kzENetwork(this, J.Child("Network")));
+        public global::Crestron.SimplSharpPro.BoolOutputSig IsolateNetworkEnabledFeedback => J.BoolOut("IsolateNetworkEnabledFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig IsolateNetworkDisabledFeedback => J.BoolOut("IsolateNetworkDisabledFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig AutoRouteOnFeedback => J.BoolOut("AutoRouteOnFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig AutoRouteOffFeedback => J.BoolOut("AutoRouteOffFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig PriorityRouteOnFeedback => J.BoolOut("PriorityRouteOnFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig PriorityRouteOffFeedback => J.BoolOut("PriorityRouteOffFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig FollowOutputOnFeedback => J.BoolOut("FollowOutputOnFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig FollowOutputOffFeedback => J.BoolOut("FollowOutputOffFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig FrontPanelLockEnabledFeedback => J.BoolOut("FrontPanelLockEnabledFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig FrontPanelLockDisabledFeedback => J.BoolOut("FrontPanelLockDisabledFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig FrontPanelLedEnabledFeedback => J.BoolOut("FrontPanelLedEnabledFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig FrontPanelLedDisabledFeedback => J.BoolOut("FrontPanelLedDisabledFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig UsbPortEnabledFeedback => J.BoolOut("UsbPortEnabledFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig UsbPortDisabledFeedback => J.BoolOut("UsbPortDisabledFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig DownloadConfigurationFeedback => J.BoolOut("DownloadConfigurationFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig UploadConfigurationFeedback => J.BoolOut("UploadConfigurationFeedback");
+        public global::Crestron.SimplSharpPro.DM.HdMdNxM4kzE.eHdMdNxM4kzEConfigurationErrorCode ConfigurationErrorFeedback { get => J.Get<global::Crestron.SimplSharpPro.DM.HdMdNxM4kzE.eHdMdNxM4kzEConfigurationErrorCode>("ConfigurationErrorFeedback"); }
+        public global::Crestron.SimplSharpPro.StringOutputSig ModelNameFeedback => J.StringOut("ModelNameFeedback");
+        public global::Crestron.SimplSharpPro.StringOutputSig SerialNumberFeedback => J.StringOut("SerialNumberFeedback");
+        public global::Crestron.SimplSharpPro.StringOutputSig FirmwareVersionFeedback => J.StringOut("FirmwareVersionFeedback");
+        public void EnableIsolateNetwork() { J.Call("EnableIsolateNetwork"); }
+        public void DisableIsolateNetwork() { J.Call("DisableIsolateNetwork"); }
+        public void AutoRouteOn() { J.Call("AutoRouteOn"); }
+        public void AutoRouteOff() { J.Call("AutoRouteOff"); }
+        public void PriorityRouteOn() { J.Call("PriorityRouteOn"); }
+        public void PriorityRouteOff() { J.Call("PriorityRouteOff"); }
+        public void FollowOutputOn() { J.Call("FollowOutputOn"); }
+        public void FollowOutputOff() { J.Call("FollowOutputOff"); }
+        public void EnableFrontPanelLock() { J.Call("EnableFrontPanelLock"); }
+        public void DisableFrontPanelLock() { J.Call("DisableFrontPanelLock"); }
+        public void EnableFrontPanelLed() { J.Call("EnableFrontPanelLed"); }
+        public void DisableFrontPanelLed() { J.Call("DisableFrontPanelLed"); }
+        public void EnableUsbPort() { J.Call("EnableUsbPort"); }
+        public void DisableUsbPort() { J.Call("DisableUsbPort"); }
+        public void DownloadConfiguration() { J.Call("DownloadConfiguration"); }
+        public void UploadConfiguration() { J.Call("UploadConfiguration"); }
+    }
+    public class HdPsXxxDmLiteInput : global::Crestron.SimplSharpPro.DM.HdPsXxxInput
+    {
+        internal HdPsXxxDmLiteInput(object parent, PartJoins joins) : base(parent, joins) { }
+        public global::Crestron.SimplSharpPro.DM.HdPsXxxDmLiteInputPort InputPort => J.Once("InputPort", () => new global::Crestron.SimplSharpPro.DM.HdPsXxxDmLiteInputPort(this, J.Child("InputPort")));
+    }
+    public class HdPsXxxDmLiteInputPort : global::Crestron.SimplSharpPro.DM.HdPsXxxInputPort
+    {
+        internal HdPsXxxDmLiteInputPort(object parent, PartJoins joins) : base(parent, joins) { }
+        public global::Crestron.SimplSharpPro.BoolOutputSig RemoteTransmitterDetectedFeedback => J.BoolOut("RemoteTransmitterDetectedFeedback");
+        public global::Crestron.SimplSharpPro.StringOutputSig RemoteTransmitterModelFeedback => J.StringOut("RemoteTransmitterModelFeedback");
+        public global::Crestron.SimplSharpPro.StringOutputSig RemoteTransmitterSerialNumberFeedback => J.StringOut("RemoteTransmitterSerialNumberFeedback");
+        public global::Crestron.SimplSharpPro.StringOutputSig RemoteTransmitterFirmwareVersionFeedback => J.StringOut("RemoteTransmitterFirmwareVersionFeedback");
+        public global::Crestron.SimplSharpPro.DM.eDmStreamType Type { get => J.Get<global::Crestron.SimplSharpPro.DM.eDmStreamType>("Type"); }
+    }
+    public class HdPsXxxDmLiteOutput : global::Crestron.SimplSharpPro.DM.DMOutput
+    {
+        internal HdPsXxxDmLiteOutput(object parent, PartJoins joins) : base(parent, joins) { }
+        public global::Crestron.SimplSharpPro.DM.HdPsXxxDmLiteOutputPort DmLiteOutputPort => J.Once("DmLiteOutputPort", () => new global::Crestron.SimplSharpPro.DM.HdPsXxxDmLiteOutputPort(this, J.Child("DmLiteOutputPort")));
+    }
+    public class HdPsXxxDmLiteOutputPort : global::Crestron.SimplSharpPro.DM.HdPsXxxHdmiDmliteOutputPortBase
+    {
+        internal HdPsXxxDmLiteOutputPort(object parent, PartJoins joins) : base(parent, joins) { }
+        public global::Crestron.SimplSharpPro.DM.eDmLiteMode DmLiteMode { get => J.Get<global::Crestron.SimplSharpPro.DM.eDmLiteMode>("DmLiteMode"); set => J.Set("DmLiteMode", value); }
+        public global::Crestron.SimplSharpPro.DM.eDmLiteMode DmLiteModeFeedback { get => J.Get<global::Crestron.SimplSharpPro.DM.eDmLiteMode>("DmLiteModeFeedback"); }
+        public global::Crestron.SimplSharpPro.BoolOutputSig RemoteReceiverDetectedFeedback => J.BoolOut("RemoteReceiverDetectedFeedback");
+    }
+    public class HdPsXxxHdmiDmLiteOutputMixer : global::Crestron.SimplSharpPro.DeviceSupport.OutputMixerBase
+    {
+        internal HdPsXxxHdmiDmLiteOutputMixer(object parent, PartJoins joins) : base(parent, joins) { }
+        public global::Crestron.SimplSharpPro.DM.DMOutput Owner => ParentPart as global::Crestron.SimplSharpPro.DM.DMOutput;
+        public global::System.UInt32 OutputMixerNumber { get => J.Get<global::System.UInt32>("OutputMixerNumber"); }
+        public global::Crestron.SimplSharpPro.UShortInputSig Volume => J.UShortIn("Volume");
+        public global::Crestron.SimplSharpPro.UShortInputSig Delay => J.UShortIn("Delay");
+        public global::Crestron.SimplSharpPro.CrestronCollection<global::Crestron.SimplSharpPro.DM.MuteAndVolumeControl> LineMuteVolumeControl => J.Collection<global::Crestron.SimplSharpPro.DM.MuteAndVolumeControl>("LineMuteVolumeControl", i => new global::Crestron.SimplSharpPro.DM.MuteAndVolumeControl(this, J.Child($"LineMuteVolumeControl[{i}]")));
+        public global::Crestron.SimplSharpPro.CrestronCollection<global::Crestron.SimplSharpPro.DM.MuteAndVolumeControl> SourceMuteVolumeContorl => J.Collection<global::Crestron.SimplSharpPro.DM.MuteAndVolumeControl>("SourceMuteVolumeContorl", i => new global::Crestron.SimplSharpPro.DM.MuteAndVolumeControl(this, J.Child($"SourceMuteVolumeContorl[{i}]")));
+        public global::Crestron.SimplSharpPro.BoolOutputSig StereoFeedback => J.BoolOut("StereoFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig MonoFeedback => J.BoolOut("MonoFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig ClippingEnabledFeedback => J.BoolOut("ClippingEnabledFeedback");
+        public global::Crestron.SimplSharpPro.UShortOutputSig VolumeFeedback => J.UShortOut("VolumeFeedback");
+        public global::Crestron.SimplSharpPro.UShortOutputSig DelayFeedback => J.UShortOut("DelayFeedback");
+        public void Stereo() { J.Call("Stereo"); }
+        public void Mono() { J.Call("Mono"); }
+    }
+    public class HdPsXxxHdmiDmliteOutputPortBase : global::Crestron.SimplSharpPro.DM.DmCardStreamBase
+    {
+        internal HdPsXxxHdmiDmliteOutputPortBase(object parent, PartJoins joins) : base(parent, joins) { }
+        public global::Crestron.SimplSharpPro.DM.eHdcpTransmitterMode HdcpTransmitterMode { get => J.Get<global::Crestron.SimplSharpPro.DM.eHdcpTransmitterMode>("HdcpTransmitterMode"); set => J.Set("HdcpTransmitterMode", value); }
+        public global::Crestron.SimplSharpPro.BoolOutputSig HotPlugDetectedFeedback => J.BoolOut("HotPlugDetectedFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig TransmittingFeedback => J.BoolOut("TransmittingFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig OutputEnabledFeedback => J.BoolOut("OutputEnabledFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig OutputDisabledFeedback => J.BoolOut("OutputDisabledFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig AutomaticPowerSettingsEnabledFeedback => J.BoolOut("AutomaticPowerSettingsEnabledFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig AutomaticPowerSettingsDisabledFeedback => J.BoolOut("AutomaticPowerSettingsDisabledFeedback");
+        public global::Crestron.SimplSharpPro.DM.eHdcpTransmitterMode HdcpTransmitterModeFeedback { get => J.Get<global::Crestron.SimplSharpPro.DM.eHdcpTransmitterMode>("HdcpTransmitterModeFeedback"); }
+        public global::Crestron.SimplSharpPro.DM.eHdcpSupportedLevel SinkHdcpCapabilityFeedback { get => J.Get<global::Crestron.SimplSharpPro.DM.eHdcpSupportedLevel>("SinkHdcpCapabilityFeedback"); }
+        public global::Crestron.SimplSharpPro.BoolOutputSig DisabledByHdcpFeedback => J.BoolOut("DisabledByHdcpFeedback");
+        public global::Crestron.SimplSharpPro.DM.Cec StreamCec => J.Once("StreamCec", () => new global::Crestron.SimplSharpPro.DM.Cec(this, J.Child("StreamCec")));
+        public global::Crestron.SimplSharpPro.DM.ConnectedDeviceInformation ConnectedDevice => J.Once("ConnectedDevice", () => new global::Crestron.SimplSharpPro.DM.ConnectedDeviceInformation(this, J.Child("ConnectedDevice")));
+        public global::Crestron.SimplSharpPro.DM.VideoAttributesBasic VideoAttributes => J.Once("VideoAttributes", () => new global::Crestron.SimplSharpPro.DM.VideoAttributesBasic(this, J.Child("VideoAttributes")));
+        public void EnableOutput() { J.Call("EnableOutput"); }
+        public void DisableOutput() { J.Call("DisableOutput"); }
+        public void EnableAutomaticPowerSettings() { J.Call("EnableAutomaticPowerSettings"); }
+        public void DisableOutputAutomaticPowerSettings() { J.Call("DisableOutputAutomaticPowerSettings"); }
+    }
+    public class HdPsXxxHdmiInput : global::Crestron.SimplSharpPro.DM.HdPsXxxInput
+    {
+        internal HdPsXxxHdmiInput(object parent, PartJoins joins) : base(parent, joins) { }
+        public global::Crestron.SimplSharpPro.DM.HdPsXxxHdmiInputPort InputPort => J.Once("InputPort", () => new global::Crestron.SimplSharpPro.DM.HdPsXxxHdmiInputPort(this, J.Child("InputPort")));
+    }
+    public class HdPsXxxHdmiInputPort : global::Crestron.SimplSharpPro.DM.HdPsXxxInputPort
+    {
+        internal HdPsXxxHdmiInputPort(object parent, PartJoins joins) : base(parent, joins) { }
+        public global::Crestron.SimplSharpPro.DM.eDmStreamType Type { get => J.Get<global::Crestron.SimplSharpPro.DM.eDmStreamType>("Type"); }
+    }
+    public class HdPsXxxHdmiOutput : global::Crestron.SimplSharpPro.DM.DMOutput
+    {
+        internal HdPsXxxHdmiOutput(object parent, PartJoins joins) : base(parent, joins) { }
+        public global::Crestron.SimplSharpPro.DM.HdPsXxxHdmiOutputPort HdmiOutputPort => J.Once("HdmiOutputPort", () => new global::Crestron.SimplSharpPro.DM.HdPsXxxHdmiOutputPort(this, J.Child("HdmiOutputPort")));
+    }
+    public class HdPsXxxHdmiOutputPort : global::Crestron.SimplSharpPro.DM.HdPsXxxHdmiDmliteOutputPortBase
+    {
+        internal HdPsXxxHdmiOutputPort(object parent, PartJoins joins) : base(parent, joins) { }
+    }
+    public class HdPsXxxImageOverlay : global::Crestron.SimplSharpPro.DM.Streaming.Overlay.OverlayProperties
+    {
+        internal HdPsXxxImageOverlay(object parent, PartJoins joins) : base(parent, joins) { }
+        public global::Crestron.SimplSharpPro.DM.eImageLocation RetrievalMode { get => J.Get<global::Crestron.SimplSharpPro.DM.eImageLocation>("RetrievalMode"); set => J.Set("RetrievalMode", value); }
+        public global::Crestron.SimplSharpPro.DM.eImageLocation RetrievalModeFeedback { get => J.Get<global::Crestron.SimplSharpPro.DM.eImageLocation>("RetrievalModeFeedback"); }
+        public global::Crestron.SimplSharpPro.DM.ImageFromLocalDrive LocalDriveImage => J.Once("LocalDriveImage", () => new global::Crestron.SimplSharpPro.DM.ImageFromLocalDrive(this, J.Child("LocalDriveImage")));
+        public global::Crestron.SimplSharpPro.DM.ImageFromRemoteDrive RemoteDriveImage => J.Once("RemoteDriveImage", () => new global::Crestron.SimplSharpPro.DM.ImageFromRemoteDrive(this, J.Child("RemoteDriveImage")));
+    }
+    public class HdPsXxxInput : global::Crestron.SimplSharpPro.DM.DMInput
+    {
+        internal HdPsXxxInput(object parent, PartJoins joins) : base(parent, joins) { }
+    }
+    public class HdPsXxxInputPort : global::Crestron.SimplSharpPro.DM.HdMdNxMHdmiInputPort
+    {
+        internal HdPsXxxInputPort(object parent, PartJoins joins) : base(parent, joins) { }
+        public global::Crestron.SimplSharpPro.DM.eDmStreamType Type { get => J.Get<global::Crestron.SimplSharpPro.DM.eDmStreamType>("Type"); }
+    }
+    public class HdPsXxxMicrophone : global::Crestron.SimplSharpPro.DeviceSupport.MicrophoneBase
+    {
+        public enum eMicrophoneMode { Microphone = 0, Line = 1, NA = 2 }
+        internal HdPsXxxMicrophone(object parent, PartJoins joins) : base(parent, joins) { }
+        public global::Crestron.SimplSharpPro.BoolOutputSig PhantomPowerEnabledFeedback => J.BoolOut("PhantomPowerEnabledFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig PhantomPowerDisabledFeedback => J.BoolOut("PhantomPowerDisabledFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig MicrophoneLineClippingFeedback => J.BoolOut("MicrophoneLineClippingFeedback");
+        public global::Crestron.SimplSharpPro.UShortInputSig MicrophoneGain => J.UShortIn("MicrophoneGain");
+        public global::Crestron.SimplSharpPro.UShortOutputSig MicrophoneGainFeedback => J.UShortOut("MicrophoneGainFeedback");
+        public global::Crestron.SimplSharpPro.DM.HdPsXxxMicrophone.eMicrophoneMode MicrophoneLineMode { get => J.Get<global::Crestron.SimplSharpPro.DM.HdPsXxxMicrophone.eMicrophoneMode>("MicrophoneLineMode"); set => J.Set("MicrophoneLineMode", value); }
+        public global::Crestron.SimplSharpPro.DM.HdPsXxxMicrophone.eMicrophoneMode MicrophoneLineModeFeedback { get => J.Get<global::Crestron.SimplSharpPro.DM.HdPsXxxMicrophone.eMicrophoneMode>("MicrophoneLineModeFeedback"); }
+        public void EnablePhantomPower() { J.Call("EnablePhantomPower"); }
+        public void DisablePhantomPower() { J.Call("DisablePhantomPower"); }
+        public event global::Crestron.SimplSharpPro.DeviceSupport.MicrophoneChangeEventHandler MicrophoneChange;
+        internal override void Raise(string name, int id, int index, DevicePart source, global::Crestron.SimplSharpPro.Sig sig)
+        {
+            switch (name)
+            {
+                case "MicrophoneChange": MicrophoneChange?.Invoke(this, new global::Crestron.SimplSharpPro.DeviceSupport.GenericEventArgs(id, index, source)); return;
+            }
+            base.Raise(name, id, index, source, sig);
+        }
+    }
+    public class HdPsXxxOutput : global::Crestron.SimplSharpPro.DM.HdPsXxxOutputBase
+    {
+        internal HdPsXxxOutput(object parent, PartJoins joins) : base(parent, joins) { }
+        public global::Crestron.SimplSharpPro.DM.HdPsXxxDmLiteOutput DmLiteOutput => J.Once("DmLiteOutput", () => new global::Crestron.SimplSharpPro.DM.HdPsXxxDmLiteOutput(this, J.Child("DmLiteOutput")));
+        public global::Crestron.SimplSharpPro.DM.HdPsXxxHdmiDmLiteOutputMixer Mixer => J.Once("Mixer", () => new global::Crestron.SimplSharpPro.DM.HdPsXxxHdmiDmLiteOutputMixer(this, J.Child("Mixer")));
+    }
+    public class HdPsXxxOutputBase : global::Crestron.SimplSharpPro.DM.DMOutput
+    {
+        internal HdPsXxxOutputBase(object parent, PartJoins joins) : base(parent, joins) { }
+        public global::Crestron.SimplSharpPro.DM.HdPsXxxOutputPort OutputPort => J.Once("OutputPort", () => new global::Crestron.SimplSharpPro.DM.HdPsXxxOutputPort(this, J.Child("OutputPort")));
+        public global::Crestron.SimplSharpPro.DM.HdPsXxxHdmiOutput HdmiOutput => J.Once("HdmiOutput", () => new global::Crestron.SimplSharpPro.DM.HdPsXxxHdmiOutput(this, J.Child("HdmiOutput")));
+        public global::Crestron.SimplSharpPro.DM.HdPsXxxTextOverlay TextOverlay => J.Once("TextOverlay", () => new global::Crestron.SimplSharpPro.DM.HdPsXxxTextOverlay(this, J.Child("TextOverlay")));
+        public global::Crestron.SimplSharpPro.DM.OutputBackgroundImage BackgroundImage => J.Once("BackgroundImage", () => new global::Crestron.SimplSharpPro.DM.OutputBackgroundImage(this, J.Child("BackgroundImage")));
+        public global::Crestron.SimplSharpPro.DM.HdPsXxxImageOverlay ImageOverlay => J.Once("ImageOverlay", () => new global::Crestron.SimplSharpPro.DM.HdPsXxxImageOverlay(this, J.Child("ImageOverlay")));
+    }
+    public class HdPsXxxOutputPort : DevicePart
+    {
+        internal HdPsXxxOutputPort(object parent, PartJoins joins) : base(parent, joins) { }
+        public global::Crestron.SimplSharpPro.DM.Endpoints.EndpointScalerOutput.eResolution Resolution { get => J.Get<global::Crestron.SimplSharpPro.DM.Endpoints.EndpointScalerOutput.eResolution>("Resolution"); set => J.Set("Resolution", value); }
+        public global::Crestron.SimplSharpPro.UShortInputSig UnderScan => J.UShortIn("UnderScan");
+        public global::Crestron.SimplSharpPro.DM.VideoAttributesEnhanced VideoAttributes => J.Once("VideoAttributes", () => new global::Crestron.SimplSharpPro.DM.VideoAttributesEnhanced(this, J.Child("VideoAttributes")));
+        public global::Crestron.SimplSharpPro.DM.Audio.Output AudioOutput => J.Once("AudioOutput", () => new global::Crestron.SimplSharpPro.DM.Audio.Output(this, J.Child("AudioOutput")));
+        public global::Crestron.SimplSharpPro.BoolOutputSig VideoBlankEnabledFeedback => J.BoolOut("VideoBlankEnabledFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig VideoBlankDisabledFeedback => J.BoolOut("VideoBlankDisabledFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig ScalerEnabledFeedback => J.BoolOut("ScalerEnabledFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig ScalerDisabledFeedback => J.BoolOut("ScalerDisabledFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig VacancyDetectedFeedback => J.BoolOut("VacancyDetectedFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig OccupancyDetectedFeedback => J.BoolOut("OccupancyDetectedFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig AudioMixingOnFeedback => J.BoolOut("AudioMixingOnFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig AudioMixingOffFeedback => J.BoolOut("AudioMixingOffFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig MuteOnFeedback => J.BoolOut("MuteOnFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig MuteOffFeedback => J.BoolOut("MuteOffFeedback");
+        public global::Crestron.SimplSharpPro.DM.Endpoints.EndpointScalerOutput.eResolution ResolutionFeedback { get => J.Get<global::Crestron.SimplSharpPro.DM.Endpoints.EndpointScalerOutput.eResolution>("ResolutionFeedback"); }
+        public global::Crestron.SimplSharpPro.UShortOutputSig UnderScanFeedback => J.UShortOut("UnderScanFeedback");
+        public global::Crestron.SimplSharpPro.DM.eScalerScalingMode ScalerScalingMode { get => J.Get<global::Crestron.SimplSharpPro.DM.eScalerScalingMode>("ScalerScalingMode"); set => J.Set("ScalerScalingMode", value); }
+        public global::Crestron.SimplSharpPro.DM.eScalerScalingMode ScalerScalingModeFeedback { get => J.Get<global::Crestron.SimplSharpPro.DM.eScalerScalingMode>("ScalerScalingModeFeedback"); }
+        public global::System.Byte[] InputPrioritiesFeedback { get; }
+        public void EnableVideoBlank() { J.Call("EnableVideoBlank"); }
+        public void DisableVideoBlanking() { J.Call("DisableVideoBlanking"); }
+        public void EnableScaler() { J.Call("EnableScaler"); }
+        public void DisableScaler() { J.Call("DisableScaler"); }
+        public void DetectVacancy() { J.Call("DetectVacancy"); }
+        public void DetectOccupancy() { J.Call("DetectOccupancy"); }
+        public void EnableAudioMixing() { J.Call("EnableAudioMixing"); }
+        public void DisableAudioMixing() { J.Call("DisableAudioMixing"); }
+        public void MuteOn() { J.Call("MuteOn"); }
+        public void MuteOff() { J.Call("MuteOff"); }
+        public void InputPriorities(global::System.Byte[] paramPriorities) { J.Note("InputPriorities"); }
+    }
+    public class HdPsXxxTextOverlay : global::Crestron.SimplSharpPro.DM.Streaming.Overlay.OverlayProperties
+    {
+        internal HdPsXxxTextOverlay(object parent, PartJoins joins) : base(parent, joins) { }
+        public global::Crestron.SimplSharpPro.StringInputSig Text => J.StringIn("Text");
+        public global::Crestron.SimplSharpPro.StringOutputSig TextFeedback => J.StringOut("TextFeedback");
+    }
+    public class HdmiInputPort : global::Crestron.SimplSharpPro.DM.DmCardStreamBase
+    {
+        public enum eHdmiAudioMode { Auto = 0, HDMI = 1, VGAAnalog = 2, Breakaway = 3 }
+        internal HdmiInputPort(object parent, PartJoins joins) : base(parent, joins) { }
+        public global::Crestron.SimplSharpPro.DM.HdmiInputPort.eHdmiAudioMode HdmiAudioMode { get => J.Get<global::Crestron.SimplSharpPro.DM.HdmiInputPort.eHdmiAudioMode>("HdmiAudioMode"); set => J.Set("HdmiAudioMode", value); }
+        public global::Crestron.SimplSharpPro.DM.HdmiInputPort.eHdmiAudioMode HdmiAudioModeFeedback { get => J.Get<global::Crestron.SimplSharpPro.DM.HdmiInputPort.eHdmiAudioMode>("HdmiAudioModeFeedback"); }
+        public global::Crestron.SimplSharpPro.BoolOutputSig SyncDetectedFeedback => J.BoolOut("SyncDetectedFeedback");
+        public global::Crestron.SimplSharpPro.DM.VideoAttributesEnhanced VideoAttributes => J.Once("VideoAttributes", () => new global::Crestron.SimplSharpPro.DM.VideoAttributesEnhanced(this, J.Child("VideoAttributes")));
+    }
+    public class HdmiInputWithCEC : global::Crestron.SimplSharpPro.DM.HdmiInputPort
+    {
+        internal HdmiInputWithCEC(object parent, PartJoins joins) : base(parent, joins) { }
+        public global::Crestron.SimplSharpPro.DM.eHdcpCapabilityType HdcpReceiveCapability { get => J.Get<global::Crestron.SimplSharpPro.DM.eHdcpCapabilityType>("HdcpReceiveCapability"); set => J.Set("HdcpReceiveCapability", value); }
+        public global::System.UInt16 Priority { get => J.Get<global::System.UInt16>("Priority"); set => J.Set("Priority", value); }
+        public global::Crestron.SimplSharpPro.DM.Cec StreamCec => J.Once("StreamCec", () => new global::Crestron.SimplSharpPro.DM.Cec(this, J.Child("StreamCec")));
+        public global::System.Object Owner => ParentPart;
+        public global::Crestron.SimplSharpPro.DM.Audio.Input Audio => J.Once("Audio", () => new global::Crestron.SimplSharpPro.DM.Audio.Input(this, J.Child("Audio")));
+        public global::Crestron.SimplSharpPro.DM.eHdcpSupportedLevel HdcpSupportedLevel { get => J.Get<global::Crestron.SimplSharpPro.DM.eHdcpSupportedLevel>("HdcpSupportedLevel"); set => J.Set("HdcpSupportedLevel", value); }
+        public global::Crestron.SimplSharpPro.DM.eHdcpSupportedLevel HdcpSupportedLevelFeedback { get => J.Get<global::Crestron.SimplSharpPro.DM.eHdcpSupportedLevel>("HdcpSupportedLevelFeedback"); }
+        public global::Crestron.SimplSharpPro.UShortOutputSig ContentStreamTypeFeedback => J.UShortOut("ContentStreamTypeFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig HdcpSupportOnFeedback => J.BoolOut("HdcpSupportOnFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig HdcpSupportOffFeedback => J.BoolOut("HdcpSupportOffFeedback");
+        public global::Crestron.SimplSharpPro.StringOutputSig EdidNameFeedback => J.StringOut("EdidNameFeedback");
+        public void HdcpSupportOn() { J.Call("HdcpSupportOn"); }
+        public void HdcpSupportOff() { J.Call("HdcpSupportOff"); }
+    }
+    public class ImageFromLocalDrive : DevicePart
+    {
+        internal ImageFromLocalDrive(object parent, PartJoins joins) : base(parent, joins) { }
+        public global::System.Object Parent => ParentPart;
+        public global::System.Object UserSpecifiedObject { get; set; }
+        public global::Crestron.SimplSharpPro.UShortInputSig SelectImageByIndex => J.UShortIn("SelectImageByIndex");
+        public global::Crestron.SimplSharpPro.StringInputSig SelectImageByName => J.StringIn("SelectImageByName");
+        public global::Crestron.SimplSharpPro.CrestronCollection<global::Crestron.SimplSharpPro.BoolOutputSig> ImageSelectedFeedback => J.Collection<global::Crestron.SimplSharpPro.BoolOutputSig>("ImageSelectedFeedback", i => J.BoolOut($"ImageSelectedFeedback[{i}]"));
+        public global::Crestron.SimplSharpPro.UShortOutputSig SelectImageByIndexFeedback => J.UShortOut("SelectImageByIndexFeedback");
+        public global::Crestron.SimplSharpPro.UShortOutputSig ErrorCodeFeedback => J.UShortOut("ErrorCodeFeedback");
+        public global::Crestron.SimplSharpPro.StringOutputSig SelectImageByNameFeedback => J.StringOut("SelectImageByNameFeedback");
+        public global::Crestron.SimplSharpPro.StringOutputSig ErrorTextFeedback => J.StringOut("ErrorTextFeedback");
+        public void SelectImage(global::System.UInt32 number) { J.Call("SelectImage", "(index)", number); }
+        public event global::Crestron.SimplSharpPro.DeviceSupport.GenericEventHandler ImageFromLocalDrivePropertyChange;
+        internal override void Raise(string name, int id, int index, DevicePart source, global::Crestron.SimplSharpPro.Sig sig)
+        {
+            switch (name)
+            {
+                case "ImageFromLocalDrivePropertyChange": ImageFromLocalDrivePropertyChange?.Invoke(this, new global::Crestron.SimplSharpPro.DeviceSupport.GenericEventArgs(id, index, source)); return;
+            }
+            base.Raise(name, id, index, source, sig);
+        }
+    }
+    public class ImageFromRemoteDrive : DevicePart
+    {
+        internal ImageFromRemoteDrive(object parent, PartJoins joins) : base(parent, joins) { }
+        public global::System.Object Parent => ParentPart;
+        public global::System.Object UserSpecifiedObject { get; set; }
+        public global::Crestron.SimplSharpPro.UShortInputSig RefreshRate => J.UShortIn("RefreshRate");
+        public global::Crestron.SimplSharpPro.StringInputSig RemotePath => J.StringIn("RemotePath");
+        public global::Crestron.SimplSharpPro.BoolOutputSig RefreshImageEnabledFeedback => J.BoolOut("RefreshImageEnabledFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig RefreshImageDisabledFeedback => J.BoolOut("RefreshImageDisabledFeedback");
+        public global::Crestron.SimplSharpPro.UShortOutputSig ErrorCodeFeedback => J.UShortOut("ErrorCodeFeedback");
+        public global::Crestron.SimplSharpPro.UShortOutputSig RefreshRateFeedback => J.UShortOut("RefreshRateFeedback");
+        public global::Crestron.SimplSharpPro.StringOutputSig RemotePathFeedback => J.StringOut("RemotePathFeedback");
+        public global::Crestron.SimplSharpPro.StringOutputSig ErrorTextFeedback => J.StringOut("ErrorTextFeedback");
+        public global::Crestron.SimplSharpPro.StringOutputSig ErrorDetailFeedback => J.StringOut("ErrorDetailFeedback");
+        public void Load() { J.Call("Load"); }
+        public void EnableRefreshImage() { J.Call("EnableRefreshImage"); }
+        public void DisableRefreshImage() { J.Call("DisableRefreshImage"); }
+        public event global::Crestron.SimplSharpPro.DeviceSupport.GenericEventHandler ImageFromRemoteDrivePropertyChange;
+        internal override void Raise(string name, int id, int index, DevicePart source, global::Crestron.SimplSharpPro.Sig sig)
+        {
+            switch (name)
+            {
+                case "ImageFromRemoteDrivePropertyChange": ImageFromRemoteDrivePropertyChange?.Invoke(this, new global::Crestron.SimplSharpPro.DeviceSupport.GenericEventArgs(id, index, source)); return;
+            }
+            base.Raise(name, id, index, source, sig);
+        }
+    }
+    public delegate void MuteAndVolumeContorlEventHandler(global::Crestron.SimplSharpPro.DM.MuteControl device, global::Crestron.SimplSharpPro.DeviceSupport.GenericEventArgs args);
+    public class MuteAndVolumeControl : global::Crestron.SimplSharpPro.DM.MuteControl
+    {
+        internal MuteAndVolumeControl(object parent, PartJoins joins) : base(parent, joins) { }
+        public global::Crestron.SimplSharpPro.UShortInputSig Volume => J.UShortIn("Volume");
+        public global::Crestron.SimplSharpPro.UShortOutputSig VolumeFeedback => J.UShortOut("VolumeFeedback");
+    }
+    public class MuteControl : DevicePart
+    {
+        internal MuteControl(object parent, PartJoins joins) : base(parent, joins) { }
+        public global::Crestron.SimplSharpPro.DM.eMuteControlType Type { get => J.Get<global::Crestron.SimplSharpPro.DM.eMuteControlType>("Type"); }
+        public global::Crestron.SimplSharpPro.BoolOutputSig MuteOnFeedback => J.BoolOut("MuteOnFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig MuteOffFeedback => J.BoolOut("MuteOffFeedback");
+        public void MuteOn() { J.Call("MuteOn"); }
+        public void MuteOff() { J.Call("MuteOff"); }
+        public event global::Crestron.SimplSharpPro.DM.MuteAndVolumeContorlEventHandler MuteAndVolumeControlPropertyChange;
+        internal override void Raise(string name, int id, int index, DevicePart source, global::Crestron.SimplSharpPro.Sig sig)
+        {
+            switch (name)
+            {
+                case "MuteAndVolumeControlPropertyChange": MuteAndVolumeControlPropertyChange?.Invoke(this, new global::Crestron.SimplSharpPro.DeviceSupport.GenericEventArgs(id, index, source)); return;
+            }
+            base.Raise(name, id, index, source, sig);
+        }
+    }
+    public class OutputBackgroundImage : DevicePart
+    {
+        internal OutputBackgroundImage(object parent, PartJoins joins) : base(parent, joins) { }
+        public global::Crestron.SimplSharpPro.DM.eImageLocation RetrievalMode { get => J.Get<global::Crestron.SimplSharpPro.DM.eImageLocation>("RetrievalMode"); set => J.Set("RetrievalMode", value); }
+        public global::Crestron.SimplSharpPro.UShortInputSig NoVideoTimeout => J.UShortIn("NoVideoTimeout");
+        public global::Crestron.SimplSharpPro.DM.eImageDisplayMode ImageDisplayMode { get => J.Get<global::Crestron.SimplSharpPro.DM.eImageDisplayMode>("ImageDisplayMode"); set => J.Set("ImageDisplayMode", value); }
+        public global::Crestron.SimplSharpPro.BoolOutputSig EnabledFeedback => J.BoolOut("EnabledFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig DisabledFeedback => J.BoolOut("DisabledFeedback");
+        public global::Crestron.SimplSharpPro.DM.eImageLocation RetrievalModeFeedback { get => J.Get<global::Crestron.SimplSharpPro.DM.eImageLocation>("RetrievalModeFeedback"); }
+        public global::Crestron.SimplSharpPro.UShortOutputSig NoVideoTimeoutFeedback => J.UShortOut("NoVideoTimeoutFeedback");
+        public global::Crestron.SimplSharpPro.DM.eImageDisplayMode ImageDisplayModeFeedback { get => J.Get<global::Crestron.SimplSharpPro.DM.eImageDisplayMode>("ImageDisplayModeFeedback"); }
+        public global::Crestron.SimplSharpPro.DM.ImageFromLocalDrive LocalDriveImage => J.Once("LocalDriveImage", () => new global::Crestron.SimplSharpPro.DM.ImageFromLocalDrive(this, J.Child("LocalDriveImage")));
+        public global::Crestron.SimplSharpPro.DM.ImageFromRemoteDrive RemoteDriveImage => J.Once("RemoteDriveImage", () => new global::Crestron.SimplSharpPro.DM.ImageFromRemoteDrive(this, J.Child("RemoteDriveImage")));
+        public global::System.Object Parent => ParentPart;
+        public global::System.Object UserSpecifiedObject { get; set; }
+        public global::System.Object Owner => ParentPart;
+        public void Enable() { J.Call("Enable"); }
+        public void Disable() { J.Call("Disable"); }
+        public event global::Crestron.SimplSharpPro.DeviceSupport.GenericEventHandler BackgroundImagePropertyChange;
+        internal override void Raise(string name, int id, int index, DevicePart source, global::Crestron.SimplSharpPro.Sig sig)
+        {
+            switch (name)
+            {
+                case "BackgroundImagePropertyChange": BackgroundImagePropertyChange?.Invoke(this, new global::Crestron.SimplSharpPro.DeviceSupport.GenericEventArgs(id, index, source)); return;
+            }
+            base.Raise(name, id, index, source, sig);
+        }
+    }
     public class VideoAttributesBasic : DevicePart
     {
         internal VideoAttributesBasic(object parent, PartJoins joins) : base(parent, joins) { }
@@ -1147,8 +1630,18 @@ namespace Crestron.SimplSharpPro.DM
     public enum eColorSpaceMode { Unknown = 0, Auto = 0, RGB = 1, YCbCr = 2, Y444 = 2, Y422 = 3, Y420 = 4, ForceRGBFullRange = 5, ForceRGBLimitedRange = 6 }
     public enum eDmAudioFormat { NoAudio = 0, L24 = 1, PCM = 1, DolbyDigital = 2, DTS = 7, DolbyDigitalPlus = 10, DTSHD = 11, DolbyTrueHD = 12, LBR = 16, HBR = 17, DolbyAtmos = 25, DTSX = 26 }
     public enum eDmHdcpState { HDCPnotRequired = 0, HdmiOutHdcpNotReady = 1, HdmiOutHdcpReady = 2, HdmiOutHdcpReadyTimeOut = 3, HdmiOutUnauthenticated = 50, HdmiOutUnauthenticatedDeviceCountExceeded = 51, HdmiOutUnauthenticatedCascadeDepthExceeded = 52, HdmiOutAuthenticated = 53, HdmiOutNoHdcpReceiver = 54, Unauthenticated = 55, Busy = 56, Authenticated = 57, NoHDCPsource = 58 }
+    public enum eDmLiteMode { DmLite = 0, HdBaseT = 1 }
+    public enum eDmScanMode { None = 0, ModeOne = 1, ModeTwo = 2, ModeThree = 3 }
     public enum eDmStream3DStatus { Contains2D = 0, Contains3D = 1, NotDetermined = 9000 }
     public enum eDmStreamDeepColor { Undetermined = 0, EightBitMode = 8, TenBitMode = 10, TwelveBitMode = 12 }
+    public enum eDmStreamType { DM = 0, Hdmi = 1, Vga = 2, DisplayPort = 3, Cvbs = 4, Camera = 5, Bnc = 6, Dvi = 7, AvStream = 8, AnalogAudio = 9, HdmiVga = 10, HdmiVgaBnc = 11, Sip = 12, Dialer = 13, Codec = 14, Aec = 15, DmpsAudio = 16, DmpsDmHdmi = 17, Optical = 18, Coaxial = 19, Balanced = 20, AirMedia = 21, StreamingRx = 22, StreamingTx = 23, AnalogAudioInput = 24, AirMediaStreamingInput = 25, DmLite = 26, DmEssentials = 26, UsbcInput = 27, NvxDecodeHdmiInput = 28, NvxEncodeMirroredOutput = 29 }
+    public enum eHdcpCapabilityType { HdcpSupportOff = 0, HdcpVersionUnknown = 0, Hdcp2xSupport = 1, HdcpAutoSupport = 1, Hdcp1xSupport = 2, Hdcp2_2Support = 3 }
+    public enum eHdcpSupportedLevel { Unknown = 0, Hdcp1xSupport = 1, Hdcp2xSupport = 2 }
+    public enum eHdcpTransmitterMode { Auto = 0, FollowInput = 1, ForceHighest = 2, NeverAuthenticate = 3, NotSupported = 65535 }
+    public enum eImageDisplayMode { MaintainAspectRatio = 0, Stretch = 1, OneToOne = 2 }
+    public enum eImageLocation { LocalDevice = 0, RemoteServer = 1 }
+    public enum eMuteControlType { HdmiOutput = 1, DmLiteOutput = 2, MicChannel = 3, Source = 4, Auxiliary = 5, DmEssentialsOutput = 2 }
+    public enum eScalerScalingMode { Disable = 0, Enable = 1, MatchContent = 2 }
 }
 
 namespace Crestron.SimplSharpPro.DM.AirMedia
@@ -1212,6 +1705,120 @@ namespace Crestron.SimplSharpPro.DM.AirMedia
     }
 }
 
+namespace Crestron.SimplSharpPro.DM.Cards
+{
+    public abstract class CardDevice : MappedDevice
+    {
+        internal CardDevice(uint id, string map, string model, global::Crestron.SimplSharpPro.CrestronControlSystem cs) : base(id, map, model, cs) { }
+        public global::Crestron.SimplSharpPro.DM.DMInputOutputBase SwitcherInputOutput { get; }
+        public global::Crestron.SimplSharpPro.DM.Cards.eDmSwitcherCards Type { get => J.Get<global::Crestron.SimplSharpPro.DM.Cards.eDmSwitcherCards>("Type"); }
+        public global::Crestron.SimplSharpPro.DM.Switch Switcher { get; }
+    }
+    public enum eDmSwitcherCards { Empty = 0, DmcC = 1, DmcCDsp = 2, Dmc4kCDsp = 3, Dmc4kC = 4, DmcS = 5, DmcSDsp = 6, DmcS2 = 7, DmcS2Dsp = 8, DmcF = 9, DmcFDsp = 10, DmcHd = 11, Dmc4kHd = 12, DmcHdDsp = 13, Dmc4kHdDsp = 14, DmcCat = 15, DmcCatDsp = 16, DmcVga = 17, DmcVidBnc = 18, DmcVidRcaA = 19, DmcVidRcaD = 20, DmcVid4 = 21, DmcDvi = 22, DmcSdi = 23, DmcFo = 24, DmcCatoHdA = 25, DmcCatoHdB = 26, DmcSoHdA = 27, DmcSoHdB = 28, DmcS2oHdA = 29, DmcS2oHdB = 30, DmcHdo = 31, DmcCoHdA = 32, DmcCoHdB = 33, DmcStroAV = 34, DmcStroE = 35, DmbIS = 36, DmbIS2 = 37, Dmb4kIHd = 38, DmbOS = 39, DmbOS2 = 40, Dmb4kOC = 41, DmcStr = 42, Dmc4kHdo = 43, Dmb4kOHd = 44, Dmb4kIC = 45, Dmc4kzC = 46, Dmc4kzCDsp = 47, Dmc4kzHd = 48, Dmc4kzHdDsp = 49 }
+}
+
+namespace Crestron.SimplSharpPro.DM.Endpoints
+{
+    public class EndpointScalerOutput : DevicePart
+    {
+        public enum eDisplayMode { Maintain = 0, Stretch = 1, OneToOne = 2, Zoom = 3, None = 10000 }
+        public enum eHdrCapabilityMode { Enable = 1, Disable = 0 }
+        public enum eResolution { EDIDPreferred = 0, EDIDPreferredDmLite = 0, EDIDPreferredDmEssentials = 0, EDIDPreferredHdmi = 1, Res640x480PC = 1, Res720x480iNTSC = 2, Res720x480pNTSC = 3, Res720x576iPAL = 4, Res720x576pPAL = 5, Res800x600PC = 6, Res848x480PC = 7, Res1024x768PC = 8, Res1280x720pPAL = 9, Res1280x720pNTSC = 10, Res1280x768PC = 11, Res1280x768PCRb = 12, Res1280x800PC = 13, Res1280x800PCRb = 14, Res1280x960PC = 15, Res1280x1024PC = 16, Res1360x768PC = 17, Res1366x768PC = 18, Res1366x768PCRb = 19, Res1400x1050PC = 20, Res1400x1050PCRb = 21, Res1440x900PC = 22, Res1440x900PCRb = 23, Res1600x900PCRb = 24, Res1600x1200PC = 25, Res1680x1050PC = 26, Res1680x1050PCRb = 27, Res1920x1080iPAL = 28, Res1920x1080iNTSC = 29, Res1920x1080p = 30, Res1920x1080pPAL = 31, Res1920x1080pNTSC = 32, Res1920x1200PCRb = 33, Res2048x1080At24Hz = 34, Res2048x1152PCRb = 35, Res2048x1080At60Hz = 36, Res1792x1344PC = 37, Res1856x1392PC = 38, Res1920x1440PC = 39, Res2048x1536PC = 40, Res2560x1080PC = 41, Res2560x1440PC = 42, Res2560x1600PCRb = 43, Res3840x2160pAt24Hz = 44, Res3840x2160pAt25Hz = 45, Res3840x2160pAt30Hz = 46, Res4096x2160pAt24Hz = 47, Res4096x2160pAt25Hz = 48, Res4096x2160pAt30Hz = 49, Res3840x2160pAt50Hz = 50, Res3840x2160pAt60Hz = 51, Res4096x2160pAt50Hz = 52, Res4096x2160pAt60Hz = 53, Res4096x2160pAt60HzPCVesaRbV2 = 54, Res1680x720At24Hz = 55, Res1680x720At25Hz = 56, Res1680x720At30Hz = 57, Res1680x720At50Hz = 58, Res1680x720At60Hz = 59, Res2560x1080At24Hz = 60, Res2560x1080At25Hz = 61, Res2560x1080At30Hz = 62, Res2560x1080At50Hz = 63, Res2560x1080At60Hz = 64, Res1920x1080pAt30HzNTSC = 65, Res1920x1080pAt25HzPAL = 66, None = 10000 }
+        public enum eScaling { Disable = 0, Enable = 1, MatchContent = 2 }
+        public enum eStandbyTimeoutValues { AlwaysOn = 0, FiveSeconds = 1, TenSeconds = 2, FifteenSeconds = 3, ThirtySeconds = 4, SixtySeconds = 5, NinetySeconds = 6, None = 10000 }
+        public enum eWall { Disabled = 0, Mode11 = 11, Mode12 = 12, Mode13 = 13, Mode14 = 14, Mode21 = 21, Mode22 = 22, Mode23 = 23, Mode24 = 24, Mode25 = 25, Mode26 = 26, Mode31 = 31, Mode32 = 32, Mode33 = 33, Mode34 = 34, Mode35 = 35, Mode36 = 36, Mode37 = 37, Mode38 = 38, Mode39 = 39, Mode41 = 41, Mode42 = 42, Mode43 = 43, Mode44 = 44, Mode45 = 45, Mode46 = 46, Mode47 = 47, Mode48 = 48, Mode49 = 49, Mode50 = 50, Mode51 = 51, Mode52 = 52, Mode61 = 61, Mode62 = 62, Mode63 = 63, Mode64 = 64, Mode65 = 65, Mode66 = 66, Mode67 = 67, Mode68 = 68, Mode69 = 69, Mode70 = 70, Mode71 = 71, Mode72 = 72, Mode73 = 73, Mode74 = 74, Mode75 = 75, Mode76 = 76 }
+        internal EndpointScalerOutput(object parent, PartJoins joins) : base(parent, joins) { }
+        public global::Crestron.SimplSharpPro.GenericBase Endpoint { get; }
+        public global::Crestron.SimplSharpPro.BoolInputSig UserFreezeEnable => J.BoolIn("UserFreezeEnable");
+        public global::Crestron.SimplSharpPro.BoolOutputSig UserFreezeEnabledFeedback => J.BoolOut("UserFreezeEnabledFeedback");
+        public global::Crestron.SimplSharpPro.BoolInputSig UserFreezeDisable => J.BoolIn("UserFreezeDisable");
+        public global::Crestron.SimplSharpPro.BoolOutputSig UserFreezeDisabledFeedback => J.BoolOut("UserFreezeDisabledFeedback");
+        public global::Crestron.SimplSharpPro.DM.eDmScanMode UnderscanMode { get => J.Get<global::Crestron.SimplSharpPro.DM.eDmScanMode>("UnderscanMode"); set => J.Set("UnderscanMode", value); }
+        public global::Crestron.SimplSharpPro.DM.eDmScanMode UnderscanModeFeedback { get => J.Get<global::Crestron.SimplSharpPro.DM.eDmScanMode>("UnderscanModeFeedback"); }
+        public global::Crestron.SimplSharpPro.DM.Endpoints.EndpointScalerOutput.eDisplayMode DisplayMode { get => J.Get<global::Crestron.SimplSharpPro.DM.Endpoints.EndpointScalerOutput.eDisplayMode>("DisplayMode"); set => J.Set("DisplayMode", value); }
+        public global::Crestron.SimplSharpPro.DM.Endpoints.EndpointScalerOutput.eDisplayMode DisplayModeFeedback { get => J.Get<global::Crestron.SimplSharpPro.DM.Endpoints.EndpointScalerOutput.eDisplayMode>("DisplayModeFeedback"); }
+        public global::Crestron.SimplSharpPro.DM.Endpoints.EndpointScalerOutput.eWall WallMode { get => J.Get<global::Crestron.SimplSharpPro.DM.Endpoints.EndpointScalerOutput.eWall>("WallMode"); set => J.Set("WallMode", value); }
+        public global::Crestron.SimplSharpPro.DM.Endpoints.EndpointScalerOutput.eWall WallModeFeedback { get => J.Get<global::Crestron.SimplSharpPro.DM.Endpoints.EndpointScalerOutput.eWall>("WallModeFeedback"); }
+        public global::Crestron.SimplSharpPro.UShortInputSig WallModeRaw => J.UShortIn("WallModeRaw");
+        public global::Crestron.SimplSharpPro.UShortOutputSig WallModeRawFeedback => J.UShortOut("WallModeRawFeedback");
+        public global::Crestron.SimplSharpPro.DM.Endpoints.EndpointScalerOutput.eResolution Resolution { get => J.Get<global::Crestron.SimplSharpPro.DM.Endpoints.EndpointScalerOutput.eResolution>("Resolution"); set => J.Set("Resolution", value); }
+        public global::Crestron.SimplSharpPro.DM.Endpoints.EndpointScalerOutput.eResolution ResolutionFeedback { get => J.Get<global::Crestron.SimplSharpPro.DM.Endpoints.EndpointScalerOutput.eResolution>("ResolutionFeedback"); }
+        public global::Crestron.SimplSharpPro.DM.Endpoints.EndpointScalerOutput.eScaling ScalingMode { get => J.Get<global::Crestron.SimplSharpPro.DM.Endpoints.EndpointScalerOutput.eScaling>("ScalingMode"); set => J.Set("ScalingMode", value); }
+        public global::Crestron.SimplSharpPro.DM.Endpoints.EndpointScalerOutput.eScaling ScalingModeFeedback { get => J.Get<global::Crestron.SimplSharpPro.DM.Endpoints.EndpointScalerOutput.eScaling>("ScalingModeFeedback"); }
+        public global::Crestron.SimplSharpPro.UShortOutputSig HorizontalBezelCompensationFeedback => J.UShortOut("HorizontalBezelCompensationFeedback");
+        public global::Crestron.SimplSharpPro.UShortOutputSig VerticalBezelCompensationFeedback => J.UShortOut("VerticalBezelCompensationFeedback");
+        public global::Crestron.SimplSharpPro.UShortInputSig HorizontalBezelCompensation => J.UShortIn("HorizontalBezelCompensation");
+        public global::Crestron.SimplSharpPro.UShortInputSig VerticalBezelCompensation => J.UShortIn("VerticalBezelCompensation");
+        public global::Crestron.SimplSharpPro.UShortInputSig BezelCompensation => J.UShortIn("BezelCompensation");
+        public global::Crestron.SimplSharpPro.UShortOutputSig BezelCompensationFeedback => J.UShortOut("BezelCompensationFeedback");
+        public global::Crestron.SimplSharpPro.DM.Endpoints.EndpointScalerOutput.eStandbyTimeoutValues StandbyTimeout { get => J.Get<global::Crestron.SimplSharpPro.DM.Endpoints.EndpointScalerOutput.eStandbyTimeoutValues>("StandbyTimeout"); set => J.Set("StandbyTimeout", value); }
+        public global::Crestron.SimplSharpPro.DM.Endpoints.EndpointScalerOutput.eStandbyTimeoutValues StandbyTimeoutFeedback { get => J.Get<global::Crestron.SimplSharpPro.DM.Endpoints.EndpointScalerOutput.eStandbyTimeoutValues>("StandbyTimeoutFeedback"); }
+        public global::Crestron.SimplSharpPro.DM.eDmStreamDeepColor ColorDepthModeFeedback { get => J.Get<global::Crestron.SimplSharpPro.DM.eDmStreamDeepColor>("ColorDepthModeFeedback"); }
+        public global::Crestron.SimplSharpPro.DM.eColorSpaceMode ColorSpaceMode { get => J.Get<global::Crestron.SimplSharpPro.DM.eColorSpaceMode>("ColorSpaceMode"); set => J.Set("ColorSpaceMode", value); }
+        public global::Crestron.SimplSharpPro.DM.eColorSpaceMode ColorSpaceModeFeedback { get => J.Get<global::Crestron.SimplSharpPro.DM.eColorSpaceMode>("ColorSpaceModeFeedback"); }
+        public global::Crestron.SimplSharpPro.DM.eDmStreamDeepColor MaximumColorDepth { get => J.Get<global::Crestron.SimplSharpPro.DM.eDmStreamDeepColor>("MaximumColorDepth"); set => J.Set("MaximumColorDepth", value); }
+        public global::Crestron.SimplSharpPro.DM.eDmStreamDeepColor MaximumColorDepthFeedback { get => J.Get<global::Crestron.SimplSharpPro.DM.eDmStreamDeepColor>("MaximumColorDepthFeedback"); }
+        public global::Crestron.SimplSharpPro.DM.Endpoints.EndpointScalerOutput.eHdrCapabilityMode HdrCapabilityMode { get => J.Get<global::Crestron.SimplSharpPro.DM.Endpoints.EndpointScalerOutput.eHdrCapabilityMode>("HdrCapabilityMode"); set => J.Set("HdrCapabilityMode", value); }
+        public global::Crestron.SimplSharpPro.DM.Endpoints.EndpointScalerOutput.eHdrCapabilityMode HdrCapabilityModeFeedback { get => J.Get<global::Crestron.SimplSharpPro.DM.Endpoints.EndpointScalerOutput.eHdrCapabilityMode>("HdrCapabilityModeFeedback"); }
+        public event global::Crestron.SimplSharpPro.DM.Endpoints.EndpointScalerOutputChangeEventHandler OutputChange;
+        internal override void Raise(string name, int id, int index, DevicePart source, global::Crestron.SimplSharpPro.Sig sig)
+        {
+            switch (name)
+            {
+                case "OutputChange": OutputChange?.Invoke(this, new global::Crestron.SimplSharpPro.DM.Endpoints.ScalerOutputEventArgs(id, index, source)); return;
+            }
+            base.Raise(name, id, index, source, sig);
+        }
+    }
+    public delegate void EndpointScalerOutputChangeEventHandler(global::Crestron.SimplSharpPro.DM.Endpoints.EndpointScalerOutput scalerOutput, global::Crestron.SimplSharpPro.DM.Endpoints.ScalerOutputEventArgs args);
+    public class ScalerOutputEventArgs : global::System.EventArgs
+    {
+        internal ScalerOutputEventArgs(int id, int index, DevicePart source) { EventId = (global::System.Int32)id; }
+        public global::System.Int32 EventId { get; internal set; }
+    }
+}
+
+namespace Crestron.SimplSharpPro.DM.Streaming.Overlay
+{
+    public class OverlayProperties : DevicePart
+    {
+        public enum eLocation { Custom = 0, UpperLeft = 1, CenterLeft = 2, LowerLeft = 3, UpperRight = 4, CenterRight = 5, LowerRight = 6, UpperCenter = 7, Center = 8, LowerCenter = 9 }
+        internal OverlayProperties(object parent, PartJoins joins) : base(parent, joins) { }
+        public global::Crestron.SimplSharpPro.DM.Streaming.Overlay.eOverlayPropertiesType Type { get => J.Get<global::Crestron.SimplSharpPro.DM.Streaming.Overlay.eOverlayPropertiesType>("Type"); }
+        public global::System.Object Owner => ParentPart;
+        public global::Crestron.SimplSharpPro.BoolOutputSig EnableFeedback => J.BoolOut("EnableFeedback");
+        public global::Crestron.SimplSharpPro.BoolOutputSig DisableFeedback => J.BoolOut("DisableFeedback");
+        public global::Crestron.SimplSharpPro.DM.Streaming.Overlay.OverlayProperties.eLocation Location { get => J.Get<global::Crestron.SimplSharpPro.DM.Streaming.Overlay.OverlayProperties.eLocation>("Location"); set => J.Set("Location", value); }
+        public global::Crestron.SimplSharpPro.DM.Streaming.Overlay.OverlayProperties.eLocation LocationFeedback { get => J.Get<global::Crestron.SimplSharpPro.DM.Streaming.Overlay.OverlayProperties.eLocation>("LocationFeedback"); }
+        public global::Crestron.SimplSharpPro.UShortInputSig XPosition => J.UShortIn("XPosition");
+        public global::Crestron.SimplSharpPro.UShortOutputSig XPositionFeedback => J.UShortOut("XPositionFeedback");
+        public global::Crestron.SimplSharpPro.UShortInputSig YPosition => J.UShortIn("YPosition");
+        public global::Crestron.SimplSharpPro.UShortOutputSig YPositionFeedback => J.UShortOut("YPositionFeedback");
+        public global::Crestron.SimplSharpPro.UShortInputSig Transparency => J.UShortIn("Transparency");
+        public global::Crestron.SimplSharpPro.UShortOutputSig TransparencyFeedback => J.UShortOut("TransparencyFeedback");
+        public void Enable() { J.Call("Enable"); }
+        public void Disable() { J.Call("Disable"); }
+        public event global::Crestron.SimplSharpPro.DM.Streaming.Overlay.OverlayPropertiesChangeEventHandler OverlayPropertiesChange;
+        internal override void Raise(string name, int id, int index, DevicePart source, global::Crestron.SimplSharpPro.Sig sig)
+        {
+            switch (name)
+            {
+                case "OverlayPropertiesChange": OverlayPropertiesChange?.Invoke(this, new global::Crestron.SimplSharpPro.DM.Streaming.Overlay.OverlayPropertiesEventArgs(id, index, source)); return;
+            }
+            base.Raise(name, id, index, source, sig);
+        }
+    }
+    public delegate void OverlayPropertiesChangeEventHandler(global::System.Object device, global::Crestron.SimplSharpPro.DM.Streaming.Overlay.OverlayPropertiesEventArgs args);
+    public class OverlayPropertiesEventArgs : global::System.EventArgs
+    {
+        internal OverlayPropertiesEventArgs(int id, int index, DevicePart source) { EventId = (global::System.Int32)id; OverlayProperties = source?.Nearest<global::Crestron.SimplSharpPro.DM.Streaming.Overlay.OverlayProperties>(); Index = (global::System.UInt32)index; }
+        public global::System.Int32 EventId { get; internal set; }
+        public global::Crestron.SimplSharpPro.DM.Streaming.Overlay.OverlayProperties OverlayProperties { get; internal set; }
+        public global::System.UInt32 Index { get; internal set; }
+    }
+    public enum eOverlayPropertiesType { Text = 1, Image = 2 }
+}
+
 namespace Crestron.SimplSharpPro.DeviceSupport
 {
     public class CommonStreamingSupport : DevicePart
@@ -1273,6 +1880,28 @@ namespace Crestron.SimplSharpPro.DeviceSupport
         public global::Crestron.SimplSharpPro.DeviceSupport.CommonStreamingSupport.eScreenResolutions Resolution { get => J.Get<global::Crestron.SimplSharpPro.DeviceSupport.CommonStreamingSupport.eScreenResolutions>("Resolution"); set => J.Set("Resolution", value); }
         public global::Crestron.SimplSharpPro.DeviceSupport.CommonStreamingSupport.eScreenResolutions ResolutionFeedback { get => J.Get<global::Crestron.SimplSharpPro.DeviceSupport.CommonStreamingSupport.eScreenResolutions>("ResolutionFeedback"); }
     }
+    public class MicrophoneBase : DevicePart
+    {
+        internal MicrophoneBase(object parent, PartJoins joins) : base(parent, joins) { }
+        public global::Crestron.SimplSharpPro.DeviceSupport.eMicrophoneType MicrophoneType { get => J.Get<global::Crestron.SimplSharpPro.DeviceSupport.eMicrophoneType>("MicrophoneType"); }
+        public global::System.UInt32 ID { get => J.Get<global::System.UInt32>("ID"); }
+        public global::Crestron.SimplSharpPro.BoolOutputSig MuteOnFeedBack => J.BoolOut("MuteOnFeedBack");
+        public global::Crestron.SimplSharpPro.BoolOutputSig MuteOffFeedBack => J.BoolOut("MuteOffFeedBack");
+        public global::Crestron.SimplSharpPro.UShortInputSig Gain => J.UShortIn("Gain");
+        public global::Crestron.SimplSharpPro.UShortOutputSig GainFeedBack => J.UShortOut("GainFeedBack");
+        public global::System.String Name { get => J.Get<global::System.String>("Name"); set => J.Set("Name", value); }
+        public global::Crestron.SimplSharpPro.DM.Switch Owner => ParentPart as global::Crestron.SimplSharpPro.DM.Switch;
+        public void MuteOn() { J.Call("MuteOn"); }
+        public void MuteOff() { J.Call("MuteOff"); }
+    }
+    public delegate void MicrophoneChangeEventHandler(global::Crestron.SimplSharpPro.DeviceSupport.MicrophoneBase device, global::Crestron.SimplSharpPro.DeviceSupport.GenericEventArgs args);
+    public class OutputMixerBase : DevicePart
+    {
+        internal OutputMixerBase(object parent, PartJoins joins) : base(parent, joins) { }
+        public global::Crestron.SimplSharpPro.DeviceSupport.eOutputMixerType OutputMixerType { get => J.Get<global::Crestron.SimplSharpPro.DeviceSupport.eOutputMixerType>("OutputMixerType"); }
+        public global::System.Object Parent => ParentPart;
+        public global::System.Object UserSpecifiedObject { get; set; }
+    }
     public class Stream : DevicePart
     {
         internal Stream(object parent, PartJoins joins) : base(parent, joins) { }
@@ -1320,6 +1949,8 @@ namespace Crestron.SimplSharpPro.DeviceSupport
         public global::Crestron.SimplSharpPro.StringOutputSig MacAddressFeedback => J.StringOut("MacAddressFeedback");
     }
     public enum eEncryptionMode { FollowInput = 0, Always = 1, Never = 2 }
+    public enum eMicrophoneType { NA = 0, Dmps3Microphone = 1, DmMdMicrophone = 2, HdRx4kMicrophone = 3 }
+    public enum eOutputMixerType { NA = 0, Dmps3OutputMixer = 1, Dmps3OutputMixerWithMonoAndStereo = 2, Dmps3AecOutputMixer = 3, Dmps3AudioOutputMixer = 4, Dmps3DmHdmiOutputMixer = 5, DmMd4kAudioOutputMixer = 6, Dmps3AttachableOutputMixer = 7 }
     public enum eStreamType { Receive = 0, Transmit = 1 }
 }
 
