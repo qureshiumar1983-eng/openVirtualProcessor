@@ -84,6 +84,7 @@ sealed class Generator(List<Type> sdk, Dictionary<string, Type> have)
     static bool IsDelegate(Type t) => t.BaseType?.FullName == "System.MulticastDelegate";
     static bool Is(Type t, string name) { for (; t != null; t = t.BaseType) if (t.Name == name) return true; return false; }
     bool IsDevice(Type t) => Is(t, "GenericBase") && !Is(t, "PortDevice");
+    static bool IsEndpoint(Type t) => Is(t, "DMEndpointBase");
     static bool IsSwitch(Type t) => Is(t, "Switch");
     static bool IsPanel(Type t) => Is(t, "BasicTriList");
     static bool IsArgs(Type t) => Is(t, "EventArgs");
@@ -129,7 +130,7 @@ sealed class Generator(List<Type> sdk, Dictionary<string, Type> have)
         var extend = Extend.Contains(t.FullName); var hand = extend ? have[t.FullName] : null;
         var device = IsDevice(t); var leaf = _devices.Contains(t.FullName);
         var baseType = t.BaseType; while (baseType != null && !device && baseType.FullName != "System.Object" && !_make.ContainsKey(baseType.FullName) && baseType.Name is not ("DeviceExtender" or "DMInput" or "DMOutput")) baseType = baseType.BaseType;
-        string b = device ? (_make.ContainsKey(t.BaseType.FullName) ? Name(t.BaseType) : IsPanel(t) || IsSwitch(t) ? Name(t.BaseType) : "MappedDevice")
+        string b = device ? (_make.ContainsKey(t.BaseType.FullName) ? Name(t.BaseType) : IsPanel(t) || IsSwitch(t) ? Name(t.BaseType) : IsEndpoint(t) ? "MappedEndpoint" : "MappedDevice")
             : baseType == null || baseType.FullName == "System.Object" ? "DevicePart" : Name(baseType);
         Line(d, $"public {(leaf || !device ? "" : "abstract ")}{(extend ? "partial " : "")}class {t.Name} : {b}{(device && IsPanel(t) && b == Name(t.BaseType) && !_make.ContainsKey(t.BaseType.FullName) ? ", IPartRegistry" : "")}");
         Line(d, "{");
@@ -140,9 +141,16 @@ sealed class Generator(List<Type> sdk, Dictionary<string, Type> have)
         var panelRoot = device && IsPanel(t) && !_make.ContainsKey(t.BaseType.FullName);
         if (device)
         {
-            if (leaf) Line(d, $"public {t.Name}(uint ipId, global::Crestron.SimplSharpPro.CrestronControlSystem controlSystem) : base(ipId, \"{t.Name}\", \"{Model(t)}\", controlSystem) {{ }}");
+            var ep = IsEndpoint(t);
+            if (leaf) Line(d, $"public {t.Name}(uint ipId, global::Crestron.SimplSharpPro.CrestronControlSystem controlSystem) : base(ipId, \"{t.Name}\", \"{Model(t)}\", controlSystem{(ep ? ", null, true" : "")}) {{ }}");
+            if (leaf && ep)
+                foreach (var host in t.GetConstructors().Select(c => c.GetParameters()).Where(p => p.Length == 1).Select(p => Name(p[0].ParameterType)))
+                {
+                    Line(d, $"public {t.Name}(uint ipId, {host} port) : base(ipId, \"{t.Name}\", \"{Model(t)}\", null, Need(port), true) {{ }}");
+                    Line(d, $"public {t.Name}({host} port) : base(Need(port).Number, \"{t.Name}\", \"{Model(t)}\", null, port, false) {{ }}");
+                }
             if (!leaf || _devices.Any(x => x != t.FullName && Derives(sdk.First(s => s.FullName == x), t)))
-                Line(d, $"internal {t.Name}(uint id, string map, string model, global::Crestron.SimplSharpPro.CrestronControlSystem cs) : base({(panelRoot ? "id, cs, model" : "id, map, model, cs")}) {{ {(panelRoot ? "J = new PartJoins(this, DeviceMap.Load(map), \"\"); _model = model; " : "")}}}");
+                Line(d, $"internal {t.Name}(uint id, string map, string model, global::Crestron.SimplSharpPro.CrestronControlSystem cs{(ep ? ", global::Crestron.SimplSharpPro.DM.DMInputOutputBase host, bool ownId" : "")}) : base({(panelRoot ? "id, cs, model" : "id, map, model, cs" + (ep ? ", host, ownId" : ""))}) {{ {(panelRoot ? "J = new PartJoins(this, DeviceMap.Load(map), \"\"); _model = model; " : "")}}}");
             if (panelRoot)
             {
                 Line(d, "private readonly string _model;");
@@ -169,15 +177,17 @@ sealed class Generator(List<Type> sdk, Dictionary<string, Type> have)
             var mod = p.GetGetMethod()?.IsStatic == true ? "static " : "";
             if (mod != "") continue;
             if (Sigs.TryGetValue(pt.Name, out var maker)) { Line(d, $"public {tn} {n} => J.{maker}(\"{n}\");"); continue; }
+            if (n is "DMInput" or "DMOutput" && IsEndpoint(t) && device) { Line(d, $"public {tn} {n} => Host as {tn};"); continue; }
             if (n == "ComPorts" && device) { Line(d, $"public {tn} {n} => MakeComPorts();"); continue; }
             if (n == "IROutputPorts" && device) { Line(d, $"public {tn} {n} => MakeIRPorts();"); continue; }
             if (n.StartsWith("NumberOf") && pt.FullName is "System.Int32" or "System.UInt32" && n.StartsWith("NumberOf") && !set)
             {
-                var c = n[8..]; Line(d, $"public {tn} {n} => {(c == "IROutputPorts" ? "1" : $"({tn})J.Map.CountOf(J.Full(\"{c}\"))")};"); continue;
+                var c = n[8..]; Line(d, $"public {tn} {n} => ({tn})J.Map.CountOf(J.Full(\"{c}\"));"); continue;
             }
             if (pt.IsGenericType && pt.GetGenericArguments().Length == 1 && pt.GetGenericTypeDefinition().Name == "CrestronCollection`1")
             {
                 var item = pt.GetGenericArguments()[0];
+                if (item.IsEnum) { Line(d, $"public {tn} {n} => J.Values<{Name(item)}>(\"{n}\");"); continue; }
                 var make = Sigs.TryGetValue(item.Name, out var m2) ? $"J.{m2}($\"{n}[{{i}}]\")" : IsPart(item) && !item.IsAbstract ? $"new {Name(item)}(this, J.Child($\"{n}[{{i}}]\"))" : null;
                 Line(d, make != null ? $"public {tn} {n} => J.Collection<{Name(item)}>(\"{n}\", i => {make});" : $"public {tn} {n} => null;");
                 continue;
@@ -199,6 +209,8 @@ sealed class Generator(List<Type> sdk, Dictionary<string, Type> have)
             var ps = m.GetParameters(); var rt = Name(m.ReturnType);
             string body = ps.Length == 0 && rt == "void" ? $"J.Call(\"{m.Name}\");"
                 : ps.Length == 1 && rt == "void" && Arg(ps[0].ParameterType) is { } a ? $"J.Call(\"{m.Name}\", \"({a})\", {Id(ps[0].Name)});"
+                : ps.Length == 2 && rt == "void" && m.Name.StartsWith("Set") && ps[0].ParameterType.Name == "UInt32" && ps[1].ParameterType.IsEnum ? $"J.CallAt(\"{m.Name}\", {Id(ps[0].Name)}, {Id(ps[1].Name)});"
+                : ps.Length == 1 && m.Name.StartsWith("Get") && ps[0].ParameterType.Name == "UInt32" && m.ReturnType.IsEnum ? $"return J.GetAt<{rt}>(\"{m.Name}\", {Id(ps[0].Name)});"
                 : rt == "void" ? $"J.Note(\"{m.Name}\");"
                 : m.ReturnType.Name == "eDeviceRegistrationUnRegistrationResponse" ? "return global::Crestron.SimplSharpPro.eDeviceRegistrationUnRegistrationResponse.Success;"
                 : $"J.Note(\"{m.Name}\"); return default;";
@@ -260,6 +272,8 @@ sealed class Generator(List<Type> sdk, Dictionary<string, Type> have)
 
     static string Model(Type t) => t.Name switch
     {
-        "Am3200" => "AM-3200", "Am3100" => "AM-3100", "DmNax8Zsa" => "DM-NAX-8ZSA", "CenOdtCPoe" => "CEN-ODT-C-POE", "HdPs622" => "HD-PS622", "CrestronConnectedDisplayV2" => "Crestron Connected display", "UcEngineFlexTeams" => "UC-ENGINE (Flex, Teams)", "UcEngineFlexZoom" => "UC-ENGINE (Flex, Zoom)", _ => t.Name
+        "Am3200" => "AM-3200", "Am3100" => "AM-3100", "DmNax8Zsa" => "DM-NAX-8ZSA", "CenOdtCPoe" => "CEN-ODT-C-POE", "HdPs622" => "HD-PS622", "DmNax4Zsp" => "DM-NAX-4ZSP", "DmNaxAudIoCommercial" => "DM-NAX-AUD-IO", "HdWp4k401C" => "HD-WP-4K-401-C",
+        "DmTx4kz302C" => "DM-TX-4KZ-302-C", "DmRmc4kzScalerC" => "DM-RMC-4KZ-SCALER-C", "DmRmcScalerC" => "DM-RMC-SCALER-C",
+        "HdMd4x24kzE" => "HD-MD4X2-4KZ-E", "HdMd4x44kzE" => "HD-MD4X4-4KZ-E", "HdMd8x44kzE" => "HD-MD8X4-4KZ-E", "HdMd8x84kzE" => "HD-MD8X8-4KZ-E", "CrestronConnectedDisplayV2" => "Crestron Connected display", "UcEngineFlexTeams" => "UC-ENGINE (Flex, Teams)", "UcEngineFlexZoom" => "UC-ENGINE (Flex, Zoom)", _ => t.Name
     };
 }

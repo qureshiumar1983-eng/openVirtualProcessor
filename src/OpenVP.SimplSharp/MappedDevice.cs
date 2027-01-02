@@ -14,12 +14,12 @@ namespace OpenVP.SimplSharp
     /// Which join carries what in a device, as observed on a 4-series processor with the CIP device probe (tools/CipProbeSweep) and
     /// condensed by tools/DeviceGen into DeviceMaps/&lt;class&gt;.map. One line each, tab separated:
     /// <c>T path join set|call [name=number|...]</c> the program sets or calls, <c>F path join</c> the device reports,
-    /// <c>E path part event id index</c> the event the program gets for it, <c>I path number</c> and <c>O path number</c> a switcher's inputs
+    /// <c>E path part event id index</c> the event the program gets for it, <c>C ports count</c>, <c>I path number</c> and <c>O path number</c> a switcher's inputs
     /// and outputs by the number a route uses. A path is the SDK's: <c>HdmiIn.SyncDetectedFeedback</c>.
     /// </summary>
     internal sealed class DeviceMap
     {
-        internal sealed class To { public string Path; public JoinKey Key; public bool Call; public Dictionary<string, ushort> Values; }
+        internal sealed class To { public string Path; public JoinKey Key; public bool Call; public bool? Latch; public Dictionary<string, ushort> Values; }
         internal sealed class Event { public string Part, Name; public int Id, Index; }
 
         private static readonly Dictionary<string, DeviceMap> Loaded = new Dictionary<string, DeviceMap>();
@@ -57,7 +57,7 @@ namespace OpenVP.SimplSharp
                 switch (c[0])
                 {
                     case "T":
-                        var to = new To { Path = c[1], Key = ParseKey(c[2]), Call = c[3] == "call" };
+                        var to = new To { Path = c[1], Key = ParseKey(c[2]), Call = c[3] != "set", Latch = c[3] == "on" ? true : c[3] == "off" ? false : (bool?)null };
                         if (c.Length > 4) to.Values = c[4].Split('|').Select(v => v.Split('=')).ToDictionary(v => v[0], v => ushort.Parse(v[1], CultureInfo.InvariantCulture));
                         map._to[to.Path] = to;
                         Add(map._toByKey, to.Key, to);
@@ -69,6 +69,7 @@ namespace OpenVP.SimplSharp
                     case "E":
                         map._events[c[1]] = new Event { Part = c[2], Name = c[3], Id = int.Parse(c[4], CultureInfo.InvariantCulture), Index = int.Parse(c[5], CultureInfo.InvariantCulture) };
                         break;
+                    case "C": map._counts[c[1]] = uint.Parse(c[2], CultureInfo.InvariantCulture); break;
                     case "I": map.Inputs[c[1]] = uint.Parse(c[2], CultureInfo.InvariantCulture); map.Count(c[1]); break;
                     case "O": map.Outputs[c[1]] = uint.Parse(c[2], CultureInfo.InvariantCulture); map.Count(c[1]); break;
                 }
@@ -124,6 +125,10 @@ namespace OpenVP.SimplSharp
             var dot = path.LastIndexOf('.') + 1; string part = path.Substring(0, dot), name = path.Substring(dot);
             if (!to.Call)
             {
+                // SetVideoSource(2, x) answers on VideoSourceFeedback[2]; a relay's State on State.
+                if (paren > 0 && name.StartsWith("Set", StringComparison.Ordinal) && Reported($"{part}{name.Substring(3)}Feedback[{to.Path.Substring(paren + 1).TrimEnd(')')}]") is JoinKey w)
+                { yield return new KeyValuePair<JoinKey, object>(w, value); yield break; }
+                if (Reported(path) is JoinKey same && same.Kind == to.Key.Kind) yield return new KeyValuePair<JoinKey, object>(same, value);
                 if (Reported(path + "Feedback") is JoinKey k && k.Kind == to.Key.Kind) yield return new KeyValuePair<JoinKey, object>(k, value);
                 yield break;
             }
@@ -245,8 +250,34 @@ namespace OpenVP.SimplSharp
         {
             var to = Map.Sent(Full(name));
             if (to == null) { Note(name + "()"); return; }
+            if (to.Latch is bool state) { _owner.SetFeedback(to.Key, state); return; }
             _owner.SetFeedback(to.Key, true);
             _owner.SetFeedback(to.Key, false);
+        }
+
+        /// <summary>A method that sets something of one window or port: SetVideoSource(2, Input4).</summary>
+        public void CallAt<T>(string name, uint index, T value)
+        {
+            lock (_kept) _kept[$"{name.Substring(3)}({index})"] = value;
+            var to = Map.Sent(Full($"{name}({index})"));
+            if (to == null) { Note(name); return; }
+            _owner.SetFeedback(to.Key, ToWire(to, value));
+        }
+
+        /// <summary>GetVideoSource(2), GetAspectRatioFeedback(2): what the device reports, else what was last set.</summary>
+        public T GetAt<T>(string name, uint index)
+        {
+            var plain = name.Substring(3); var body = plain.EndsWith("Feedback", StringComparison.Ordinal) ? plain.Substring(0, plain.Length - 8) : plain;
+            if (body != plain && Map.Reported(Full($"{plain}[{index}]")) is JoinKey from) return FromWire<T>($"Set{body}({index})Feedback", _owner.Input(from));
+            lock (_kept) return _kept.TryGetValue($"{body}({index})", out var v) ? (T)v : default;
+        }
+
+        /// <summary>VideoSourceFeedback[n], as it is now.</summary>
+        public CrestronCollection<T> Values<T>(string name)
+        {
+            var c = new CrestronCollection<T>(); var body = name.Substring(0, name.Length - 8);
+            for (uint i = 1; i <= Map.CountOf(Full(name)); i++) c.Add(i, GetAt<T>($"Get{body}Feedback", i));
+            return c;
         }
 
         /// <summary>A method with one argument, sent as a value.</summary>
@@ -371,11 +402,14 @@ namespace OpenVP.SimplSharp
         internal override string Help => "Answers a setting with its feedback; set its other joins in the IP table";
         void IPartRegistry.AddPart(string path, DevicePart part) => _events.Add(path, part);
 
+        /// <summary>How its ports are named among the virtual ports.</summary>
+        internal virtual string PortPrefix => $"IP-ID-{ID:X2}";
+
         internal CrestronCollection<ComPort> MakeComPorts()
         {
             if (_comPorts != null) return _comPorts;
             var c = new CrestronCollection<ComPort>();
-            for (uint i = 1; i <= J.Map.CountOf("ComPorts"); i++) c.Add(i, new ComPort(i, $"IP-ID-{ID:X2}/COM-{i:00}", $"COM port {i} of {Label}"));
+            for (uint i = 1; i <= J.Map.CountOf("ComPorts"); i++) c.Add(i, new ComPort(i, $"{PortPrefix}/COM-{i:00}", $"COM port {i} of {Label}"));
             return _comPorts = c;
         }
 
@@ -390,7 +424,7 @@ namespace OpenVP.SimplSharp
         internal override void AfterRegister()
         {
             if (J.Map.CountOf("ComPorts") > 0) foreach (var port in MakeComPorts()) port.Register();
-            if (_irPorts != null) foreach (var port in _irPorts) port.Register();
+            if (J.Map.CountOf("IROutputPorts") > 0) foreach (var port in MakeIRPorts()) port.Register();
         }
 
         internal override void BeforeUnregister()
@@ -410,6 +444,32 @@ namespace OpenVP.SimplSharp
 
         /// <summary>Raise one of the device's own events by name (generated).</summary>
         internal virtual void RaiseOnDevice(string name, int id, int index, DevicePart source) => RaiseBaseEvent(id, index);
+    }
+
+    /// <summary>
+    /// A DM transmitter or receiver: standalone (an IP ID), or on an input or output of a switcher, with or without an IP ID of its own.
+    /// On an output it shows as that output's endpoint (<see cref="Crestron.SimplSharpPro.DM.DMInputOutputBase.EndpointOnlineFeedback"/>). Its COM port is
+    /// named <c>IP-ID-xx/COM-01</c>, or <c>DM-xx-OUT-nn/COM-01</c> on output nn of the switcher at IP ID xx (IN for an input).
+    /// </summary>
+    public abstract class MappedEndpoint : MappedDevice
+    {
+        private readonly bool _ownId;
+
+        internal MappedEndpoint(uint id, string map, string model, CrestronControlSystem cs, Crestron.SimplSharpPro.DM.DMInputOutputBase host, bool ownId)
+            : base(id, map, model, host?.Switch.ControlSystem ?? cs) { Host = host; _ownId = ownId; }
+
+        internal static Crestron.SimplSharpPro.DM.DMInputOutputBase Need(Crestron.SimplSharpPro.DM.DMInputOutputBase host) => host ?? throw new ArgumentNullException(nameof(host));
+
+        /// <summary>The switcher input or output it is on; null when standalone.</summary>
+        internal Crestron.SimplSharpPro.DM.DMInputOutputBase Host { get; }
+        private bool OnHostOnly => Host != null && !_ownId;
+        private bool OnOutput => Host is Crestron.SimplSharpPro.DM.DMOutput;
+        internal override bool NotInIpTable => OnHostOnly;
+        internal override string Label => OnHostOnly ? $"{Model} on {(OnOutput ? "output" : "input")} {Host.Number} of {Host.Switch.Label}" : base.Label;
+        internal override string PortPrefix => OnHostOnly ? $"DM-{Host.Switch.ID:X2}-{(OnOutput ? "OUT" : "IN")}-{Host.Number:00}" : base.PortPrefix;
+        private void TellSwitch(GenericBase device, OnlineOfflineEventArgs args) => Host?.Switch.EndpointOnline(Host, args.DeviceOnLine);
+        internal override void AfterRegister() { base.AfterRegister(); OnlineStatusChange += TellSwitch; }
+        internal override void BeforeUnregister() { OnlineStatusChange -= TellSwitch; base.BeforeUnregister(); Host?.Switch.EndpointOnline(Host, false); }
     }
 }
 

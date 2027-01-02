@@ -1,0 +1,377 @@
+# DmNaxAudIoCommercial: joins as a processor uses them. Made by tools/DeviceGen/make-map.py from DmNaxAudIoCommercial-20270102-020807.
+T	Mixer[1].SourceClearRoute(index)	c02.c01.d2	set
+T	Mixer[1].SourceSetRoute(index)	c02.c01.d1	set
+T	Mixer[2].SourceClearRoute(index)	c02.c02.d2	set
+T	Mixer[2].SourceSetRoute(index)	c02.c02.d1	set
+T	Mixer[3].SourceClearRoute(index)	c02.c03.d2	set
+T	Mixer[3].SourceSetRoute(index)	c02.c03.d1	set
+T	Mixer[4].SourceClearRoute(index)	c02.c04.d2	set
+T	Mixer[4].SourceSetRoute(index)	c02.c04.d1	set
+T	Naming.Sources[1].Name	c03.s1	set
+T	Naming.Sources[2].Name	c03.s2	set
+T	Naming.Sources[3].Name	c03.s3	set
+T	Naming.Sources[4].Name	c03.s4	set
+T	Naming.Zones[1].Name	c03.s51	set
+T	Naming.Zones[2].Name	c03.s52	set
+T	Naming.Zones[3].Name	c03.s53	set
+T	Naming.Zones[4].Name	c03.s54	set
+T	Nax.PtpClockPriority	c07.a105	set
+T	Nax.Rx[1].AutomaticInitiationDisable	c07.c02.c01.d25	call
+T	Nax.Rx[1].AutomaticInitiationEnable	c07.c02.c01.d20	call
+T	Nax.Rx[1].MulticastAddress	c07.c02.c01.s215	set
+T	Nax.Rx[1].Port	c07.c02.c01.a105	set
+T	Nax.Rx[1].SessionName	c07.c02.c01.s205	set
+T	Nax.Rx[1].StartStream	c07.c02.c01.d30	call
+T	Nax.Rx[1].StopStream	c07.c02.c01.d35	call
+T	Nax.SapForceDisable	c07.d10	call
+T	Nax.SapForceEnable	c07.d5	call
+T	Nax.Tx[1].AutomaticInitiationDisable	c07.c01.c01.d25	call
+T	Nax.Tx[1].AutomaticInitiationEnable	c07.c01.c01.d20	call
+T	Nax.Tx[1].MulticastAddress	c07.c01.c01.s215	set
+T	Nax.Tx[1].Port	c07.c01.c01.a105	set
+T	Nax.Tx[1].SessionName	c07.c01.c01.s205	set
+T	Nax.Tx[1].StartStream	c07.c01.c01.d30	call
+T	Nax.Tx[1].StopStream	c07.c01.c01.d35	call
+T	Sources.Sources[1].Compensation	c04.a1	set
+T	Sources.Sources[1].MuteOff	c04.d61	call
+T	Sources.Sources[1].MuteOn	c04.d60	call
+T	Sources.Sources[2].Compensation	c04.a2	set
+T	Sources.Sources[2].MuteOff	c04.d63	call
+T	Sources.Sources[2].MuteOn	c04.d62	call
+T	Sources.Sources[3].Compensation	c04.a3	set
+T	Sources.Sources[3].MuteOff	c04.d65	call
+T	Sources.Sources[3].MuteOn	c04.d64	call
+T	Sources.Sources[4].Compensation	c04.a4	set
+T	Sources.Sources[4].MuteOff	c04.d67	call
+T	Sources.Sources[4].MuteOn	c04.d66	call
+T	Zones[1].Balance	c06.c01.a12	set
+T	Zones[1].Bass	c06.c01.a10	set
+T	Zones[1].LoudnessOff	c06.c01.d9	call
+T	Zones[1].LoudnessOn	c06.c01.d8	call
+T	Zones[1].MaxVolume	c06.c01.a6	set
+T	Zones[1].MinVolume	c06.c01.a5	set
+T	Zones[1].MonoOff	c06.c01.d7	call
+T	Zones[1].MonoOn	c06.c01.d6	call
+T	Zones[1].MuteOff	c06.c01.d5	call
+T	Zones[1].MuteOn	c06.c01.d4	call
+T	Zones[1].OutputBusVolumeOffset	c06.c01.a17	set
+T	Zones[1].StartupVolume	c06.c01.a7	set
+T	Zones[1].Treble	c06.c01.a11	set
+T	Zones[1].Volume	c06.c01.a1	set
+T	Zones[2].Balance	c06.c02.a12	set
+T	Zones[2].Bass	c06.c02.a10	set
+T	Zones[2].LoudnessOff	c06.c02.d9	call
+T	Zones[2].LoudnessOn	c06.c02.d8	call
+T	Zones[2].MaxVolume	c06.c02.a6	set
+T	Zones[2].MinVolume	c06.c02.a5	set
+T	Zones[2].MonoOff	c06.c02.d7	call
+T	Zones[2].MonoOn	c06.c02.d6	call
+T	Zones[2].MuteOff	c06.c02.d5	call
+T	Zones[2].MuteOn	c06.c02.d4	call
+T	Zones[2].OutputBusVolumeOffset	c06.c02.a17	set
+T	Zones[2].StartupVolume	c06.c02.a7	set
+T	Zones[2].Treble	c06.c02.a11	set
+T	Zones[2].Volume	c06.c02.a1	set
+T	Zones[3].Balance	c06.c03.a12	set
+T	Zones[3].Bass	c06.c03.a10	set
+T	Zones[3].LoudnessOff	c06.c03.d9	call
+T	Zones[3].LoudnessOn	c06.c03.d8	call
+T	Zones[3].MaxVolume	c06.c03.a6	set
+T	Zones[3].MinVolume	c06.c03.a5	set
+T	Zones[3].MonoOff	c06.c03.d7	call
+T	Zones[3].MonoOn	c06.c03.d6	call
+T	Zones[3].MuteOff	c06.c03.d5	call
+T	Zones[3].MuteOn	c06.c03.d4	call
+T	Zones[3].OutputBusVolumeOffset	c06.c03.a17	set
+T	Zones[3].StartupVolume	c06.c03.a7	set
+T	Zones[3].Treble	c06.c03.a11	set
+T	Zones[3].Volume	c06.c03.a1	set
+T	Zones[4].Balance	c06.c04.a12	set
+T	Zones[4].Bass	c06.c04.a10	set
+T	Zones[4].LoudnessOff	c06.c04.d9	call
+T	Zones[4].LoudnessOn	c06.c04.d8	call
+T	Zones[4].MaxVolume	c06.c04.a6	set
+T	Zones[4].MinVolume	c06.c04.a5	set
+T	Zones[4].MonoOff	c06.c04.d7	call
+T	Zones[4].MonoOn	c06.c04.d6	call
+T	Zones[4].MuteOff	c06.c04.d5	call
+T	Zones[4].MuteOn	c06.c04.d4	call
+T	Zones[4].OutputBusVolumeOffset	c06.c04.a17	set
+T	Zones[4].StartupVolume	c06.c04.a7	set
+T	Zones[4].Treble	c06.c04.a11	set
+T	Zones[4].Volume	c06.c04.a1	set
+F	ExtenderUpdateStatusReservedSigs.DeviceReadyPulse	d18800
+F	Mixer[1].SourceFeedback[1]	c02.c01.a1
+F	Mixer[1].SourceFeedback[2]	c02.c01.a2
+F	Mixer[1].SourceFeedback[3]	c02.c01.a3
+F	Mixer[1].SourceFeedback[4]	c02.c01.a4
+F	Mixer[1].SourceRoutedFeedback[1]	c02.c01.d1
+F	Mixer[1].SourceRoutedFeedback[2]	c02.c01.d3
+F	Mixer[1].SourceRoutedFeedback[3]	c02.c01.d5
+F	Mixer[1].SourceRoutedFeedback[4]	c02.c01.d7
+F	Mixer[2].SourceFeedback[1]	c02.c02.a1
+F	Mixer[2].SourceFeedback[2]	c02.c02.a2
+F	Mixer[2].SourceFeedback[3]	c02.c02.a3
+F	Mixer[2].SourceFeedback[4]	c02.c02.a4
+F	Mixer[2].SourceRoutedFeedback[1]	c02.c02.d1
+F	Mixer[2].SourceRoutedFeedback[2]	c02.c02.d3
+F	Mixer[2].SourceRoutedFeedback[3]	c02.c02.d5
+F	Mixer[2].SourceRoutedFeedback[4]	c02.c02.d7
+F	Mixer[3].SourceFeedback[1]	c02.c03.a1
+F	Mixer[3].SourceFeedback[2]	c02.c03.a2
+F	Mixer[3].SourceFeedback[3]	c02.c03.a3
+F	Mixer[3].SourceFeedback[4]	c02.c03.a4
+F	Mixer[3].SourceRoutedFeedback[1]	c02.c03.d1
+F	Mixer[3].SourceRoutedFeedback[2]	c02.c03.d3
+F	Mixer[3].SourceRoutedFeedback[3]	c02.c03.d5
+F	Mixer[3].SourceRoutedFeedback[4]	c02.c03.d7
+F	Mixer[4].SourceFeedback[1]	c02.c04.a1
+F	Mixer[4].SourceFeedback[2]	c02.c04.a2
+F	Mixer[4].SourceFeedback[3]	c02.c04.a3
+F	Mixer[4].SourceFeedback[4]	c02.c04.a4
+F	Mixer[4].SourceRoutedFeedback[1]	c02.c04.d1
+F	Mixer[4].SourceRoutedFeedback[2]	c02.c04.d3
+F	Mixer[4].SourceRoutedFeedback[3]	c02.c04.d5
+F	Mixer[4].SourceRoutedFeedback[4]	c02.c04.d7
+F	Naming.Sources[1].NameFeedback	c03.s1
+F	Naming.Sources[2].NameFeedback	c03.s2
+F	Naming.Sources[3].NameFeedback	c03.s3
+F	Naming.Sources[4].NameFeedback	c03.s4
+F	Naming.Zones[1].NameFeedback	c03.s51
+F	Naming.Zones[2].NameFeedback	c03.s52
+F	Naming.Zones[3].NameFeedback	c03.s53
+F	Naming.Zones[4].NameFeedback	c03.s54
+F	Nax.PtpClockPriorityFeedback	c07.a105
+F	Nax.Rx[1].AutomaticInitiationDisabledFeedback	c07.c02.c01.d25
+F	Nax.Rx[1].AutomaticInitiationEnabledFeedback	c07.c02.c01.d20
+F	Nax.Rx[1].BitRateFeedback	c07.c02.c01.a120
+F	Nax.Rx[1].ChannelsFeedback	c07.c02.c01.a125
+F	Nax.Rx[1].EncodingFormatFeedback	c07.c02.c01.a115
+F	Nax.Rx[1].EncodingSampleRateFeedback	c07.c02.c01.a110
+F	Nax.Rx[1].MulticastAdddressFeedback	c07.c02.c01.s215
+F	Nax.Rx[1].PortFeedback	c07.c02.c01.a105
+F	Nax.Rx[1].SessionNameFeedback	c07.c02.c01.s205
+F	Nax.Rx[1].StreamStatusFeedback	c07.c02.c01.a130
+F	Nax.SapForceDisabledFeedback	c07.d10
+F	Nax.SapForceEnabledFeedback	c07.d5
+F	Nax.TsReferenceClockValueFeedback	c07.s210
+F	Nax.Tx[1].AutomaticInitiationDisabledFeedback	c07.c01.c01.d25
+F	Nax.Tx[1].AutomaticInitiationEnabledFeedback	c07.c01.c01.d20
+F	Nax.Tx[1].BitRateFeedback	c07.c01.c01.a120
+F	Nax.Tx[1].ChannelsFeedback	c07.c01.c01.a125
+F	Nax.Tx[1].EncodingFormatFeedback	c07.c01.c01.a115
+F	Nax.Tx[1].EncodingSampleRateFeedback	c07.c01.c01.a110
+F	Nax.Tx[1].MulticastAdddressFeedback	c07.c01.c01.s215
+F	Nax.Tx[1].PortFeedback	c07.c01.c01.a105
+F	Nax.Tx[1].SessionIdFeedback	c07.c01.c01.s210
+F	Nax.Tx[1].SessionNameFeedback	c07.c01.c01.s205
+F	Nax.Tx[1].StreamStatusFeedback	c07.c01.c01.a130
+F	Sources.Sources[1].ClippingDetectedFeedback	c04.d20
+F	Sources.Sources[1].CompensationFeedback	c04.a1
+F	Sources.Sources[1].MuteOnFeedback	c04.d60
+F	Sources.Sources[1].SignalPresentFeedback	c04.d1
+F	Sources.Sources[2].ClippingDetectedFeedback	c04.d21
+F	Sources.Sources[2].CompensationFeedback	c04.a2
+F	Sources.Sources[2].MuteOnFeedback	c04.d62
+F	Sources.Sources[2].SignalPresentFeedback	c04.d2
+F	Sources.Sources[3].ClippingDetectedFeedback	c04.d22
+F	Sources.Sources[3].CompensationFeedback	c04.a3
+F	Sources.Sources[3].MuteOnFeedback	c04.d64
+F	Sources.Sources[3].SignalPresentFeedback	c04.d3
+F	Sources.Sources[4].ClippingDetectedFeedback	c04.d23
+F	Sources.Sources[4].CompensationFeedback	c04.a4
+F	Sources.Sources[4].MuteOnFeedback	c04.d66
+F	Sources.Sources[4].SignalPresentFeedback	c04.d4
+F	Zones[1].BalanceFeedback	c06.c01.a12
+F	Zones[1].BassFeedback	c06.c01.a10
+F	Zones[1].ClippingFeedback	c06.c01.d54
+F	Zones[1].LoudnessOnFeedback	c06.c01.d8
+F	Zones[1].MaxVolumeFeedback	c06.c01.a6
+F	Zones[1].MinVolumeFeedback	c06.c01.a5
+F	Zones[1].MonoOnFeedback	c06.c01.d6
+F	Zones[1].MuteOnFeedback	c06.c01.d4
+F	Zones[1].OutputBusVolumeOffsetFeedback	c06.c01.a17
+F	Zones[1].SignalPresentFeedback	c06.c01.d55
+F	Zones[1].StartupVolumeFeedback	c06.c01.a7
+F	Zones[1].TrebleFeedback	c06.c01.a11
+F	Zones[1].VolumeFeedback	c06.c01.a1
+F	Zones[1].VolumedBFeedback	c06.c01.a2
+F	Zones[2].BalanceFeedback	c06.c02.a12
+F	Zones[2].BassFeedback	c06.c02.a10
+F	Zones[2].ClippingFeedback	c06.c02.d54
+F	Zones[2].LoudnessOnFeedback	c06.c02.d8
+F	Zones[2].MaxVolumeFeedback	c06.c02.a6
+F	Zones[2].MinVolumeFeedback	c06.c02.a5
+F	Zones[2].MonoOnFeedback	c06.c02.d6
+F	Zones[2].MuteOnFeedback	c06.c02.d4
+F	Zones[2].OutputBusVolumeOffsetFeedback	c06.c02.a17
+F	Zones[2].SignalPresentFeedback	c06.c02.d55
+F	Zones[2].StartupVolumeFeedback	c06.c02.a7
+F	Zones[2].TrebleFeedback	c06.c02.a11
+F	Zones[2].VolumeFeedback	c06.c02.a1
+F	Zones[2].VolumedBFeedback	c06.c02.a2
+F	Zones[3].BalanceFeedback	c06.c03.a12
+F	Zones[3].BassFeedback	c06.c03.a10
+F	Zones[3].ClippingFeedback	c06.c03.d54
+F	Zones[3].LoudnessOnFeedback	c06.c03.d8
+F	Zones[3].MaxVolumeFeedback	c06.c03.a6
+F	Zones[3].MinVolumeFeedback	c06.c03.a5
+F	Zones[3].MonoOnFeedback	c06.c03.d6
+F	Zones[3].MuteOnFeedback	c06.c03.d4
+F	Zones[3].OutputBusVolumeOffsetFeedback	c06.c03.a17
+F	Zones[3].SignalPresentFeedback	c06.c03.d55
+F	Zones[3].StartupVolumeFeedback	c06.c03.a7
+F	Zones[3].TrebleFeedback	c06.c03.a11
+F	Zones[3].VolumeFeedback	c06.c03.a1
+F	Zones[3].VolumedBFeedback	c06.c03.a2
+F	Zones[4].BalanceFeedback	c06.c04.a12
+F	Zones[4].BassFeedback	c06.c04.a10
+F	Zones[4].ClippingFeedback	c06.c04.d54
+F	Zones[4].LoudnessOnFeedback	c06.c04.d8
+F	Zones[4].MaxVolumeFeedback	c06.c04.a6
+F	Zones[4].MinVolumeFeedback	c06.c04.a5
+F	Zones[4].MonoOnFeedback	c06.c04.d6
+F	Zones[4].MuteOnFeedback	c06.c04.d4
+F	Zones[4].OutputBusVolumeOffsetFeedback	c06.c04.a17
+F	Zones[4].SignalPresentFeedback	c06.c04.d55
+F	Zones[4].StartupVolumeFeedback	c06.c04.a7
+F	Zones[4].TrebleFeedback	c06.c04.a11
+F	Zones[4].VolumeFeedback	c06.c04.a1
+F	Zones[4].VolumedBFeedback	c06.c04.a2
+E	Mixer[1].SourceFeedback[1]	Mixer[1]	MixerPropertyChange	48	1
+E	Mixer[1].SourceFeedback[2]	Mixer[1]	MixerPropertyChange	48	2
+E	Mixer[1].SourceFeedback[3]	Mixer[1]	MixerPropertyChange	48	3
+E	Mixer[1].SourceFeedback[4]	Mixer[1]	MixerPropertyChange	48	4
+E	Mixer[1].SourceRoutedFeedback[1]	Mixer[1]	MixerPropertyChange	49	1
+E	Mixer[1].SourceRoutedFeedback[2]	Mixer[1]	MixerPropertyChange	49	2
+E	Mixer[1].SourceRoutedFeedback[3]	Mixer[1]	MixerPropertyChange	49	3
+E	Mixer[1].SourceRoutedFeedback[4]	Mixer[1]	MixerPropertyChange	49	4
+E	Mixer[2].SourceFeedback[1]	Mixer[2]	MixerPropertyChange	48	1
+E	Mixer[2].SourceFeedback[2]	Mixer[2]	MixerPropertyChange	48	2
+E	Mixer[2].SourceFeedback[3]	Mixer[2]	MixerPropertyChange	48	3
+E	Mixer[2].SourceFeedback[4]	Mixer[2]	MixerPropertyChange	48	4
+E	Mixer[2].SourceRoutedFeedback[1]	Mixer[2]	MixerPropertyChange	49	1
+E	Mixer[2].SourceRoutedFeedback[2]	Mixer[2]	MixerPropertyChange	49	2
+E	Mixer[2].SourceRoutedFeedback[3]	Mixer[2]	MixerPropertyChange	49	3
+E	Mixer[2].SourceRoutedFeedback[4]	Mixer[2]	MixerPropertyChange	49	4
+E	Mixer[3].SourceFeedback[1]	Mixer[3]	MixerPropertyChange	48	1
+E	Mixer[3].SourceFeedback[2]	Mixer[3]	MixerPropertyChange	48	2
+E	Mixer[3].SourceFeedback[3]	Mixer[3]	MixerPropertyChange	48	3
+E	Mixer[3].SourceFeedback[4]	Mixer[3]	MixerPropertyChange	48	4
+E	Mixer[3].SourceRoutedFeedback[1]	Mixer[3]	MixerPropertyChange	49	1
+E	Mixer[3].SourceRoutedFeedback[2]	Mixer[3]	MixerPropertyChange	49	2
+E	Mixer[3].SourceRoutedFeedback[3]	Mixer[3]	MixerPropertyChange	49	3
+E	Mixer[3].SourceRoutedFeedback[4]	Mixer[3]	MixerPropertyChange	49	4
+E	Mixer[4].SourceFeedback[1]	Mixer[4]	MixerPropertyChange	48	1
+E	Mixer[4].SourceFeedback[2]	Mixer[4]	MixerPropertyChange	48	2
+E	Mixer[4].SourceFeedback[3]	Mixer[4]	MixerPropertyChange	48	3
+E	Mixer[4].SourceFeedback[4]	Mixer[4]	MixerPropertyChange	48	4
+E	Mixer[4].SourceRoutedFeedback[1]	Mixer[4]	MixerPropertyChange	49	1
+E	Mixer[4].SourceRoutedFeedback[2]	Mixer[4]	MixerPropertyChange	49	2
+E	Mixer[4].SourceRoutedFeedback[3]	Mixer[4]	MixerPropertyChange	49	3
+E	Mixer[4].SourceRoutedFeedback[4]	Mixer[4]	MixerPropertyChange	49	4
+E	Naming.Sources[1].NameFeedback	Naming	NamingPropertyChange	9	1
+E	Naming.Sources[2].NameFeedback	Naming	NamingPropertyChange	9	2
+E	Naming.Sources[3].NameFeedback	Naming	NamingPropertyChange	9	3
+E	Naming.Sources[4].NameFeedback	Naming	NamingPropertyChange	9	4
+E	Naming.Zones[1].NameFeedback	Naming	NamingPropertyChange	10	1
+E	Naming.Zones[2].NameFeedback	Naming	NamingPropertyChange	10	2
+E	Naming.Zones[3].NameFeedback	Naming	NamingPropertyChange	10	3
+E	Naming.Zones[4].NameFeedback	Naming	NamingPropertyChange	10	4
+E	Nax.PtpClockPriorityFeedback	Nax	NaxPropertyChange	21	0
+E	Nax.Rx[1].AutomaticInitiationDisabledFeedback	Nax.Rx[1]	NaxTxRxPropertyChange	26	1
+E	Nax.Rx[1].AutomaticInitiationEnabledFeedback	Nax.Rx[1]	NaxTxRxPropertyChange	25	1
+E	Nax.Rx[1].BitRateFeedback	Nax.Rx[1]	NaxTxRxPropertyChange	28	1
+E	Nax.Rx[1].ChannelsFeedback	Nax.Rx[1]	NaxTxRxPropertyChange	24	1
+E	Nax.Rx[1].EncodingFormatFeedback	Nax.Rx[1]	NaxTxRxPropertyChange	31	1
+E	Nax.Rx[1].EncodingSampleRateFeedback	Nax.Rx[1]	NaxTxRxPropertyChange	27	1
+E	Nax.Rx[1].MulticastAdddressFeedback	Nax.Rx[1]	NaxTxRxPropertyChange	30	1
+E	Nax.Rx[1].PortFeedback	Nax.Rx[1]	NaxTxRxPropertyChange	23	1
+E	Nax.Rx[1].SessionNameFeedback	Nax.Rx[1]	NaxTxRxPropertyChange	29	1
+E	Nax.Rx[1].StreamStatusFeedback	Nax.Rx[1]	NaxTxRxPropertyChange	33	1
+E	Nax.SapForceDisabledFeedback	Nax	NaxPropertyChange	20	0
+E	Nax.SapForceEnabledFeedback	Nax	NaxPropertyChange	19	0
+E	Nax.TsReferenceClockValueFeedback	Nax	NaxPropertyChange	22	0
+E	Nax.Tx[1].AutomaticInitiationDisabledFeedback	Nax.Tx[1]	NaxTxRxPropertyChange	26	1
+E	Nax.Tx[1].AutomaticInitiationEnabledFeedback	Nax.Tx[1]	NaxTxRxPropertyChange	25	1
+E	Nax.Tx[1].BitRateFeedback	Nax.Tx[1]	NaxTxRxPropertyChange	28	1
+E	Nax.Tx[1].ChannelsFeedback	Nax.Tx[1]	NaxTxRxPropertyChange	24	1
+E	Nax.Tx[1].EncodingFormatFeedback	Nax.Tx[1]	NaxTxRxPropertyChange	31	1
+E	Nax.Tx[1].EncodingSampleRateFeedback	Nax.Tx[1]	NaxTxRxPropertyChange	27	1
+E	Nax.Tx[1].MulticastAdddressFeedback	Nax.Tx[1]	NaxTxRxPropertyChange	30	1
+E	Nax.Tx[1].PortFeedback	Nax.Tx[1]	NaxTxRxPropertyChange	23	1
+E	Nax.Tx[1].SessionIdFeedback	Nax.Tx[1]	NaxTxRxPropertyChange	32	1
+E	Nax.Tx[1].SessionNameFeedback	Nax.Tx[1]	NaxTxRxPropertyChange	29	1
+E	Nax.Tx[1].StreamStatusFeedback	Nax.Tx[1]	NaxTxRxPropertyChange	33	1
+E	Sources.Sources[1].ClippingDetectedFeedback	Sources	SourcesPropertyChange	12	1
+E	Sources.Sources[1].CompensationFeedback	Sources	SourcesPropertyChange	14	1
+E	Sources.Sources[1].MuteOnFeedback	Sources	SourcesPropertyChange	13	1
+E	Sources.Sources[1].SignalPresentFeedback	Sources	SourcesPropertyChange	11	1
+E	Sources.Sources[2].ClippingDetectedFeedback	Sources	SourcesPropertyChange	12	2
+E	Sources.Sources[2].CompensationFeedback	Sources	SourcesPropertyChange	14	2
+E	Sources.Sources[2].MuteOnFeedback	Sources	SourcesPropertyChange	13	2
+E	Sources.Sources[2].SignalPresentFeedback	Sources	SourcesPropertyChange	11	2
+E	Sources.Sources[3].ClippingDetectedFeedback	Sources	SourcesPropertyChange	12	3
+E	Sources.Sources[3].CompensationFeedback	Sources	SourcesPropertyChange	14	3
+E	Sources.Sources[3].MuteOnFeedback	Sources	SourcesPropertyChange	13	3
+E	Sources.Sources[3].SignalPresentFeedback	Sources	SourcesPropertyChange	11	3
+E	Sources.Sources[4].ClippingDetectedFeedback	Sources	SourcesPropertyChange	12	4
+E	Sources.Sources[4].CompensationFeedback	Sources	SourcesPropertyChange	14	4
+E	Sources.Sources[4].MuteOnFeedback	Sources	SourcesPropertyChange	13	4
+E	Sources.Sources[4].SignalPresentFeedback	Sources	SourcesPropertyChange	11	4
+E	Zones[1].BalanceFeedback	Device	OnZoneChange	13	0
+E	Zones[1].BassFeedback	Device	OnZoneChange	11	0
+E	Zones[1].ClippingFeedback	Device	OnZoneChange	32	0
+E	Zones[1].LoudnessOnFeedback	Device	OnZoneChange	3	0
+E	Zones[1].MaxVolumeFeedback	Device	OnZoneChange	9	0
+E	Zones[1].MinVolumeFeedback	Device	OnZoneChange	8	0
+E	Zones[1].MonoOnFeedback	Device	OnZoneChange	2	0
+E	Zones[1].MuteOnFeedback	Device	OnZoneChange	1	0
+E	Zones[1].OutputBusVolumeOffsetFeedback	Device	OnZoneChange	15	0
+E	Zones[1].SignalPresentFeedback	Device	OnZoneChange	44	0
+E	Zones[1].StartupVolumeFeedback	Device	OnZoneChange	10	0
+E	Zones[1].TrebleFeedback	Device	OnZoneChange	12	0
+E	Zones[1].VolumeFeedback	Device	OnZoneChange	6	0
+E	Zones[1].VolumedBFeedback	Device	OnZoneChange	7	0
+E	Zones[2].BalanceFeedback	Device	OnZoneChange	13	0
+E	Zones[2].BassFeedback	Device	OnZoneChange	11	0
+E	Zones[2].ClippingFeedback	Device	OnZoneChange	32	0
+E	Zones[2].LoudnessOnFeedback	Device	OnZoneChange	3	0
+E	Zones[2].MaxVolumeFeedback	Device	OnZoneChange	9	0
+E	Zones[2].MinVolumeFeedback	Device	OnZoneChange	8	0
+E	Zones[2].MonoOnFeedback	Device	OnZoneChange	2	0
+E	Zones[2].MuteOnFeedback	Device	OnZoneChange	1	0
+E	Zones[2].OutputBusVolumeOffsetFeedback	Device	OnZoneChange	15	0
+E	Zones[2].SignalPresentFeedback	Device	OnZoneChange	44	0
+E	Zones[2].StartupVolumeFeedback	Device	OnZoneChange	10	0
+E	Zones[2].TrebleFeedback	Device	OnZoneChange	12	0
+E	Zones[2].VolumeFeedback	Device	OnZoneChange	6	0
+E	Zones[2].VolumedBFeedback	Device	OnZoneChange	7	0
+E	Zones[3].BalanceFeedback	Device	OnZoneChange	13	0
+E	Zones[3].BassFeedback	Device	OnZoneChange	11	0
+E	Zones[3].ClippingFeedback	Device	OnZoneChange	32	0
+E	Zones[3].LoudnessOnFeedback	Device	OnZoneChange	3	0
+E	Zones[3].MaxVolumeFeedback	Device	OnZoneChange	9	0
+E	Zones[3].MinVolumeFeedback	Device	OnZoneChange	8	0
+E	Zones[3].MonoOnFeedback	Device	OnZoneChange	2	0
+E	Zones[3].MuteOnFeedback	Device	OnZoneChange	1	0
+E	Zones[3].OutputBusVolumeOffsetFeedback	Device	OnZoneChange	15	0
+E	Zones[3].SignalPresentFeedback	Device	OnZoneChange	44	0
+E	Zones[3].StartupVolumeFeedback	Device	OnZoneChange	10	0
+E	Zones[3].TrebleFeedback	Device	OnZoneChange	12	0
+E	Zones[3].VolumeFeedback	Device	OnZoneChange	6	0
+E	Zones[3].VolumedBFeedback	Device	OnZoneChange	7	0
+E	Zones[4].BalanceFeedback	Device	OnZoneChange	13	0
+E	Zones[4].BassFeedback	Device	OnZoneChange	11	0
+E	Zones[4].ClippingFeedback	Device	OnZoneChange	32	0
+E	Zones[4].LoudnessOnFeedback	Device	OnZoneChange	3	0
+E	Zones[4].MaxVolumeFeedback	Device	OnZoneChange	9	0
+E	Zones[4].MinVolumeFeedback	Device	OnZoneChange	8	0
+E	Zones[4].MonoOnFeedback	Device	OnZoneChange	2	0
+E	Zones[4].MuteOnFeedback	Device	OnZoneChange	1	0
+E	Zones[4].OutputBusVolumeOffsetFeedback	Device	OnZoneChange	15	0
+E	Zones[4].SignalPresentFeedback	Device	OnZoneChange	44	0
+E	Zones[4].StartupVolumeFeedback	Device	OnZoneChange	10	0
+E	Zones[4].TrebleFeedback	Device	OnZoneChange	12	0
+E	Zones[4].VolumeFeedback	Device	OnZoneChange	6	0
+E	Zones[4].VolumedBFeedback	Device	OnZoneChange	7	0

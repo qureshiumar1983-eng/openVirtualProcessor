@@ -153,6 +153,8 @@ F	HdmiOut.VideoAttributes.FramesPerSecondFeedback	c05.a4
 F	HdmiOut.VideoAttributes.HorizontalResolutionFeedback	c05.a2
 F	HdmiOut.VideoAttributes.InterlacedFeedback	c05.d2
 F	HdmiOut.VideoAttributes.VerticalResolutionFeedback	c05.a3
+C	ComPorts	1
+C	IROutputPorts	1
 E	AirMedia.Administration.DefaultWindowsExperienceAirMediaFeedback	AirMedia	AirMediaChange	283	0
 E	AirMedia.Administration.DefaultWindowsExperienceMiracastFeedback	AirMedia	AirMediaChange	282	0
 E	AirMedia.Administration.InfrastructureModeDisabledFeedback	AirMedia	AirMediaChange	288	0

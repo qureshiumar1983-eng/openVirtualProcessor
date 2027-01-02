@@ -1,0 +1,133 @@
+# DmTx4kz302C: joins as a processor uses them. Made by tools/DeviceGen/make-map.py from DmTx4kz302C-20270101-212232.
+T	DisplayPortInput.HdcpCapability	c04.a468	set	HdcpSupportOff=0|HdcpVersionUnknown=0|Hdcp2xSupport=1|HdcpAutoSupport=1|Hdcp1xSupport=2|Hdcp2_2Support=3
+T	DmOutput.HdcpTransmitterMode	a529	set	FollowInput=1|ForceHighest=2|NeverAuthenticate=3
+T	DmOutput.StreamCec.Send	s384	set
+T	HdmiInputs[1].HdcpCapability	c02.a468	set	HdcpSupportOff=0|HdcpVersionUnknown=0|Hdcp2xSupport=1|HdcpAutoSupport=1|Hdcp1xSupport=2|Hdcp2_2Support=3
+T	HdmiInputs[1].StreamCec.Send	c02.s281	set
+T	HdmiInputs[2].HdcpCapability	c03.a468	set	HdcpSupportOff=0|HdcpVersionUnknown=0|Hdcp2xSupport=1|HdcpAutoSupport=1|Hdcp1xSupport=2|Hdcp2_2Support=3
+T	HdmiInputs[2].StreamCec.Send	c03.s281	set
+T	HdmiOutput.HdcpTransmitterMode	a729	set	FollowInput=1|ForceHighest=2|NeverAuthenticate=3
+T	HdmiOutput.StreamCec.Send	s584	set
+T	UsbPort.Control	s81	set
+T	UsbPort.Message	s30	set
+T	VideoSource	a3	set	Auto=0|Hdmi1=1|Hdmi2=2|Vga=3|DisplayPort=3|AllDisabled=4
+F	DisplayPortInput.AudioChannelsFeedback	c04.a531
+F	DisplayPortInput.HdcpCapabilityFeedback	c04.a468
+F	DisplayPortInput.SyncDetectedFeedback	c04.d404
+F	DisplayPortInput.VideoAttributes.AspectRatioFeedback	c04.a405
+F	DisplayPortInput.VideoAttributes.FramesPerSecondFeedback	c04.a404
+F	DisplayPortInput.VideoAttributes.HdcpActiveFeedback	c04.d406
+F	DisplayPortInput.VideoAttributes.HdcpStateFeedback	c04.a411
+F	DisplayPortInput.VideoAttributes.HorizontalResolutionFeedback	c04.a402
+F	DisplayPortInput.VideoAttributes.InterlacedFeedback	c04.d405
+F	DisplayPortInput.VideoAttributes.VerticalResolutionFeedback	c04.a403
+F	DmOutput.AudioChannelsFeedback	a560
+F	DmOutput.ConnectedDevice.LipSyncFeedback	a524
+F	DmOutput.ConnectedDevice.Manufacturer	s243
+F	DmOutput.ConnectedDevice.Name	s244
+F	DmOutput.ConnectedDevice.PreferredTiming	s245
+F	DmOutput.ConnectedDevice.SerialNumber	s246
+F	DmOutput.DisabledByHdcpFeedback	d481
+F	DmOutput.HotplugDetectedFeedback	d478
+F	DmOutput.StreamCec.ErrorFeedback	d792
+F	DmOutput.StreamCec.Received	s385
+F	HdmiInputs[1].AudioChannelsFeedback	c02.a531
+F	HdmiInputs[1].EdidNameFeedback	s43
+F	HdmiInputs[1].HdcpCapabilityFeedback	c02.a468
+F	HdmiInputs[1].StreamCec.ErrorFeedback	c02.d591
+F	HdmiInputs[1].StreamCec.Received	c02.s282
+F	HdmiInputs[1].SyncDetectedFeedback	c02.d404
+F	HdmiInputs[1].VideoAttributes.AspectRatioFeedback	c02.a405
+F	HdmiInputs[1].VideoAttributes.FramesPerSecondFeedback	c02.a404
+F	HdmiInputs[1].VideoAttributes.HdcpActiveFeedback	c02.d406
+F	HdmiInputs[1].VideoAttributes.HorizontalResolutionFeedback	c02.a402
+F	HdmiInputs[1].VideoAttributes.InterlacedFeedback	c02.d405
+F	HdmiInputs[1].VideoAttributes.VerticalResolutionFeedback	c02.a403
+F	HdmiInputs[2].AudioChannelsFeedback	c03.a531
+F	HdmiInputs[2].HdcpCapabilityFeedback	c03.a468
+F	HdmiInputs[2].StreamCec.ErrorFeedback	c03.d591
+F	HdmiInputs[2].StreamCec.Received	c03.s282
+F	HdmiInputs[2].SyncDetectedFeedback	c03.d404
+F	HdmiInputs[2].VideoAttributes.AspectRatioFeedback	c03.a405
+F	HdmiInputs[2].VideoAttributes.FramesPerSecondFeedback	c03.a404
+F	HdmiInputs[2].VideoAttributes.HdcpActiveFeedback	c03.d406
+F	HdmiInputs[2].VideoAttributes.HorizontalResolutionFeedback	c03.a402
+F	HdmiInputs[2].VideoAttributes.InterlacedFeedback	c03.d405
+F	HdmiInputs[2].VideoAttributes.VerticalResolutionFeedback	c03.a403
+F	HdmiOutput.AudioChannelsFeedback	a760
+F	HdmiOutput.ConnectedDevice.LipSyncFeedback	a724
+F	HdmiOutput.ConnectedDevice.Manufacturer	s343
+F	HdmiOutput.ConnectedDevice.Name	s344
+F	HdmiOutput.ConnectedDevice.PreferredTiming	s345
+F	HdmiOutput.ConnectedDevice.SerialNumber	s346
+F	HdmiOutput.DisabledByHdcpFeedback	d681
+F	HdmiOutput.StreamCec.ErrorFeedback	d1192
+F	HdmiOutput.StreamCec.Received	s585
+F	UsbPort.ControlFeedback	s81
+F	UsbPort.DeviceCountFeedback	a105
+F	UsbPort.DeviceDetectedFeedback	d109
+F	UsbPort.HostDeviceDetectedFeedback	d126
+F	UsbPort.MessageFeedback	s30
+F	VgaInEdidNameFeedback	s63
+F	VideoSourceFeedback	a3
+C	ComPorts	1
+C	IROutputPorts	1
+E	DisplayPortInput.AudioChannelsFeedback	DisplayPortInput	InputStreamChange	9	0
+E	DisplayPortInput.HdcpCapabilityFeedback	DisplayPortInput	InputStreamChange	26	0
+E	DisplayPortInput.SyncDetectedFeedback	DisplayPortInput	InputStreamChange	2	0
+E	DisplayPortInput.VideoAttributes.AspectRatioFeedback	DisplayPortInput.VideoAttributes	AttributeChange	5	0
+E	DisplayPortInput.VideoAttributes.FramesPerSecondFeedback	DisplayPortInput.VideoAttributes	AttributeChange	4	0
+E	DisplayPortInput.VideoAttributes.HdcpActiveFeedback	DisplayPortInput.VideoAttributes	AttributeChange	8	0
+E	DisplayPortInput.VideoAttributes.HdcpStateFeedback	DisplayPortInput.VideoAttributes	AttributeChange	6	0
+E	DisplayPortInput.VideoAttributes.HorizontalResolutionFeedback	DisplayPortInput.VideoAttributes	AttributeChange	2	0
+E	DisplayPortInput.VideoAttributes.InterlacedFeedback	DisplayPortInput.VideoAttributes	AttributeChange	1	0
+E	DisplayPortInput.VideoAttributes.VerticalResolutionFeedback	DisplayPortInput.VideoAttributes	AttributeChange	3	0
+E	DmOutput.AudioChannelsFeedback	DmOutput	OutputStreamChange	10	0
+E	DmOutput.ConnectedDevice.LipSyncFeedback	DmOutput.ConnectedDevice	DeviceInformationChange	5	0
+E	DmOutput.ConnectedDevice.Manufacturer	DmOutput.ConnectedDevice	DeviceInformationChange	1	0
+E	DmOutput.ConnectedDevice.Name	DmOutput.ConnectedDevice	DeviceInformationChange	2	0
+E	DmOutput.ConnectedDevice.PreferredTiming	DmOutput.ConnectedDevice	DeviceInformationChange	3	0
+E	DmOutput.ConnectedDevice.SerialNumber	DmOutput.ConnectedDevice	DeviceInformationChange	4	0
+E	DmOutput.DisabledByHdcpFeedback	DmOutput	OutputStreamChange	2	0
+E	DmOutput.HotplugDetectedFeedback	DmOutput	OutputStreamChange	22	0
+E	DmOutput.StreamCec.ErrorFeedback	DmOutput.StreamCec	CecChange	1	0
+E	DmOutput.StreamCec.Received	DmOutput.StreamCec	CecChange	2	0
+E	HdmiInputs[1].AudioChannelsFeedback	HdmiInputs[1]	InputStreamChange	9	0
+E	HdmiInputs[1].EdidNameFeedback	HdmiInputs[1]	InputStreamChange	25	0
+E	HdmiInputs[1].HdcpCapabilityFeedback	HdmiInputs[1]	InputStreamChange	26	0
+E	HdmiInputs[1].StreamCec.ErrorFeedback	HdmiInputs[1].StreamCec	CecChange	1	0
+E	HdmiInputs[1].StreamCec.Received	HdmiInputs[1].StreamCec	CecChange	2	0
+E	HdmiInputs[1].SyncDetectedFeedback	HdmiInputs[1]	InputStreamChange	2	0
+E	HdmiInputs[1].VideoAttributes.AspectRatioFeedback	HdmiInputs[1].VideoAttributes	AttributeChange	5	0
+E	HdmiInputs[1].VideoAttributes.FramesPerSecondFeedback	HdmiInputs[1].VideoAttributes	AttributeChange	4	0
+E	HdmiInputs[1].VideoAttributes.HdcpActiveFeedback	HdmiInputs[1].VideoAttributes	AttributeChange	8	0
+E	HdmiInputs[1].VideoAttributes.HorizontalResolutionFeedback	HdmiInputs[1].VideoAttributes	AttributeChange	2	0
+E	HdmiInputs[1].VideoAttributes.InterlacedFeedback	HdmiInputs[1].VideoAttributes	AttributeChange	1	0
+E	HdmiInputs[1].VideoAttributes.VerticalResolutionFeedback	HdmiInputs[1].VideoAttributes	AttributeChange	3	0
+E	HdmiInputs[2].AudioChannelsFeedback	HdmiInputs[2]	InputStreamChange	9	0
+E	HdmiInputs[2].HdcpCapabilityFeedback	HdmiInputs[2]	InputStreamChange	26	0
+E	HdmiInputs[2].StreamCec.ErrorFeedback	HdmiInputs[2].StreamCec	CecChange	1	0
+E	HdmiInputs[2].StreamCec.Received	HdmiInputs[2].StreamCec	CecChange	2	0
+E	HdmiInputs[2].SyncDetectedFeedback	HdmiInputs[2]	InputStreamChange	2	0
+E	HdmiInputs[2].VideoAttributes.AspectRatioFeedback	HdmiInputs[2].VideoAttributes	AttributeChange	5	0
+E	HdmiInputs[2].VideoAttributes.FramesPerSecondFeedback	HdmiInputs[2].VideoAttributes	AttributeChange	4	0
+E	HdmiInputs[2].VideoAttributes.HdcpActiveFeedback	HdmiInputs[2].VideoAttributes	AttributeChange	8	0
+E	HdmiInputs[2].VideoAttributes.HorizontalResolutionFeedback	HdmiInputs[2].VideoAttributes	AttributeChange	2	0
+E	HdmiInputs[2].VideoAttributes.InterlacedFeedback	HdmiInputs[2].VideoAttributes	AttributeChange	1	0
+E	HdmiInputs[2].VideoAttributes.VerticalResolutionFeedback	HdmiInputs[2].VideoAttributes	AttributeChange	3	0
+E	HdmiOutput.AudioChannelsFeedback	HdmiOutput	OutputStreamChange	10	0
+E	HdmiOutput.ConnectedDevice.LipSyncFeedback	HdmiOutput.ConnectedDevice	DeviceInformationChange	5	0
+E	HdmiOutput.ConnectedDevice.Manufacturer	HdmiOutput.ConnectedDevice	DeviceInformationChange	1	0
+E	HdmiOutput.ConnectedDevice.Name	HdmiOutput.ConnectedDevice	DeviceInformationChange	2	0
+E	HdmiOutput.ConnectedDevice.PreferredTiming	HdmiOutput.ConnectedDevice	DeviceInformationChange	3	0
+E	HdmiOutput.ConnectedDevice.SerialNumber	HdmiOutput.ConnectedDevice	DeviceInformationChange	4	0
+E	HdmiOutput.DisabledByHdcpFeedback	HdmiOutput	OutputStreamChange	2	0
+E	HdmiOutput.StreamCec.ErrorFeedback	HdmiOutput.StreamCec	CecChange	1	0
+E	HdmiOutput.StreamCec.Received	HdmiOutput.StreamCec	CecChange	2	0
+E	UsbPort.ControlFeedback	UsbPort	UsbHidChange	6	0
+E	UsbPort.DeviceCountFeedback	UsbPort	UsbHidChange	3	0
+E	UsbPort.DeviceDetectedFeedback	UsbPort	UsbHidChange	2	0
+E	UsbPort.HostDeviceDetectedFeedback	UsbPort	UsbHidChange	7	0
+E	UsbPort.MessageFeedback	UsbPort	UsbHidChange	5	0
+E	VgaInEdidNameFeedback	Device	BaseEvent	67	0
+E	VideoSourceFeedback	Device	BaseEvent	55	0

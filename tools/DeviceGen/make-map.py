@@ -61,9 +61,11 @@ def fill(rows):
 
 # Seen too few times to outvote the late prints: the same property's event on the other AirMedia model, which saw it cleanly.
 SETTLED = {('Am3200', 'AirMedia.CanvasOptionsFeedback'): ('AirMedia', 'AirMediaChange', 291, 0),
+           ('DmRmc4kzScalerC', 'Scaler.ColorSpaceModeFeedback'): ('Scaler', 'OutputChange', 14, 0),
            ('Am3100', 'HdmiOut.ConnectedDevice.Manufacturer'): ('HdmiOut.ConnectedDevice', 'DeviceInformationChange', 1, 0)}
 # Models that share their classes: an event the sweep of one missed is taken from the other.
-SIBLING = {'Am3200': 'Am3100', 'Am3100': 'Am3200'}
+SIBLING = {'Am3200': ['Am3100'], 'Am3100': ['Am3200'], 'HdMd4x24kzE': ['HdMd4x44kzE', 'HdMd8x84kzE'], 'HdMd4x44kzE': ['HdMd8x84kzE', 'HdMd4x24kzE'],
+           'HdMd8x84kzE': ['HdMd4x44kzE', 'HdMd4x24kzE'], 'DmNax4Zsp': ['DmNax8Zsa'], 'DmNaxAudIoCommercial': ['DmNax8Zsa']}
 # Missed in both sweeps: the number the SDK publishes under the property's name. Not observed.
 NAMED = {'AirMedia.Administration.InfrastructureModeEnabledFeedback': ('AirMedia', 'AirMediaChange', 287, 0),
          'AirMedia.DisplayControl.LoginCodeDisplayDisableFeedback': ('AirMedia', 'AirMediaChange', 179, 0),
@@ -71,7 +73,16 @@ NAMED = {'AirMedia.Administration.InfrastructureModeEnabledFeedback': ('AirMedia
          'AirMedia.RebootRequiredFeedback': ('AirMedia', 'AirMediaChange', 279, 0),
          'HdmiIn.VideoAttributes.HdcpActiveFeedback': ('HdmiIn.VideoAttributes', 'AttributeChange', 8, 0)}
 
-NAMED_FOR = {'CenOdtCPoe': {'OrWhenVacatedFeedback': ('Device', 'CenOccupancySensorChange', 16, 0),
+def stream(part, **ids): return {f'{part}.{k}': (part, 'OutputStreamChange', v, 0) for k, v in ids.items()}
+
+NAMED_FOR = {'HdWp4k401C': {**stream('Outputs.HDBTOut', DisabledByHdcpFeedback=2, OutputEnabledFeedback=16, TransmittingFeedback=14),
+                            **stream('Outputs.HdmiOut', OutputDisabledFeedback=17, VideoOutputTimeoutDisabledFeedback=21),
+                            'Outputs.HdmiOut.VideoAttributes.InterlacedFeedback': ('Outputs.HdmiOut.VideoAttributes', 'AttributeChange', 1, 0),
+                            'TextProperties.DisableFeedback': ('TextProperties', 'OverlayPropertiesChange', 2, 0)},
+             'DmTx4kz302C': {**stream('DmOutput', HotplugDetectedFeedback=22), 'UsbPort.DeviceDetectedFeedback': ('UsbPort', 'UsbHidChange', 2, 0)},
+             'DmRmc4kzScalerC': {**stream('HdmiOutput', DisabledFeedback=32), 'HdmiIn.SourcePriorityFeedback': ('HdmiIn', 'InputStreamChange', 29, 0),
+                                 'DmInput.VideoAttributes.HdcpActiveFeedback': ('DmInput.VideoAttributes', 'AttributeChange', 8, 0)},
+             'CenOdtCPoe': {'OrWhenVacatedFeedback': ('Device', 'CenOccupancySensorChange', 16, 0),
                             'RoomIsDarkFeedback': ('Device', 'BaseEvent', 30, 0),
                             'RawOccupancyDetectedByUltrasonicSensorFeedback': ('Device', 'BaseEvent', 6, 0)},
              'CrestronConnectedDisplayV2': {'Power.PowerOffFeedback': ('Device', 'BaseEvent', 3, 0)}}
@@ -133,22 +144,33 @@ def routes(m):
 def main(run, out, given=None):
     m = json.load(open(os.path.join(run, 'joinmap.json'), encoding='utf-8-sig')); cls = m['device']['class']
     sent, back = {}, {}
+    only_off = {t['join'] for t in m['toDevice'] if [(v.get('set'), str(v['wire'])) for v in t['values']] == [(None, 'false')]}
+    per_window = collections.defaultdict(dict)    # SetVideoSource(index, enum): the numbers of the enum, whichever index they were tried on
+    for t in m['toDevice']:
+        if t['property'].endswith('(index, enum)'):
+            for v in t['values']: per_window[t['property']][v['set'].split(', ')[1]] = v['wire']
     for t in m['toDevice']:
         p = t['property']
         if SKIP.match(p) or not re.fullmatch(r'(c[0-9A-F]{2}\.)*[das]\d+', t['join']): continue
         vals = [v for v in t['values'] if v.get('set') is not None]
         names = {v['set']: v['wire'] for v in vals if t['kind'] == 'analog' and not re.fullmatch(r'\d+', v['set']) and ',' not in v['set'] and v['set'] != 'none' and '[' not in v['set']}
         mode = 'call' if not vals else 'set'
+        if p in per_window:
+            for v in t['values']: sent[p[:-len('(index, enum)')] + f"({v['set'].split(', ')[0]})"] = (t['join'], 'set\t' + '|'.join(f'{k}={w}' for k, w in per_window[p].items()))
+            continue
+        if mode == 'call' and t['join'] in only_off: mode = 'on' if str(vals or t['values'][0]['wire']) == 'true' else 'off'   # a relay: one call closes, another opens
         if p not in sent: sent[p] = (t['join'], mode + ('\t' + '|'.join(f'{k}={w}' for k, w in names.items()) if names else ''))
     for f in m['fromDevice']:
         for p in f['properties']:
             p = re.sub(r'^Device\.', '', p)
             if not SKIP.match(p): back.setdefault(p, (f['join'], ''))
     sent = {re.sub(r'^Device\.', '', p): v for p, v in sent.items()}
+    for p, (join, _) in sent.items():   # a relay reports its state on the join that sets it (seen on relay 1)
+        if re.fullmatch(r'RelayPorts\[\d+\]\.State', p) and back.get('RelayPorts[1].State', ('',))[0] == sent['RelayPorts[1].State'][0]: back.setdefault(p, (join, ''))
     a1, o1 = fill(sent); a2, o2 = fill(back)
     ev = assign(events_of(run, given, cls), back)
-    if cls in SIBLING:
-        f = os.path.join(os.path.dirname(out), SIBLING[cls] + '.map')
+    for other in SIBLING.get(cls, ()):
+        f = os.path.join(os.path.dirname(out), other + '.map')
         for l in open(f) if os.path.exists(f) else ():
             c = l.rstrip('\n').split('\t')
             if c[0] == 'E' and c[1] in back and c[1] not in ev: ev[c[1]] = (c[2], c[3], int(c[4]), int(c[5]))
@@ -157,10 +179,13 @@ def main(run, out, given=None):
     ins, outs = routes(m)
     for p, n in outs.items():   # seen for these joins in every switcher's sweep, as an event in which no feedback changed
         if p + '.VideoOutFeedback' in back and p + '.VideoOutFeedback' not in ev: ev[p + '.VideoOutFeedback'] = ('Device', 'DMSystemChange', 186, n)
+    ports = collections.Counter()                 # OpenVP's own ports: only how many
+    for n, i in re.findall(r'\b(ComPorts|IROutputPorts)\[(\d+)\]', open(os.path.join(run, 'raw', 'pslist.txt'), encoding='utf-8-sig').read()): ports[n] = max(ports[n], int(i))
     with open(out, 'w', newline='\n') as o:
         o.write(f"# {cls}: joins as a {re.sub(r'^.*: ', '', m['processor']) if isinstance(m['processor'], str) else 'processor'} uses them. Made by tools/DeviceGen/make-map.py from {os.path.basename(os.path.normpath(run))}.\n")
         for p in sorted(sent): o.write(f'T\t{p}\t{sent[p][0]}\t{sent[p][1]}\n')
         for p in sorted(back): o.write(f'F\t{p}\t{back[p][0]}\n')
+        for n in sorted(ports): o.write(f'C\t{n}\t{ports[n]}\n')
         for k, d in (('I', ins), ('O', outs)):
             for p in sorted(d, key=d.get): o.write(f'{k}\t{p}\t{d[p]}\n')
         for p in sorted(ev):

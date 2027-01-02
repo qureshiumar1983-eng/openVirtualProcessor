@@ -5,6 +5,13 @@
 3. `tools/DeviceGen/regen.sh` writes `src/OpenVP.SimplSharp/MappedDevices.g.cs`: the classes a compiled program uses, for every device with a map.
 4. `tools/regen-facades.sh`, then build and run the tests.
 
+A model that wasn't swept can use a sibling's map: `derive-map.py`. Its map says so in the first line. After a new sweep of the sibling, run it again:
+
+```
+derive-map.py HdMd8x84kzE.map HdMd8x44kzE HdMd8x44kzE.map --outputs 4
+derive-map.py DmRmc4kzScalerC.map DmRmcScalerC DmRmcScalerC.map --drop '^(HdmiIn|RelayPorts)\b'
+```
+
 ## Where things come from
 
 | What | Source |

@@ -1,0 +1,762 @@
+# HdMd8x44kzE: NOT swept. Made by tools/DeviceGen/derive-map.py from HdMd8x84kzE.map (--outputs 4).
+T	AutoRouteOff	d12	call
+T	AutoRouteOn	d11	call
+T	AuxiliaryOutputs[1].AudioFollowsOutputOff	d62	call
+T	AuxiliaryOutputs[1].AudioFollowsOutputOn	d61	call
+T	AuxiliaryOutputs[1].AudioFollowsOutputSelect(enum)	a11	set	NoSource=0|Hdmi1=1|Hdmi2=2|Hdmi3=3|Hdmi4=4|Hdmi5=5|Hdmi6=6|Hdmi7=7|Hdmi8=8
+T	AuxiliaryOutputs[1].AudioMute	c02.c05.d1	call
+T	AuxiliaryOutputs[1].AudioUnmute	c02.c05.d2	call
+T	AuxiliaryOutputs[1].Mono	c02.c05.d12	call
+T	AuxiliaryOutputs[1].RouteAudioToAuxiliary(enum)	a9	set	NoSource=0|Hdmi1=1|Hdmi2=2|Hdmi3=3|Hdmi4=4|Hdmi5=5|Hdmi6=6|Hdmi7=7|Hdmi8=8
+T	AuxiliaryOutputs[1].Stereo	c02.c05.d11	call
+T	AuxiliaryOutputs[1].Volume	c02.c05.a11	set
+T	AuxiliaryOutputs[2].AudioFollowsOutputOff	d64	call
+T	AuxiliaryOutputs[2].AudioFollowsOutputOn	d63	call
+T	AuxiliaryOutputs[2].AudioFollowsOutputSelect(enum)	a12	set	NoSource=0|Hdmi1=1|Hdmi2=2|Hdmi3=3|Hdmi4=4|Hdmi5=5|Hdmi6=6|Hdmi7=7|Hdmi8=8
+T	AuxiliaryOutputs[2].AudioMute	c02.c06.d1	call
+T	AuxiliaryOutputs[2].AudioUnmute	c02.c06.d2	call
+T	AuxiliaryOutputs[2].Mono	c02.c06.d12	call
+T	AuxiliaryOutputs[2].RouteAudioToAuxiliary(enum)	a10	set	NoSource=0|Hdmi1=1|Hdmi2=2|Hdmi3=3|Hdmi4=4|Hdmi5=5|Hdmi6=6|Hdmi7=7|Hdmi8=8
+T	AuxiliaryOutputs[2].Stereo	c02.c06.d11	call
+T	AuxiliaryOutputs[2].Volume	c02.c06.a11	set
+T	DisableFrontPanelLed	d25	call
+T	DisableFrontPanelLock	d22	call
+T	DisableUsbPort	d27	call
+T	DownloadConfiguration	d51	call
+T	EnableFrontPanelLed	d24	call
+T	EnableFrontPanelLock	d21	call
+T	EnableUsbPort	d26	call
+T	HdmiInputs[1].HdmiInputPort.HdcpReceiveCapability	c01.c01.a1	set	HdcpSupportOff=0|HdcpVersionUnknown=0|Hdcp2xSupport=1|HdcpAutoSupport=1|Hdcp1xSupport=2|Hdcp2_2Support=3
+T	HdmiInputs[1].HdmiInputPort.StreamCec.Send	c01.c01.s11	set
+T	HdmiInputs[1].Name	s1	set
+T	HdmiInputs[2].HdmiInputPort.HdcpReceiveCapability	c01.c02.a1	set	HdcpSupportOff=0|HdcpVersionUnknown=0|Hdcp2xSupport=1|HdcpAutoSupport=1|Hdcp1xSupport=2|Hdcp2_2Support=3
+T	HdmiInputs[2].HdmiInputPort.StreamCec.Send	c01.c02.s11	set
+T	HdmiInputs[2].Name	s2	set
+T	HdmiInputs[3].HdmiInputPort.HdcpReceiveCapability	c01.c03.a1	set	HdcpSupportOff=0|HdcpVersionUnknown=0|Hdcp2xSupport=1|HdcpAutoSupport=1|Hdcp1xSupport=2|Hdcp2_2Support=3
+T	HdmiInputs[3].HdmiInputPort.StreamCec.Send	c01.c03.s11	set
+T	HdmiInputs[3].Name	s3	set
+T	HdmiInputs[4].HdmiInputPort.HdcpReceiveCapability	c01.c04.a1	set	HdcpSupportOff=0|HdcpVersionUnknown=0|Hdcp2xSupport=1|HdcpAutoSupport=1|Hdcp1xSupport=2|Hdcp2_2Support=3
+T	HdmiInputs[4].HdmiInputPort.StreamCec.Send	c01.c04.s11	set
+T	HdmiInputs[4].Name	s4	set
+T	HdmiInputs[5].HdmiInputPort.HdcpReceiveCapability	c01.c05.a1	set	HdcpSupportOff=0|HdcpVersionUnknown=0|Hdcp2xSupport=1|HdcpAutoSupport=1|Hdcp1xSupport=2|Hdcp2_2Support=3
+T	HdmiInputs[5].HdmiInputPort.StreamCec.Send	c01.c05.s11	set
+T	HdmiInputs[5].Name	s5	set
+T	HdmiInputs[6].HdmiInputPort.HdcpReceiveCapability	c01.c06.a1	set	HdcpSupportOff=0|HdcpVersionUnknown=0|Hdcp2xSupport=1|HdcpAutoSupport=1|Hdcp1xSupport=2|Hdcp2_2Support=3
+T	HdmiInputs[6].HdmiInputPort.StreamCec.Send	c01.c06.s11	set
+T	HdmiInputs[6].Name	s6	set
+T	HdmiInputs[7].HdmiInputPort.HdcpReceiveCapability	c01.c07.a1	set	HdcpSupportOff=0|HdcpVersionUnknown=0|Hdcp2xSupport=1|HdcpAutoSupport=1|Hdcp1xSupport=2|Hdcp2_2Support=3
+T	HdmiInputs[7].HdmiInputPort.StreamCec.Send	c01.c07.s11	set
+T	HdmiInputs[7].Name	s7	set
+T	HdmiInputs[8].HdmiInputPort.HdcpReceiveCapability	c01.c08.a1	set	HdcpSupportOff=0|HdcpVersionUnknown=0|Hdcp2xSupport=1|HdcpAutoSupport=1|Hdcp1xSupport=2|Hdcp2_2Support=3
+T	HdmiInputs[8].HdmiInputPort.StreamCec.Send	c01.c08.s11	set
+T	HdmiInputs[8].Name	s8	set
+T	HdmiOutputs[1].HdmiOutputPort.DetectOccupancy	c02.c01.d19	call
+T	HdmiOutputs[1].HdmiOutputPort.DetectVacancy	c02.c01.d18	call
+T	HdmiOutputs[1].HdmiOutputPort.DisableAutomaticPowerSettings	c02.c01.d21	call
+T	HdmiOutputs[1].HdmiOutputPort.DisableOutput	c02.c01.d14	call
+T	HdmiOutputs[1].HdmiOutputPort.DisableVideoBlank	c02.c01.d16	call
+T	HdmiOutputs[1].HdmiOutputPort.EnableAutomaticPowerSettings	c02.c01.d20	call
+T	HdmiOutputs[1].HdmiOutputPort.EnableOutput	c02.c01.d13	call
+T	HdmiOutputs[1].HdmiOutputPort.EnableVideoBlank	c02.c01.d15	call
+T	HdmiOutputs[1].HdmiOutputPort.HdcpTransmitterMode	c02.c01.a12	set	Auto=0|FollowInput=1|ForceHighest=2|NeverAuthenticate=3|NotSupported=65535
+T	HdmiOutputs[1].HdmiOutputPort.InputPriorities(bytes)	c02.c01.s5	set
+T	HdmiOutputs[1].HdmiOutputPort.Mute	c02.c01.d11	call
+T	HdmiOutputs[1].HdmiOutputPort.StreamCec.Send	c02.c01.s11	set
+T	HdmiOutputs[1].HdmiOutputPort.Unmute	c02.c01.d12	call
+T	HdmiOutputs[1].Name	s11	set
+T	HdmiOutputs[1].VideoOut	a1	set
+T	HdmiOutputs[2].HdmiOutputPort.DetectOccupancy	c02.c02.d19	call
+T	HdmiOutputs[2].HdmiOutputPort.DetectVacancy	c02.c02.d18	call
+T	HdmiOutputs[2].HdmiOutputPort.DisableAutomaticPowerSettings	c02.c02.d21	call
+T	HdmiOutputs[2].HdmiOutputPort.DisableOutput	c02.c02.d14	call
+T	HdmiOutputs[2].HdmiOutputPort.DisableVideoBlank	c02.c02.d16	call
+T	HdmiOutputs[2].HdmiOutputPort.EnableAutomaticPowerSettings	c02.c02.d20	call
+T	HdmiOutputs[2].HdmiOutputPort.EnableOutput	c02.c02.d13	call
+T	HdmiOutputs[2].HdmiOutputPort.EnableVideoBlank	c02.c02.d15	call
+T	HdmiOutputs[2].HdmiOutputPort.HdcpTransmitterMode	c02.c02.a12	set	Auto=0|FollowInput=1|ForceHighest=2|NeverAuthenticate=3|NotSupported=65535
+T	HdmiOutputs[2].HdmiOutputPort.InputPriorities(bytes)	c02.c02.s5	set
+T	HdmiOutputs[2].HdmiOutputPort.Mute	c02.c02.d11	call
+T	HdmiOutputs[2].HdmiOutputPort.StreamCec.Send	c02.c02.s11	set
+T	HdmiOutputs[2].HdmiOutputPort.Unmute	c02.c02.d12	call
+T	HdmiOutputs[2].Name	s12	set
+T	HdmiOutputs[2].VideoOut	a2	set
+T	HdmiOutputs[3].HdmiOutputPort.DetectOccupancy	c02.c03.d19	call
+T	HdmiOutputs[3].HdmiOutputPort.DetectVacancy	c02.c03.d18	call
+T	HdmiOutputs[3].HdmiOutputPort.DisableAutomaticPowerSettings	c02.c03.d21	call
+T	HdmiOutputs[3].HdmiOutputPort.DisableOutput	c02.c03.d14	call
+T	HdmiOutputs[3].HdmiOutputPort.DisableVideoBlank	c02.c03.d16	call
+T	HdmiOutputs[3].HdmiOutputPort.EnableAutomaticPowerSettings	c02.c03.d20	call
+T	HdmiOutputs[3].HdmiOutputPort.EnableOutput	c02.c03.d13	call
+T	HdmiOutputs[3].HdmiOutputPort.EnableVideoBlank	c02.c03.d15	call
+T	HdmiOutputs[3].HdmiOutputPort.HdcpTransmitterMode	c02.c03.a12	set	Auto=0|FollowInput=1|ForceHighest=2|NeverAuthenticate=3|NotSupported=65535
+T	HdmiOutputs[3].HdmiOutputPort.InputPriorities(bytes)	c02.c03.s5	set
+T	HdmiOutputs[3].HdmiOutputPort.Mute	c02.c03.d11	call
+T	HdmiOutputs[3].HdmiOutputPort.StreamCec.Send	c02.c03.s11	set
+T	HdmiOutputs[3].HdmiOutputPort.Unmute	c02.c03.d12	call
+T	HdmiOutputs[3].Name	s13	set
+T	HdmiOutputs[3].VideoOut	a3	set
+T	HdmiOutputs[4].HdmiOutputPort.DetectOccupancy	c02.c04.d19	call
+T	HdmiOutputs[4].HdmiOutputPort.DetectVacancy	c02.c04.d18	call
+T	HdmiOutputs[4].HdmiOutputPort.DisableAutomaticPowerSettings	c02.c04.d21	call
+T	HdmiOutputs[4].HdmiOutputPort.DisableOutput	c02.c04.d14	call
+T	HdmiOutputs[4].HdmiOutputPort.DisableVideoBlank	c02.c04.d16	call
+T	HdmiOutputs[4].HdmiOutputPort.EnableAutomaticPowerSettings	c02.c04.d20	call
+T	HdmiOutputs[4].HdmiOutputPort.EnableOutput	c02.c04.d13	call
+T	HdmiOutputs[4].HdmiOutputPort.EnableVideoBlank	c02.c04.d15	call
+T	HdmiOutputs[4].HdmiOutputPort.HdcpTransmitterMode	c02.c04.a12	set	Auto=0|FollowInput=1|ForceHighest=2|NeverAuthenticate=3|NotSupported=65535
+T	HdmiOutputs[4].HdmiOutputPort.InputPriorities(bytes)	c02.c04.s5	set
+T	HdmiOutputs[4].HdmiOutputPort.Mute	c02.c04.d11	call
+T	HdmiOutputs[4].HdmiOutputPort.StreamCec.Send	c02.c04.s11	set
+T	HdmiOutputs[4].HdmiOutputPort.Unmute	c02.c04.d12	call
+T	HdmiOutputs[4].Name	s14	set
+T	HdmiOutputs[4].VideoOut	a4	set
+T	Network.DisableDhcp	c03.d2	call
+T	Network.EnableDhcp	c03.d1	call
+T	Network.HostName	c03.s1	set
+T	UploadConfiguration	d52	call
+F	AutoRouteOffFeedback	d12
+F	AutoRouteOnFeedback	d11
+F	AuxiliaryOutputs[1].AudioAuxiliaryFeedback	a9
+F	AuxiliaryOutputs[1].AudioFollowsOutputOffFeedback	d62
+F	AuxiliaryOutputs[1].AudioFollowsOutputOnFeedback	d61
+F	AuxiliaryOutputs[1].AudioFollowsOutputSelectFeedback	a11
+F	AuxiliaryOutputs[1].AudioMuteFeedback	c02.c05.d1
+F	AuxiliaryOutputs[1].AudioUnmuteFeedback	c02.c05.d2
+F	AuxiliaryOutputs[1].MonoFeedback	c02.c05.d12
+F	AuxiliaryOutputs[1].StereoFeedback	c02.c05.d11
+F	AuxiliaryOutputs[1].VolumeFeedback	c02.c05.a11
+F	AuxiliaryOutputs[2].AudioAuxiliaryFeedback	a10
+F	AuxiliaryOutputs[2].AudioFollowsOutputOffFeedback	d64
+F	AuxiliaryOutputs[2].AudioFollowsOutputOnFeedback	d63
+F	AuxiliaryOutputs[2].AudioFollowsOutputSelectFeedback	a12
+F	AuxiliaryOutputs[2].AudioMuteFeedback	c02.c06.d1
+F	AuxiliaryOutputs[2].AudioUnmuteFeedback	c02.c06.d2
+F	AuxiliaryOutputs[2].MonoFeedback	c02.c06.d12
+F	AuxiliaryOutputs[2].StereoFeedback	c02.c06.d11
+F	AuxiliaryOutputs[2].VolumeFeedback	c02.c06.a11
+F	ConfigurationErrorFeedback	a21
+F	DownloadConfigurationFeedback	d51
+F	FirmwareVersionFeedback	s23
+F	FrontPanelLedDisabledFeedback	d25
+F	FrontPanelLedEnabledFeedback	d24
+F	FrontPanelLockDisabledFeedback	d22
+F	FrontPanelLockEnabledFeedback	d21
+F	HdmiInputs[1].HdmiInputPort.Audio.AudioChannelsFeedback	c01.c01.a32
+F	HdmiInputs[1].HdmiInputPort.Audio.AudioFormatFeedback	c01.c01.a31
+F	HdmiInputs[1].HdmiInputPort.ContentStreamTypeFeedback	c01.c01.a23
+F	HdmiInputs[1].HdmiInputPort.EdidNameFeedback	c01.c01.s1
+F	HdmiInputs[1].HdmiInputPort.HdcpReceiveCapability	c01.c01.a1
+F	HdmiInputs[1].HdmiInputPort.HdcpSupportedLevelFeedback	c01.c01.a22
+F	HdmiInputs[1].HdmiInputPort.StreamCec.ErrorFeedback	c01.c01.d5
+F	HdmiInputs[1].HdmiInputPort.StreamCec.Received	c01.c01.s12
+F	HdmiInputs[1].HdmiInputPort.SyncDetectedFeedback	c01.c01.d2
+F	HdmiInputs[1].HdmiInputPort.VideoAttributes.AspectRatioFeedback	c01.c01.a14
+F	HdmiInputs[1].HdmiInputPort.VideoAttributes.ColorSpaceFeedback	c01.c01.a34
+F	HdmiInputs[1].HdmiInputPort.VideoAttributes.DeepColorFeedback	c01.c01.a33
+F	HdmiInputs[1].HdmiInputPort.VideoAttributes.FramesPerSecondFeedback	c01.c01.a13
+F	HdmiInputs[1].HdmiInputPort.VideoAttributes.HdcpStateFeedback	c01.c01.a21
+F	HdmiInputs[1].HdmiInputPort.VideoAttributes.HorizontalResolutionFeedback	c01.c01.a11
+F	HdmiInputs[1].HdmiInputPort.VideoAttributes.InterlacedFeedback	c01.c01.d3
+F	HdmiInputs[1].HdmiInputPort.VideoAttributes.VerticalResolutionFeedback	c01.c01.a12
+F	HdmiInputs[1].NameFeedback	s1
+F	HdmiInputs[2].HdmiInputPort.Audio.AudioChannelsFeedback	c01.c02.a32
+F	HdmiInputs[2].HdmiInputPort.Audio.AudioFormatFeedback	c01.c02.a31
+F	HdmiInputs[2].HdmiInputPort.ContentStreamTypeFeedback	c01.c02.a23
+F	HdmiInputs[2].HdmiInputPort.EdidNameFeedback	c01.c02.s1
+F	HdmiInputs[2].HdmiInputPort.HdcpReceiveCapability	c01.c02.a1
+F	HdmiInputs[2].HdmiInputPort.HdcpSupportedLevelFeedback	c01.c02.a22
+F	HdmiInputs[2].HdmiInputPort.StreamCec.ErrorFeedback	c01.c02.d5
+F	HdmiInputs[2].HdmiInputPort.StreamCec.Received	c01.c02.s12
+F	HdmiInputs[2].HdmiInputPort.SyncDetectedFeedback	c01.c02.d2
+F	HdmiInputs[2].HdmiInputPort.VideoAttributes.AspectRatioFeedback	c01.c02.a14
+F	HdmiInputs[2].HdmiInputPort.VideoAttributes.ColorSpaceFeedback	c01.c02.a34
+F	HdmiInputs[2].HdmiInputPort.VideoAttributes.DeepColorFeedback	c01.c02.a33
+F	HdmiInputs[2].HdmiInputPort.VideoAttributes.FramesPerSecondFeedback	c01.c02.a13
+F	HdmiInputs[2].HdmiInputPort.VideoAttributes.HdcpStateFeedback	c01.c02.a21
+F	HdmiInputs[2].HdmiInputPort.VideoAttributes.HorizontalResolutionFeedback	c01.c02.a11
+F	HdmiInputs[2].HdmiInputPort.VideoAttributes.InterlacedFeedback	c01.c02.d3
+F	HdmiInputs[2].HdmiInputPort.VideoAttributes.VerticalResolutionFeedback	c01.c02.a12
+F	HdmiInputs[2].NameFeedback	s2
+F	HdmiInputs[3].HdmiInputPort.Audio.AudioChannelsFeedback	c01.c03.a32
+F	HdmiInputs[3].HdmiInputPort.Audio.AudioFormatFeedback	c01.c03.a31
+F	HdmiInputs[3].HdmiInputPort.ContentStreamTypeFeedback	c01.c03.a23
+F	HdmiInputs[3].HdmiInputPort.EdidNameFeedback	c01.c03.s1
+F	HdmiInputs[3].HdmiInputPort.HdcpReceiveCapability	c01.c03.a1
+F	HdmiInputs[3].HdmiInputPort.HdcpSupportedLevelFeedback	c01.c03.a22
+F	HdmiInputs[3].HdmiInputPort.StreamCec.ErrorFeedback	c01.c03.d5
+F	HdmiInputs[3].HdmiInputPort.StreamCec.Received	c01.c03.s12
+F	HdmiInputs[3].HdmiInputPort.SyncDetectedFeedback	c01.c03.d2
+F	HdmiInputs[3].HdmiInputPort.VideoAttributes.AspectRatioFeedback	c01.c03.a14
+F	HdmiInputs[3].HdmiInputPort.VideoAttributes.ColorSpaceFeedback	c01.c03.a34
+F	HdmiInputs[3].HdmiInputPort.VideoAttributes.DeepColorFeedback	c01.c03.a33
+F	HdmiInputs[3].HdmiInputPort.VideoAttributes.FramesPerSecondFeedback	c01.c03.a13
+F	HdmiInputs[3].HdmiInputPort.VideoAttributes.HdcpStateFeedback	c01.c03.a21
+F	HdmiInputs[3].HdmiInputPort.VideoAttributes.HorizontalResolutionFeedback	c01.c03.a11
+F	HdmiInputs[3].HdmiInputPort.VideoAttributes.InterlacedFeedback	c01.c03.d3
+F	HdmiInputs[3].HdmiInputPort.VideoAttributes.VerticalResolutionFeedback	c01.c03.a12
+F	HdmiInputs[3].NameFeedback	s3
+F	HdmiInputs[4].HdmiInputPort.Audio.AudioChannelsFeedback	c01.c04.a32
+F	HdmiInputs[4].HdmiInputPort.Audio.AudioFormatFeedback	c01.c04.a31
+F	HdmiInputs[4].HdmiInputPort.ContentStreamTypeFeedback	c01.c04.a23
+F	HdmiInputs[4].HdmiInputPort.EdidNameFeedback	c01.c04.s1
+F	HdmiInputs[4].HdmiInputPort.HdcpReceiveCapability	c01.c04.a1
+F	HdmiInputs[4].HdmiInputPort.HdcpSupportedLevelFeedback	c01.c04.a22
+F	HdmiInputs[4].HdmiInputPort.StreamCec.ErrorFeedback	c01.c04.d5
+F	HdmiInputs[4].HdmiInputPort.StreamCec.Received	c01.c04.s12
+F	HdmiInputs[4].HdmiInputPort.SyncDetectedFeedback	c01.c04.d2
+F	HdmiInputs[4].HdmiInputPort.VideoAttributes.AspectRatioFeedback	c01.c04.a14
+F	HdmiInputs[4].HdmiInputPort.VideoAttributes.ColorSpaceFeedback	c01.c04.a34
+F	HdmiInputs[4].HdmiInputPort.VideoAttributes.DeepColorFeedback	c01.c04.a33
+F	HdmiInputs[4].HdmiInputPort.VideoAttributes.FramesPerSecondFeedback	c01.c04.a13
+F	HdmiInputs[4].HdmiInputPort.VideoAttributes.HdcpStateFeedback	c01.c04.a21
+F	HdmiInputs[4].HdmiInputPort.VideoAttributes.HorizontalResolutionFeedback	c01.c04.a11
+F	HdmiInputs[4].HdmiInputPort.VideoAttributes.InterlacedFeedback	c01.c04.d3
+F	HdmiInputs[4].HdmiInputPort.VideoAttributes.VerticalResolutionFeedback	c01.c04.a12
+F	HdmiInputs[4].NameFeedback	s4
+F	HdmiInputs[5].HdmiInputPort.Audio.AudioChannelsFeedback	c01.c05.a32
+F	HdmiInputs[5].HdmiInputPort.Audio.AudioFormatFeedback	c01.c05.a31
+F	HdmiInputs[5].HdmiInputPort.ContentStreamTypeFeedback	c01.c05.a23
+F	HdmiInputs[5].HdmiInputPort.EdidNameFeedback	c01.c05.s1
+F	HdmiInputs[5].HdmiInputPort.HdcpReceiveCapability	c01.c05.a1
+F	HdmiInputs[5].HdmiInputPort.HdcpSupportedLevelFeedback	c01.c05.a22
+F	HdmiInputs[5].HdmiInputPort.StreamCec.ErrorFeedback	c01.c05.d5
+F	HdmiInputs[5].HdmiInputPort.StreamCec.Received	c01.c05.s12
+F	HdmiInputs[5].HdmiInputPort.SyncDetectedFeedback	c01.c05.d2
+F	HdmiInputs[5].HdmiInputPort.VideoAttributes.AspectRatioFeedback	c01.c05.a14
+F	HdmiInputs[5].HdmiInputPort.VideoAttributes.ColorSpaceFeedback	c01.c05.a34
+F	HdmiInputs[5].HdmiInputPort.VideoAttributes.DeepColorFeedback	c01.c05.a33
+F	HdmiInputs[5].HdmiInputPort.VideoAttributes.FramesPerSecondFeedback	c01.c05.a13
+F	HdmiInputs[5].HdmiInputPort.VideoAttributes.HdcpStateFeedback	c01.c05.a21
+F	HdmiInputs[5].HdmiInputPort.VideoAttributes.HorizontalResolutionFeedback	c01.c05.a11
+F	HdmiInputs[5].HdmiInputPort.VideoAttributes.InterlacedFeedback	c01.c05.d3
+F	HdmiInputs[5].HdmiInputPort.VideoAttributes.VerticalResolutionFeedback	c01.c05.a12
+F	HdmiInputs[5].NameFeedback	s5
+F	HdmiInputs[6].HdmiInputPort.Audio.AudioChannelsFeedback	c01.c06.a32
+F	HdmiInputs[6].HdmiInputPort.Audio.AudioFormatFeedback	c01.c06.a31
+F	HdmiInputs[6].HdmiInputPort.ContentStreamTypeFeedback	c01.c06.a23
+F	HdmiInputs[6].HdmiInputPort.EdidNameFeedback	c01.c06.s1
+F	HdmiInputs[6].HdmiInputPort.HdcpReceiveCapability	c01.c06.a1
+F	HdmiInputs[6].HdmiInputPort.HdcpSupportedLevelFeedback	c01.c06.a22
+F	HdmiInputs[6].HdmiInputPort.StreamCec.ErrorFeedback	c01.c06.d5
+F	HdmiInputs[6].HdmiInputPort.StreamCec.Received	c01.c06.s12
+F	HdmiInputs[6].HdmiInputPort.SyncDetectedFeedback	c01.c06.d2
+F	HdmiInputs[6].HdmiInputPort.VideoAttributes.AspectRatioFeedback	c01.c06.a14
+F	HdmiInputs[6].HdmiInputPort.VideoAttributes.ColorSpaceFeedback	c01.c06.a34
+F	HdmiInputs[6].HdmiInputPort.VideoAttributes.DeepColorFeedback	c01.c06.a33
+F	HdmiInputs[6].HdmiInputPort.VideoAttributes.FramesPerSecondFeedback	c01.c06.a13
+F	HdmiInputs[6].HdmiInputPort.VideoAttributes.HdcpStateFeedback	c01.c06.a21
+F	HdmiInputs[6].HdmiInputPort.VideoAttributes.HorizontalResolutionFeedback	c01.c06.a11
+F	HdmiInputs[6].HdmiInputPort.VideoAttributes.InterlacedFeedback	c01.c06.d3
+F	HdmiInputs[6].HdmiInputPort.VideoAttributes.VerticalResolutionFeedback	c01.c06.a12
+F	HdmiInputs[6].NameFeedback	s6
+F	HdmiInputs[7].HdmiInputPort.Audio.AudioChannelsFeedback	c01.c07.a32
+F	HdmiInputs[7].HdmiInputPort.Audio.AudioFormatFeedback	c01.c07.a31
+F	HdmiInputs[7].HdmiInputPort.ContentStreamTypeFeedback	c01.c07.a23
+F	HdmiInputs[7].HdmiInputPort.EdidNameFeedback	c01.c07.s1
+F	HdmiInputs[7].HdmiInputPort.HdcpReceiveCapability	c01.c07.a1
+F	HdmiInputs[7].HdmiInputPort.HdcpSupportedLevelFeedback	c01.c07.a22
+F	HdmiInputs[7].HdmiInputPort.StreamCec.ErrorFeedback	c01.c07.d5
+F	HdmiInputs[7].HdmiInputPort.StreamCec.Received	c01.c07.s12
+F	HdmiInputs[7].HdmiInputPort.SyncDetectedFeedback	c01.c07.d2
+F	HdmiInputs[7].HdmiInputPort.VideoAttributes.AspectRatioFeedback	c01.c07.a14
+F	HdmiInputs[7].HdmiInputPort.VideoAttributes.ColorSpaceFeedback	c01.c07.a34
+F	HdmiInputs[7].HdmiInputPort.VideoAttributes.DeepColorFeedback	c01.c07.a33
+F	HdmiInputs[7].HdmiInputPort.VideoAttributes.FramesPerSecondFeedback	c01.c07.a13
+F	HdmiInputs[7].HdmiInputPort.VideoAttributes.HdcpStateFeedback	c01.c07.a21
+F	HdmiInputs[7].HdmiInputPort.VideoAttributes.HorizontalResolutionFeedback	c01.c07.a11
+F	HdmiInputs[7].HdmiInputPort.VideoAttributes.InterlacedFeedback	c01.c07.d3
+F	HdmiInputs[7].HdmiInputPort.VideoAttributes.VerticalResolutionFeedback	c01.c07.a12
+F	HdmiInputs[7].NameFeedback	s7
+F	HdmiInputs[8].HdmiInputPort.Audio.AudioChannelsFeedback	c01.c08.a32
+F	HdmiInputs[8].HdmiInputPort.Audio.AudioFormatFeedback	c01.c08.a31
+F	HdmiInputs[8].HdmiInputPort.ContentStreamTypeFeedback	c01.c08.a23
+F	HdmiInputs[8].HdmiInputPort.EdidNameFeedback	c01.c08.s1
+F	HdmiInputs[8].HdmiInputPort.HdcpReceiveCapability	c01.c08.a1
+F	HdmiInputs[8].HdmiInputPort.HdcpSupportedLevelFeedback	c01.c08.a22
+F	HdmiInputs[8].HdmiInputPort.StreamCec.ErrorFeedback	c01.c08.d5
+F	HdmiInputs[8].HdmiInputPort.StreamCec.Received	c01.c08.s12
+F	HdmiInputs[8].HdmiInputPort.SyncDetectedFeedback	c01.c08.d2
+F	HdmiInputs[8].HdmiInputPort.VideoAttributes.AspectRatioFeedback	c01.c08.a14
+F	HdmiInputs[8].HdmiInputPort.VideoAttributes.ColorSpaceFeedback	c01.c08.a34
+F	HdmiInputs[8].HdmiInputPort.VideoAttributes.DeepColorFeedback	c01.c08.a33
+F	HdmiInputs[8].HdmiInputPort.VideoAttributes.FramesPerSecondFeedback	c01.c08.a13
+F	HdmiInputs[8].HdmiInputPort.VideoAttributes.HdcpStateFeedback	c01.c08.a21
+F	HdmiInputs[8].HdmiInputPort.VideoAttributes.HorizontalResolutionFeedback	c01.c08.a11
+F	HdmiInputs[8].HdmiInputPort.VideoAttributes.InterlacedFeedback	c01.c08.d3
+F	HdmiInputs[8].HdmiInputPort.VideoAttributes.VerticalResolutionFeedback	c01.c08.a12
+F	HdmiInputs[8].NameFeedback	s8
+F	HdmiOutputs[1].HdmiOutputPort.AudioOutput.AudioChannelsFeedback	c02.c01.a28
+F	HdmiOutputs[1].HdmiOutputPort.AudioOutput.AudioFormatFeedback	c02.c01.a27
+F	HdmiOutputs[1].HdmiOutputPort.AutomaticPowerSettingsDisabledFeedback	c02.c01.d21
+F	HdmiOutputs[1].HdmiOutputPort.AutomaticPowerSettingsEnabledFeedback	c02.c01.d20
+F	HdmiOutputs[1].HdmiOutputPort.ConnectedDevice.Manufacturer	c02.c01.s1
+F	HdmiOutputs[1].HdmiOutputPort.ConnectedDevice.Name	c02.c01.s2
+F	HdmiOutputs[1].HdmiOutputPort.ConnectedDevice.PreferredTiming	c02.c01.s3
+F	HdmiOutputs[1].HdmiOutputPort.ConnectedDevice.SerialNumber	c02.c01.s4
+F	HdmiOutputs[1].HdmiOutputPort.DisabledByHdcpFeedback	c02.c01.d2
+F	HdmiOutputs[1].HdmiOutputPort.HdcpTransmitterModeFeedback	c02.c01.a12
+F	HdmiOutputs[1].HdmiOutputPort.HotplugDetectedFeedback	c02.c01.d1
+F	HdmiOutputs[1].HdmiOutputPort.MuteFeedback	c02.c01.d11
+F	HdmiOutputs[1].HdmiOutputPort.OccupancyDetectedFeedback	c02.c01.d19
+F	HdmiOutputs[1].HdmiOutputPort.OutputDisabledFeedback	c02.c01.d14
+F	HdmiOutputs[1].HdmiOutputPort.OutputEnabledFeedback	c02.c01.d13
+F	HdmiOutputs[1].HdmiOutputPort.StreamCec.ErrorFeedback	c02.c01.d3
+F	HdmiOutputs[1].HdmiOutputPort.StreamCec.Received	c02.c01.s12
+F	HdmiOutputs[1].HdmiOutputPort.TransmittingFeedback	c02.c01.d4
+F	HdmiOutputs[1].HdmiOutputPort.UnmuteFeedback	c02.c01.d12
+F	HdmiOutputs[1].HdmiOutputPort.VacancyDetectedFeedback	c02.c01.d18
+F	HdmiOutputs[1].HdmiOutputPort.VideoAttributes.AspectRatioFeedback	c02.c01.a24
+F	HdmiOutputs[1].HdmiOutputPort.VideoAttributes.ColorSpaceFeedback	c02.c01.a31
+F	HdmiOutputs[1].HdmiOutputPort.VideoAttributes.DeepColorFeedback	c02.c01.a29
+F	HdmiOutputs[1].HdmiOutputPort.VideoAttributes.FramesPerSecondFeedback	c02.c01.a23
+F	HdmiOutputs[1].HdmiOutputPort.VideoAttributes.HdcpStateFeedback	c02.c01.a25
+F	HdmiOutputs[1].HdmiOutputPort.VideoAttributes.HorizontalResolutionFeedback	c02.c01.a21
+F	HdmiOutputs[1].HdmiOutputPort.VideoAttributes.InterlacedFeedback	c02.c01.d5
+F	HdmiOutputs[1].HdmiOutputPort.VideoAttributes.MaximumColorDepthFeedback	c02.c01.a30
+F	HdmiOutputs[1].HdmiOutputPort.VideoAttributes.VerticalResolutionFeedback	c02.c01.a22
+F	HdmiOutputs[1].HdmiOutputPort.VideoBlankDisabledFeedback	c02.c01.d16
+F	HdmiOutputs[1].HdmiOutputPort.VideoBlankEnabledFeedback	c02.c01.d15
+F	HdmiOutputs[1].NameFeedback	s11
+F	HdmiOutputs[1].VideoOutFeedback	a1
+F	HdmiOutputs[2].HdmiOutputPort.AudioOutput.AudioChannelsFeedback	c02.c02.a28
+F	HdmiOutputs[2].HdmiOutputPort.AudioOutput.AudioFormatFeedback	c02.c02.a27
+F	HdmiOutputs[2].HdmiOutputPort.AutomaticPowerSettingsDisabledFeedback	c02.c02.d21
+F	HdmiOutputs[2].HdmiOutputPort.AutomaticPowerSettingsEnabledFeedback	c02.c02.d20
+F	HdmiOutputs[2].HdmiOutputPort.ConnectedDevice.Manufacturer	c02.c02.s1
+F	HdmiOutputs[2].HdmiOutputPort.ConnectedDevice.Name	c02.c02.s2
+F	HdmiOutputs[2].HdmiOutputPort.ConnectedDevice.PreferredTiming	c02.c02.s3
+F	HdmiOutputs[2].HdmiOutputPort.ConnectedDevice.SerialNumber	c02.c02.s4
+F	HdmiOutputs[2].HdmiOutputPort.DisabledByHdcpFeedback	c02.c02.d2
+F	HdmiOutputs[2].HdmiOutputPort.HdcpTransmitterModeFeedback	c02.c02.a12
+F	HdmiOutputs[2].HdmiOutputPort.HotplugDetectedFeedback	c02.c02.d1
+F	HdmiOutputs[2].HdmiOutputPort.MuteFeedback	c02.c02.d11
+F	HdmiOutputs[2].HdmiOutputPort.OccupancyDetectedFeedback	c02.c02.d19
+F	HdmiOutputs[2].HdmiOutputPort.OutputDisabledFeedback	c02.c02.d14
+F	HdmiOutputs[2].HdmiOutputPort.OutputEnabledFeedback	c02.c02.d13
+F	HdmiOutputs[2].HdmiOutputPort.StreamCec.ErrorFeedback	c02.c02.d3
+F	HdmiOutputs[2].HdmiOutputPort.StreamCec.Received	c02.c02.s12
+F	HdmiOutputs[2].HdmiOutputPort.TransmittingFeedback	c02.c02.d4
+F	HdmiOutputs[2].HdmiOutputPort.UnmuteFeedback	c02.c02.d12
+F	HdmiOutputs[2].HdmiOutputPort.VacancyDetectedFeedback	c02.c02.d18
+F	HdmiOutputs[2].HdmiOutputPort.VideoAttributes.AspectRatioFeedback	c02.c02.a24
+F	HdmiOutputs[2].HdmiOutputPort.VideoAttributes.ColorSpaceFeedback	c02.c02.a31
+F	HdmiOutputs[2].HdmiOutputPort.VideoAttributes.DeepColorFeedback	c02.c02.a29
+F	HdmiOutputs[2].HdmiOutputPort.VideoAttributes.FramesPerSecondFeedback	c02.c02.a23
+F	HdmiOutputs[2].HdmiOutputPort.VideoAttributes.HdcpStateFeedback	c02.c02.a25
+F	HdmiOutputs[2].HdmiOutputPort.VideoAttributes.HorizontalResolutionFeedback	c02.c02.a21
+F	HdmiOutputs[2].HdmiOutputPort.VideoAttributes.InterlacedFeedback	c02.c02.d5
+F	HdmiOutputs[2].HdmiOutputPort.VideoAttributes.MaximumColorDepthFeedback	c02.c02.a30
+F	HdmiOutputs[2].HdmiOutputPort.VideoAttributes.VerticalResolutionFeedback	c02.c02.a22
+F	HdmiOutputs[2].HdmiOutputPort.VideoBlankDisabledFeedback	c02.c02.d16
+F	HdmiOutputs[2].HdmiOutputPort.VideoBlankEnabledFeedback	c02.c02.d15
+F	HdmiOutputs[2].NameFeedback	s12
+F	HdmiOutputs[2].VideoOutFeedback	a2
+F	HdmiOutputs[3].HdmiOutputPort.AudioOutput.AudioChannelsFeedback	c02.c03.a28
+F	HdmiOutputs[3].HdmiOutputPort.AudioOutput.AudioFormatFeedback	c02.c03.a27
+F	HdmiOutputs[3].HdmiOutputPort.AutomaticPowerSettingsDisabledFeedback	c02.c03.d21
+F	HdmiOutputs[3].HdmiOutputPort.AutomaticPowerSettingsEnabledFeedback	c02.c03.d20
+F	HdmiOutputs[3].HdmiOutputPort.ConnectedDevice.Manufacturer	c02.c03.s1
+F	HdmiOutputs[3].HdmiOutputPort.ConnectedDevice.Name	c02.c03.s2
+F	HdmiOutputs[3].HdmiOutputPort.ConnectedDevice.PreferredTiming	c02.c03.s3
+F	HdmiOutputs[3].HdmiOutputPort.ConnectedDevice.SerialNumber	c02.c03.s4
+F	HdmiOutputs[3].HdmiOutputPort.DisabledByHdcpFeedback	c02.c03.d2
+F	HdmiOutputs[3].HdmiOutputPort.HdcpTransmitterModeFeedback	c02.c03.a12
+F	HdmiOutputs[3].HdmiOutputPort.HotplugDetectedFeedback	c02.c03.d1
+F	HdmiOutputs[3].HdmiOutputPort.MuteFeedback	c02.c03.d11
+F	HdmiOutputs[3].HdmiOutputPort.OccupancyDetectedFeedback	c02.c03.d19
+F	HdmiOutputs[3].HdmiOutputPort.OutputDisabledFeedback	c02.c03.d14
+F	HdmiOutputs[3].HdmiOutputPort.OutputEnabledFeedback	c02.c03.d13
+F	HdmiOutputs[3].HdmiOutputPort.StreamCec.ErrorFeedback	c02.c03.d3
+F	HdmiOutputs[3].HdmiOutputPort.StreamCec.Received	c02.c03.s12
+F	HdmiOutputs[3].HdmiOutputPort.TransmittingFeedback	c02.c03.d4
+F	HdmiOutputs[3].HdmiOutputPort.UnmuteFeedback	c02.c03.d12
+F	HdmiOutputs[3].HdmiOutputPort.VacancyDetectedFeedback	c02.c03.d18
+F	HdmiOutputs[3].HdmiOutputPort.VideoAttributes.AspectRatioFeedback	c02.c03.a24
+F	HdmiOutputs[3].HdmiOutputPort.VideoAttributes.ColorSpaceFeedback	c02.c03.a31
+F	HdmiOutputs[3].HdmiOutputPort.VideoAttributes.DeepColorFeedback	c02.c03.a29
+F	HdmiOutputs[3].HdmiOutputPort.VideoAttributes.FramesPerSecondFeedback	c02.c03.a23
+F	HdmiOutputs[3].HdmiOutputPort.VideoAttributes.HdcpStateFeedback	c02.c03.a25
+F	HdmiOutputs[3].HdmiOutputPort.VideoAttributes.HorizontalResolutionFeedback	c02.c03.a21
+F	HdmiOutputs[3].HdmiOutputPort.VideoAttributes.InterlacedFeedback	c02.c03.d5
+F	HdmiOutputs[3].HdmiOutputPort.VideoAttributes.MaximumColorDepthFeedback	c02.c03.a30
+F	HdmiOutputs[3].HdmiOutputPort.VideoAttributes.VerticalResolutionFeedback	c02.c03.a22
+F	HdmiOutputs[3].HdmiOutputPort.VideoBlankDisabledFeedback	c02.c03.d16
+F	HdmiOutputs[3].HdmiOutputPort.VideoBlankEnabledFeedback	c02.c03.d15
+F	HdmiOutputs[3].NameFeedback	s13
+F	HdmiOutputs[3].VideoOutFeedback	a3
+F	HdmiOutputs[4].HdmiOutputPort.AudioOutput.AudioChannelsFeedback	c02.c04.a28
+F	HdmiOutputs[4].HdmiOutputPort.AudioOutput.AudioFormatFeedback	c02.c04.a27
+F	HdmiOutputs[4].HdmiOutputPort.AutomaticPowerSettingsDisabledFeedback	c02.c04.d21
+F	HdmiOutputs[4].HdmiOutputPort.AutomaticPowerSettingsEnabledFeedback	c02.c04.d20
+F	HdmiOutputs[4].HdmiOutputPort.ConnectedDevice.Manufacturer	c02.c04.s1
+F	HdmiOutputs[4].HdmiOutputPort.ConnectedDevice.Name	c02.c04.s2
+F	HdmiOutputs[4].HdmiOutputPort.ConnectedDevice.PreferredTiming	c02.c04.s3
+F	HdmiOutputs[4].HdmiOutputPort.ConnectedDevice.SerialNumber	c02.c04.s4
+F	HdmiOutputs[4].HdmiOutputPort.DisabledByHdcpFeedback	c02.c04.d2
+F	HdmiOutputs[4].HdmiOutputPort.HdcpTransmitterModeFeedback	c02.c04.a12
+F	HdmiOutputs[4].HdmiOutputPort.HotplugDetectedFeedback	c02.c04.d1
+F	HdmiOutputs[4].HdmiOutputPort.MuteFeedback	c02.c04.d11
+F	HdmiOutputs[4].HdmiOutputPort.OccupancyDetectedFeedback	c02.c04.d19
+F	HdmiOutputs[4].HdmiOutputPort.OutputDisabledFeedback	c02.c04.d14
+F	HdmiOutputs[4].HdmiOutputPort.OutputEnabledFeedback	c02.c04.d13
+F	HdmiOutputs[4].HdmiOutputPort.StreamCec.ErrorFeedback	c02.c04.d3
+F	HdmiOutputs[4].HdmiOutputPort.StreamCec.Received	c02.c04.s12
+F	HdmiOutputs[4].HdmiOutputPort.TransmittingFeedback	c02.c04.d4
+F	HdmiOutputs[4].HdmiOutputPort.UnmuteFeedback	c02.c04.d12
+F	HdmiOutputs[4].HdmiOutputPort.VacancyDetectedFeedback	c02.c04.d18
+F	HdmiOutputs[4].HdmiOutputPort.VideoAttributes.AspectRatioFeedback	c02.c04.a24
+F	HdmiOutputs[4].HdmiOutputPort.VideoAttributes.ColorSpaceFeedback	c02.c04.a31
+F	HdmiOutputs[4].HdmiOutputPort.VideoAttributes.DeepColorFeedback	c02.c04.a29
+F	HdmiOutputs[4].HdmiOutputPort.VideoAttributes.FramesPerSecondFeedback	c02.c04.a23
+F	HdmiOutputs[4].HdmiOutputPort.VideoAttributes.HdcpStateFeedback	c02.c04.a25
+F	HdmiOutputs[4].HdmiOutputPort.VideoAttributes.HorizontalResolutionFeedback	c02.c04.a21
+F	HdmiOutputs[4].HdmiOutputPort.VideoAttributes.InterlacedFeedback	c02.c04.d5
+F	HdmiOutputs[4].HdmiOutputPort.VideoAttributes.MaximumColorDepthFeedback	c02.c04.a30
+F	HdmiOutputs[4].HdmiOutputPort.VideoAttributes.VerticalResolutionFeedback	c02.c04.a22
+F	HdmiOutputs[4].HdmiOutputPort.VideoBlankDisabledFeedback	c02.c04.d16
+F	HdmiOutputs[4].HdmiOutputPort.VideoBlankEnabledFeedback	c02.c04.d15
+F	HdmiOutputs[4].NameFeedback	s14
+F	HdmiOutputs[4].VideoOutFeedback	a4
+F	ModelNameFeedback	s21
+F	Network.DefaultRouterFeedback	c03.s4
+F	Network.DisableDhcpFeedback	c03.d2
+F	Network.DomainNameFeedback	c03.s5
+F	Network.DomainNameServerFeedback[1]	c03.s6
+F	Network.DomainNameServerFeedback[2]	c03.s7
+F	Network.EnableDhcpFeedback	c03.d1
+F	Network.HostNameFeedback	c03.s1
+F	Network.IpAddressFeedback	c03.s2
+F	Network.SubnetMaskFeedback	c03.s3
+F	SerialNumberFeedback	s22
+F	UploadConfigurationFeedback	d52
+F	UsbPortDisabledFeedback	d27
+F	UsbPortEnabledFeedback	d26
+I	HdmiInputs[1]	1
+I	HdmiInputs[2]	2
+I	HdmiInputs[3]	3
+I	HdmiInputs[4]	4
+I	HdmiInputs[5]	5
+I	HdmiInputs[6]	6
+I	HdmiInputs[7]	7
+I	HdmiInputs[8]	8
+O	HdmiOutputs[1]	1
+O	HdmiOutputs[2]	2
+O	HdmiOutputs[3]	3
+O	HdmiOutputs[4]	4
+E	AutoRouteOffFeedback	Device	DMSystemChange	185	0
+E	AutoRouteOnFeedback	Device	DMSystemChange	184	0
+E	AuxiliaryOutputs[1].AudioAuxiliaryFeedback	Device	DMSystemChange	207	1
+E	AuxiliaryOutputs[1].AudioFollowsOutputOffFeedback	Device	DMSystemChange	197	1
+E	AuxiliaryOutputs[1].AudioFollowsOutputOnFeedback	Device	DMSystemChange	196	1
+E	AuxiliaryOutputs[1].AudioFollowsOutputSelectFeedback	Device	DMSystemChange	208	1
+E	AuxiliaryOutputs[1].AudioMuteFeedback	AuxiliaryOutputs[1]	AuxiliaryOutputChange	37	0
+E	AuxiliaryOutputs[1].AudioUnmuteFeedback	AuxiliaryOutputs[1]	AuxiliaryOutputChange	38	0
+E	AuxiliaryOutputs[1].MonoFeedback	AuxiliaryOutputs[1]	AuxiliaryOutputChange	1494	0
+E	AuxiliaryOutputs[1].StereoFeedback	AuxiliaryOutputs[1]	AuxiliaryOutputChange	1495	0
+E	AuxiliaryOutputs[1].VolumeFeedback	AuxiliaryOutputs[1]	AuxiliaryOutputChange	41	0
+E	AuxiliaryOutputs[2].AudioAuxiliaryFeedback	Device	DMSystemChange	207	2
+E	AuxiliaryOutputs[2].AudioFollowsOutputOffFeedback	Device	DMSystemChange	197	2
+E	AuxiliaryOutputs[2].AudioFollowsOutputOnFeedback	Device	DMSystemChange	196	2
+E	AuxiliaryOutputs[2].AudioFollowsOutputSelectFeedback	Device	DMSystemChange	208	2
+E	AuxiliaryOutputs[2].AudioMuteFeedback	AuxiliaryOutputs[2]	AuxiliaryOutputChange	37	0
+E	AuxiliaryOutputs[2].AudioUnmuteFeedback	AuxiliaryOutputs[2]	AuxiliaryOutputChange	38	0
+E	AuxiliaryOutputs[2].MonoFeedback	AuxiliaryOutputs[2]	AuxiliaryOutputChange	1494	0
+E	AuxiliaryOutputs[2].StereoFeedback	AuxiliaryOutputs[2]	AuxiliaryOutputChange	1495	0
+E	AuxiliaryOutputs[2].VolumeFeedback	AuxiliaryOutputs[2]	AuxiliaryOutputChange	41	0
+E	ConfigurationErrorFeedback	Device	DMSystemChange	206	0
+E	DownloadConfigurationFeedback	Device	DMSystemChange	204	0
+E	FirmwareVersionFeedback	Device	DMSystemChange	193	0
+E	FrontPanelLedDisabledFeedback	Device	DMSystemChange	203	0
+E	FrontPanelLedEnabledFeedback	Device	DMSystemChange	202	0
+E	FrontPanelLockDisabledFeedback	Device	DMSystemChange	201	0
+E	FrontPanelLockEnabledFeedback	Device	DMSystemChange	200	0
+E	HdmiInputs[1].HdmiInputPort.Audio.AudioChannelsFeedback	Device	DMInputChange	89	0
+E	HdmiInputs[1].HdmiInputPort.Audio.AudioFormatFeedback	Device	DMInputChange	88	0
+E	HdmiInputs[1].HdmiInputPort.ContentStreamTypeFeedback	Device	DMInputChange	334	0
+E	HdmiInputs[1].HdmiInputPort.EdidNameFeedback	Device	DMInputChange	236	0
+E	HdmiInputs[1].HdmiInputPort.HdcpReceiveCapability	Device	DMInputChange	238	0
+E	HdmiInputs[1].HdmiInputPort.HdcpSupportedLevelFeedback	Device	DMInputChange	233	0
+E	HdmiInputs[1].HdmiInputPort.StreamCec.ErrorFeedback	HdmiInputs[1].HdmiInputPort.StreamCec	CecChange	1	0
+E	HdmiInputs[1].HdmiInputPort.StreamCec.Received	HdmiInputs[1].HdmiInputPort.StreamCec	CecChange	2	0
+E	HdmiInputs[1].HdmiInputPort.SyncDetectedFeedback	Device	DMInputChange	14	0
+E	HdmiInputs[1].HdmiInputPort.VideoAttributes.AspectRatioFeedback	HdmiInputs[1].HdmiInputPort.VideoAttributes	AttributeChange	5	0
+E	HdmiInputs[1].HdmiInputPort.VideoAttributes.ColorSpaceFeedback	HdmiInputs[1].HdmiInputPort.VideoAttributes	AttributeChange	13	0
+E	HdmiInputs[1].HdmiInputPort.VideoAttributes.DeepColorFeedback	HdmiInputs[1].HdmiInputPort.VideoAttributes	AttributeChange	7	0
+E	HdmiInputs[1].HdmiInputPort.VideoAttributes.FramesPerSecondFeedback	HdmiInputs[1].HdmiInputPort.VideoAttributes	AttributeChange	4	0
+E	HdmiInputs[1].HdmiInputPort.VideoAttributes.HdcpStateFeedback	HdmiInputs[1].HdmiInputPort.VideoAttributes	AttributeChange	6	0
+E	HdmiInputs[1].HdmiInputPort.VideoAttributes.HorizontalResolutionFeedback	HdmiInputs[1].HdmiInputPort.VideoAttributes	AttributeChange	2	0
+E	HdmiInputs[1].HdmiInputPort.VideoAttributes.InterlacedFeedback	HdmiInputs[1].HdmiInputPort.VideoAttributes	AttributeChange	1	0
+E	HdmiInputs[1].HdmiInputPort.VideoAttributes.VerticalResolutionFeedback	HdmiInputs[1].HdmiInputPort.VideoAttributes	AttributeChange	3	0
+E	HdmiInputs[1].NameFeedback	Device	DMSystemChange	187	1
+E	HdmiInputs[2].HdmiInputPort.Audio.AudioChannelsFeedback	Device	DMInputChange	89	0
+E	HdmiInputs[2].HdmiInputPort.Audio.AudioFormatFeedback	Device	DMInputChange	88	0
+E	HdmiInputs[2].HdmiInputPort.ContentStreamTypeFeedback	Device	DMInputChange	334	0
+E	HdmiInputs[2].HdmiInputPort.EdidNameFeedback	Device	DMInputChange	236	0
+E	HdmiInputs[2].HdmiInputPort.HdcpReceiveCapability	Device	DMInputChange	238	0
+E	HdmiInputs[2].HdmiInputPort.HdcpSupportedLevelFeedback	Device	DMInputChange	233	0
+E	HdmiInputs[2].HdmiInputPort.StreamCec.ErrorFeedback	HdmiInputs[2].HdmiInputPort.StreamCec	CecChange	1	0
+E	HdmiInputs[2].HdmiInputPort.StreamCec.Received	HdmiInputs[2].HdmiInputPort.StreamCec	CecChange	2	0
+E	HdmiInputs[2].HdmiInputPort.SyncDetectedFeedback	Device	DMInputChange	14	0
+E	HdmiInputs[2].HdmiInputPort.VideoAttributes.AspectRatioFeedback	HdmiInputs[2].HdmiInputPort.VideoAttributes	AttributeChange	5	0
+E	HdmiInputs[2].HdmiInputPort.VideoAttributes.ColorSpaceFeedback	HdmiInputs[2].HdmiInputPort.VideoAttributes	AttributeChange	13	0
+E	HdmiInputs[2].HdmiInputPort.VideoAttributes.DeepColorFeedback	HdmiInputs[2].HdmiInputPort.VideoAttributes	AttributeChange	7	0
+E	HdmiInputs[2].HdmiInputPort.VideoAttributes.FramesPerSecondFeedback	HdmiInputs[2].HdmiInputPort.VideoAttributes	AttributeChange	4	0
+E	HdmiInputs[2].HdmiInputPort.VideoAttributes.HdcpStateFeedback	HdmiInputs[2].HdmiInputPort.VideoAttributes	AttributeChange	6	0
+E	HdmiInputs[2].HdmiInputPort.VideoAttributes.HorizontalResolutionFeedback	HdmiInputs[2].HdmiInputPort.VideoAttributes	AttributeChange	2	0
+E	HdmiInputs[2].HdmiInputPort.VideoAttributes.InterlacedFeedback	HdmiInputs[2].HdmiInputPort.VideoAttributes	AttributeChange	1	0
+E	HdmiInputs[2].HdmiInputPort.VideoAttributes.VerticalResolutionFeedback	HdmiInputs[2].HdmiInputPort.VideoAttributes	AttributeChange	3	0
+E	HdmiInputs[2].NameFeedback	Device	DMSystemChange	187	2
+E	HdmiInputs[3].HdmiInputPort.Audio.AudioChannelsFeedback	Device	DMInputChange	89	0
+E	HdmiInputs[3].HdmiInputPort.Audio.AudioFormatFeedback	Device	DMInputChange	88	0
+E	HdmiInputs[3].HdmiInputPort.ContentStreamTypeFeedback	Device	DMInputChange	334	0
+E	HdmiInputs[3].HdmiInputPort.EdidNameFeedback	Device	DMInputChange	236	0
+E	HdmiInputs[3].HdmiInputPort.HdcpReceiveCapability	Device	DMInputChange	238	0
+E	HdmiInputs[3].HdmiInputPort.HdcpSupportedLevelFeedback	Device	DMInputChange	233	0
+E	HdmiInputs[3].HdmiInputPort.StreamCec.ErrorFeedback	HdmiInputs[3].HdmiInputPort.StreamCec	CecChange	1	0
+E	HdmiInputs[3].HdmiInputPort.StreamCec.Received	HdmiInputs[3].HdmiInputPort.StreamCec	CecChange	2	0
+E	HdmiInputs[3].HdmiInputPort.SyncDetectedFeedback	Device	DMInputChange	14	0
+E	HdmiInputs[3].HdmiInputPort.VideoAttributes.AspectRatioFeedback	HdmiInputs[3].HdmiInputPort.VideoAttributes	AttributeChange	5	0
+E	HdmiInputs[3].HdmiInputPort.VideoAttributes.ColorSpaceFeedback	HdmiInputs[3].HdmiInputPort.VideoAttributes	AttributeChange	13	0
+E	HdmiInputs[3].HdmiInputPort.VideoAttributes.DeepColorFeedback	HdmiInputs[3].HdmiInputPort.VideoAttributes	AttributeChange	7	0
+E	HdmiInputs[3].HdmiInputPort.VideoAttributes.FramesPerSecondFeedback	HdmiInputs[3].HdmiInputPort.VideoAttributes	AttributeChange	4	0
+E	HdmiInputs[3].HdmiInputPort.VideoAttributes.HdcpStateFeedback	HdmiInputs[3].HdmiInputPort.VideoAttributes	AttributeChange	6	0
+E	HdmiInputs[3].HdmiInputPort.VideoAttributes.HorizontalResolutionFeedback	HdmiInputs[3].HdmiInputPort.VideoAttributes	AttributeChange	2	0
+E	HdmiInputs[3].HdmiInputPort.VideoAttributes.InterlacedFeedback	HdmiInputs[3].HdmiInputPort.VideoAttributes	AttributeChange	1	0
+E	HdmiInputs[3].HdmiInputPort.VideoAttributes.VerticalResolutionFeedback	HdmiInputs[3].HdmiInputPort.VideoAttributes	AttributeChange	3	0
+E	HdmiInputs[3].NameFeedback	Device	DMSystemChange	187	3
+E	HdmiInputs[4].HdmiInputPort.Audio.AudioChannelsFeedback	Device	DMInputChange	89	0
+E	HdmiInputs[4].HdmiInputPort.Audio.AudioFormatFeedback	Device	DMInputChange	88	0
+E	HdmiInputs[4].HdmiInputPort.ContentStreamTypeFeedback	Device	DMInputChange	334	0
+E	HdmiInputs[4].HdmiInputPort.EdidNameFeedback	Device	DMInputChange	236	0
+E	HdmiInputs[4].HdmiInputPort.HdcpReceiveCapability	Device	DMInputChange	238	0
+E	HdmiInputs[4].HdmiInputPort.HdcpSupportedLevelFeedback	Device	DMInputChange	233	0
+E	HdmiInputs[4].HdmiInputPort.StreamCec.ErrorFeedback	HdmiInputs[4].HdmiInputPort.StreamCec	CecChange	1	0
+E	HdmiInputs[4].HdmiInputPort.StreamCec.Received	HdmiInputs[4].HdmiInputPort.StreamCec	CecChange	2	0
+E	HdmiInputs[4].HdmiInputPort.SyncDetectedFeedback	Device	DMInputChange	14	0
+E	HdmiInputs[4].HdmiInputPort.VideoAttributes.AspectRatioFeedback	HdmiInputs[4].HdmiInputPort.VideoAttributes	AttributeChange	5	0
+E	HdmiInputs[4].HdmiInputPort.VideoAttributes.ColorSpaceFeedback	HdmiInputs[4].HdmiInputPort.VideoAttributes	AttributeChange	13	0
+E	HdmiInputs[4].HdmiInputPort.VideoAttributes.DeepColorFeedback	HdmiInputs[4].HdmiInputPort.VideoAttributes	AttributeChange	7	0
+E	HdmiInputs[4].HdmiInputPort.VideoAttributes.FramesPerSecondFeedback	HdmiInputs[4].HdmiInputPort.VideoAttributes	AttributeChange	4	0
+E	HdmiInputs[4].HdmiInputPort.VideoAttributes.HdcpStateFeedback	HdmiInputs[4].HdmiInputPort.VideoAttributes	AttributeChange	6	0
+E	HdmiInputs[4].HdmiInputPort.VideoAttributes.HorizontalResolutionFeedback	HdmiInputs[4].HdmiInputPort.VideoAttributes	AttributeChange	2	0
+E	HdmiInputs[4].HdmiInputPort.VideoAttributes.InterlacedFeedback	HdmiInputs[4].HdmiInputPort.VideoAttributes	AttributeChange	1	0
+E	HdmiInputs[4].HdmiInputPort.VideoAttributes.VerticalResolutionFeedback	HdmiInputs[4].HdmiInputPort.VideoAttributes	AttributeChange	3	0
+E	HdmiInputs[4].NameFeedback	Device	DMSystemChange	187	4
+E	HdmiInputs[5].HdmiInputPort.Audio.AudioChannelsFeedback	Device	DMInputChange	89	0
+E	HdmiInputs[5].HdmiInputPort.Audio.AudioFormatFeedback	Device	DMInputChange	88	0
+E	HdmiInputs[5].HdmiInputPort.ContentStreamTypeFeedback	Device	DMInputChange	334	0
+E	HdmiInputs[5].HdmiInputPort.EdidNameFeedback	Device	DMInputChange	236	0
+E	HdmiInputs[5].HdmiInputPort.HdcpReceiveCapability	Device	DMInputChange	238	0
+E	HdmiInputs[5].HdmiInputPort.HdcpSupportedLevelFeedback	Device	DMInputChange	233	0
+E	HdmiInputs[5].HdmiInputPort.StreamCec.ErrorFeedback	HdmiInputs[5].HdmiInputPort.StreamCec	CecChange	1	0
+E	HdmiInputs[5].HdmiInputPort.StreamCec.Received	HdmiInputs[5].HdmiInputPort.StreamCec	CecChange	2	0
+E	HdmiInputs[5].HdmiInputPort.SyncDetectedFeedback	Device	DMInputChange	14	0
+E	HdmiInputs[5].HdmiInputPort.VideoAttributes.AspectRatioFeedback	HdmiInputs[5].HdmiInputPort.VideoAttributes	AttributeChange	5	0
+E	HdmiInputs[5].HdmiInputPort.VideoAttributes.ColorSpaceFeedback	HdmiInputs[5].HdmiInputPort.VideoAttributes	AttributeChange	13	0
+E	HdmiInputs[5].HdmiInputPort.VideoAttributes.DeepColorFeedback	HdmiInputs[5].HdmiInputPort.VideoAttributes	AttributeChange	7	0
+E	HdmiInputs[5].HdmiInputPort.VideoAttributes.FramesPerSecondFeedback	HdmiInputs[5].HdmiInputPort.VideoAttributes	AttributeChange	4	0
+E	HdmiInputs[5].HdmiInputPort.VideoAttributes.HdcpStateFeedback	HdmiInputs[5].HdmiInputPort.VideoAttributes	AttributeChange	6	0
+E	HdmiInputs[5].HdmiInputPort.VideoAttributes.HorizontalResolutionFeedback	HdmiInputs[5].HdmiInputPort.VideoAttributes	AttributeChange	2	0
+E	HdmiInputs[5].HdmiInputPort.VideoAttributes.InterlacedFeedback	HdmiInputs[5].HdmiInputPort.VideoAttributes	AttributeChange	1	0
+E	HdmiInputs[5].HdmiInputPort.VideoAttributes.VerticalResolutionFeedback	HdmiInputs[5].HdmiInputPort.VideoAttributes	AttributeChange	3	0
+E	HdmiInputs[5].NameFeedback	Device	DMSystemChange	187	5
+E	HdmiInputs[6].HdmiInputPort.Audio.AudioChannelsFeedback	Device	DMInputChange	89	0
+E	HdmiInputs[6].HdmiInputPort.Audio.AudioFormatFeedback	Device	DMInputChange	88	0
+E	HdmiInputs[6].HdmiInputPort.ContentStreamTypeFeedback	Device	DMInputChange	334	0
+E	HdmiInputs[6].HdmiInputPort.EdidNameFeedback	Device	DMInputChange	236	0
+E	HdmiInputs[6].HdmiInputPort.HdcpReceiveCapability	Device	DMInputChange	238	0
+E	HdmiInputs[6].HdmiInputPort.HdcpSupportedLevelFeedback	Device	DMInputChange	233	0
+E	HdmiInputs[6].HdmiInputPort.StreamCec.ErrorFeedback	HdmiInputs[6].HdmiInputPort.StreamCec	CecChange	1	0
+E	HdmiInputs[6].HdmiInputPort.StreamCec.Received	HdmiInputs[6].HdmiInputPort.StreamCec	CecChange	2	0
+E	HdmiInputs[6].HdmiInputPort.SyncDetectedFeedback	Device	DMInputChange	14	0
+E	HdmiInputs[6].HdmiInputPort.VideoAttributes.AspectRatioFeedback	HdmiInputs[6].HdmiInputPort.VideoAttributes	AttributeChange	5	0
+E	HdmiInputs[6].HdmiInputPort.VideoAttributes.ColorSpaceFeedback	HdmiInputs[6].HdmiInputPort.VideoAttributes	AttributeChange	13	0
+E	HdmiInputs[6].HdmiInputPort.VideoAttributes.DeepColorFeedback	HdmiInputs[6].HdmiInputPort.VideoAttributes	AttributeChange	7	0
+E	HdmiInputs[6].HdmiInputPort.VideoAttributes.FramesPerSecondFeedback	HdmiInputs[6].HdmiInputPort.VideoAttributes	AttributeChange	4	0
+E	HdmiInputs[6].HdmiInputPort.VideoAttributes.HdcpStateFeedback	HdmiInputs[6].HdmiInputPort.VideoAttributes	AttributeChange	6	0
+E	HdmiInputs[6].HdmiInputPort.VideoAttributes.HorizontalResolutionFeedback	HdmiInputs[6].HdmiInputPort.VideoAttributes	AttributeChange	2	0
+E	HdmiInputs[6].HdmiInputPort.VideoAttributes.InterlacedFeedback	HdmiInputs[6].HdmiInputPort.VideoAttributes	AttributeChange	1	0
+E	HdmiInputs[6].HdmiInputPort.VideoAttributes.VerticalResolutionFeedback	HdmiInputs[6].HdmiInputPort.VideoAttributes	AttributeChange	3	0
+E	HdmiInputs[6].NameFeedback	Device	DMSystemChange	187	6
+E	HdmiInputs[7].HdmiInputPort.Audio.AudioChannelsFeedback	Device	DMInputChange	89	0
+E	HdmiInputs[7].HdmiInputPort.Audio.AudioFormatFeedback	Device	DMInputChange	88	0
+E	HdmiInputs[7].HdmiInputPort.ContentStreamTypeFeedback	Device	DMInputChange	334	0
+E	HdmiInputs[7].HdmiInputPort.EdidNameFeedback	Device	DMInputChange	236	0
+E	HdmiInputs[7].HdmiInputPort.HdcpReceiveCapability	Device	DMInputChange	238	0
+E	HdmiInputs[7].HdmiInputPort.HdcpSupportedLevelFeedback	Device	DMInputChange	233	0
+E	HdmiInputs[7].HdmiInputPort.StreamCec.ErrorFeedback	HdmiInputs[7].HdmiInputPort.StreamCec	CecChange	1	0
+E	HdmiInputs[7].HdmiInputPort.StreamCec.Received	HdmiInputs[7].HdmiInputPort.StreamCec	CecChange	2	0
+E	HdmiInputs[7].HdmiInputPort.SyncDetectedFeedback	Device	DMInputChange	14	0
+E	HdmiInputs[7].HdmiInputPort.VideoAttributes.AspectRatioFeedback	HdmiInputs[7].HdmiInputPort.VideoAttributes	AttributeChange	5	0
+E	HdmiInputs[7].HdmiInputPort.VideoAttributes.ColorSpaceFeedback	HdmiInputs[7].HdmiInputPort.VideoAttributes	AttributeChange	13	0
+E	HdmiInputs[7].HdmiInputPort.VideoAttributes.DeepColorFeedback	HdmiInputs[7].HdmiInputPort.VideoAttributes	AttributeChange	7	0
+E	HdmiInputs[7].HdmiInputPort.VideoAttributes.FramesPerSecondFeedback	HdmiInputs[7].HdmiInputPort.VideoAttributes	AttributeChange	4	0
+E	HdmiInputs[7].HdmiInputPort.VideoAttributes.HdcpStateFeedback	HdmiInputs[7].HdmiInputPort.VideoAttributes	AttributeChange	6	0
+E	HdmiInputs[7].HdmiInputPort.VideoAttributes.HorizontalResolutionFeedback	HdmiInputs[7].HdmiInputPort.VideoAttributes	AttributeChange	2	0
+E	HdmiInputs[7].HdmiInputPort.VideoAttributes.InterlacedFeedback	HdmiInputs[7].HdmiInputPort.VideoAttributes	AttributeChange	1	0
+E	HdmiInputs[7].HdmiInputPort.VideoAttributes.VerticalResolutionFeedback	HdmiInputs[7].HdmiInputPort.VideoAttributes	AttributeChange	3	0
+E	HdmiInputs[7].NameFeedback	Device	DMSystemChange	187	7
+E	HdmiInputs[8].HdmiInputPort.Audio.AudioChannelsFeedback	Device	DMInputChange	89	0
+E	HdmiInputs[8].HdmiInputPort.Audio.AudioFormatFeedback	Device	DMInputChange	88	0
+E	HdmiInputs[8].HdmiInputPort.ContentStreamTypeFeedback	Device	DMInputChange	334	0
+E	HdmiInputs[8].HdmiInputPort.EdidNameFeedback	Device	DMInputChange	236	0
+E	HdmiInputs[8].HdmiInputPort.HdcpReceiveCapability	Device	DMInputChange	238	0
+E	HdmiInputs[8].HdmiInputPort.HdcpSupportedLevelFeedback	Device	DMInputChange	233	0
+E	HdmiInputs[8].HdmiInputPort.StreamCec.ErrorFeedback	HdmiInputs[8].HdmiInputPort.StreamCec	CecChange	1	0
+E	HdmiInputs[8].HdmiInputPort.StreamCec.Received	HdmiInputs[8].HdmiInputPort.StreamCec	CecChange	2	0
+E	HdmiInputs[8].HdmiInputPort.SyncDetectedFeedback	Device	DMInputChange	14	0
+E	HdmiInputs[8].HdmiInputPort.VideoAttributes.AspectRatioFeedback	HdmiInputs[8].HdmiInputPort.VideoAttributes	AttributeChange	5	0
+E	HdmiInputs[8].HdmiInputPort.VideoAttributes.ColorSpaceFeedback	HdmiInputs[8].HdmiInputPort.VideoAttributes	AttributeChange	13	0
+E	HdmiInputs[8].HdmiInputPort.VideoAttributes.DeepColorFeedback	HdmiInputs[8].HdmiInputPort.VideoAttributes	AttributeChange	7	0
+E	HdmiInputs[8].HdmiInputPort.VideoAttributes.FramesPerSecondFeedback	HdmiInputs[8].HdmiInputPort.VideoAttributes	AttributeChange	4	0
+E	HdmiInputs[8].HdmiInputPort.VideoAttributes.HdcpStateFeedback	HdmiInputs[8].HdmiInputPort.VideoAttributes	AttributeChange	6	0
+E	HdmiInputs[8].HdmiInputPort.VideoAttributes.HorizontalResolutionFeedback	HdmiInputs[8].HdmiInputPort.VideoAttributes	AttributeChange	2	0
+E	HdmiInputs[8].HdmiInputPort.VideoAttributes.InterlacedFeedback	HdmiInputs[8].HdmiInputPort.VideoAttributes	AttributeChange	1	0
+E	HdmiInputs[8].HdmiInputPort.VideoAttributes.VerticalResolutionFeedback	HdmiInputs[8].HdmiInputPort.VideoAttributes	AttributeChange	3	0
+E	HdmiInputs[8].NameFeedback	Device	DMSystemChange	187	8
+E	HdmiOutputs[1].HdmiOutputPort.AudioOutput.AudioChannelsFeedback	Device	DMOutputChange	8	0
+E	HdmiOutputs[1].HdmiOutputPort.AudioOutput.AudioFormatFeedback	Device	DMOutputChange	9	0
+E	HdmiOutputs[1].HdmiOutputPort.AutomaticPowerSettingsDisabledFeedback	Device	DMOutputChange	162	0
+E	HdmiOutputs[1].HdmiOutputPort.AutomaticPowerSettingsEnabledFeedback	Device	DMOutputChange	161	0
+E	HdmiOutputs[1].HdmiOutputPort.ConnectedDevice.Manufacturer	HdmiOutputs[1].HdmiOutputPort.ConnectedDevice	DeviceInformationChange	1	0
+E	HdmiOutputs[1].HdmiOutputPort.ConnectedDevice.Name	HdmiOutputs[1].HdmiOutputPort.ConnectedDevice	DeviceInformationChange	2	0
+E	HdmiOutputs[1].HdmiOutputPort.ConnectedDevice.PreferredTiming	HdmiOutputs[1].HdmiOutputPort.ConnectedDevice	DeviceInformationChange	3	0
+E	HdmiOutputs[1].HdmiOutputPort.ConnectedDevice.SerialNumber	HdmiOutputs[1].HdmiOutputPort.ConnectedDevice	DeviceInformationChange	4	0
+E	HdmiOutputs[1].HdmiOutputPort.DisabledByHdcpFeedback	Device	DMOutputChange	4	0
+E	HdmiOutputs[1].HdmiOutputPort.HdcpTransmitterModeFeedback	Device	DMOutputChange	125	0
+E	HdmiOutputs[1].HdmiOutputPort.HotplugDetectedFeedback	Device	DMOutputChange	91	0
+E	HdmiOutputs[1].HdmiOutputPort.MuteFeedback	Device	DMOutputChange	37	0
+E	HdmiOutputs[1].HdmiOutputPort.OccupancyDetectedFeedback	Device	DMOutputChange	171	0
+E	HdmiOutputs[1].HdmiOutputPort.OutputDisabledFeedback	Device	DMOutputChange	21	0
+E	HdmiOutputs[1].HdmiOutputPort.OutputEnabledFeedback	Device	DMOutputChange	22	0
+E	HdmiOutputs[1].HdmiOutputPort.StreamCec.ErrorFeedback	HdmiOutputs[1].HdmiOutputPort.StreamCec	CecChange	1	0
+E	HdmiOutputs[1].HdmiOutputPort.StreamCec.Received	HdmiOutputs[1].HdmiOutputPort.StreamCec	CecChange	2	0
+E	HdmiOutputs[1].HdmiOutputPort.TransmittingFeedback	Device	DMOutputChange	97	0
+E	HdmiOutputs[1].HdmiOutputPort.UnmuteFeedback	Device	DMOutputChange	38	0
+E	HdmiOutputs[1].HdmiOutputPort.VacancyDetectedFeedback	Device	DMOutputChange	170	0
+E	HdmiOutputs[1].HdmiOutputPort.VideoAttributes.AspectRatioFeedback	HdmiOutputs[1].HdmiOutputPort.VideoAttributes	AttributeChange	5	0
+E	HdmiOutputs[1].HdmiOutputPort.VideoAttributes.ColorSpaceFeedback	HdmiOutputs[1].HdmiOutputPort.VideoAttributes	AttributeChange	13	0
+E	HdmiOutputs[1].HdmiOutputPort.VideoAttributes.DeepColorFeedback	HdmiOutputs[1].HdmiOutputPort.VideoAttributes	AttributeChange	7	0
+E	HdmiOutputs[1].HdmiOutputPort.VideoAttributes.FramesPerSecondFeedback	HdmiOutputs[1].HdmiOutputPort.VideoAttributes	AttributeChange	4	0
+E	HdmiOutputs[1].HdmiOutputPort.VideoAttributes.HdcpStateFeedback	HdmiOutputs[1].HdmiOutputPort.VideoAttributes	AttributeChange	6	0
+E	HdmiOutputs[1].HdmiOutputPort.VideoAttributes.HorizontalResolutionFeedback	HdmiOutputs[1].HdmiOutputPort.VideoAttributes	AttributeChange	2	0
+E	HdmiOutputs[1].HdmiOutputPort.VideoAttributes.InterlacedFeedback	HdmiOutputs[1].HdmiOutputPort.VideoAttributes	AttributeChange	1	0
+E	HdmiOutputs[1].HdmiOutputPort.VideoAttributes.MaximumColorDepthFeedback	HdmiOutputs[1].HdmiOutputPort.VideoAttributes	AttributeChange	15	0
+E	HdmiOutputs[1].HdmiOutputPort.VideoAttributes.VerticalResolutionFeedback	HdmiOutputs[1].HdmiOutputPort.VideoAttributes	AttributeChange	3	0
+E	HdmiOutputs[1].HdmiOutputPort.VideoBlankDisabledFeedback	Device	DMOutputChange	94	0
+E	HdmiOutputs[1].HdmiOutputPort.VideoBlankEnabledFeedback	Device	DMOutputChange	93	0
+E	HdmiOutputs[1].NameFeedback	Device	DMSystemChange	190	1
+E	HdmiOutputs[1].VideoOutFeedback	Device	DMSystemChange	186	1
+E	HdmiOutputs[2].HdmiOutputPort.AudioOutput.AudioChannelsFeedback	Device	DMOutputChange	8	0
+E	HdmiOutputs[2].HdmiOutputPort.AudioOutput.AudioFormatFeedback	Device	DMOutputChange	9	0
+E	HdmiOutputs[2].HdmiOutputPort.AutomaticPowerSettingsDisabledFeedback	Device	DMOutputChange	162	0
+E	HdmiOutputs[2].HdmiOutputPort.AutomaticPowerSettingsEnabledFeedback	Device	DMOutputChange	161	0
+E	HdmiOutputs[2].HdmiOutputPort.ConnectedDevice.Manufacturer	HdmiOutputs[2].HdmiOutputPort.ConnectedDevice	DeviceInformationChange	1	0
+E	HdmiOutputs[2].HdmiOutputPort.ConnectedDevice.Name	HdmiOutputs[2].HdmiOutputPort.ConnectedDevice	DeviceInformationChange	2	0
+E	HdmiOutputs[2].HdmiOutputPort.ConnectedDevice.PreferredTiming	HdmiOutputs[2].HdmiOutputPort.ConnectedDevice	DeviceInformationChange	3	0
+E	HdmiOutputs[2].HdmiOutputPort.ConnectedDevice.SerialNumber	HdmiOutputs[2].HdmiOutputPort.ConnectedDevice	DeviceInformationChange	4	0
+E	HdmiOutputs[2].HdmiOutputPort.DisabledByHdcpFeedback	Device	DMOutputChange	4	0
+E	HdmiOutputs[2].HdmiOutputPort.HdcpTransmitterModeFeedback	Device	DMOutputChange	125	0
+E	HdmiOutputs[2].HdmiOutputPort.HotplugDetectedFeedback	Device	DMOutputChange	91	0
+E	HdmiOutputs[2].HdmiOutputPort.MuteFeedback	Device	DMOutputChange	37	0
+E	HdmiOutputs[2].HdmiOutputPort.OccupancyDetectedFeedback	Device	DMOutputChange	171	0
+E	HdmiOutputs[2].HdmiOutputPort.OutputDisabledFeedback	Device	DMOutputChange	21	0
+E	HdmiOutputs[2].HdmiOutputPort.OutputEnabledFeedback	Device	DMOutputChange	22	0
+E	HdmiOutputs[2].HdmiOutputPort.StreamCec.ErrorFeedback	HdmiOutputs[2].HdmiOutputPort.StreamCec	CecChange	1	0
+E	HdmiOutputs[2].HdmiOutputPort.StreamCec.Received	HdmiOutputs[2].HdmiOutputPort.StreamCec	CecChange	2	0
+E	HdmiOutputs[2].HdmiOutputPort.TransmittingFeedback	Device	DMOutputChange	97	0
+E	HdmiOutputs[2].HdmiOutputPort.UnmuteFeedback	Device	DMOutputChange	38	0
+E	HdmiOutputs[2].HdmiOutputPort.VacancyDetectedFeedback	Device	DMOutputChange	170	0
+E	HdmiOutputs[2].HdmiOutputPort.VideoAttributes.AspectRatioFeedback	HdmiOutputs[2].HdmiOutputPort.VideoAttributes	AttributeChange	5	0
+E	HdmiOutputs[2].HdmiOutputPort.VideoAttributes.ColorSpaceFeedback	HdmiOutputs[2].HdmiOutputPort.VideoAttributes	AttributeChange	13	0
+E	HdmiOutputs[2].HdmiOutputPort.VideoAttributes.DeepColorFeedback	HdmiOutputs[2].HdmiOutputPort.VideoAttributes	AttributeChange	7	0
+E	HdmiOutputs[2].HdmiOutputPort.VideoAttributes.FramesPerSecondFeedback	HdmiOutputs[2].HdmiOutputPort.VideoAttributes	AttributeChange	4	0
+E	HdmiOutputs[2].HdmiOutputPort.VideoAttributes.HdcpStateFeedback	HdmiOutputs[2].HdmiOutputPort.VideoAttributes	AttributeChange	6	0
+E	HdmiOutputs[2].HdmiOutputPort.VideoAttributes.HorizontalResolutionFeedback	HdmiOutputs[2].HdmiOutputPort.VideoAttributes	AttributeChange	2	0
+E	HdmiOutputs[2].HdmiOutputPort.VideoAttributes.InterlacedFeedback	HdmiOutputs[2].HdmiOutputPort.VideoAttributes	AttributeChange	1	0
+E	HdmiOutputs[2].HdmiOutputPort.VideoAttributes.MaximumColorDepthFeedback	HdmiOutputs[2].HdmiOutputPort.VideoAttributes	AttributeChange	15	0
+E	HdmiOutputs[2].HdmiOutputPort.VideoAttributes.VerticalResolutionFeedback	HdmiOutputs[2].HdmiOutputPort.VideoAttributes	AttributeChange	3	0
+E	HdmiOutputs[2].HdmiOutputPort.VideoBlankDisabledFeedback	Device	DMOutputChange	94	0
+E	HdmiOutputs[2].HdmiOutputPort.VideoBlankEnabledFeedback	Device	DMOutputChange	93	0
+E	HdmiOutputs[2].NameFeedback	Device	DMSystemChange	190	2
+E	HdmiOutputs[2].VideoOutFeedback	Device	DMSystemChange	186	2
+E	HdmiOutputs[3].HdmiOutputPort.AudioOutput.AudioChannelsFeedback	Device	DMOutputChange	8	0
+E	HdmiOutputs[3].HdmiOutputPort.AudioOutput.AudioFormatFeedback	Device	DMOutputChange	9	0
+E	HdmiOutputs[3].HdmiOutputPort.AutomaticPowerSettingsDisabledFeedback	Device	DMOutputChange	162	0
+E	HdmiOutputs[3].HdmiOutputPort.AutomaticPowerSettingsEnabledFeedback	Device	DMOutputChange	161	0
+E	HdmiOutputs[3].HdmiOutputPort.ConnectedDevice.Manufacturer	HdmiOutputs[3].HdmiOutputPort.ConnectedDevice	DeviceInformationChange	1	0
+E	HdmiOutputs[3].HdmiOutputPort.ConnectedDevice.Name	HdmiOutputs[3].HdmiOutputPort.ConnectedDevice	DeviceInformationChange	2	0
+E	HdmiOutputs[3].HdmiOutputPort.ConnectedDevice.PreferredTiming	HdmiOutputs[3].HdmiOutputPort.ConnectedDevice	DeviceInformationChange	3	0
+E	HdmiOutputs[3].HdmiOutputPort.ConnectedDevice.SerialNumber	HdmiOutputs[3].HdmiOutputPort.ConnectedDevice	DeviceInformationChange	4	0
+E	HdmiOutputs[3].HdmiOutputPort.DisabledByHdcpFeedback	Device	DMOutputChange	4	0
+E	HdmiOutputs[3].HdmiOutputPort.HdcpTransmitterModeFeedback	Device	DMOutputChange	125	0
+E	HdmiOutputs[3].HdmiOutputPort.HotplugDetectedFeedback	Device	DMOutputChange	91	0
+E	HdmiOutputs[3].HdmiOutputPort.MuteFeedback	Device	DMOutputChange	37	0
+E	HdmiOutputs[3].HdmiOutputPort.OccupancyDetectedFeedback	Device	DMOutputChange	171	0
+E	HdmiOutputs[3].HdmiOutputPort.OutputDisabledFeedback	Device	DMOutputChange	21	0
+E	HdmiOutputs[3].HdmiOutputPort.OutputEnabledFeedback	Device	DMOutputChange	22	0
+E	HdmiOutputs[3].HdmiOutputPort.StreamCec.ErrorFeedback	HdmiOutputs[3].HdmiOutputPort.StreamCec	CecChange	1	0
+E	HdmiOutputs[3].HdmiOutputPort.StreamCec.Received	HdmiOutputs[3].HdmiOutputPort.StreamCec	CecChange	2	0
+E	HdmiOutputs[3].HdmiOutputPort.TransmittingFeedback	Device	DMOutputChange	97	0
+E	HdmiOutputs[3].HdmiOutputPort.UnmuteFeedback	Device	DMOutputChange	38	0
+E	HdmiOutputs[3].HdmiOutputPort.VacancyDetectedFeedback	Device	DMOutputChange	170	0
+E	HdmiOutputs[3].HdmiOutputPort.VideoAttributes.AspectRatioFeedback	HdmiOutputs[3].HdmiOutputPort.VideoAttributes	AttributeChange	5	0
+E	HdmiOutputs[3].HdmiOutputPort.VideoAttributes.ColorSpaceFeedback	HdmiOutputs[3].HdmiOutputPort.VideoAttributes	AttributeChange	13	0
+E	HdmiOutputs[3].HdmiOutputPort.VideoAttributes.DeepColorFeedback	HdmiOutputs[3].HdmiOutputPort.VideoAttributes	AttributeChange	7	0
+E	HdmiOutputs[3].HdmiOutputPort.VideoAttributes.FramesPerSecondFeedback	HdmiOutputs[3].HdmiOutputPort.VideoAttributes	AttributeChange	4	0
+E	HdmiOutputs[3].HdmiOutputPort.VideoAttributes.HdcpStateFeedback	HdmiOutputs[3].HdmiOutputPort.VideoAttributes	AttributeChange	6	0
+E	HdmiOutputs[3].HdmiOutputPort.VideoAttributes.HorizontalResolutionFeedback	HdmiOutputs[3].HdmiOutputPort.VideoAttributes	AttributeChange	2	0
+E	HdmiOutputs[3].HdmiOutputPort.VideoAttributes.InterlacedFeedback	HdmiOutputs[3].HdmiOutputPort.VideoAttributes	AttributeChange	1	0
+E	HdmiOutputs[3].HdmiOutputPort.VideoAttributes.MaximumColorDepthFeedback	HdmiOutputs[3].HdmiOutputPort.VideoAttributes	AttributeChange	15	0
+E	HdmiOutputs[3].HdmiOutputPort.VideoAttributes.VerticalResolutionFeedback	HdmiOutputs[3].HdmiOutputPort.VideoAttributes	AttributeChange	3	0
+E	HdmiOutputs[3].HdmiOutputPort.VideoBlankDisabledFeedback	Device	DMOutputChange	94	0
+E	HdmiOutputs[3].HdmiOutputPort.VideoBlankEnabledFeedback	Device	DMOutputChange	93	0
+E	HdmiOutputs[3].NameFeedback	Device	DMSystemChange	190	3
+E	HdmiOutputs[3].VideoOutFeedback	Device	DMSystemChange	186	3
+E	HdmiOutputs[4].HdmiOutputPort.AudioOutput.AudioChannelsFeedback	Device	DMOutputChange	8	0
+E	HdmiOutputs[4].HdmiOutputPort.AudioOutput.AudioFormatFeedback	Device	DMOutputChange	9	0
+E	HdmiOutputs[4].HdmiOutputPort.AutomaticPowerSettingsDisabledFeedback	Device	DMOutputChange	162	0
+E	HdmiOutputs[4].HdmiOutputPort.AutomaticPowerSettingsEnabledFeedback	Device	DMOutputChange	161	0
+E	HdmiOutputs[4].HdmiOutputPort.ConnectedDevice.Manufacturer	HdmiOutputs[4].HdmiOutputPort.ConnectedDevice	DeviceInformationChange	1	0
+E	HdmiOutputs[4].HdmiOutputPort.ConnectedDevice.Name	HdmiOutputs[4].HdmiOutputPort.ConnectedDevice	DeviceInformationChange	2	0
+E	HdmiOutputs[4].HdmiOutputPort.ConnectedDevice.PreferredTiming	HdmiOutputs[4].HdmiOutputPort.ConnectedDevice	DeviceInformationChange	3	0
+E	HdmiOutputs[4].HdmiOutputPort.ConnectedDevice.SerialNumber	HdmiOutputs[4].HdmiOutputPort.ConnectedDevice	DeviceInformationChange	4	0
+E	HdmiOutputs[4].HdmiOutputPort.DisabledByHdcpFeedback	Device	DMOutputChange	4	0
+E	HdmiOutputs[4].HdmiOutputPort.HdcpTransmitterModeFeedback	Device	DMOutputChange	125	0
+E	HdmiOutputs[4].HdmiOutputPort.HotplugDetectedFeedback	Device	DMOutputChange	91	0
+E	HdmiOutputs[4].HdmiOutputPort.MuteFeedback	Device	DMOutputChange	37	0
+E	HdmiOutputs[4].HdmiOutputPort.OccupancyDetectedFeedback	Device	DMOutputChange	171	0
+E	HdmiOutputs[4].HdmiOutputPort.OutputDisabledFeedback	Device	DMOutputChange	21	0
+E	HdmiOutputs[4].HdmiOutputPort.OutputEnabledFeedback	Device	DMOutputChange	22	0
+E	HdmiOutputs[4].HdmiOutputPort.StreamCec.ErrorFeedback	HdmiOutputs[4].HdmiOutputPort.StreamCec	CecChange	1	0
+E	HdmiOutputs[4].HdmiOutputPort.StreamCec.Received	HdmiOutputs[4].HdmiOutputPort.StreamCec	CecChange	2	0
+E	HdmiOutputs[4].HdmiOutputPort.TransmittingFeedback	Device	DMOutputChange	97	0
+E	HdmiOutputs[4].HdmiOutputPort.UnmuteFeedback	Device	DMOutputChange	38	0
+E	HdmiOutputs[4].HdmiOutputPort.VacancyDetectedFeedback	Device	DMOutputChange	170	0
+E	HdmiOutputs[4].HdmiOutputPort.VideoAttributes.AspectRatioFeedback	HdmiOutputs[4].HdmiOutputPort.VideoAttributes	AttributeChange	5	0
+E	HdmiOutputs[4].HdmiOutputPort.VideoAttributes.ColorSpaceFeedback	HdmiOutputs[4].HdmiOutputPort.VideoAttributes	AttributeChange	13	0
+E	HdmiOutputs[4].HdmiOutputPort.VideoAttributes.DeepColorFeedback	HdmiOutputs[4].HdmiOutputPort.VideoAttributes	AttributeChange	7	0
+E	HdmiOutputs[4].HdmiOutputPort.VideoAttributes.FramesPerSecondFeedback	HdmiOutputs[4].HdmiOutputPort.VideoAttributes	AttributeChange	4	0
+E	HdmiOutputs[4].HdmiOutputPort.VideoAttributes.HdcpStateFeedback	HdmiOutputs[4].HdmiOutputPort.VideoAttributes	AttributeChange	6	0
+E	HdmiOutputs[4].HdmiOutputPort.VideoAttributes.HorizontalResolutionFeedback	HdmiOutputs[4].HdmiOutputPort.VideoAttributes	AttributeChange	2	0
+E	HdmiOutputs[4].HdmiOutputPort.VideoAttributes.InterlacedFeedback	HdmiOutputs[4].HdmiOutputPort.VideoAttributes	AttributeChange	1	0
+E	HdmiOutputs[4].HdmiOutputPort.VideoAttributes.MaximumColorDepthFeedback	HdmiOutputs[4].HdmiOutputPort.VideoAttributes	AttributeChange	15	0
+E	HdmiOutputs[4].HdmiOutputPort.VideoAttributes.VerticalResolutionFeedback	HdmiOutputs[4].HdmiOutputPort.VideoAttributes	AttributeChange	3	0
+E	HdmiOutputs[4].HdmiOutputPort.VideoBlankDisabledFeedback	Device	DMOutputChange	94	0
+E	HdmiOutputs[4].HdmiOutputPort.VideoBlankEnabledFeedback	Device	DMOutputChange	93	0
+E	HdmiOutputs[4].NameFeedback	Device	DMSystemChange	190	4
+E	HdmiOutputs[4].VideoOutFeedback	Device	DMSystemChange	186	4
+E	ModelNameFeedback	Device	DMSystemChange	191	0
+E	Network.DefaultRouterFeedback	Network	NetworkChange	143	0
+E	Network.DisableDhcpFeedback	Network	NetworkChange	127	0
+E	Network.DomainNameFeedback	Network	NetworkChange	145	0
+E	Network.DomainNameServerFeedback[1]	Network	NetworkChange	149	1
+E	Network.DomainNameServerFeedback[2]	Network	NetworkChange	149	2
+E	Network.EnableDhcpFeedback	Network	NetworkChange	126	0
+E	Network.HostNameFeedback	Network	NetworkChange	144	0
+E	Network.IpAddressFeedback	Network	NetworkChange	141	0
+E	Network.SubnetMaskFeedback	Network	NetworkChange	142	0
+E	SerialNumberFeedback	Device	DMSystemChange	192	0
+E	UploadConfigurationFeedback	Device	DMSystemChange	205	0
+E	UsbPortDisabledFeedback	Device	DMSystemChange	210	0
+E	UsbPortEnabledFeedback	Device	DMSystemChange	209	0
