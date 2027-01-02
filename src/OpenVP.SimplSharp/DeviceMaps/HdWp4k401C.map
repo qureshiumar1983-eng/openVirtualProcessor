@@ -1,0 +1,414 @@
+# HdWp4k401C: joins as a processor uses them. Made by tools/DeviceGen/make-map.py from HdWp4k401C-20270101-201629.
+T	HdWpWindowLayout.AudioSource	c01.a18	set	Auto=0|Input1=1|Input2=2|Input3=3|Input4=4
+T	HdWpWindowLayout.DisableTitles	c01.d102	call
+T	HdWpWindowLayout.EnableTitles	c01.d101	call
+T	HdWpWindowLayout.Layout	c01.a1	set	Automatic=0|Fullscreen=1|PictureInPicture=2|SideBySide=3|ThreeUp=4|Quadview=5|ThreeSmallOneLarge=6
+T	HdWpWindowLayout.PipLocation	c01.a21	set	UpperLeft=0|CenterLeft=1|LowerLeft=2|UpperRight=3|CenterRight=4|LowerRight=5|Custom=65535
+T	HdWpWindowLayout.PipLocationCustomX	c01.a22	set
+T	HdWpWindowLayout.PipLocationCustomY	c01.a23	set
+T	HdWpWindowLayout.PipWindowCustomHeight	c01.a28	set
+T	HdWpWindowLayout.PipWindowCustomWidth	c01.a27	set
+T	HdWpWindowLayout.PipWindowSize	c01.a26	set	Small=0|Medium=1|Large=2|Custom=65535
+T	HdWpWindowLayout.SetAspectRatio(1)	c01.a31	set	SixteenByTen=4|Auto=0|Full=1|FourByThree=2|SixteenByNine=3
+T	HdWpWindowLayout.SetAspectRatio(2)	c01.a32	set	SixteenByTen=4|Auto=0|Full=1|FourByThree=2|SixteenByNine=3
+T	HdWpWindowLayout.SetAspectRatio(3)	c01.a33	set	SixteenByTen=4|Auto=0|Full=1|FourByThree=2|SixteenByNine=3
+T	HdWpWindowLayout.SetAspectRatio(4)	c01.a34	set	SixteenByTen=4|Auto=0|Full=1|FourByThree=2|SixteenByNine=3
+T	HdWpWindowLayout.SetVideoSource(1)	c01.a11	set	Input4=4|None=0|Input1=1|Input2=2|Input3=3
+T	HdWpWindowLayout.SetVideoSource(2)	c01.a12	set	Input4=4|None=0|Input1=1|Input2=2|Input3=3
+T	HdWpWindowLayout.SetVideoSource(3)	c01.a13	set	Input4=4|None=0|Input1=1|Input2=2|Input3=3
+T	HdWpWindowLayout.SetVideoSource(4)	c01.a14	set	Input4=4|None=0|Input1=1|Input2=2|Input3=3
+T	HdWpWindowLayout.TitleBackgroundColor	c01.a104	set	Custom=0|White=1|Yellow=2|Cyan=3|Green=4|Magenta=5|Red=6|Blue=7|Black=8
+T	HdWpWindowLayout.TitleBackgroundCustomColor	c01.s2	set
+T	HdWpWindowLayout.TitleBackgroundTransparency	c01.a106	set
+T	HdWpWindowLayout.TitleFontColor	c01.a103	set	Custom=0|White=1|Yellow=2|Cyan=3|Green=4|Magenta=5|Red=6|Blue=7|Black=8
+T	HdWpWindowLayout.TitleFontColorCustom	c01.s1	set
+T	HdWpWindowLayout.TitleFontColorTransparency	c01.a105	set
+T	HdWpWindowLayout.TitleFontSize	c01.a102	set	Small=0|Medium=1|Large=2|Custom=65535
+T	HdWpWindowLayout.TitleLocation	c01.a101	set	UpperLeft=0|CenterLeft=1|LowerLeft=2|UpperRight=3|CenterRight=4|LowerRight=5|Custom=65535
+T	ImageProperties.Disable	c07.d2	call
+T	ImageProperties.DisableImageBlendColor	c07.d4	call
+T	ImageProperties.Enable	c07.d1	call
+T	ImageProperties.EnableImageBlendColor	c07.d3	call
+T	ImageProperties.Location	c07.a1	set	Custom=0|UpperLeft=1|CenterLeft=2|LowerLeft=3|UpperRight=4|CenterRight=5|LowerRight=6|UpperCenter=7|Center=8|LowerCenter=9
+T	ImageProperties.Path	c07.s1	set
+T	ImageProperties.Transparency	c07.a4	set
+T	ImageProperties.XPosition	c07.a2	set
+T	ImageProperties.YPosition	c07.a3	set
+T	Inputs.HdmiIn[1].HdcpSupportedLevel	c02.c01.a8	set	Unknown=0|Hdcp1xSupport=1|Hdcp2xSupport=2
+T	Inputs.HdmiIn[1].Name	c02.c01.s1	set
+T	Inputs.HdmiIn[1].StreamCec.Send	c02.c01.s101	set
+T	Inputs.HdmiIn[2].HdcpSupportedLevel	c02.c02.a8	set	Unknown=0|Hdcp1xSupport=1|Hdcp2xSupport=2
+T	Inputs.HdmiIn[2].Name	c02.c02.s1	set
+T	Inputs.HdmiIn[2].StreamCec.Send	c02.c02.s101	set
+T	Inputs.HdmiIn[3].HdcpSupportedLevel	c02.c03.a8	set	Unknown=0|Hdcp1xSupport=1|Hdcp2xSupport=2
+T	Inputs.HdmiIn[3].Name	c02.c03.s1	set
+T	Inputs.HdmiIn[3].StreamCec.Send	c02.c03.s101	set
+T	Inputs.HdmiIn[4].HdcpSupportedLevel	c02.c04.a8	set	Unknown=0|Hdcp1xSupport=1|Hdcp2xSupport=2
+T	Inputs.HdmiIn[4].Name	c02.c04.s1	set
+T	Inputs.HdmiIn[4].StreamCec.Send	c02.c04.s101	set
+T	Outputs.AnalogAudioMute	c03.d1	call
+T	Outputs.AnalogAudioOutputDelay	c03.a16	set
+T	Outputs.AnalogAudioOutputVolume	c03.a15	set
+T	Outputs.AnalogAudioUnmute	c03.d2	call
+T	Outputs.HDBTOut.Name	c03.c02.s1	set
+T	Outputs.HDBTOut.OutputDisable	c03.c02.d4	call
+T	Outputs.HDBTOut.OutputEnable	c03.c02.d3	call
+T	Outputs.HDBTOut.StreamCec.Send	c03.c02.s6	set
+T	Outputs.HDBTOut.VideoOutputTimeoutDisable	c03.c02.d10	call
+T	Outputs.HDBTOut.VideoOutputTimeoutEnable	c03.c02.d9	call
+T	Outputs.HDBTOut.VideoTimeout	c03.c02.a5	set
+T	Outputs.HdmiOut.Name	c03.c01.s1	set
+T	Outputs.HdmiOut.OutputDisable	c03.c01.d4	call
+T	Outputs.HdmiOut.OutputEnable	c03.c01.d3	call
+T	Outputs.HdmiOut.StreamCec.Send	c03.c01.s6	set
+T	Outputs.HdmiOut.VideoAttributes.ColorSpaceMode	c03.c01.a14	set	Unknown=0|Auto=0|RGB=1|YCbCr=2|Y444=2|Y422=3|Y420=4|ForceRGBFullRange=5|ForceRGBLimitedRange=6
+T	Outputs.HdmiOut.VideoOutputTimeoutDisable	c03.c01.d10	call
+T	Outputs.HdmiOut.VideoOutputTimeoutEnable	c03.c01.d9	call
+T	Outputs.HdmiOut.VideoTimeout	c03.c01.a5	set
+T	Outputs.Resolution	c03.a1	set	Auto=0|EDIDPreferredHdmi=0|EDIDPreferredDmLite=1|Resolution640x480At60Hz=1|Resolution480i=2|Resolution480p=3|Resolution5120x2880pAt25Hz=120|Resolution5120x2880pAt30Hz=121|None=10000
+T	Outputs.Underscan	c03.a2	set
+T	TextProperties.BackgroundColorCustom	c06.s3	set
+T	TextProperties.BackgroundColorStandard	c06.a11	set	Custom=0|White=1|Yellow=2|Cyan=3|Green=4|Magenta=5|Red=6|Blue=7|Black=8
+T	TextProperties.BackgroundTransparency	c06.a13	set
+T	TextProperties.Disable	c06.d2	call
+T	TextProperties.Enable	c06.d1	call
+T	TextProperties.FontColorCustom	c06.s2	set
+T	TextProperties.FontColorStandard	c06.a10	set	Custom=0|White=1|Yellow=2|Cyan=3|Green=4|Magenta=5|Red=6|Blue=7|Black=8
+T	TextProperties.FontColorTransparency	c06.a12	set
+T	TextProperties.FontSize	c06.a8	set
+T	TextProperties.Location	c06.a1	set	Custom=0|UpperLeft=1|CenterLeft=2|LowerLeft=3|UpperRight=4|CenterRight=5|LowerRight=6|UpperCenter=7|Center=8|LowerCenter=9
+T	TextProperties.Text	c06.s1	set
+T	TextProperties.Transparency	c06.a5	set
+T	TextProperties.XPosition	c06.a2	set
+T	TextProperties.YPosition	c06.a3	set
+F	HdWpWindowLayout.AudioSourceFeedback	c01.a18
+F	HdWpWindowLayout.LayoutFeedback	c01.a1
+F	HdWpWindowLayout.PipLocationCustomXFeedback	c01.a22
+F	HdWpWindowLayout.PipLocationCustomYFeedback	c01.a23
+F	HdWpWindowLayout.PipLocationFeedback	c01.a21
+F	HdWpWindowLayout.PipWindowCustomHeightFeedback	c01.a28
+F	HdWpWindowLayout.PipWindowCustomWidthFeedback	c01.a27
+F	HdWpWindowLayout.PipWindowSizeFeedback	c01.a26
+F	HdWpWindowLayout.TitleBackgroundColorFeedback	c01.a104
+F	HdWpWindowLayout.TitleBackgroundCustomColorFeedback	c01.s2
+F	HdWpWindowLayout.TitleBackgroundTransparencyFeedback	c01.a106
+F	HdWpWindowLayout.TitleFontColorCustomFeedback	c01.s1
+F	HdWpWindowLayout.TitleFontColorFeedback	c01.a103
+F	HdWpWindowLayout.TitleFontColorTransparencyFeedback	c01.a105
+F	HdWpWindowLayout.TitleFontSizeFeedback	c01.a102
+F	HdWpWindowLayout.TitleLocationFeedback	c01.a101
+F	HdWpWindowLayout.TitlesDisabledFeedback	c01.d102
+F	HdWpWindowLayout.TitlesEnabledFeedback	c01.d101
+F	HdWpWindowLayout.VideoSourceFeedback[1]	c01.a11
+F	HdWpWindowLayout.VideoSourceFeedback[2]	c01.a12
+F	HdWpWindowLayout.VideoSourceFeedback[3]	c01.a13
+F	HdWpWindowLayout.VideoSourceFeedback[4]	c01.a14
+F	ImageProperties.DisableFeedback	c07.d2
+F	ImageProperties.EnableFeedback	c07.d1
+F	ImageProperties.ImageBlendColorDisabledFeedback	c07.d4
+F	ImageProperties.ImageBlendColorEnabledFeedback	c07.d3
+F	ImageProperties.ImageBlendColorFeedback[1]	c07.s11
+F	ImageProperties.ImageBlendColorFeedback[2]	c07.s12
+F	ImageProperties.ImageBlendColorFeedback[3]	c07.s13
+F	ImageProperties.ImageBlendColorFeedback[4]	c07.s14
+F	ImageProperties.LocationFeedback	c07.a1
+F	ImageProperties.PathFeedback	c07.s1
+F	ImageProperties.TransparencyFeedback	c07.a4
+F	ImageProperties.XPositionFeedback	c07.a2
+F	ImageProperties.YPositionFeedback	c07.a3
+F	Inputs.HdmiIn[1].AudioChannelsFeedback	c02.c01.a6
+F	Inputs.HdmiIn[1].AudioFormatFeedback	c02.c01.a5
+F	Inputs.HdmiIn[1].HdcpSupportedLevelFeedback	c02.c01.a8
+F	Inputs.HdmiIn[1].NameFeedback	c02.c01.s1
+F	Inputs.HdmiIn[1].StreamCec.ErrorFeedback	c02.c01.d6
+F	Inputs.HdmiIn[1].StreamCec.Received	c02.c01.s102
+F	Inputs.HdmiIn[1].SyncDetectedFeedback	c02.c01.d1
+F	Inputs.HdmiIn[1].VideoAttributes.AspectRatioFeedback	c02.c01.a4
+F	Inputs.HdmiIn[1].VideoAttributes.ColorSpaceFeedback	c02.c01.a11
+F	Inputs.HdmiIn[1].VideoAttributes.DeepColorFeedback	c02.c01.a10
+F	Inputs.HdmiIn[1].VideoAttributes.FramesPerSecondFeedback	c02.c01.a3
+F	Inputs.HdmiIn[1].VideoAttributes.HdcpActiveFeedback	c02.c01.d3
+F	Inputs.HdmiIn[1].VideoAttributes.HdcpStateFeedback	c02.c01.a7
+F	Inputs.HdmiIn[1].VideoAttributes.HorizontalResolutionFeedback	c02.c01.a1
+F	Inputs.HdmiIn[1].VideoAttributes.InterlacedFeedback	c02.c01.d2
+F	Inputs.HdmiIn[1].VideoAttributes.VerticalResolutionFeedback	c02.c01.a2
+F	Inputs.HdmiIn[2].AudioChannelsFeedback	c02.c02.a6
+F	Inputs.HdmiIn[2].AudioFormatFeedback	c02.c02.a5
+F	Inputs.HdmiIn[2].HdcpSupportedLevelFeedback	c02.c02.a8
+F	Inputs.HdmiIn[2].NameFeedback	c02.c02.s1
+F	Inputs.HdmiIn[2].StreamCec.ErrorFeedback	c02.c02.d6
+F	Inputs.HdmiIn[2].StreamCec.Received	c02.c02.s102
+F	Inputs.HdmiIn[2].SyncDetectedFeedback	c02.c02.d1
+F	Inputs.HdmiIn[2].VideoAttributes.AspectRatioFeedback	c02.c02.a4
+F	Inputs.HdmiIn[2].VideoAttributes.ColorSpaceFeedback	c02.c02.a11
+F	Inputs.HdmiIn[2].VideoAttributes.DeepColorFeedback	c02.c02.a10
+F	Inputs.HdmiIn[2].VideoAttributes.FramesPerSecondFeedback	c02.c02.a3
+F	Inputs.HdmiIn[2].VideoAttributes.HdcpActiveFeedback	c02.c02.d3
+F	Inputs.HdmiIn[2].VideoAttributes.HdcpStateFeedback	c02.c02.a7
+F	Inputs.HdmiIn[2].VideoAttributes.HorizontalResolutionFeedback	c02.c02.a1
+F	Inputs.HdmiIn[2].VideoAttributes.InterlacedFeedback	c02.c02.d2
+F	Inputs.HdmiIn[2].VideoAttributes.VerticalResolutionFeedback	c02.c02.a2
+F	Inputs.HdmiIn[3].AudioChannelsFeedback	c02.c03.a6
+F	Inputs.HdmiIn[3].AudioFormatFeedback	c02.c03.a5
+F	Inputs.HdmiIn[3].HdcpSupportedLevelFeedback	c02.c03.a8
+F	Inputs.HdmiIn[3].NameFeedback	c02.c03.s1
+F	Inputs.HdmiIn[3].StreamCec.ErrorFeedback	c02.c03.d6
+F	Inputs.HdmiIn[3].StreamCec.Received	c02.c03.s102
+F	Inputs.HdmiIn[3].SyncDetectedFeedback	c02.c03.d1
+F	Inputs.HdmiIn[3].VideoAttributes.AspectRatioFeedback	c02.c03.a4
+F	Inputs.HdmiIn[3].VideoAttributes.ColorSpaceFeedback	c02.c03.a11
+F	Inputs.HdmiIn[3].VideoAttributes.DeepColorFeedback	c02.c03.a10
+F	Inputs.HdmiIn[3].VideoAttributes.FramesPerSecondFeedback	c02.c03.a3
+F	Inputs.HdmiIn[3].VideoAttributes.HdcpActiveFeedback	c02.c03.d3
+F	Inputs.HdmiIn[3].VideoAttributes.HdcpStateFeedback	c02.c03.a7
+F	Inputs.HdmiIn[3].VideoAttributes.HorizontalResolutionFeedback	c02.c03.a1
+F	Inputs.HdmiIn[3].VideoAttributes.InterlacedFeedback	c02.c03.d2
+F	Inputs.HdmiIn[3].VideoAttributes.VerticalResolutionFeedback	c02.c03.a2
+F	Inputs.HdmiIn[4].AudioChannelsFeedback	c02.c04.a6
+F	Inputs.HdmiIn[4].AudioFormatFeedback	c02.c04.a5
+F	Inputs.HdmiIn[4].HdcpSupportedLevelFeedback	c02.c04.a8
+F	Inputs.HdmiIn[4].NameFeedback	c02.c04.s1
+F	Inputs.HdmiIn[4].StreamCec.ErrorFeedback	c02.c04.d6
+F	Inputs.HdmiIn[4].StreamCec.Received	c02.c04.s102
+F	Inputs.HdmiIn[4].SyncDetectedFeedback	c02.c04.d1
+F	Inputs.HdmiIn[4].VideoAttributes.AspectRatioFeedback	c02.c04.a4
+F	Inputs.HdmiIn[4].VideoAttributes.ColorSpaceFeedback	c02.c04.a11
+F	Inputs.HdmiIn[4].VideoAttributes.DeepColorFeedback	c02.c04.a10
+F	Inputs.HdmiIn[4].VideoAttributes.FramesPerSecondFeedback	c02.c04.a3
+F	Inputs.HdmiIn[4].VideoAttributes.HdcpActiveFeedback	c02.c04.d3
+F	Inputs.HdmiIn[4].VideoAttributes.HdcpStateFeedback	c02.c04.a7
+F	Inputs.HdmiIn[4].VideoAttributes.HorizontalResolutionFeedback	c02.c04.a1
+F	Inputs.HdmiIn[4].VideoAttributes.InterlacedFeedback	c02.c04.d2
+F	Inputs.HdmiIn[4].VideoAttributes.VerticalResolutionFeedback	c02.c04.a2
+F	Outputs.AnalogAudioMuteFeedback	c03.d1
+F	Outputs.AnalogAudioOutputDelayFeedback	c03.a16
+F	Outputs.AnalogAudioOutputVolumeFeedback	c03.a15
+F	Outputs.AnalogAudioUnmuteFeedback	c03.d2
+F	Outputs.AudioChannelsFeedback	c03.a9
+F	Outputs.AudioFormatFeedback	c03.a8
+F	Outputs.HDBTOut.ConnectedDevice.Manufacturer	c03.c02.s2
+F	Outputs.HDBTOut.ConnectedDevice.Name	c03.c02.s3
+F	Outputs.HDBTOut.ConnectedDevice.PreferredTiming	c03.c02.s4
+F	Outputs.HDBTOut.ConnectedDevice.SerialNumber	c03.c02.s5
+F	Outputs.HDBTOut.DisabledByHdcpFeedback	c03.c02.d2
+F	Outputs.HDBTOut.HotplugDetectedFeedback	c03.c02.d1
+F	Outputs.HDBTOut.NameFeedback	c03.c02.s1
+F	Outputs.HDBTOut.OutputDisabledFeedback	c03.c02.d4
+F	Outputs.HDBTOut.OutputEnabledFeedback	c03.c02.d3
+F	Outputs.HDBTOut.StreamCec.ErrorFeedback	c03.c02.d11
+F	Outputs.HDBTOut.StreamCec.Received	c03.c02.s7
+F	Outputs.HDBTOut.TransmittingFeedback	c03.c02.d5
+F	Outputs.HDBTOut.VideoAttributes.ColorSpaceFeedback	c03.c02.a13
+F	Outputs.HDBTOut.VideoAttributes.ColorSpaceModeFeedback	c03.c02.a14
+F	Outputs.HDBTOut.VideoAttributes.DeepColorFeedback	c03.c02.a12
+F	Outputs.HDBTOut.VideoAttributes.HdcpStateFeedback	c03.c02.a10
+F	Outputs.HDBTOut.VideoAttributes.InterlacedFeedback	c03.c02.d6
+F	Outputs.HDBTOut.VideoOutputTimeoutDisabledFeedback	c03.c02.d10
+F	Outputs.HDBTOut.VideoOutputTimeoutEnabledFeedback	c03.c02.d9
+F	Outputs.HDBTOut.VideoTimeoutFeedback	c03.c02.a5
+F	Outputs.HdmiOut.ConnectedDevice.Manufacturer	c03.c01.s2
+F	Outputs.HdmiOut.ConnectedDevice.Name	c03.c01.s3
+F	Outputs.HdmiOut.ConnectedDevice.PreferredTiming	c03.c01.s4
+F	Outputs.HdmiOut.ConnectedDevice.SerialNumber	c03.c01.s5
+F	Outputs.HdmiOut.DisabledByHdcpFeedback	c03.c01.d2
+F	Outputs.HdmiOut.HotplugDetectedFeedback	c03.c01.d1
+F	Outputs.HdmiOut.NameFeedback	c03.c01.s1
+F	Outputs.HdmiOut.OutputDisabledFeedback	c03.c01.d4
+F	Outputs.HdmiOut.OutputEnabledFeedback	c03.c01.d3
+F	Outputs.HdmiOut.StreamCec.ErrorFeedback	c03.c01.d11
+F	Outputs.HdmiOut.StreamCec.Received	c03.c01.s7
+F	Outputs.HdmiOut.TransmittingFeedback	c03.c01.d5
+F	Outputs.HdmiOut.VideoAttributes.ColorSpaceFeedback	c03.c01.a13
+F	Outputs.HdmiOut.VideoAttributes.ColorSpaceModeFeedback	c03.c01.a14
+F	Outputs.HdmiOut.VideoAttributes.DeepColorFeedback	c03.c01.a12
+F	Outputs.HdmiOut.VideoAttributes.HdcpStateFeedback	c03.c01.a10
+F	Outputs.HdmiOut.VideoAttributes.InterlacedFeedback	c03.c01.d6
+F	Outputs.HdmiOut.VideoOutputTimeoutDisabledFeedback	c03.c01.d10
+F	Outputs.HdmiOut.VideoOutputTimeoutEnabledFeedback	c03.c01.d9
+F	Outputs.HdmiOut.VideoTimeoutFeedback	c03.c01.a5
+F	Outputs.ResolutionFeedback	c03.a1
+F	Outputs.UnderscanFeedback	c03.a2
+F	Outputs.VideoAttributes.AspectRatioFeedback	c03.a7
+F	Outputs.VideoAttributes.FramesPerSecondFeedback	c03.a6
+F	Outputs.VideoAttributes.HorizontalResolutionFeedback	c03.a4
+F	Outputs.VideoAttributes.VerticalResolutionFeedback	c03.a5
+F	TextProperties.BackgroundColorCustomFeedback	c06.s3
+F	TextProperties.BackgroundColorStandardFeedback	c06.a11
+F	TextProperties.BackgroundTransparencyFeedback	c06.a13
+F	TextProperties.DisableFeedback	c06.d2
+F	TextProperties.EnableFeedback	c06.d1
+F	TextProperties.FontColorCustomFeedback	c06.s2
+F	TextProperties.FontColorStandardFeedback	c06.a10
+F	TextProperties.FontColorTransparencyFeedback	c06.a12
+F	TextProperties.FontSizeFeedback	c06.a8
+F	TextProperties.LocationFeedback	c06.a1
+F	TextProperties.TextFeedback	c06.s1
+F	TextProperties.TransparencyFeedback	c06.a5
+F	TextProperties.XPositionFeedback	c06.a2
+F	TextProperties.YPositionFeedback	c06.a3
+C	ComPorts	1
+E	HdWpWindowLayout.AudioSourceFeedback	HdWpWindowLayout	WindowLayoutChange	5	0
+E	HdWpWindowLayout.LayoutFeedback	HdWpWindowLayout	WindowLayoutChange	3	0
+E	HdWpWindowLayout.PipLocationCustomXFeedback	HdWpWindowLayout	WindowLayoutChange	7	0
+E	HdWpWindowLayout.PipLocationCustomYFeedback	HdWpWindowLayout	WindowLayoutChange	8	0
+E	HdWpWindowLayout.PipLocationFeedback	HdWpWindowLayout	WindowLayoutChange	6	0
+E	HdWpWindowLayout.PipWindowCustomHeightFeedback	HdWpWindowLayout	WindowLayoutChange	11	0
+E	HdWpWindowLayout.PipWindowCustomWidthFeedback	HdWpWindowLayout	WindowLayoutChange	10	0
+E	HdWpWindowLayout.PipWindowSizeFeedback	HdWpWindowLayout	WindowLayoutChange	9	0
+E	HdWpWindowLayout.TitleBackgroundColorFeedback	HdWpWindowLayout	WindowLayoutChange	16	0
+E	HdWpWindowLayout.TitleBackgroundCustomColorFeedback	HdWpWindowLayout	WindowLayoutChange	20	0
+E	HdWpWindowLayout.TitleBackgroundTransparencyFeedback	HdWpWindowLayout	WindowLayoutChange	18	0
+E	HdWpWindowLayout.TitleFontColorCustomFeedback	HdWpWindowLayout	WindowLayoutChange	19	0
+E	HdWpWindowLayout.TitleFontColorFeedback	HdWpWindowLayout	WindowLayoutChange	15	0
+E	HdWpWindowLayout.TitleFontColorTransparencyFeedback	HdWpWindowLayout	WindowLayoutChange	17	0
+E	HdWpWindowLayout.TitleFontSizeFeedback	HdWpWindowLayout	WindowLayoutChange	13	0
+E	HdWpWindowLayout.TitleLocationFeedback	HdWpWindowLayout	WindowLayoutChange	12	0
+E	HdWpWindowLayout.TitlesDisabledFeedback	HdWpWindowLayout	WindowLayoutChange	2	0
+E	HdWpWindowLayout.TitlesEnabledFeedback	HdWpWindowLayout	WindowLayoutChange	1	0
+E	HdWpWindowLayout.VideoSourceFeedback[1]	HdWpWindowLayout	WindowLayoutChange	4	1
+E	HdWpWindowLayout.VideoSourceFeedback[2]	HdWpWindowLayout	WindowLayoutChange	4	2
+E	HdWpWindowLayout.VideoSourceFeedback[3]	HdWpWindowLayout	WindowLayoutChange	4	3
+E	HdWpWindowLayout.VideoSourceFeedback[4]	HdWpWindowLayout	WindowLayoutChange	4	4
+E	ImageProperties.DisableFeedback	ImageProperties	OverlayPropertiesChange	2	0
+E	ImageProperties.EnableFeedback	ImageProperties	OverlayPropertiesChange	1	0
+E	ImageProperties.ImageBlendColorDisabledFeedback	ImageProperties	OverlayPropertiesChange	23	0
+E	ImageProperties.ImageBlendColorEnabledFeedback	ImageProperties	OverlayPropertiesChange	22	0
+E	ImageProperties.ImageBlendColorFeedback[1]	ImageProperties	OverlayPropertiesChange	19	1
+E	ImageProperties.ImageBlendColorFeedback[2]	ImageProperties	OverlayPropertiesChange	19	2
+E	ImageProperties.ImageBlendColorFeedback[3]	ImageProperties	OverlayPropertiesChange	19	3
+E	ImageProperties.ImageBlendColorFeedback[4]	ImageProperties	OverlayPropertiesChange	19	4
+E	ImageProperties.LocationFeedback	ImageProperties	OverlayPropertiesChange	7	0
+E	ImageProperties.PathFeedback	ImageProperties	OverlayPropertiesChange	18	0
+E	ImageProperties.TransparencyFeedback	ImageProperties	OverlayPropertiesChange	11	0
+E	ImageProperties.XPositionFeedback	ImageProperties	OverlayPropertiesChange	8	0
+E	ImageProperties.YPositionFeedback	ImageProperties	OverlayPropertiesChange	9	0
+E	Inputs.HdmiIn[1].AudioChannelsFeedback	Inputs.HdmiIn[1]	StreamChange	89	0
+E	Inputs.HdmiIn[1].AudioFormatFeedback	Inputs.HdmiIn[1]	StreamChange	88	0
+E	Inputs.HdmiIn[1].HdcpSupportedLevelFeedback	Inputs.HdmiIn[1]	StreamChange	233	0
+E	Inputs.HdmiIn[1].NameFeedback	Inputs.HdmiIn[1]	StreamChange	176	0
+E	Inputs.HdmiIn[1].StreamCec.ErrorFeedback	Inputs.HdmiIn[1].StreamCec	CecChange	1	0
+E	Inputs.HdmiIn[1].StreamCec.Received	Inputs.HdmiIn[1].StreamCec	CecChange	2	0
+E	Inputs.HdmiIn[1].SyncDetectedFeedback	Inputs.HdmiIn[1]	StreamChange	14	0
+E	Inputs.HdmiIn[1].VideoAttributes.AspectRatioFeedback	Inputs.HdmiIn[1].VideoAttributes	AttributeChange	5	0
+E	Inputs.HdmiIn[1].VideoAttributes.ColorSpaceFeedback	Inputs.HdmiIn[1].VideoAttributes	AttributeChange	13	0
+E	Inputs.HdmiIn[1].VideoAttributes.DeepColorFeedback	Inputs.HdmiIn[1].VideoAttributes	AttributeChange	7	0
+E	Inputs.HdmiIn[1].VideoAttributes.FramesPerSecondFeedback	Inputs.HdmiIn[1].VideoAttributes	AttributeChange	4	0
+E	Inputs.HdmiIn[1].VideoAttributes.HdcpActiveFeedback	Inputs.HdmiIn[1].VideoAttributes	AttributeChange	8	0
+E	Inputs.HdmiIn[1].VideoAttributes.HdcpStateFeedback	Inputs.HdmiIn[1].VideoAttributes	AttributeChange	6	0
+E	Inputs.HdmiIn[1].VideoAttributes.HorizontalResolutionFeedback	Inputs.HdmiIn[1].VideoAttributes	AttributeChange	2	0
+E	Inputs.HdmiIn[1].VideoAttributes.InterlacedFeedback	Inputs.HdmiIn[1].VideoAttributes	AttributeChange	1	0
+E	Inputs.HdmiIn[1].VideoAttributes.VerticalResolutionFeedback	Inputs.HdmiIn[1].VideoAttributes	AttributeChange	3	0
+E	Inputs.HdmiIn[2].AudioChannelsFeedback	Inputs.HdmiIn[2]	StreamChange	89	0
+E	Inputs.HdmiIn[2].AudioFormatFeedback	Inputs.HdmiIn[2]	StreamChange	88	0
+E	Inputs.HdmiIn[2].HdcpSupportedLevelFeedback	Inputs.HdmiIn[2]	StreamChange	233	0
+E	Inputs.HdmiIn[2].NameFeedback	Inputs.HdmiIn[2]	StreamChange	176	0
+E	Inputs.HdmiIn[2].StreamCec.ErrorFeedback	Inputs.HdmiIn[2].StreamCec	CecChange	1	0
+E	Inputs.HdmiIn[2].StreamCec.Received	Inputs.HdmiIn[2].StreamCec	CecChange	2	0
+E	Inputs.HdmiIn[2].SyncDetectedFeedback	Inputs.HdmiIn[2]	StreamChange	14	0
+E	Inputs.HdmiIn[2].VideoAttributes.AspectRatioFeedback	Inputs.HdmiIn[2].VideoAttributes	AttributeChange	5	0
+E	Inputs.HdmiIn[2].VideoAttributes.ColorSpaceFeedback	Inputs.HdmiIn[2].VideoAttributes	AttributeChange	13	0
+E	Inputs.HdmiIn[2].VideoAttributes.DeepColorFeedback	Inputs.HdmiIn[2].VideoAttributes	AttributeChange	7	0
+E	Inputs.HdmiIn[2].VideoAttributes.FramesPerSecondFeedback	Inputs.HdmiIn[2].VideoAttributes	AttributeChange	4	0
+E	Inputs.HdmiIn[2].VideoAttributes.HdcpActiveFeedback	Inputs.HdmiIn[2].VideoAttributes	AttributeChange	8	0
+E	Inputs.HdmiIn[2].VideoAttributes.HdcpStateFeedback	Inputs.HdmiIn[2].VideoAttributes	AttributeChange	6	0
+E	Inputs.HdmiIn[2].VideoAttributes.HorizontalResolutionFeedback	Inputs.HdmiIn[2].VideoAttributes	AttributeChange	2	0
+E	Inputs.HdmiIn[2].VideoAttributes.InterlacedFeedback	Inputs.HdmiIn[2].VideoAttributes	AttributeChange	1	0
+E	Inputs.HdmiIn[2].VideoAttributes.VerticalResolutionFeedback	Inputs.HdmiIn[2].VideoAttributes	AttributeChange	3	0
+E	Inputs.HdmiIn[3].AudioChannelsFeedback	Inputs.HdmiIn[3]	StreamChange	89	0
+E	Inputs.HdmiIn[3].AudioFormatFeedback	Inputs.HdmiIn[3]	StreamChange	88	0
+E	Inputs.HdmiIn[3].HdcpSupportedLevelFeedback	Inputs.HdmiIn[3]	StreamChange	233	0
+E	Inputs.HdmiIn[3].NameFeedback	Inputs.HdmiIn[3]	StreamChange	176	0
+E	Inputs.HdmiIn[3].StreamCec.ErrorFeedback	Inputs.HdmiIn[3].StreamCec	CecChange	1	0
+E	Inputs.HdmiIn[3].StreamCec.Received	Inputs.HdmiIn[3].StreamCec	CecChange	2	0
+E	Inputs.HdmiIn[3].SyncDetectedFeedback	Inputs.HdmiIn[3]	StreamChange	14	0
+E	Inputs.HdmiIn[3].VideoAttributes.AspectRatioFeedback	Inputs.HdmiIn[3].VideoAttributes	AttributeChange	5	0
+E	Inputs.HdmiIn[3].VideoAttributes.ColorSpaceFeedback	Inputs.HdmiIn[3].VideoAttributes	AttributeChange	13	0
+E	Inputs.HdmiIn[3].VideoAttributes.DeepColorFeedback	Inputs.HdmiIn[3].VideoAttributes	AttributeChange	7	0
+E	Inputs.HdmiIn[3].VideoAttributes.FramesPerSecondFeedback	Inputs.HdmiIn[3].VideoAttributes	AttributeChange	4	0
+E	Inputs.HdmiIn[3].VideoAttributes.HdcpActiveFeedback	Inputs.HdmiIn[3].VideoAttributes	AttributeChange	8	0
+E	Inputs.HdmiIn[3].VideoAttributes.HdcpStateFeedback	Inputs.HdmiIn[3].VideoAttributes	AttributeChange	6	0
+E	Inputs.HdmiIn[3].VideoAttributes.HorizontalResolutionFeedback	Inputs.HdmiIn[3].VideoAttributes	AttributeChange	2	0
+E	Inputs.HdmiIn[3].VideoAttributes.InterlacedFeedback	Inputs.HdmiIn[3].VideoAttributes	AttributeChange	1	0
+E	Inputs.HdmiIn[3].VideoAttributes.VerticalResolutionFeedback	Inputs.HdmiIn[3].VideoAttributes	AttributeChange	3	0
+E	Inputs.HdmiIn[4].AudioChannelsFeedback	Inputs.HdmiIn[4]	StreamChange	89	0
+E	Inputs.HdmiIn[4].AudioFormatFeedback	Inputs.HdmiIn[4]	StreamChange	88	0
+E	Inputs.HdmiIn[4].HdcpSupportedLevelFeedback	Inputs.HdmiIn[4]	StreamChange	233	0
+E	Inputs.HdmiIn[4].NameFeedback	Inputs.HdmiIn[4]	StreamChange	176	0
+E	Inputs.HdmiIn[4].StreamCec.ErrorFeedback	Inputs.HdmiIn[4].StreamCec	CecChange	1	0
+E	Inputs.HdmiIn[4].StreamCec.Received	Inputs.HdmiIn[4].StreamCec	CecChange	2	0
+E	Inputs.HdmiIn[4].SyncDetectedFeedback	Inputs.HdmiIn[4]	StreamChange	14	0
+E	Inputs.HdmiIn[4].VideoAttributes.AspectRatioFeedback	Inputs.HdmiIn[4].VideoAttributes	AttributeChange	5	0
+E	Inputs.HdmiIn[4].VideoAttributes.ColorSpaceFeedback	Inputs.HdmiIn[4].VideoAttributes	AttributeChange	13	0
+E	Inputs.HdmiIn[4].VideoAttributes.DeepColorFeedback	Inputs.HdmiIn[4].VideoAttributes	AttributeChange	7	0
+E	Inputs.HdmiIn[4].VideoAttributes.FramesPerSecondFeedback	Inputs.HdmiIn[4].VideoAttributes	AttributeChange	4	0
+E	Inputs.HdmiIn[4].VideoAttributes.HdcpActiveFeedback	Inputs.HdmiIn[4].VideoAttributes	AttributeChange	8	0
+E	Inputs.HdmiIn[4].VideoAttributes.HdcpStateFeedback	Inputs.HdmiIn[4].VideoAttributes	AttributeChange	6	0
+E	Inputs.HdmiIn[4].VideoAttributes.HorizontalResolutionFeedback	Inputs.HdmiIn[4].VideoAttributes	AttributeChange	2	0
+E	Inputs.HdmiIn[4].VideoAttributes.InterlacedFeedback	Inputs.HdmiIn[4].VideoAttributes	AttributeChange	1	0
+E	Inputs.HdmiIn[4].VideoAttributes.VerticalResolutionFeedback	Inputs.HdmiIn[4].VideoAttributes	AttributeChange	3	0
+E	Outputs.AnalogAudioMuteFeedback	Device	BaseEvent	37	0
+E	Outputs.AnalogAudioOutputDelayFeedback	Device	BaseEvent	103	0
+E	Outputs.AnalogAudioOutputVolumeFeedback	Device	BaseEvent	41	0
+E	Outputs.AnalogAudioUnmuteFeedback	Device	BaseEvent	38	0
+E	Outputs.AudioChannelsFeedback	Device	BaseEvent	8	0
+E	Outputs.AudioFormatFeedback	Device	BaseEvent	9	0
+E	Outputs.HDBTOut.ConnectedDevice.Manufacturer	Outputs.HDBTOut.ConnectedDevice	DeviceInformationChange	1	0
+E	Outputs.HDBTOut.ConnectedDevice.Name	Outputs.HDBTOut.ConnectedDevice	DeviceInformationChange	2	0
+E	Outputs.HDBTOut.ConnectedDevice.PreferredTiming	Outputs.HDBTOut.ConnectedDevice	DeviceInformationChange	3	0
+E	Outputs.HDBTOut.ConnectedDevice.SerialNumber	Outputs.HDBTOut.ConnectedDevice	DeviceInformationChange	4	0
+E	Outputs.HDBTOut.DisabledByHdcpFeedback	Outputs.HDBTOut	OutputStreamChange	2	0
+E	Outputs.HDBTOut.HotplugDetectedFeedback	Outputs.HDBTOut	OutputStreamChange	22	0
+E	Outputs.HDBTOut.NameFeedback	Outputs.HDBTOut	OutputStreamChange	15	0
+E	Outputs.HDBTOut.OutputDisabledFeedback	Outputs.HDBTOut	OutputStreamChange	17	0
+E	Outputs.HDBTOut.OutputEnabledFeedback	Outputs.HDBTOut	OutputStreamChange	16	0
+E	Outputs.HDBTOut.StreamCec.ErrorFeedback	Outputs.HDBTOut.StreamCec	CecChange	1	0
+E	Outputs.HDBTOut.StreamCec.Received	Outputs.HDBTOut.StreamCec	CecChange	2	0
+E	Outputs.HDBTOut.TransmittingFeedback	Outputs.HDBTOut	OutputStreamChange	14	0
+E	Outputs.HDBTOut.VideoAttributes.ColorSpaceFeedback	Outputs.HDBTOut.VideoAttributes	AttributeChange	13	0
+E	Outputs.HDBTOut.VideoAttributes.ColorSpaceModeFeedback	Outputs.HDBTOut.VideoAttributes	AttributeChange	11	0
+E	Outputs.HDBTOut.VideoAttributes.DeepColorFeedback	Outputs.HDBTOut.VideoAttributes	AttributeChange	7	0
+E	Outputs.HDBTOut.VideoAttributes.HdcpStateFeedback	Outputs.HDBTOut.VideoAttributes	AttributeChange	6	0
+E	Outputs.HDBTOut.VideoAttributes.InterlacedFeedback	Outputs.HDBTOut.VideoAttributes	AttributeChange	1	0
+E	Outputs.HDBTOut.VideoOutputTimeoutDisabledFeedback	Outputs.HDBTOut	OutputStreamChange	21	0
+E	Outputs.HDBTOut.VideoOutputTimeoutEnabledFeedback	Outputs.HDBTOut	OutputStreamChange	20	0
+E	Outputs.HDBTOut.VideoTimeoutFeedback	Outputs.HDBTOut	OutputStreamChange	23	0
+E	Outputs.HdmiOut.ConnectedDevice.Manufacturer	Outputs.HdmiOut	StreamChange	122	0
+E	Outputs.HdmiOut.ConnectedDevice.Name	Outputs.HdmiOut.ConnectedDevice	DeviceInformationChange	2	0
+E	Outputs.HdmiOut.ConnectedDevice.PreferredTiming	Outputs.HdmiOut.ConnectedDevice	DeviceInformationChange	3	0
+E	Outputs.HdmiOut.ConnectedDevice.SerialNumber	Outputs.HdmiOut.ConnectedDevice	DeviceInformationChange	4	0
+E	Outputs.HdmiOut.DisabledByHdcpFeedback	Outputs.HdmiOut	StreamChange	4	0
+E	Outputs.HdmiOut.HotplugDetectedFeedback	Outputs.HdmiOut	StreamChange	91	0
+E	Outputs.HdmiOut.NameFeedback	Outputs.HdmiOut	StreamChange	122	0
+E	Outputs.HdmiOut.OutputDisabledFeedback	Outputs.HdmiOut	OutputStreamChange	17	0
+E	Outputs.HdmiOut.OutputEnabledFeedback	Outputs.HdmiOut	StreamChange	22	0
+E	Outputs.HdmiOut.StreamCec.ErrorFeedback	Outputs.HdmiOut.StreamCec	CecChange	1	0
+E	Outputs.HdmiOut.StreamCec.Received	Outputs.HdmiOut.StreamCec	CecChange	2	0
+E	Outputs.HdmiOut.TransmittingFeedback	Outputs.HdmiOut	StreamChange	97	0
+E	Outputs.HdmiOut.VideoAttributes.ColorSpaceFeedback	Outputs.HdmiOut.VideoAttributes	AttributeChange	13	0
+E	Outputs.HdmiOut.VideoAttributes.ColorSpaceModeFeedback	Outputs.HdmiOut.VideoAttributes	AttributeChange	11	0
+E	Outputs.HdmiOut.VideoAttributes.DeepColorFeedback	Outputs.HdmiOut.VideoAttributes	AttributeChange	7	0
+E	Outputs.HdmiOut.VideoAttributes.HdcpStateFeedback	Outputs.HdmiOut.VideoAttributes	AttributeChange	6	0
+E	Outputs.HdmiOut.VideoAttributes.InterlacedFeedback	Outputs.HdmiOut.VideoAttributes	AttributeChange	1	0
+E	Outputs.HdmiOut.VideoOutputTimeoutDisabledFeedback	Outputs.HdmiOut	OutputStreamChange	21	0
+E	Outputs.HdmiOut.VideoOutputTimeoutEnabledFeedback	Outputs.HdmiOut	StreamChange	98	0
+E	Outputs.HdmiOut.VideoTimeoutFeedback	Outputs.HdmiOut	StreamChange	101	0
+E	Outputs.ResolutionFeedback	Device	BaseEvent	92	0
+E	Outputs.UnderscanFeedback	Device	BaseEvent	100	0
+E	Outputs.VideoAttributes.AspectRatioFeedback	Outputs.VideoAttributes	AttributeChange	5	0
+E	Outputs.VideoAttributes.FramesPerSecondFeedback	Outputs.VideoAttributes	AttributeChange	4	0
+E	Outputs.VideoAttributes.HorizontalResolutionFeedback	Outputs.VideoAttributes	AttributeChange	2	0
+E	Outputs.VideoAttributes.VerticalResolutionFeedback	Outputs.VideoAttributes	AttributeChange	3	0
+E	TextProperties.BackgroundColorCustomFeedback	TextProperties	OverlayPropertiesChange	29	0
+E	TextProperties.BackgroundColorStandardFeedback	TextProperties	OverlayPropertiesChange	27	0
+E	TextProperties.BackgroundTransparencyFeedback	TextProperties	OverlayPropertiesChange	25	0
+E	TextProperties.DisableFeedback	TextProperties	OverlayPropertiesChange	2	0
+E	TextProperties.EnableFeedback	TextProperties	OverlayPropertiesChange	1	0
+E	TextProperties.FontColorCustomFeedback	TextProperties	OverlayPropertiesChange	28	0
+E	TextProperties.FontColorStandardFeedback	TextProperties	OverlayPropertiesChange	26	0
+E	TextProperties.FontColorTransparencyFeedback	TextProperties	OverlayPropertiesChange	24	0
+E	TextProperties.FontSizeFeedback	TextProperties	OverlayPropertiesChange	14	0
+E	TextProperties.LocationFeedback	TextProperties	OverlayPropertiesChange	7	0
+E	TextProperties.TextFeedback	TextProperties	OverlayPropertiesChange	16	0
+E	TextProperties.TransparencyFeedback	TextProperties	OverlayPropertiesChange	11	0
+E	TextProperties.XPositionFeedback	TextProperties	OverlayPropertiesChange	8	0
+E	TextProperties.YPositionFeedback	TextProperties	OverlayPropertiesChange	9	0

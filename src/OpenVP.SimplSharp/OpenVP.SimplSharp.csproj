@@ -16,6 +16,11 @@
     <ProjectReference Include="../OpenVP.Core/OpenVP.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Which join carries what in the devices of MappedDevices.g.cs. Without them: how tools/DeviceGen sees what is written by hand. -->
+    <EmbeddedResource Include="DeviceMaps/*.map" LogicalName="DeviceMaps.%(Filename).map" />
+    <Compile Remove="MappedDevices.g.cs" Condition="'$(WithoutMappedDevices)' == 'true'" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- The server reuses the SSH client for the IP table's "log in and read". -->
     <InternalsVisibleTo Include="openvp" />
   </ItemGroup>

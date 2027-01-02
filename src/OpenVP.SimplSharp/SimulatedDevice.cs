@@ -43,6 +43,13 @@ namespace OpenVP.SimplSharp
         /// <summary>A device that is never in the IP table (a DM endpoint on a switcher output: it has no IP ID of its own).</summary>
         internal virtual bool NotInIpTable => false;
 
+        /// <summary>Whether a real device that signs on over CIP at this IP ID takes over from the simulation. Only for devices whose
+        /// joins are the real ones.</summary>
+        internal virtual bool TakesRealDevice => false;
+
+        /// <summary>True once a real device signed on at this IP ID: the simulation no longer answers.</summary>
+        internal bool RealDeviceConnected { get; private set; }
+
         public override bool IsOnline => _device?.Online ?? _onlineWithoutIpTable;
         internal override JoinDevice ConnectedDevice => _device;
 
@@ -52,7 +59,8 @@ namespace OpenVP.SimplSharp
             if (!NotInIpTable)
             {
                 if (ID < 3 || ID > 0xFE) return eDeviceRegistrationUnRegistrationResponse.InvalidId;
-                if (slot.FindDevice(ID) is { } taken)
+                // A real device that connected before the program registered it waits in the IP table as a placeholder; that's ours.
+                if (slot.FindDevice(ID) is { } taken && !(TakesRealDevice && taken.Type.StartsWith("Panel (waiting", StringComparison.Ordinal)))
                 {
                     if (!MayShareId)
                     {
@@ -72,15 +80,25 @@ namespace OpenVP.SimplSharp
                     }
                     _device.InputReceived += OnInputFromDevice;
                     _device.OnlineChanged += OnDeviceOnline;
+                    if (TakesRealDevice)
+                    {
+                        _device.UsesComponents = true;
+                        _device.ConnectionAttached += OnConnectionAttached;
+                    }
                 }
             }
             AfterRegister();
+            if (TakesRealDevice && _device?.ConnectionCount > 0)
+            {
+                TakeOver(_device.Connections[0]);
+                return eDeviceRegistrationUnRegistrationResponse.Success;
+            }
             OpenVPBridge.Log("Info", $"{Label} registered: simulated, comes online now{(_device != null ? ". " + Help : "")}");
             // Online after the program's own setup has run, as real hardware connects a moment after registration.
             if (_device != null)
             {
                 _connection = new DeviceConnection("Simulated " + Model);
-                OpenVPBridge.Post(() => _device?.AttachConnection(_connection));
+                OpenVPBridge.Post(() => { if (!RealDeviceConnected) _device?.AttachConnection(_connection); });
             }
             else
                 OpenVPBridge.Post(() =>
@@ -99,6 +117,8 @@ namespace OpenVP.SimplSharp
             if (_device == null) return;
             _device.InputReceived -= OnInputFromDevice;
             _device.OnlineChanged -= OnDeviceOnline;
+            _device.ConnectionAttached -= OnConnectionAttached;
+            RealDeviceConnected = false;
             if (_connection != null) _device.DetachConnection(_connection);
             OpenVPBridge.Slot?.UnregisterDevice(ID);
             _device = null;
@@ -109,6 +129,22 @@ namespace OpenVP.SimplSharp
 
         internal virtual void AfterRegister() { }
         internal virtual void BeforeUnregister() { }
+
+        private void OnConnectionAttached(JoinDevice dev, DeviceConnection conn)
+        {
+            if (!ReferenceEquals(conn, _connection) && !RealDeviceConnected) TakeOver(conn);
+        }
+
+        /// <summary>A real device signed on: stop simulating. It attached before the simulation leaves, so the device stays online.</summary>
+        private void TakeOver(DeviceConnection real)
+        {
+            RealDeviceConnected = true;
+            var dev = _device;
+            if (dev == null) return;
+            if (dev.Description.EndsWith(" (simulated)", StringComparison.Ordinal)) dev.Description = Model;
+            if (_connection != null) dev.DetachConnection(_connection);
+            OpenVPBridge.Log("Info", $"{Label}: a real device connected ({real.Summary}); the simulation stops and the program now gets the device's own feedback");
+        }
 
         private void OnDeviceOnline(JoinDevice dev, bool online) => OpenVPBridge.Post(() => RaiseOnline(online));
 

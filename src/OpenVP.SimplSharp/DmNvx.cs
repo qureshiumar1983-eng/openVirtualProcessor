@@ -192,7 +192,7 @@ namespace Crestron.SimplSharpPro.DM.Streaming
             if (input != 0)
             {
                 OpenVPBridge.Log("Info", $"{Model} IP ID {ID:X2}: HDMI input {input} {((bool)value ? "has sync" : "lost sync")}");
-                OpenVPBridge.Post(() => RaiseBaseEvent(HdmiInputSyncEventId, input));
+                OpenVPBridge.Post(() => RaiseBaseEvent(HdmiInputSyncEventId, (int)input));
                 return;
             }
             OpenVPBridge.Post(() => RaiseBaseEvent(EventFor(key)));

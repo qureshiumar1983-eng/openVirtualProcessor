@@ -1,0 +1,216 @@
+# Am3100: joins as a processor uses them. Made by tools/DeviceGen/make-map.py from Am3100-20270101-062624.
+T	AirMedia.Administration.DefaultWindowsExperienceAirMedia	c09.c03.d22	call
+T	AirMedia.Administration.DefaultWindowsExperienceMiracast	c09.c03.d21	call
+T	AirMedia.Administration.InfrastructureModeDisable	c09.c03.d27	call
+T	AirMedia.Administration.InfrastructureModeEnable	c09.c03.d26	call
+T	AirMedia.Administration.MiracastDisable	c09.c03.d20	call
+T	AirMedia.Administration.MiracastEnable	c09.c03.d19	call
+T	AirMedia.Administration.WiFiDirectGroupOwner	c09.c03.a28	set	NA=0|AutonomousGroupOwner=1|NegotiatedGroupOwner=2
+T	AirMedia.Administration.WiFiDirectModeDisable	c09.c03.d25	call
+T	AirMedia.Administration.WiFiDirectModeEnable	c09.c03.d24	call
+T	AirMedia.AssignLanDisable	c09.d1124	call
+T	AirMedia.AssignLanEnable	c09.d1123	call
+T	AirMedia.AssignWlanDisable	c09.d1126	call
+T	AirMedia.AssignWlanEnable	c09.d1125	call
+T	AirMedia.CanvasDisable	c09.d1121	call
+T	AirMedia.CanvasEnable	c09.d1120	call
+T	AirMedia.CanvasOptions	c09.a1122	set	AllSourceTypes=0|NetworkSourceTypes=1|NA=2
+T	AirMedia.Control.ResetConnections	c09.d4	call
+T	AirMedia.DisplayControl.AirMediaConnectionOverlayDisabled	c09.c02.d72	call
+T	AirMedia.DisplayControl.AirMediaConnectionOverlayEnabled	c09.c02.d71	call
+T	AirMedia.DisplayControl.CustomURL	c09.c02.s2	set
+T	AirMedia.DisplayControl.DisplayConnectionOption	c09.c02.a3	set
+T	AirMedia.DisplayControl.DisplayConnectionOptionDisable	c09.c02.d62	call
+T	AirMedia.DisplayControl.DisplayConnectionOptionEnable	c09.c02.d61	call
+T	AirMedia.DisplayControl.LoginCodeDisplayDisable	c09.c02.d52	call
+T	AirMedia.DisplayControl.LoginCodeDisplayEnable	c09.c02.d51	call
+T	AirMedia.DisplayControl.ShowWiFiAddressCustom	c09.c02.s84	set
+T	AirMedia.DisplayControl.ShowWiFiAddressDisabled	c09.c02.d82	call
+T	AirMedia.DisplayControl.ShowWiFiAddressEnabled	c09.c02.d81	call
+T	AirMedia.DisplayControl.ShowWiFiAddressOptions	c09.c02.a83	set	NA=0|ShowIpAddress=1|ShowHostname=2|ShowHostnameAndDomainName=3|Custom=4
+T	AirMedia.DisplayControl.ShowWiFiKeyCustom	c09.c02.s80	set
+T	AirMedia.DisplayControl.ShowWiFiKeyDisabled	c09.c02.d78	call
+T	AirMedia.DisplayControl.ShowWiFiKeyEnabled	c09.c02.d77	call
+T	AirMedia.DisplayControl.ShowWiFiKeyOptions	c09.c02.a79	set	NA=0|ShowWlanValue=1|ShowCustomValue=2
+T	AirMedia.DisplayControl.ShowWiFiSsidCustom	c09.c02.s76	set
+T	AirMedia.DisplayControl.ShowWiFiSsidDisabled	c09.c02.d74	call
+T	AirMedia.DisplayControl.ShowWiFiSsidEnabled	c09.c02.d73	call
+T	AirMedia.DisplayControl.ShowWiFiSsidOptions	c09.c02.a75	set	NA=0|ShowWlanValue=1|ShowCustomValue=2
+T	AirMedia.ForceSecureLandingPageDisable	c09.d1128	call
+T	AirMedia.ForceSecureLandingPageEnable	c09.d1127	call
+T	AirMedia.LoginCode	c09.a4	set
+T	AirMedia.LoginCodeMode(enum)	c09.a3	set	Disabled=0|Random=1|Fixed=2
+T	AirMedia.ResetConnections	c09.d4	call
+T	AirMedia.SetMaximumNumberOfWindows	c09.a1130	set
+T	DisplayControl.ActiveVideoOut	c08.a2	set	PinPointUxLandingPage=0|AirMedia=1|HDMI=2|DM=3|AirBoard=4|NA=5
+T	DisplayControl.DigitalSignageState	c08.a3	set	On=1|Off=2|FullScreen=3
+T	DisplayControl.DigitalSignageUrl	c08.s1	set
+T	DisplayControl.DisableAutomaticRouting	c08.d2	call
+T	DisplayControl.DisableVideoOutFlexMode	c08.d4	call
+T	DisplayControl.EnableAutomaticRouting	c08.d1	call
+T	DisplayControl.EnableVideoOutFlexMode	c08.d3	call
+T	DisplayControl.VideoOut	c08.a1	set	PinPointUxLandingPage=0|AirMedia=1|HDMI=2|DM=3|AirBoard=4|NA=5
+T	HdmiOut.HdcpMode	c05.a15	set	Auto=0|Reserved=1|Unused=2|Never=3
+T	HdmiOut.OutputDisable	c05.d8	call
+T	HdmiOut.OutputEnable	c05.d7	call
+T	HdmiOut.Resolution	c05.a1	set	Auto=0|EDIDPreferredHdmi=0|EDIDPreferredDmLite=1|Resolution640x480At60Hz=1|Resolution480i=2|Resolution480p=3|Resolution5120x2880pAt25Hz=120|Resolution5120x2880pAt30Hz=121|None=10000
+T	HdmiOut.StreamCec.Send	c05.s1	set
+T	HdmiOut.Underscan	c05.a16	set
+F	AirMedia.Administration.DefaultWindowsExperienceAirMediaFeedback	c09.c03.d22
+F	AirMedia.Administration.DefaultWindowsExperienceMiracastFeedback	c09.c03.d21
+F	AirMedia.Administration.InfrastructureModeDisabledFeedback	c09.c03.d27
+F	AirMedia.Administration.InfrastructureModeEnabledFeedback	c09.c03.d26
+F	AirMedia.Administration.MiracastDisabledFeedback	c09.c03.d20
+F	AirMedia.Administration.MiracastEnabledFeedback	c09.c03.d19
+F	AirMedia.Administration.WiFiDirectGroupOwnerFeedback	c09.c03.a28
+F	AirMedia.Administration.WiFiDirectModeDisabledFeedback	c09.c03.d25
+F	AirMedia.Administration.WiFiDirectModeEnabledFeedback	c09.c03.d24
+F	AirMedia.Administration.WiFiDongleStatusConnectedFeedback	c09.c03.d23
+F	AirMedia.AssignLanDisabledFeedback	c09.d1124
+F	AirMedia.AssignLanEnabledFeedback	c09.d1123
+F	AirMedia.AssignWlanDisabledFeedback	c09.d1126
+F	AirMedia.AssignWlanEnabledFeedback	c09.d1125
+F	AirMedia.CanvasDisabledFeedback	c09.d1121
+F	AirMedia.CanvasEnabledFeedback	c09.d1120
+F	AirMedia.CanvasOptionsFeedback	c09.a1122
+F	AirMedia.ConnectionAddressFeedback	c09.s1
+F	AirMedia.DisplayControl.AirMediaConnectionOverlayDisabledFeedback	c09.c02.d72
+F	AirMedia.DisplayControl.AirMediaConnectionOverlayEnabledFeedback	c09.c02.d71
+F	AirMedia.DisplayControl.CustomURLFeedback	c09.c02.s2
+F	AirMedia.DisplayControl.DisplayConnectionOptionDisabledFeedback	c09.c02.d62
+F	AirMedia.DisplayControl.DisplayConnectionOptionEnabledFeedback	c09.c02.d61
+F	AirMedia.DisplayControl.DisplayConnectionOptionFeedback	c09.c02.a3
+F	AirMedia.DisplayControl.ImageErrorFeedback	c09.c02.a2
+F	AirMedia.DisplayControl.LoginCodeDisplayDisableFeedback	c09.c02.d52
+F	AirMedia.DisplayControl.LoginCodeDisplayEnableFeedback	c09.c02.d51
+F	AirMedia.DisplayControl.ShowWiFiAddressCustomFeedback	c09.c02.s84
+F	AirMedia.DisplayControl.ShowWiFiAddressDisabledFeedback	c09.c02.d82
+F	AirMedia.DisplayControl.ShowWiFiAddressEnabledFeedback	c09.c02.d81
+F	AirMedia.DisplayControl.ShowWiFiAddressOptionsFeedback	c09.c02.a83
+F	AirMedia.DisplayControl.ShowWiFiKeyCustomFeedback	c09.c02.s80
+F	AirMedia.DisplayControl.ShowWiFiKeyDisabledFeedback	c09.c02.d78
+F	AirMedia.DisplayControl.ShowWiFiKeyEnabledFeedback	c09.c02.d77
+F	AirMedia.DisplayControl.ShowWiFiKeyOptionsFeedback	c09.c02.a79
+F	AirMedia.DisplayControl.ShowWiFiSsidCustomFeedback	c09.c02.s76
+F	AirMedia.DisplayControl.ShowWiFiSsidDisabledFeedback	c09.c02.d74
+F	AirMedia.DisplayControl.ShowWiFiSsidEnabledFeedback	c09.c02.d73
+F	AirMedia.ErrorFeedback	c09.a1002
+F	AirMedia.ForceSecureLandingPageDisabledFeedback	c09.d1128
+F	AirMedia.ForceSecureLandingPageEnabledFeedback	c09.d1127
+F	AirMedia.HostNameFeedback	c09.s1101
+F	AirMedia.IpAddressFeedback	c09.s1101
+F	AirMedia.LoginCodeFeedback	c09.a4
+F	AirMedia.LoginCodeModeFeedback	c09.a3
+F	AirMedia.LoginCodeTextFeedback	c09.s1005
+F	AirMedia.NumberOfUsersConnectedFeedback	c09.a2
+F	AirMedia.NumberOfUsersPresentingFeedback	c09.a1129
+F	AirMedia.RebootRequiredFeedback	c09.d102
+F	AirMedia.SetMaximumNumberOfWindowsFeedback	c09.a1130
+F	AirMedia.StatusFeedback	c09.a1
+F	DisplayControl.ActiveVideoOutFeedback	c08.a2
+F	DisplayControl.DigitalSignageStateFeedback	c08.a3
+F	DisplayControl.DigitalSignageUrlFeedback	c08.s1
+F	DisplayControl.DisableAutomaticRoutingFeedback	c08.d2
+F	DisplayControl.EnableAutomaticRoutingFeedback	c08.d1
+F	DisplayControl.VideoOutFeedback	c08.a1
+F	DisplayControl.VideoOutFlexModeDisabledFeedback	c08.d4
+F	DisplayControl.VideoOutFlexModeEnabledFeedback	c08.d3
+F	HdmiOut.AudioChannelsFeedback	c05.a7
+F	HdmiOut.AudioFormatFeedback	c05.a6
+F	HdmiOut.ConnectedDevice.Manufacturer	c05.s3
+F	HdmiOut.ConnectedDevice.Name	c05.s4
+F	HdmiOut.ConnectedDevice.PreferredTiming	c05.s5
+F	HdmiOut.ConnectedDevice.SerialNumber	c05.s6
+F	HdmiOut.DisabledByHdcpFeedback	c05.d4
+F	HdmiOut.HdcpModeFeedback	c05.a15
+F	HdmiOut.OutputDisabledFeedback	c05.d8
+F	HdmiOut.OutputEnabledFeedback	c05.d7
+F	HdmiOut.ResolutionFeedback	c05.a1
+F	HdmiOut.StreamCec.ErrorFeedback	c05.d3
+F	HdmiOut.StreamCec.Received	c05.s2
+F	HdmiOut.SyncDetectedFeedback	c05.d1
+F	HdmiOut.UnderscanFeedback	c05.a16
+F	HdmiOut.VideoAttributes.AspectRatioFeedback	c05.a5
+F	HdmiOut.VideoAttributes.FramesPerSecondFeedback	c05.a4
+F	HdmiOut.VideoAttributes.HorizontalResolutionFeedback	c05.a2
+F	HdmiOut.VideoAttributes.InterlacedFeedback	c05.d2
+F	HdmiOut.VideoAttributes.VerticalResolutionFeedback	c05.a3
+E	AirMedia.Administration.DefaultWindowsExperienceAirMediaFeedback	AirMedia	AirMediaChange	283	0
+E	AirMedia.Administration.DefaultWindowsExperienceMiracastFeedback	AirMedia	AirMediaChange	282	0
+E	AirMedia.Administration.InfrastructureModeDisabledFeedback	AirMedia	AirMediaChange	288	0
+E	AirMedia.Administration.InfrastructureModeEnabledFeedback	AirMedia	AirMediaChange	287	0
+E	AirMedia.Administration.MiracastDisabledFeedback	AirMedia	AirMediaChange	281	0
+E	AirMedia.Administration.MiracastEnabledFeedback	AirMedia	AirMediaChange	280	0
+E	AirMedia.Administration.WiFiDirectGroupOwnerFeedback	AirMedia	AirMediaChange	312	0
+E	AirMedia.Administration.WiFiDirectModeDisabledFeedback	AirMedia	AirMediaChange	286	0
+E	AirMedia.Administration.WiFiDirectModeEnabledFeedback	AirMedia	AirMediaChange	285	0
+E	AirMedia.Administration.WiFiDongleStatusConnectedFeedback	AirMedia	AirMediaChange	284	0
+E	AirMedia.AssignLanDisabledFeedback	AirMedia	AirMediaChange	293	0
+E	AirMedia.AssignLanEnabledFeedback	AirMedia	AirMediaChange	292	0
+E	AirMedia.AssignWlanDisabledFeedback	AirMedia	AirMediaChange	295	0
+E	AirMedia.AssignWlanEnabledFeedback	AirMedia	AirMediaChange	294	0
+E	AirMedia.CanvasDisabledFeedback	AirMedia	AirMediaChange	290	0
+E	AirMedia.CanvasEnabledFeedback	AirMedia	AirMediaChange	289	0
+E	AirMedia.CanvasOptionsFeedback	AirMedia	AirMediaChange	291	0
+E	AirMedia.ConnectionAddressFeedback	AirMedia	AirMediaChange	200	0
+E	AirMedia.DisplayControl.AirMediaConnectionOverlayDisabledFeedback	AirMedia	AirMediaChange	301	0
+E	AirMedia.DisplayControl.AirMediaConnectionOverlayEnabledFeedback	AirMedia	AirMediaChange	300	0
+E	AirMedia.DisplayControl.CustomURLFeedback	AirMedia	AirMediaChange	271	0
+E	AirMedia.DisplayControl.DisplayConnectionOptionDisabledFeedback	AirMedia	AirMediaChange	273	0
+E	AirMedia.DisplayControl.DisplayConnectionOptionEnabledFeedback	AirMedia	AirMediaChange	272	0
+E	AirMedia.DisplayControl.DisplayConnectionOptionFeedback	AirMedia	AirMediaChange	274	0
+E	AirMedia.DisplayControl.ImageErrorFeedback	AirMedia	AirMediaChange	187	0
+E	AirMedia.DisplayControl.LoginCodeDisplayDisableFeedback	AirMedia	AirMediaChange	179	0
+E	AirMedia.DisplayControl.LoginCodeDisplayEnableFeedback	AirMedia	AirMediaChange	178	0
+E	AirMedia.DisplayControl.ShowWiFiAddressCustomFeedback	AirMedia	AirMediaChange	314	0
+E	AirMedia.DisplayControl.ShowWiFiAddressDisabledFeedback	AirMedia	AirMediaChange	310	0
+E	AirMedia.DisplayControl.ShowWiFiAddressEnabledFeedback	AirMedia	AirMediaChange	309	0
+E	AirMedia.DisplayControl.ShowWiFiAddressOptionsFeedback	AirMedia	AirMediaChange	311	0
+E	AirMedia.DisplayControl.ShowWiFiKeyCustomFeedback	AirMedia	AirMediaChange	313	0
+E	AirMedia.DisplayControl.ShowWiFiKeyDisabledFeedback	AirMedia	AirMediaChange	307	0
+E	AirMedia.DisplayControl.ShowWiFiKeyEnabledFeedback	AirMedia	AirMediaChange	306	0
+E	AirMedia.DisplayControl.ShowWiFiKeyOptionsFeedback	AirMedia	AirMediaChange	308	0
+E	AirMedia.DisplayControl.ShowWiFiSsidCustomFeedback	AirMedia	AirMediaChange	305	0
+E	AirMedia.DisplayControl.ShowWiFiSsidDisabledFeedback	AirMedia	AirMediaChange	303	0
+E	AirMedia.DisplayControl.ShowWiFiSsidEnabledFeedback	AirMedia	AirMediaChange	302	0
+E	AirMedia.ErrorFeedback	AirMedia	AirMediaChange	276	0
+E	AirMedia.ForceSecureLandingPageDisabledFeedback	AirMedia	AirMediaChange	297	0
+E	AirMedia.ForceSecureLandingPageEnabledFeedback	AirMedia	AirMediaChange	296	0
+E	AirMedia.HostNameFeedback	AirMedia	AirMediaChange	277	0
+E	AirMedia.IpAddressFeedback	AirMedia	AirMediaChange	277	0
+E	AirMedia.LoginCodeFeedback	AirMedia	AirMediaChange	4	0
+E	AirMedia.LoginCodeModeFeedback	AirMedia	AirMediaChange	3	0
+E	AirMedia.LoginCodeTextFeedback	AirMedia	AirMediaChange	275	0
+E	AirMedia.NumberOfUsersConnectedFeedback	AirMedia	AirMediaChange	2	0
+E	AirMedia.NumberOfUsersPresentingFeedback	AirMedia	AirMediaChange	316	0
+E	AirMedia.RebootRequiredFeedback	AirMedia	AirMediaChange	279	0
+E	AirMedia.SetMaximumNumberOfWindowsFeedback	AirMedia	AirMediaChange	315	0
+E	AirMedia.StatusFeedback	AirMedia	AirMediaChange	1	0
+E	DisplayControl.ActiveVideoOutFeedback	DisplayControl	DisplayControlChange	4	0
+E	DisplayControl.DigitalSignageStateFeedback	DisplayControl	DisplayControlChange	5	0
+E	DisplayControl.DigitalSignageUrlFeedback	DisplayControl	DisplayControlChange	6	0
+E	DisplayControl.DisableAutomaticRoutingFeedback	DisplayControl	DisplayControlChange	2	0
+E	DisplayControl.EnableAutomaticRoutingFeedback	DisplayControl	DisplayControlChange	1	0
+E	DisplayControl.VideoOutFeedback	DisplayControl	DisplayControlChange	3	0
+E	DisplayControl.VideoOutFlexModeDisabledFeedback	DisplayControl	DisplayControlChange	8	0
+E	DisplayControl.VideoOutFlexModeEnabledFeedback	DisplayControl	DisplayControlChange	7	0
+E	HdmiOut.AudioChannelsFeedback	HdmiOut	StreamChange	8	0
+E	HdmiOut.AudioFormatFeedback	HdmiOut	StreamChange	9	0
+E	HdmiOut.ConnectedDevice.Manufacturer	HdmiOut.ConnectedDevice	DeviceInformationChange	1	0
+E	HdmiOut.ConnectedDevice.Name	HdmiOut.ConnectedDevice	DeviceInformationChange	2	0
+E	HdmiOut.ConnectedDevice.PreferredTiming	HdmiOut.ConnectedDevice	DeviceInformationChange	3	0
+E	HdmiOut.ConnectedDevice.SerialNumber	HdmiOut.ConnectedDevice	DeviceInformationChange	4	0
+E	HdmiOut.DisabledByHdcpFeedback	HdmiOut	StreamChange	4	0
+E	HdmiOut.HdcpModeFeedback	HdmiOut	StreamChange	1702	0
+E	HdmiOut.OutputDisabledFeedback	HdmiOut	StreamChange	21	0
+E	HdmiOut.OutputEnabledFeedback	HdmiOut	StreamChange	22	0
+E	HdmiOut.ResolutionFeedback	HdmiOut	StreamChange	92	0
+E	HdmiOut.StreamCec.ErrorFeedback	HdmiOut.StreamCec	CecChange	1	0
+E	HdmiOut.StreamCec.Received	HdmiOut.StreamCec	CecChange	2	0
+E	HdmiOut.SyncDetectedFeedback	HdmiOut	StreamChange	47	0
+E	HdmiOut.UnderscanFeedback	HdmiOut	StreamChange	100	0
+E	HdmiOut.VideoAttributes.AspectRatioFeedback	HdmiOut.VideoAttributes	AttributeChange	5	0
+E	HdmiOut.VideoAttributes.FramesPerSecondFeedback	HdmiOut.VideoAttributes	AttributeChange	4	0
+E	HdmiOut.VideoAttributes.HorizontalResolutionFeedback	HdmiOut.VideoAttributes	AttributeChange	2	0
+E	HdmiOut.VideoAttributes.InterlacedFeedback	HdmiOut.VideoAttributes	AttributeChange	1	0
+E	HdmiOut.VideoAttributes.VerticalResolutionFeedback	HdmiOut.VideoAttributes	AttributeChange	3	0

@@ -1,0 +1,1625 @@
+# HdPs622: joins as a processor uses them. Made by tools/DeviceGen/make-map.py from HdPs622-20270101-123251.
+T	AnalogAuxiliaryMixer[1].AuxiliaryMuteControl.MuteOff	c02.c03.c01.d2	call
+T	AnalogAuxiliaryMixer[1].AuxiliaryMuteControl.MuteOn	c02.c03.c01.d1	call
+T	AnalogAuxiliaryMixer[1].Delay	c02.c03.c01.a12	set
+T	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[1].MuteOff	c02.c03.c01.d32	call
+T	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[1].MuteOn	c02.c03.c01.d31	call
+T	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[1].Volume	c02.c03.c01.a1	set
+T	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[2].MuteOff	c02.c03.c01.d34	call
+T	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[2].MuteOn	c02.c03.c01.d33	call
+T	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[2].Volume	c02.c03.c01.a2	set
+T	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[3].MuteOff	c02.c03.c01.d36	call
+T	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[3].MuteOn	c02.c03.c01.d35	call
+T	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[3].Volume	c02.c03.c01.a3	set
+T	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[4].MuteOff	c02.c03.c01.d38	call
+T	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[4].MuteOn	c02.c03.c01.d37	call
+T	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[4].Volume	c02.c03.c01.a4	set
+T	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[5].MuteOff	c02.c03.c01.d40	call
+T	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[5].MuteOn	c02.c03.c01.d39	call
+T	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[5].Volume	c02.c03.c01.a5	set
+T	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[6].MuteOff	c02.c03.c01.d42	call
+T	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[6].MuteOn	c02.c03.c01.d41	call
+T	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[6].Volume	c02.c03.c01.a6	set
+T	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[7].MuteOff	c02.c03.c01.d44	call
+T	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[7].MuteOn	c02.c03.c01.d43	call
+T	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[7].Volume	c02.c03.c01.a7	set
+T	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[8].MuteOff	c02.c03.c01.d46	call
+T	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[8].MuteOn	c02.c03.c01.d45	call
+T	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[8].Volume	c02.c03.c01.a8	set
+T	AnalogAuxiliaryMixer[1].Mono	c02.c03.c01.d12	call
+T	AnalogAuxiliaryMixer[1].SourceMuteVolumeControl[1].MuteOff	c02.c03.c01.d48	call
+T	AnalogAuxiliaryMixer[1].SourceMuteVolumeControl[1].MuteOn	c02.c03.c01.d47	call
+T	AnalogAuxiliaryMixer[1].SourceMuteVolumeControl[1].Volume	c02.c03.c01.a9	set
+T	AnalogAuxiliaryMixer[1].SourceMuteVolumeControl[2].MuteOff	c02.c03.c01.d50	call
+T	AnalogAuxiliaryMixer[1].SourceMuteVolumeControl[2].MuteOn	c02.c03.c01.d49	call
+T	AnalogAuxiliaryMixer[1].SourceMuteVolumeControl[2].Volume	c02.c03.c01.a10	set
+T	AnalogAuxiliaryMixer[1].Stereo	c02.c03.c01.d11	call
+T	AnalogAuxiliaryMixer[1].Volume	c02.c03.c01.a11	set
+T	AnalogAuxiliaryMixer[2].AuxiliaryMuteControl.MuteOff	c02.c03.c02.d2	call
+T	AnalogAuxiliaryMixer[2].AuxiliaryMuteControl.MuteOn	c02.c03.c02.d1	call
+T	AnalogAuxiliaryMixer[2].Delay	c02.c03.c02.a12	set
+T	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[1].MuteOff	c02.c03.c02.d32	call
+T	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[1].MuteOn	c02.c03.c02.d31	call
+T	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[1].Volume	c02.c03.c02.a1	set
+T	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[2].MuteOff	c02.c03.c02.d34	call
+T	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[2].MuteOn	c02.c03.c02.d33	call
+T	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[2].Volume	c02.c03.c02.a2	set
+T	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[3].MuteOff	c02.c03.c02.d36	call
+T	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[3].MuteOn	c02.c03.c02.d35	call
+T	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[3].Volume	c02.c03.c02.a3	set
+T	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[4].MuteOff	c02.c03.c02.d38	call
+T	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[4].MuteOn	c02.c03.c02.d37	call
+T	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[4].Volume	c02.c03.c02.a4	set
+T	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[5].MuteOff	c02.c03.c02.d40	call
+T	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[5].MuteOn	c02.c03.c02.d39	call
+T	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[5].Volume	c02.c03.c02.a5	set
+T	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[6].MuteOff	c02.c03.c02.d42	call
+T	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[6].MuteOn	c02.c03.c02.d41	call
+T	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[6].Volume	c02.c03.c02.a6	set
+T	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[7].MuteOff	c02.c03.c02.d44	call
+T	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[7].MuteOn	c02.c03.c02.d43	call
+T	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[7].Volume	c02.c03.c02.a7	set
+T	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[8].MuteOff	c02.c03.c02.d46	call
+T	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[8].MuteOn	c02.c03.c02.d45	call
+T	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[8].Volume	c02.c03.c02.a8	set
+T	AnalogAuxiliaryMixer[2].Mono	c02.c03.c02.d12	call
+T	AnalogAuxiliaryMixer[2].SourceMuteVolumeControl[1].MuteOff	c02.c03.c02.d48	call
+T	AnalogAuxiliaryMixer[2].SourceMuteVolumeControl[1].MuteOn	c02.c03.c02.d47	call
+T	AnalogAuxiliaryMixer[2].SourceMuteVolumeControl[1].Volume	c02.c03.c02.a9	set
+T	AnalogAuxiliaryMixer[2].SourceMuteVolumeControl[2].MuteOff	c02.c03.c02.d50	call
+T	AnalogAuxiliaryMixer[2].SourceMuteVolumeControl[2].MuteOn	c02.c03.c02.d49	call
+T	AnalogAuxiliaryMixer[2].SourceMuteVolumeControl[2].Volume	c02.c03.c02.a10	set
+T	AnalogAuxiliaryMixer[2].Stereo	c02.c03.c02.d11	call
+T	AnalogAuxiliaryMixer[2].Volume	c02.c03.c02.a11	set
+T	Audio.MicrophoneLineChannels[1].DisablePhantomPower	c01.c09.d4	call
+T	Audio.MicrophoneLineChannels[1].EnablePhantomPower	c01.c09.d3	call
+T	Audio.MicrophoneLineChannels[1].Gain	c01.c09.a1	set
+T	Audio.MicrophoneLineChannels[1].MicrophoneGain	c01.c09.a9	set
+T	Audio.MicrophoneLineChannels[1].MicrophoneLineMode	c01.c09.a11	set	Microphone=0|Line=1
+T	Audio.MicrophoneLineChannels[1].MuteOff	c01.c09.d22	call
+T	Audio.MicrophoneLineChannels[1].MuteOn	c01.c09.d21	call
+T	Audio.MicrophoneLineChannels[2].DisablePhantomPower	c01.c09.d8	call
+T	Audio.MicrophoneLineChannels[2].EnablePhantomPower	c01.c09.d7	call
+T	Audio.MicrophoneLineChannels[2].Gain	c01.c09.a2	set
+T	Audio.MicrophoneLineChannels[2].MicrophoneGain	c01.c09.a10	set
+T	Audio.MicrophoneLineChannels[2].MicrophoneLineMode	c01.c09.a12	set	Microphone=0|Line=1
+T	Audio.MicrophoneLineChannels[2].MuteOff	c01.c09.d24	call
+T	Audio.MicrophoneLineChannels[2].MuteOn	c01.c09.d23	call
+T	Audio.MicrophoneLineChannels[3].Gain	c01.c09.a3	set
+T	Audio.MicrophoneLineChannels[3].MuteOff	c01.c09.d26	call
+T	Audio.MicrophoneLineChannels[3].MuteOn	c01.c09.d25	call
+T	Audio.MicrophoneLineChannels[4].Gain	c01.c09.a4	set
+T	Audio.MicrophoneLineChannels[4].MuteOff	c01.c09.d28	call
+T	Audio.MicrophoneLineChannels[4].MuteOn	c01.c09.d27	call
+T	Audio.MicrophoneLineChannels[5].Gain	c01.c09.a5	set
+T	Audio.MicrophoneLineChannels[5].MuteOff	c01.c09.d30	call
+T	Audio.MicrophoneLineChannels[5].MuteOn	c01.c09.d29	call
+T	Audio.MicrophoneLineChannels[6].Gain	c01.c09.a6	set
+T	Audio.MicrophoneLineChannels[6].MuteOff	c01.c09.d32	call
+T	Audio.MicrophoneLineChannels[6].MuteOn	c01.c09.d31	call
+T	Audio.MicrophoneLineChannels[7].Gain	c01.c09.a7	set
+T	Audio.MicrophoneLineChannels[7].MuteOff	c01.c09.d34	call
+T	Audio.MicrophoneLineChannels[7].MuteOn	c01.c09.d33	call
+T	Audio.MicrophoneLineChannels[8].Gain	c01.c09.a8	set
+T	Audio.MicrophoneLineChannels[8].MuteOff	c01.c09.d36	call
+T	Audio.MicrophoneLineChannels[8].MuteOn	c01.c09.d35	call
+T	AutoRouteOff	d12	call
+T	AutoRouteOn	d11	call
+T	DisableFrontPanelLed	d25	call
+T	DisableFrontPanelLock	d22	call
+T	DisableIsolateNetwork	d3	call
+T	DisableUsbPort	d27	call
+T	DmLiteInputs[1].InputPort.HdcpReceiveCapability	c01.c07.a1	set	HdcpSupportOff=0|HdcpVersionUnknown=0|Hdcp2xSupport=1|HdcpAutoSupport=1|Hdcp1xSupport=2|Hdcp2_2Support=3
+T	DmLiteInputs[1].InputPort.Priority	c01.c07.a3	set
+T	DmLiteInputs[1].InputPort.StreamCec.Send	c01.c07.s11	set
+T	DmLiteInputs[1].Name	s7	set
+T	DmLiteInputs[2].InputPort.HdcpReceiveCapability	c01.c08.a1	set	HdcpSupportOff=0|HdcpVersionUnknown=0|Hdcp2xSupport=1|HdcpAutoSupport=1|Hdcp1xSupport=2|Hdcp2_2Support=3
+T	DmLiteInputs[2].InputPort.Priority	c01.c08.a3	set
+T	DmLiteInputs[2].InputPort.StreamCec.Send	c01.c08.s11	set
+T	DmLiteInputs[2].Name	s8	set
+T	DownloadConfiguration	d51	call
+T	EnableFrontPanelLed	d24	call
+T	EnableFrontPanelLock	d21	call
+T	EnableIsolateNetwork	d2	call
+T	EnableUsbPort	d26	call
+T	FollowOutputOff	d16	call
+T	FollowOutputOn	d15	call
+T	HdmiDmLiteOutputs[1].BackgroundImage.Disable	c02.c01.c04.a201	call
+T	HdmiDmLiteOutputs[1].BackgroundImage.Enable	c02.c01.c04.a201	call
+T	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.SelectImage(index)	c02.c01.c04.c01.d101	set
+T	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.SelectImageByIndex	c02.c01.c04.c01.a101	set
+T	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.SelectImageByName	c02.c01.c04.c01.s101	set
+T	HdmiDmLiteOutputs[1].BackgroundImage.RemoteDriveImage.DisableRefreshImage	c02.c01.c04.c02.d202	call
+T	HdmiDmLiteOutputs[1].BackgroundImage.RemoteDriveImage.EnableRefreshImage	c02.c01.c04.c02.d201	call
+T	HdmiDmLiteOutputs[1].BackgroundImage.RemoteDriveImage.Load	c02.c01.c04.c02.d101	call
+T	HdmiDmLiteOutputs[1].BackgroundImage.RemoteDriveImage.RefreshRate	c02.c01.c04.c02.a201	set
+T	HdmiDmLiteOutputs[1].BackgroundImage.RemoteDriveImage.RemotePath	c02.c01.c04.c02.s101	set
+T	HdmiDmLiteOutputs[1].BackgroundImage.RetrievalMode	c02.c01.c03.d2	set
+T	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.DisableOutput	c02.c01.c01.d14	call
+T	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.DisableOutputAutomaticPowerSettings	c02.c01.c01.d19	call
+T	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.DmLiteMode	c02.c01.c01.a2	set	DmLite=0|HdBaseT=1
+T	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.EnableAutomaticPowerSettings	c02.c01.c01.d18	call
+T	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.EnableOutput	c02.c01.c01.d13	call
+T	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.HdcpTransmitterMode	c02.c01.c01.a12	set	Auto=0|FollowInput=1|ForceHighest=2|NeverAuthenticate=3|NotSupported=65535
+T	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.StreamCec.Send	c02.c01.c01.s11	set
+T	HdmiDmLiteOutputs[1].DmLiteOutput.Name	s25	set
+T	HdmiDmLiteOutputs[1].HdmiOutput.HdmiOutputPort.DisableOutput	c02.c01.c02.d14	call
+T	HdmiDmLiteOutputs[1].HdmiOutput.HdmiOutputPort.DisableOutputAutomaticPowerSettings	c02.c01.c02.d19	call
+T	HdmiDmLiteOutputs[1].HdmiOutput.HdmiOutputPort.EnableAutomaticPowerSettings	c02.c01.c02.d18	call
+T	HdmiDmLiteOutputs[1].HdmiOutput.HdmiOutputPort.EnableOutput	c02.c01.c02.a12	call
+T	HdmiDmLiteOutputs[1].HdmiOutput.HdmiOutputPort.HdcpTransmitterMode	c02.c01.c02.a12	set	Auto=0|FollowInput=1|NeverAuthenticate=3
+T	HdmiDmLiteOutputs[1].HdmiOutput.HdmiOutputPort.StreamCec.Send	c02.c01.c02.s11	set
+T	HdmiDmLiteOutputs[1].HdmiOutput.Name	s26	set
+T	HdmiDmLiteOutputs[1].ImageOverlay.Disable	c02.c01.c05.d102	call
+T	HdmiDmLiteOutputs[1].ImageOverlay.Enable	c02.c01.c05.d101	call
+T	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.SelectImage(index)	c02.c01.c05.c01.d101	set
+T	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.SelectImageByIndex	c02.c01.c05.c01.a101	set
+T	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.SelectImageByName	c02.c01.c05.c01.s101	set
+T	HdmiDmLiteOutputs[1].ImageOverlay.Location	c02.c01.c05.a201	set	Custom=0|UpperLeft=1|CenterLeft=2|LowerLeft=3|UpperRight=4|CenterRight=5|UpperCenter=7|Center=8|LowerCenter=9
+T	HdmiDmLiteOutputs[1].ImageOverlay.RemoteDriveImage.DisableRefreshImage	c02.c01.c05.c02.d202	call
+T	HdmiDmLiteOutputs[1].ImageOverlay.RemoteDriveImage.EnableRefreshImage	c02.c01.c05.c02.d201	call
+T	HdmiDmLiteOutputs[1].ImageOverlay.RemoteDriveImage.Load	c02.c01.c05.c02.d101	call
+T	HdmiDmLiteOutputs[1].ImageOverlay.RemoteDriveImage.RefreshRate	c02.c01.c05.c02.a201	set
+T	HdmiDmLiteOutputs[1].ImageOverlay.RemoteDriveImage.RemotePath	c02.c01.c05.c02.s101	set
+T	HdmiDmLiteOutputs[1].ImageOverlay.RetrievalMode	c02.c01.c05.a101	set	LocalDevice=0|RemoteServer=1
+T	HdmiDmLiteOutputs[1].ImageOverlay.Transparency	c02.c01.c05.a301	set
+T	HdmiDmLiteOutputs[1].ImageOverlay.XPosition	c02.c01.c05.a202	set
+T	HdmiDmLiteOutputs[1].ImageOverlay.YPosition	c02.c01.c05.a203	set
+T	HdmiDmLiteOutputs[1].Mixer.Delay	c02.c01.c06.a12	set
+T	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[1].MuteOff	c02.c01.c06.d32	call
+T	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[1].MuteOn	c02.c01.c06.d31	call
+T	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[1].Volume	c02.c01.c06.a1	set
+T	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[2].MuteOff	c02.c01.c06.d34	call
+T	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[2].MuteOn	c02.c01.c06.d33	call
+T	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[2].Volume	c02.c01.c06.a2	set
+T	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[3].MuteOff	c02.c01.c06.d36	call
+T	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[3].MuteOn	c02.c01.c06.d35	call
+T	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[3].Volume	c02.c01.c06.a3	set
+T	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[4].MuteOff	c02.c01.c06.d38	call
+T	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[4].MuteOn	c02.c01.c06.d37	call
+T	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[4].Volume	c02.c01.c06.a4	set
+T	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[5].MuteOff	c02.c01.c06.d40	call
+T	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[5].MuteOn	c02.c01.c06.d39	call
+T	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[5].Volume	c02.c01.c06.a5	set
+T	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[6].MuteOff	c02.c01.c06.d42	call
+T	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[6].MuteOn	c02.c01.c06.d41	call
+T	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[6].Volume	c02.c01.c06.a6	set
+T	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[7].MuteOff	c02.c01.c06.d44	call
+T	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[7].MuteOn	c02.c01.c06.d43	call
+T	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[7].Volume	c02.c01.c06.a7	set
+T	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[8].MuteOff	c02.c01.c06.d46	call
+T	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[8].MuteOn	c02.c01.c06.d45	call
+T	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[8].Volume	c02.c01.c06.a8	set
+T	HdmiDmLiteOutputs[1].Mixer.Mono	c02.c01.c06.d12	call
+T	HdmiDmLiteOutputs[1].Mixer.SourceMuteVolumeContorl[1].MuteOff	c02.c01.c06.d48	call
+T	HdmiDmLiteOutputs[1].Mixer.SourceMuteVolumeContorl[1].MuteOn	c02.c01.c06.d47	call
+T	HdmiDmLiteOutputs[1].Mixer.SourceMuteVolumeContorl[1].Volume	c02.c01.c06.a9	set
+T	HdmiDmLiteOutputs[1].Mixer.Stereo	c02.c01.c06.d11	call
+T	HdmiDmLiteOutputs[1].Mixer.Volume	c02.c01.c06.a11	set
+T	HdmiDmLiteOutputs[1].Name	s11	set
+T	HdmiDmLiteOutputs[1].OutputPort.DetectOccupancy	c02.c01.d20	call
+T	HdmiDmLiteOutputs[1].OutputPort.DetectVacancy	c02.c01.d19	call
+T	HdmiDmLiteOutputs[1].OutputPort.DisableAudioMixing	c02.c01.d22	call
+T	HdmiDmLiteOutputs[1].OutputPort.DisableVideoBlanking	c02.c01.d16	call
+T	HdmiDmLiteOutputs[1].OutputPort.EnableAudioMixing	c02.c01.d21	call
+T	HdmiDmLiteOutputs[1].OutputPort.EnableVideoBlank	c02.c01.d15	call
+T	HdmiDmLiteOutputs[1].OutputPort.InputPriorities(bytes)	c02.c01.s6	set
+T	HdmiDmLiteOutputs[1].OutputPort.MuteOff	c02.c01.d24	call
+T	HdmiDmLiteOutputs[1].OutputPort.MuteOn	c02.c01.d23	call
+T	HdmiDmLiteOutputs[1].OutputPort.Resolution	c02.c01.a3	set	EDIDPreferred=0|EDIDPreferredDmLite=0|EDIDPreferredDmEssentials=0|EDIDPreferredHdmi=1|Res640x480PC=1|Res720x480iNTSC=2|Res1920x1080pAt30HzNTSC=65|Res1920x1080pAt25HzPAL=66|None=10000
+T	HdmiDmLiteOutputs[1].OutputPort.ScalerScalingMode	c02.c01.a34	set	Disable=0|Enable=1|MatchContent=2
+T	HdmiDmLiteOutputs[1].OutputPort.UnderScan	c02.c01.a5	set
+T	HdmiDmLiteOutputs[1].OutputPort.VideoAttributes.AspectRatioMode	c02.c01.a4	set	MaintainAspectRatio=0|StretchToFit=1|PixelMapping=2|Zoom=3
+T	HdmiDmLiteOutputs[1].OutputPort.VideoAttributes.ColorSpaceMode	c02.c01.a33	set	Unknown=0|Auto=0|RGB=1|YCbCr=2|Y444=2|Y422=3|Y420=4|ForceRGBFullRange=5|ForceRGBLimitedRange=6
+T	HdmiDmLiteOutputs[1].OutputPort.VideoAttributes.MaximumColorDepth	c02.c01.a30	set	Undetermined=0|EightBitMode=8|TenBitMode=10|TwelveBitMode=12
+T	HdmiDmLiteOutputs[1].TextOverlay.Enable	c02.c01.c03.d1	call
+T	HdmiDmLiteOutputs[1].TextOverlay.Location	c02.c01.c03.a1	set	Custom=0|UpperLeft=1|CenterLeft=2|LowerLeft=3|UpperRight=4|CenterRight=5|LowerRight=6|UpperCenter=7|Center=8|LowerCenter=9
+T	HdmiDmLiteOutputs[1].TextOverlay.Text	c02.c01.c03.s1	set
+T	HdmiDmLiteOutputs[1].TextOverlay.Transparency	c02.c01.c03.a4	set
+T	HdmiDmLiteOutputs[1].TextOverlay.XPosition	c02.c01.c03.a2	set
+T	HdmiDmLiteOutputs[1].TextOverlay.YPosition	c02.c01.c03.a3	set
+T	HdmiDmLiteOutputs[1].VideoOut	a1	set
+T	HdmiDmLiteOutputs[2].BackgroundImage.Disable	c02.c02.c04.d102	call
+T	HdmiDmLiteOutputs[2].BackgroundImage.Enable	c02.c02.c04.d101	call
+T	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.SelectImage(index)	c02.c02.c04.c01.d101	set
+T	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.SelectImageByIndex	c02.c02.c04.c01.a101	set
+T	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.SelectImageByName	c02.c02.c04.c01.s101	set
+T	HdmiDmLiteOutputs[2].BackgroundImage.NoVideoTimeout	c02.c02.c04.a201	set
+T	HdmiDmLiteOutputs[2].BackgroundImage.RemoteDriveImage.DisableRefreshImage	c02.c02.c04.c02.d202	call
+T	HdmiDmLiteOutputs[2].BackgroundImage.RemoteDriveImage.EnableRefreshImage	c02.c02.c04.c02.d201	call
+T	HdmiDmLiteOutputs[2].BackgroundImage.RemoteDriveImage.Load	c02.c02.c04.c02.d101	call
+T	HdmiDmLiteOutputs[2].BackgroundImage.RemoteDriveImage.RefreshRate	c02.c02.c04.c02.a201	set
+T	HdmiDmLiteOutputs[2].BackgroundImage.RemoteDriveImage.RemotePath	c02.c02.c04.c02.s101	set
+T	HdmiDmLiteOutputs[2].BackgroundImage.RetrievalMode	c02.c02.c04.a101	set	LocalDevice=0|RemoteServer=1
+T	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.DisableOutput	c02.c02.c01.d14	call
+T	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.DisableOutputAutomaticPowerSettings	c02.c02.c01.d18	call
+T	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.DmLiteMode	c02.c02.c01.a2	set	DmLite=0|HdBaseT=1
+T	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.EnableOutput	c02.c02.c01.d13	call
+T	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.HdcpTransmitterMode	c02.c02.c01.a12	set	Auto=0|FollowInput=1|ForceHighest=2|NeverAuthenticate=3|NotSupported=65535
+T	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.StreamCec.Send	c02.c02.c01.s11	set
+T	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.VideoAttributes.ColorSpaceMode	c02.c02.c01.s11	set
+T	HdmiDmLiteOutputs[2].DmLiteOutput.Name	s27	set
+T	HdmiDmLiteOutputs[2].HdmiOutput.HdmiOutputPort.DisableOutput	c02.c02.c02.d14	call
+T	HdmiDmLiteOutputs[2].HdmiOutput.HdmiOutputPort.DisableOutputAutomaticPowerSettings	c02.c02.c02.d19	call
+T	HdmiDmLiteOutputs[2].HdmiOutput.HdmiOutputPort.EnableAutomaticPowerSettings	c02.c02.c02.d18	call
+T	HdmiDmLiteOutputs[2].HdmiOutput.HdmiOutputPort.EnableOutput	c02.c02.c02.a12	call
+T	HdmiDmLiteOutputs[2].HdmiOutput.HdmiOutputPort.HdcpTransmitterMode	c02.c02.c02.a12	set	Auto=0|FollowInput=1|ForceHighest=2|NeverAuthenticate=3
+T	HdmiDmLiteOutputs[2].HdmiOutput.HdmiOutputPort.StreamCec.Send	c02.c02.c02.s11	set
+T	HdmiDmLiteOutputs[2].HdmiOutput.Name	s28	set
+T	HdmiDmLiteOutputs[2].ImageOverlay.Disable	c02.c02.c05.d102	call
+T	HdmiDmLiteOutputs[2].ImageOverlay.Enable	c02.c02.c05.d101	call
+T	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.SelectImage(index)	c02.c02.c05.c01.d101	set
+T	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.SelectImageByIndex	c02.c02.c05.c01.a101	set
+T	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.SelectImageByName	c02.c02.c05.c01.s101	set
+T	HdmiDmLiteOutputs[2].ImageOverlay.Location	c02.c02.c05.a201	set	Custom=0|UpperLeft=1|CenterLeft=2|LowerLeft=3|UpperRight=4|CenterRight=5|LowerRight=6|UpperCenter=7|Center=8|LowerCenter=9
+T	HdmiDmLiteOutputs[2].ImageOverlay.RemoteDriveImage.DisableRefreshImage	c02.c02.c05.c02.d202	call
+T	HdmiDmLiteOutputs[2].ImageOverlay.RemoteDriveImage.EnableRefreshImage	c02.c02.c05.c02.d201	call
+T	HdmiDmLiteOutputs[2].ImageOverlay.RemoteDriveImage.Load	c02.c02.c05.c02.d101	call
+T	HdmiDmLiteOutputs[2].ImageOverlay.RemoteDriveImage.RefreshRate	c02.c02.c05.c02.a201	set
+T	HdmiDmLiteOutputs[2].ImageOverlay.RemoteDriveImage.RemotePath	c02.c02.c05.c02.s101	set
+T	HdmiDmLiteOutputs[2].ImageOverlay.RetrievalMode	c02.c02.c05.a101	set	LocalDevice=0|RemoteServer=1
+T	HdmiDmLiteOutputs[2].ImageOverlay.Transparency	c02.c02.c05.a301	set
+T	HdmiDmLiteOutputs[2].ImageOverlay.XPosition	c02.c02.c05.a202	set
+T	HdmiDmLiteOutputs[2].ImageOverlay.YPosition	c02.c02.c05.a203	set
+T	HdmiDmLiteOutputs[2].Mixer.Delay	c02.c02.c06.a12	set
+T	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[1].MuteOff	c02.c02.c06.d32	call
+T	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[1].MuteOn	c02.c02.c06.a1	call
+T	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[1].Volume	c02.c02.c01.d19	set
+T	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[2].MuteOn	c02.c02.c06.a2	call
+T	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[2].Volume	c02.c02.c06.a2	set
+T	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[3].MuteOn	c02.c02.c06.a3	call
+T	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[4].MuteOn	c02.c02.c06.a4	call
+T	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[5].MuteOn	c02.c02.c06.a5	call
+T	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[6].MuteOn	c02.c02.c06.a6	call
+T	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[7].MuteOn	c02.c02.c06.a7	call
+T	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[8].MuteOff	c02.c02.c06.d45	call
+T	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[8].MuteOn	c02.c02.c06.a8	call
+T	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[8].Volume	c02.c02.c06.d34	set
+T	HdmiDmLiteOutputs[2].Mixer.Mono	c02.c02.c06.d12	call
+T	HdmiDmLiteOutputs[2].Mixer.SourceMuteVolumeContorl[1].Volume	c02.c02.c06.d46	set
+T	HdmiDmLiteOutputs[2].Mixer.Stereo	c02.c02.c06.d11	call
+T	HdmiDmLiteOutputs[2].Mixer.Volume	c02.c02.c06.a11	set
+T	HdmiDmLiteOutputs[2].Name	s12	set
+T	HdmiDmLiteOutputs[2].OutputPort.DetectVacancy	c02.c02.d19	call
+T	HdmiDmLiteOutputs[2].OutputPort.DisableAudioMixing	c02.c02.d22	call
+T	HdmiDmLiteOutputs[2].OutputPort.DisableVideoBlanking	c02.c02.d16	call
+T	HdmiDmLiteOutputs[2].OutputPort.EnableAudioMixing	c02.c02.d21	call
+T	HdmiDmLiteOutputs[2].OutputPort.EnableVideoBlank	c02.c02.d15	call
+T	HdmiDmLiteOutputs[2].OutputPort.InputPriorities(bytes)	c02.c02.s6	set
+T	HdmiDmLiteOutputs[2].OutputPort.MuteOff	c02.c02.d24	call
+T	HdmiDmLiteOutputs[2].OutputPort.MuteOn	c02.c02.d23	call
+T	HdmiDmLiteOutputs[2].OutputPort.Resolution	c02.c02.a3	set	EDIDPreferred=0|EDIDPreferredDmLite=0|EDIDPreferredDmEssentials=0|EDIDPreferredHdmi=1|Res640x480PC=1|Res720x480iNTSC=2|Res1920x1080pAt30HzNTSC=65|Res1920x1080pAt25HzPAL=66|None=10000
+T	HdmiDmLiteOutputs[2].OutputPort.ScalerScalingMode	c02.c02.a34	set	Enable=1|MatchContent=2
+T	HdmiDmLiteOutputs[2].OutputPort.UnderScan	c02.c02.a5	set
+T	HdmiDmLiteOutputs[2].OutputPort.VideoAttributes.ColorSpaceMode	c02.c02.a4	set	Auto=3
+T	HdmiDmLiteOutputs[2].OutputPort.VideoAttributes.MaximumColorDepth	c02.c02.c06.d47	set
+T	HdmiDmLiteOutputs[2].TextOverlay.Disable	c02.c02.c03.d2	call
+T	HdmiDmLiteOutputs[2].TextOverlay.Enable	c02.c02.c03.d1	call
+T	HdmiDmLiteOutputs[2].TextOverlay.Location	c02.c02.c03.a1	set	Custom=0|UpperLeft=1|CenterLeft=2|LowerLeft=3|UpperRight=4|CenterRight=5|LowerRight=6|UpperCenter=7|Center=8|LowerCenter=9
+T	HdmiDmLiteOutputs[2].TextOverlay.Text	c02.c02.c03.s1	set
+T	HdmiDmLiteOutputs[2].TextOverlay.Transparency	c02.c02.c03.a4	set
+T	HdmiDmLiteOutputs[2].TextOverlay.XPosition	c02.c02.c03.a2	set
+T	HdmiDmLiteOutputs[2].TextOverlay.YPosition	c02.c02.c03.a3	set
+T	HdmiDmLiteOutputs[2].VideoOut	a2	set
+T	HdmiInputs[1].InputPort.HdcpReceiveCapability	c01.c01.a1	set	HdcpSupportOff=0|HdcpVersionUnknown=0|Hdcp2xSupport=1|HdcpAutoSupport=1|Hdcp1xSupport=2|Hdcp2_2Support=3
+T	HdmiInputs[1].InputPort.Priority	c01.c01.a3	set
+T	HdmiInputs[1].InputPort.StreamCec.Send	c01.c01.s11	set
+T	HdmiInputs[1].Name	s1	set
+T	HdmiInputs[2].InputPort.HdcpReceiveCapability	c01.c02.a1	set	HdcpSupportOff=0|HdcpVersionUnknown=0|Hdcp2xSupport=1|HdcpAutoSupport=1|Hdcp1xSupport=2|Hdcp2_2Support=3
+T	HdmiInputs[2].InputPort.Priority	c01.c02.a3	set
+T	HdmiInputs[2].InputPort.StreamCec.Send	c01.c02.s11	set
+T	HdmiInputs[2].Name	s2	set
+T	HdmiInputs[3].InputPort.HdcpReceiveCapability	c01.c03.a1	set	HdcpSupportOff=0|HdcpVersionUnknown=0|Hdcp2xSupport=1|HdcpAutoSupport=1|Hdcp1xSupport=2|Hdcp2_2Support=3
+T	HdmiInputs[3].InputPort.Priority	c01.c03.a3	set
+T	HdmiInputs[3].InputPort.StreamCec.Send	c01.c03.s11	set
+T	HdmiInputs[3].Name	s3	set
+T	HdmiInputs[4].InputPort.HdcpReceiveCapability	c01.c04.a1	set	HdcpSupportOff=0|HdcpVersionUnknown=0|Hdcp2xSupport=1|HdcpAutoSupport=1|Hdcp1xSupport=2|Hdcp2_2Support=3
+T	HdmiInputs[4].InputPort.Priority	c01.c04.a3	set
+T	HdmiInputs[4].InputPort.StreamCec.Send	c01.c04.s11	set
+T	HdmiInputs[4].Name	s4	set
+T	HdmiInputs[5].InputPort.HdcpReceiveCapability	c01.c05.a1	set	HdcpSupportOff=0|HdcpVersionUnknown=0|Hdcp2xSupport=1|HdcpAutoSupport=1|Hdcp1xSupport=2|Hdcp2_2Support=3
+T	HdmiInputs[5].InputPort.Priority	c01.c05.a3	set
+T	HdmiInputs[5].InputPort.StreamCec.Send	c01.c05.s11	set
+T	HdmiInputs[5].Name	s5	set
+T	HdmiInputs[6].InputPort.HdcpReceiveCapability	c01.c06.a1	set	HdcpSupportOff=0|HdcpVersionUnknown=0|Hdcp2xSupport=1|HdcpAutoSupport=1|Hdcp1xSupport=2|Hdcp2_2Support=3
+T	HdmiInputs[6].InputPort.Priority	c01.c06.a3	set
+T	HdmiInputs[6].InputPort.StreamCec.Send	c01.c06.s11	set
+T	HdmiInputs[6].Name	s6	set
+T	Network.DisableDhcp	c03.d2	call
+T	Network.EnableDhcp	c03.d1	call
+T	Network.HostName	c03.s1	set
+T	PriorityRouteOff	d14	call
+T	PriorityRouteOn	d13	call
+T	UploadConfiguration	d52	call
+F	AnalogAuxiliaryMixer[1].AuxiliaryMuteControl.MuteOffFeedback	c02.c03.c01.d2
+F	AnalogAuxiliaryMixer[1].AuxiliaryMuteControl.MuteOnFeedback	c02.c03.c01.d1
+F	AnalogAuxiliaryMixer[1].ClippingEnabledFeedback	c02.c03.c01.d51
+F	AnalogAuxiliaryMixer[1].DelayFeedback	c02.c03.c01.a12
+F	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[1].MuteOffFeedback	c02.c03.c01.d32
+F	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[1].MuteOnFeedback	c02.c03.c01.d31
+F	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[1].VolumeFeedback	c02.c03.c01.a1
+F	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[2].MuteOffFeedback	c02.c03.c01.d34
+F	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[2].MuteOnFeedback	c02.c03.c01.d33
+F	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[2].VolumeFeedback	c02.c03.c01.a2
+F	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[3].MuteOffFeedback	c02.c03.c01.d36
+F	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[3].MuteOnFeedback	c02.c03.c01.d35
+F	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[3].VolumeFeedback	c02.c03.c01.a3
+F	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[4].MuteOffFeedback	c02.c03.c01.d38
+F	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[4].MuteOnFeedback	c02.c03.c01.d37
+F	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[4].VolumeFeedback	c02.c03.c01.a4
+F	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[5].MuteOffFeedback	c02.c03.c01.d40
+F	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[5].MuteOnFeedback	c02.c03.c01.d39
+F	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[5].VolumeFeedback	c02.c03.c01.a5
+F	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[6].MuteOffFeedback	c02.c03.c01.d42
+F	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[6].MuteOnFeedback	c02.c03.c01.d41
+F	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[6].VolumeFeedback	c02.c03.c01.a6
+F	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[7].MuteOffFeedback	c02.c03.c01.d44
+F	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[7].MuteOnFeedback	c02.c03.c01.d43
+F	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[7].VolumeFeedback	c02.c03.c01.a7
+F	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[8].MuteOffFeedback	c02.c03.c01.d46
+F	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[8].MuteOnFeedback	c02.c03.c01.d45
+F	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[8].VolumeFeedback	c02.c03.c01.a8
+F	AnalogAuxiliaryMixer[1].MonoFeedback	c02.c03.c01.d12
+F	AnalogAuxiliaryMixer[1].SourceMuteVolumeControl[1].MuteOffFeedback	c02.c03.c01.d48
+F	AnalogAuxiliaryMixer[1].SourceMuteVolumeControl[1].MuteOnFeedback	c02.c03.c01.d47
+F	AnalogAuxiliaryMixer[1].SourceMuteVolumeControl[1].VolumeFeedback	c02.c03.c01.a9
+F	AnalogAuxiliaryMixer[1].SourceMuteVolumeControl[2].MuteOffFeedback	c02.c03.c01.d50
+F	AnalogAuxiliaryMixer[1].SourceMuteVolumeControl[2].MuteOnFeedback	c02.c03.c01.d49
+F	AnalogAuxiliaryMixer[1].SourceMuteVolumeControl[2].VolumeFeedback	c02.c03.c01.a10
+F	AnalogAuxiliaryMixer[1].StereoFeedback	c02.c03.c01.d11
+F	AnalogAuxiliaryMixer[1].VolumeFeedback	c02.c03.c01.a11
+F	AnalogAuxiliaryMixer[2].AuxiliaryMuteControl.MuteOffFeedback	c02.c03.c02.d2
+F	AnalogAuxiliaryMixer[2].AuxiliaryMuteControl.MuteOnFeedback	c02.c03.c02.d1
+F	AnalogAuxiliaryMixer[2].ClippingEnabledFeedback	c02.c03.c02.d51
+F	AnalogAuxiliaryMixer[2].DelayFeedback	c02.c03.c02.a12
+F	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[1].MuteOffFeedback	c02.c03.c02.d32
+F	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[1].MuteOnFeedback	c02.c03.c02.d31
+F	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[1].VolumeFeedback	c02.c03.c02.a1
+F	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[2].MuteOffFeedback	c02.c03.c02.d34
+F	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[2].MuteOnFeedback	c02.c03.c02.d33
+F	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[2].VolumeFeedback	c02.c03.c02.a2
+F	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[3].MuteOffFeedback	c02.c03.c02.d36
+F	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[3].MuteOnFeedback	c02.c03.c02.d35
+F	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[3].VolumeFeedback	c02.c03.c02.a3
+F	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[4].MuteOffFeedback	c02.c03.c02.d38
+F	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[4].MuteOnFeedback	c02.c03.c02.d37
+F	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[4].VolumeFeedback	c02.c03.c02.a4
+F	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[5].MuteOffFeedback	c02.c03.c02.d40
+F	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[5].MuteOnFeedback	c02.c03.c02.d39
+F	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[5].VolumeFeedback	c02.c03.c02.a5
+F	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[6].MuteOffFeedback	c02.c03.c02.d42
+F	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[6].MuteOnFeedback	c02.c03.c02.d41
+F	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[6].VolumeFeedback	c02.c03.c02.a6
+F	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[7].MuteOffFeedback	c02.c03.c02.d44
+F	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[7].MuteOnFeedback	c02.c03.c02.d43
+F	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[7].VolumeFeedback	c02.c03.c02.a7
+F	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[8].MuteOffFeedback	c02.c03.c02.d46
+F	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[8].MuteOnFeedback	c02.c03.c02.d45
+F	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[8].VolumeFeedback	c02.c03.c02.a8
+F	AnalogAuxiliaryMixer[2].MonoFeedback	c02.c03.c02.d12
+F	AnalogAuxiliaryMixer[2].SourceMuteVolumeControl[1].MuteOffFeedback	c02.c03.c02.d48
+F	AnalogAuxiliaryMixer[2].SourceMuteVolumeControl[1].MuteOnFeedback	c02.c03.c02.d47
+F	AnalogAuxiliaryMixer[2].SourceMuteVolumeControl[1].VolumeFeedback	c02.c03.c02.a9
+F	AnalogAuxiliaryMixer[2].SourceMuteVolumeControl[2].MuteOffFeedback	c02.c03.c02.d50
+F	AnalogAuxiliaryMixer[2].SourceMuteVolumeControl[2].MuteOnFeedback	c02.c03.c02.d49
+F	AnalogAuxiliaryMixer[2].SourceMuteVolumeControl[2].VolumeFeedback	c02.c03.c02.a10
+F	AnalogAuxiliaryMixer[2].StereoFeedback	c02.c03.c02.d11
+F	AnalogAuxiliaryMixer[2].VolumeFeedback	c02.c03.c02.a11
+F	Audio.MicrophoneLineChannels[1].GainFeedBack	c01.c09.a1
+F	Audio.MicrophoneLineChannels[1].MicrophoneGainFeedback	c01.c09.a9
+F	Audio.MicrophoneLineChannels[1].MicrophoneLineClippingFeedback	c01.c09.d37
+F	Audio.MicrophoneLineChannels[1].MicrophoneLineModeFeedback	c01.c09.a11
+F	Audio.MicrophoneLineChannels[1].MuteOffFeedBack	c01.c09.d22
+F	Audio.MicrophoneLineChannels[1].MuteOnFeedBack	c01.c09.d21
+F	Audio.MicrophoneLineChannels[1].PhantomPowerDisabledFeedback	c01.c09.d4
+F	Audio.MicrophoneLineChannels[1].PhantomPowerEnabledFeedback	c01.c09.d3
+F	Audio.MicrophoneLineChannels[2].GainFeedBack	c01.c09.a2
+F	Audio.MicrophoneLineChannels[2].MicrophoneGainFeedback	c01.c09.a10
+F	Audio.MicrophoneLineChannels[2].MicrophoneLineClippingFeedback	c01.c09.d38
+F	Audio.MicrophoneLineChannels[2].MicrophoneLineModeFeedback	c01.c09.a12
+F	Audio.MicrophoneLineChannels[2].MuteOffFeedBack	c01.c09.d24
+F	Audio.MicrophoneLineChannels[2].MuteOnFeedBack	c01.c09.d23
+F	Audio.MicrophoneLineChannels[2].PhantomPowerDisabledFeedback	c01.c09.d8
+F	Audio.MicrophoneLineChannels[2].PhantomPowerEnabledFeedback	c01.c09.d7
+F	Audio.MicrophoneLineChannels[3].GainFeedBack	c01.c09.a3
+F	Audio.MicrophoneLineChannels[3].MicrophoneLineClippingFeedback	c01.c09.d39
+F	Audio.MicrophoneLineChannels[3].MuteOffFeedBack	c01.c09.d26
+F	Audio.MicrophoneLineChannels[3].MuteOnFeedBack	c01.c09.d25
+F	Audio.MicrophoneLineChannels[4].GainFeedBack	c01.c09.a4
+F	Audio.MicrophoneLineChannels[4].MicrophoneLineClippingFeedback	c01.c09.d40
+F	Audio.MicrophoneLineChannels[4].MuteOffFeedBack	c01.c09.d28
+F	Audio.MicrophoneLineChannels[4].MuteOnFeedBack	c01.c09.d27
+F	Audio.MicrophoneLineChannels[5].GainFeedBack	c01.c09.a5
+F	Audio.MicrophoneLineChannels[5].MicrophoneLineClippingFeedback	c01.c09.d41
+F	Audio.MicrophoneLineChannels[5].MuteOnFeedBack	c01.c09.d29
+F	Audio.MicrophoneLineChannels[6].GainFeedBack	c01.c09.a6
+F	Audio.MicrophoneLineChannels[6].MicrophoneLineClippingFeedback	c01.c09.d42
+F	Audio.MicrophoneLineChannels[6].MuteOnFeedBack	c01.c09.d31
+F	Audio.MicrophoneLineChannels[7].GainFeedBack	c01.c09.a7
+F	Audio.MicrophoneLineChannels[7].MicrophoneLineClippingFeedback	c01.c09.d43
+F	Audio.MicrophoneLineChannels[7].MuteOffFeedBack	c01.c09.d34
+F	Audio.MicrophoneLineChannels[7].MuteOnFeedBack	c01.c09.d33
+F	Audio.MicrophoneLineChannels[8].GainFeedBack	c01.c09.a8
+F	Audio.MicrophoneLineChannels[8].MicrophoneLineClippingFeedback	c01.c09.d44
+F	Audio.MicrophoneLineChannels[8].MuteOnFeedBack	c01.c09.d35
+F	AutoRouteOffFeedback	d12
+F	AutoRouteOnFeedback	d11
+F	ConfigurationErrorFeedback	a21
+F	DmLiteInputs[1].InputPort.Audio.AudioChannelsFeedback	c01.c07.a32
+F	DmLiteInputs[1].InputPort.Audio.AudioFormatFeedback	c01.c07.a31
+F	DmLiteInputs[1].InputPort.ContentStreamTypeFeedback	c01.c07.a23
+F	DmLiteInputs[1].InputPort.EdidNameFeedback	c01.c07.s1
+F	DmLiteInputs[1].InputPort.HdcpReceiveCapability	c01.c07.a1
+F	DmLiteInputs[1].InputPort.HdcpSupportedLevelFeedback	c01.c07.a22
+F	DmLiteInputs[1].InputPort.Priority	c01.c07.a3
+F	DmLiteInputs[1].InputPort.RemoteTransmitterDetectedFeedback	c01.c07.d1
+F	DmLiteInputs[1].InputPort.RemoteTransmitterFirmwareVersionFeedback	c01.c07.s23
+F	DmLiteInputs[1].InputPort.RemoteTransmitterModelFeedback	c01.c07.s21
+F	DmLiteInputs[1].InputPort.RemoteTransmitterSerialNumberFeedback	c01.c07.s22
+F	DmLiteInputs[1].InputPort.StreamCec.ErrorFeedback	c01.c07.d5
+F	DmLiteInputs[1].InputPort.StreamCec.Received	c01.c07.s12
+F	DmLiteInputs[1].InputPort.SyncDetectedFeedback	c01.c07.d2
+F	DmLiteInputs[1].InputPort.VideoAttributes.AspectRatioFeedback	c01.c07.a14
+F	DmLiteInputs[1].InputPort.VideoAttributes.ColorSpaceFeedback	c01.c07.a34
+F	DmLiteInputs[1].InputPort.VideoAttributes.DeepColorFeedback	c01.c07.a33
+F	DmLiteInputs[1].InputPort.VideoAttributes.FramesPerSecondFeedback	c01.c07.a13
+F	DmLiteInputs[1].InputPort.VideoAttributes.HdcpStateFeedback	c01.c07.a21
+F	DmLiteInputs[1].InputPort.VideoAttributes.HorizontalResolutionFeedback	c01.c07.a11
+F	DmLiteInputs[1].InputPort.VideoAttributes.InterlacedFeedback	c01.c07.d3
+F	DmLiteInputs[1].InputPort.VideoAttributes.VerticalResolutionFeedback	c01.c07.a12
+F	DmLiteInputs[1].NameFeedback	s7
+F	DmLiteInputs[2].InputPort.Audio.AudioChannelsFeedback	c01.c08.a32
+F	DmLiteInputs[2].InputPort.Audio.AudioFormatFeedback	c01.c08.a31
+F	DmLiteInputs[2].InputPort.ContentStreamTypeFeedback	c01.c08.a23
+F	DmLiteInputs[2].InputPort.EdidNameFeedback	c01.c08.s1
+F	DmLiteInputs[2].InputPort.HdcpReceiveCapability	c01.c08.a1
+F	DmLiteInputs[2].InputPort.HdcpSupportedLevelFeedback	c01.c08.a22
+F	DmLiteInputs[2].InputPort.Priority	c01.c08.a3
+F	DmLiteInputs[2].InputPort.RemoteTransmitterDetectedFeedback	c01.c08.d1
+F	DmLiteInputs[2].InputPort.RemoteTransmitterFirmwareVersionFeedback	c01.c08.s23
+F	DmLiteInputs[2].InputPort.RemoteTransmitterModelFeedback	c01.c08.s21
+F	DmLiteInputs[2].InputPort.RemoteTransmitterSerialNumberFeedback	c01.c08.s22
+F	DmLiteInputs[2].InputPort.StreamCec.ErrorFeedback	c01.c08.d5
+F	DmLiteInputs[2].InputPort.StreamCec.Received	c01.c08.s12
+F	DmLiteInputs[2].InputPort.SyncDetectedFeedback	c01.c08.d2
+F	DmLiteInputs[2].InputPort.VideoAttributes.AspectRatioFeedback	c01.c08.a14
+F	DmLiteInputs[2].InputPort.VideoAttributes.ColorSpaceFeedback	c01.c08.a34
+F	DmLiteInputs[2].InputPort.VideoAttributes.DeepColorFeedback	c01.c08.a33
+F	DmLiteInputs[2].InputPort.VideoAttributes.FramesPerSecondFeedback	c01.c08.a13
+F	DmLiteInputs[2].InputPort.VideoAttributes.HdcpStateFeedback	c01.c08.a21
+F	DmLiteInputs[2].InputPort.VideoAttributes.HorizontalResolutionFeedback	c01.c08.a11
+F	DmLiteInputs[2].InputPort.VideoAttributes.InterlacedFeedback	c01.c08.d3
+F	DmLiteInputs[2].InputPort.VideoAttributes.VerticalResolutionFeedback	c01.c08.a12
+F	DmLiteInputs[2].NameFeedback	s8
+F	DownloadConfigurationFeedback	d51
+F	FirmwareVersionFeedback	s23
+F	FollowOutputOffFeedback	d16
+F	FollowOutputOnFeedback	d15
+F	FrontPanelLedDisabledFeedback	d25
+F	FrontPanelLedEnabledFeedback	d24
+F	FrontPanelLockDisabledFeedback	d22
+F	FrontPanelLockEnabledFeedback	d21
+F	HdmiDmLiteOutputs[1].BackgroundImage.DisabledFeedback	c02.c01.c04.d102
+F	HdmiDmLiteOutputs[1].BackgroundImage.EnabledFeedback	c02.c01.c04.d101
+F	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.ErrorCodeFeedback	c02.c01.c04.c01.a201
+F	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.ErrorTextFeedback	c02.c01.c04.c01.s201
+F	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[10]	c02.c01.c04.c01.d110
+F	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[11]	c02.c01.c04.c01.d111
+F	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[12]	c02.c01.c04.c01.d112
+F	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[13]	c02.c01.c04.c01.d113
+F	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[14]	c02.c01.c04.c01.d114
+F	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[15]	c02.c01.c04.c01.d115
+F	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[16]	c02.c01.c04.c01.d116
+F	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[17]	c02.c01.c04.c01.d117
+F	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[18]	c02.c01.c04.c01.d118
+F	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[19]	c02.c01.c04.c01.d119
+F	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[1]	c02.c01.c04.c01.d101
+F	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[20]	c02.c01.c04.c01.d120
+F	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[2]	c02.c01.c04.c01.d102
+F	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[3]	c02.c01.c04.c01.d103
+F	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[4]	c02.c01.c04.c01.d104
+F	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[5]	c02.c01.c04.c01.d105
+F	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[6]	c02.c01.c04.c01.d106
+F	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[7]	c02.c01.c04.c01.d107
+F	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[8]	c02.c01.c04.c01.d108
+F	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[9]	c02.c01.c04.c01.d109
+F	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.SelectImageByIndexFeedback	c02.c01.c04.c01.a101
+F	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.SelectImageByNameFeedback	c02.c01.c04.c01.s101
+F	HdmiDmLiteOutputs[1].BackgroundImage.NoVideoTimeoutFeedback	c02.c01.c04.a201
+F	HdmiDmLiteOutputs[1].BackgroundImage.RemoteDriveImage.ErrorCodeFeedback	c02.c01.c04.c02.a101
+F	HdmiDmLiteOutputs[1].BackgroundImage.RemoteDriveImage.ErrorDetailFeedback	c02.c01.c04.c02.s301
+F	HdmiDmLiteOutputs[1].BackgroundImage.RemoteDriveImage.ErrorTextFeedback	c02.c01.c04.c02.s201
+F	HdmiDmLiteOutputs[1].BackgroundImage.RemoteDriveImage.RefreshImageDisabledFeedback	c02.c01.c04.c02.d202
+F	HdmiDmLiteOutputs[1].BackgroundImage.RemoteDriveImage.RefreshImageEnabledFeedback	c02.c01.c04.c02.d201
+F	HdmiDmLiteOutputs[1].BackgroundImage.RemoteDriveImage.RefreshRateFeedback	c02.c01.c04.c02.a201
+F	HdmiDmLiteOutputs[1].BackgroundImage.RemoteDriveImage.RemotePathFeedback	c02.c01.c04.c02.s101
+F	HdmiDmLiteOutputs[1].BackgroundImage.RetrievalModeFeedback	c02.c01.c04.a101
+F	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.AutomaticPowerSettingsDisabledFeedback	c02.c01.c01.d19
+F	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.AutomaticPowerSettingsEnabledFeedback	c02.c01.c01.d18
+F	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.ConnectedDevice.Manufacturer	c02.c01.c01.s1
+F	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.ConnectedDevice.Name	c02.c01.c01.s2
+F	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.ConnectedDevice.PreferredTiming	c02.c01.c01.s3
+F	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.ConnectedDevice.SerialNumber	c02.c01.c01.s4
+F	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.DisabledByHdcpFeedback	c02.c01.c01.d2
+F	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.DmLiteModeFeedback	c02.c01.c01.a2
+F	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.HdcpTransmitterModeFeedback	c02.c01.c01.a12
+F	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.HotPlugDetectedFeedback	c02.c01.c01.d1
+F	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.OutputDisabledFeedback	c02.c01.c01.d14
+F	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.OutputEnabledFeedback	c02.c01.c01.d13
+F	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.RemoteReceiverDetectedFeedback	c02.c01.c01.d17
+F	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.SinkHdcpCapabilityFeedback	c02.c01.c01.a26
+F	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.StreamCec.ErrorFeedback	c02.c01.c01.d3
+F	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.StreamCec.Received	c02.c01.c01.s12
+F	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.TransmittingFeedback	c02.c01.c01.d4
+F	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.VideoAttributes.HdcpStateFeedback	c02.c01.c01.a25
+F	HdmiDmLiteOutputs[1].DmLiteOutput.NameFeedback	s25
+F	HdmiDmLiteOutputs[1].HdmiOutput.HdmiOutputPort.AutomaticPowerSettingsDisabledFeedback	c02.c01.c02.d19
+F	HdmiDmLiteOutputs[1].HdmiOutput.HdmiOutputPort.AutomaticPowerSettingsEnabledFeedback	c02.c01.c02.d18
+F	HdmiDmLiteOutputs[1].HdmiOutput.HdmiOutputPort.ConnectedDevice.Manufacturer	c02.c01.c02.s1
+F	HdmiDmLiteOutputs[1].HdmiOutput.HdmiOutputPort.ConnectedDevice.Name	c02.c01.c02.s2
+F	HdmiDmLiteOutputs[1].HdmiOutput.HdmiOutputPort.ConnectedDevice.PreferredTiming	c02.c01.c02.s3
+F	HdmiDmLiteOutputs[1].HdmiOutput.HdmiOutputPort.ConnectedDevice.SerialNumber	c02.c01.c02.s4
+F	HdmiDmLiteOutputs[1].HdmiOutput.HdmiOutputPort.DisabledByHdcpFeedback	c02.c01.c02.d2
+F	HdmiDmLiteOutputs[1].HdmiOutput.HdmiOutputPort.HdcpTransmitterModeFeedback	c02.c01.c02.a12
+F	HdmiDmLiteOutputs[1].HdmiOutput.HdmiOutputPort.HotPlugDetectedFeedback	c02.c01.c02.d1
+F	HdmiDmLiteOutputs[1].HdmiOutput.HdmiOutputPort.OutputDisabledFeedback	c02.c01.c02.d14
+F	HdmiDmLiteOutputs[1].HdmiOutput.HdmiOutputPort.OutputEnabledFeedback	c02.c01.c02.d13
+F	HdmiDmLiteOutputs[1].HdmiOutput.HdmiOutputPort.SinkHdcpCapabilityFeedback	c02.c01.c02.a26
+F	HdmiDmLiteOutputs[1].HdmiOutput.HdmiOutputPort.StreamCec.ErrorFeedback	c02.c01.c02.d3
+F	HdmiDmLiteOutputs[1].HdmiOutput.HdmiOutputPort.StreamCec.Received	c02.c01.c02.s12
+F	HdmiDmLiteOutputs[1].HdmiOutput.HdmiOutputPort.TransmittingFeedback	c02.c01.c02.d4
+F	HdmiDmLiteOutputs[1].HdmiOutput.HdmiOutputPort.VideoAttributes.HdcpStateFeedback	c02.c01.c02.a25
+F	HdmiDmLiteOutputs[1].HdmiOutput.NameFeedback	s26
+F	HdmiDmLiteOutputs[1].ImageOverlay.DisableFeedback	c02.c01.c05.d102
+F	HdmiDmLiteOutputs[1].ImageOverlay.EnableFeedback	c02.c01.c05.d101
+F	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.ErrorCodeFeedback	c02.c01.c05.c01.a201
+F	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.ErrorTextFeedback	c02.c01.c05.c01.s201
+F	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[10]	c02.c01.c05.c01.d110
+F	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[11]	c02.c01.c05.c01.d111
+F	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[12]	c02.c01.c05.c01.d112
+F	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[13]	c02.c01.c05.c01.d113
+F	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[14]	c02.c01.c05.c01.d114
+F	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[15]	c02.c01.c05.c01.d115
+F	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[16]	c02.c01.c05.c01.d116
+F	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[17]	c02.c01.c05.c01.d117
+F	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[18]	c02.c01.c05.c01.d118
+F	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[19]	c02.c01.c05.c01.d119
+F	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[1]	c02.c01.c05.c01.d101
+F	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[20]	c02.c01.c05.c01.d120
+F	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[2]	c02.c01.c05.c01.d102
+F	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[3]	c02.c01.c05.c01.d103
+F	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[4]	c02.c01.c05.c01.d104
+F	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[5]	c02.c01.c05.c01.d105
+F	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[6]	c02.c01.c05.c01.d106
+F	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[7]	c02.c01.c05.c01.d107
+F	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[8]	c02.c01.c05.c01.d108
+F	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[9]	c02.c01.c05.c01.d109
+F	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.SelectImageByIndexFeedback	c02.c01.c05.c01.a101
+F	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.SelectImageByNameFeedback	c02.c01.c05.c01.s101
+F	HdmiDmLiteOutputs[1].ImageOverlay.LocationFeedback	c02.c01.c05.a201
+F	HdmiDmLiteOutputs[1].ImageOverlay.RemoteDriveImage.ErrorCodeFeedback	c02.c01.c05.c02.a101
+F	HdmiDmLiteOutputs[1].ImageOverlay.RemoteDriveImage.ErrorDetailFeedback	c02.c01.c05.c02.s301
+F	HdmiDmLiteOutputs[1].ImageOverlay.RemoteDriveImage.ErrorTextFeedback	c02.c01.c05.c02.s201
+F	HdmiDmLiteOutputs[1].ImageOverlay.RemoteDriveImage.RefreshImageDisabledFeedback	c02.c01.c05.c02.d202
+F	HdmiDmLiteOutputs[1].ImageOverlay.RemoteDriveImage.RefreshImageEnabledFeedback	c02.c01.c05.c02.d201
+F	HdmiDmLiteOutputs[1].ImageOverlay.RemoteDriveImage.RefreshRateFeedback	c02.c01.c05.c02.a201
+F	HdmiDmLiteOutputs[1].ImageOverlay.RemoteDriveImage.RemotePathFeedback	c02.c01.c05.c02.s101
+F	HdmiDmLiteOutputs[1].ImageOverlay.RetrievalModeFeedback	c02.c01.c05.a101
+F	HdmiDmLiteOutputs[1].ImageOverlay.TransparencyFeedback	c02.c01.c05.a301
+F	HdmiDmLiteOutputs[1].ImageOverlay.XPositionFeedback	c02.c01.c05.a202
+F	HdmiDmLiteOutputs[1].ImageOverlay.YPositionFeedback	c02.c01.c05.a203
+F	HdmiDmLiteOutputs[1].Mixer.ClippingEnabledFeedback	c02.c01.c06.d51
+F	HdmiDmLiteOutputs[1].Mixer.DelayFeedback	c02.c01.c06.a12
+F	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[1].MuteOffFeedback	c02.c01.c06.d32
+F	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[1].MuteOnFeedback	c02.c01.c06.d31
+F	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[1].VolumeFeedback	c02.c01.c06.a1
+F	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[2].MuteOffFeedback	c02.c01.c06.d34
+F	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[2].MuteOnFeedback	c02.c01.c06.d33
+F	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[2].VolumeFeedback	c02.c01.c06.a2
+F	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[3].MuteOffFeedback	c02.c01.c06.d36
+F	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[3].MuteOnFeedback	c02.c01.c06.d35
+F	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[3].VolumeFeedback	c02.c01.c06.a3
+F	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[4].MuteOffFeedback	c02.c01.c06.d38
+F	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[4].MuteOnFeedback	c02.c01.c06.d37
+F	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[4].VolumeFeedback	c02.c01.c06.a4
+F	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[5].MuteOffFeedback	c02.c01.c06.d40
+F	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[5].MuteOnFeedback	c02.c01.c06.d39
+F	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[5].VolumeFeedback	c02.c01.c06.a5
+F	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[6].MuteOffFeedback	c02.c01.c06.d42
+F	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[6].MuteOnFeedback	c02.c01.c06.d41
+F	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[6].VolumeFeedback	c02.c01.c06.a6
+F	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[7].MuteOffFeedback	c02.c01.c06.d44
+F	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[7].MuteOnFeedback	c02.c01.c06.d43
+F	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[7].VolumeFeedback	c02.c01.c06.a7
+F	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[8].MuteOffFeedback	c02.c01.c06.d46
+F	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[8].MuteOnFeedback	c02.c01.c06.d45
+F	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[8].VolumeFeedback	c02.c01.c06.a8
+F	HdmiDmLiteOutputs[1].Mixer.MonoFeedback	c02.c01.c06.d12
+F	HdmiDmLiteOutputs[1].Mixer.SourceMuteVolumeContorl[1].MuteOffFeedback	c02.c01.c06.d48
+F	HdmiDmLiteOutputs[1].Mixer.SourceMuteVolumeContorl[1].MuteOnFeedback	c02.c01.c06.d47
+F	HdmiDmLiteOutputs[1].Mixer.SourceMuteVolumeContorl[1].VolumeFeedback	c02.c01.c06.a9
+F	HdmiDmLiteOutputs[1].Mixer.StereoFeedback	c02.c01.c06.d11
+F	HdmiDmLiteOutputs[1].Mixer.VolumeFeedback	c02.c01.c06.a11
+F	HdmiDmLiteOutputs[1].NameFeedback	s11
+F	HdmiDmLiteOutputs[1].OutputPort.AudioMixingOffFeedback	c02.c01.d22
+F	HdmiDmLiteOutputs[1].OutputPort.AudioMixingOnFeedback	c02.c01.d21
+F	HdmiDmLiteOutputs[1].OutputPort.AudioOutput.AudioChannelsFeedback	c02.c01.a28
+F	HdmiDmLiteOutputs[1].OutputPort.AudioOutput.AudioFormatFeedback	c02.c01.a27
+F	HdmiDmLiteOutputs[1].OutputPort.MuteOffFeedback	c02.c01.d24
+F	HdmiDmLiteOutputs[1].OutputPort.MuteOnFeedback	c02.c01.d23
+F	HdmiDmLiteOutputs[1].OutputPort.OccupancyDetectedFeedback	c02.c01.d20
+F	HdmiDmLiteOutputs[1].OutputPort.ResolutionFeedback	c02.c01.a3
+F	HdmiDmLiteOutputs[1].OutputPort.ScalerScalingModeFeedback	c02.c01.a34
+F	HdmiDmLiteOutputs[1].OutputPort.UnderScanFeedback	c02.c01.a5
+F	HdmiDmLiteOutputs[1].OutputPort.VacancyDetectedFeedback	c02.c01.d19
+F	HdmiDmLiteOutputs[1].OutputPort.VideoAttributes.AspectRatioFeedback	c02.c01.a24
+F	HdmiDmLiteOutputs[1].OutputPort.VideoAttributes.AspectRatioModeFeedback	c02.c01.a4
+F	HdmiDmLiteOutputs[1].OutputPort.VideoAttributes.ColorSpaceFeedback	c02.c01.a31
+F	HdmiDmLiteOutputs[1].OutputPort.VideoAttributes.ColorSpaceModeFeedback	c02.c01.a33
+F	HdmiDmLiteOutputs[1].OutputPort.VideoAttributes.DeepColorFeedback	c02.c01.a29
+F	HdmiDmLiteOutputs[1].OutputPort.VideoAttributes.FramesPerSecondFeedback	c02.c01.a23
+F	HdmiDmLiteOutputs[1].OutputPort.VideoAttributes.HorizontalResolutionFeedback	c02.c01.a21
+F	HdmiDmLiteOutputs[1].OutputPort.VideoAttributes.InterlacedFeedback	c02.c01.d5
+F	HdmiDmLiteOutputs[1].OutputPort.VideoAttributes.MaximumColorDepthFeedback	c02.c01.a30
+F	HdmiDmLiteOutputs[1].OutputPort.VideoAttributes.VerticalResolutionFeedback	c02.c01.a22
+F	HdmiDmLiteOutputs[1].OutputPort.VideoBlankDisabledFeedback	c02.c01.d16
+F	HdmiDmLiteOutputs[1].OutputPort.VideoBlankEnabledFeedback	c02.c01.d15
+F	HdmiDmLiteOutputs[1].TextOverlay.LocationFeedback	c02.c01.c03.a1
+F	HdmiDmLiteOutputs[1].TextOverlay.TextFeedback	c02.c01.c03.s1
+F	HdmiDmLiteOutputs[1].TextOverlay.TransparencyFeedback	c02.c01.c03.a4
+F	HdmiDmLiteOutputs[1].TextOverlay.XPositionFeedback	c02.c01.c03.a2
+F	HdmiDmLiteOutputs[1].TextOverlay.YPositionFeedback	c02.c01.c03.a3
+F	HdmiDmLiteOutputs[1].VideoOutFeedback	a1
+F	HdmiDmLiteOutputs[2].BackgroundImage.DisabledFeedback	c02.c02.c04.d102
+F	HdmiDmLiteOutputs[2].BackgroundImage.EnabledFeedback	c02.c02.c04.d101
+F	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.ErrorCodeFeedback	c02.c02.c04.c01.a201
+F	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.ErrorTextFeedback	c02.c02.c04.c01.s201
+F	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[10]	c02.c02.c04.c01.d110
+F	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[11]	c02.c02.c04.c01.d111
+F	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[12]	c02.c02.c04.c01.d112
+F	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[13]	c02.c02.c04.c01.d113
+F	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[14]	c02.c02.c04.c01.d114
+F	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[15]	c02.c02.c04.c01.d115
+F	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[16]	c02.c02.c04.c01.d116
+F	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[17]	c02.c02.c04.c01.d117
+F	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[18]	c02.c02.c04.c01.d118
+F	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[19]	c02.c02.c04.c01.d119
+F	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[1]	c02.c02.c04.c01.d101
+F	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[20]	c02.c02.c04.c01.d120
+F	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[2]	c02.c02.c04.c01.d102
+F	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[3]	c02.c02.c04.c01.d103
+F	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[4]	c02.c02.c04.c01.d104
+F	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[5]	c02.c02.c04.c01.d105
+F	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[6]	c02.c02.c04.c01.d106
+F	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[7]	c02.c02.c04.c01.d107
+F	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[8]	c02.c02.c04.c01.d108
+F	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[9]	c02.c02.c04.c01.d109
+F	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.SelectImageByIndexFeedback	c02.c02.c04.c01.a101
+F	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.SelectImageByNameFeedback	c02.c02.c04.c01.s101
+F	HdmiDmLiteOutputs[2].BackgroundImage.NoVideoTimeoutFeedback	c02.c02.c04.a201
+F	HdmiDmLiteOutputs[2].BackgroundImage.RemoteDriveImage.ErrorCodeFeedback	c02.c02.c04.c02.a101
+F	HdmiDmLiteOutputs[2].BackgroundImage.RemoteDriveImage.ErrorDetailFeedback	c02.c02.c04.c02.s301
+F	HdmiDmLiteOutputs[2].BackgroundImage.RemoteDriveImage.ErrorTextFeedback	c02.c02.c04.c02.s201
+F	HdmiDmLiteOutputs[2].BackgroundImage.RemoteDriveImage.RefreshImageDisabledFeedback	c02.c02.c04.c02.d202
+F	HdmiDmLiteOutputs[2].BackgroundImage.RemoteDriveImage.RefreshImageEnabledFeedback	c02.c02.c04.c02.d201
+F	HdmiDmLiteOutputs[2].BackgroundImage.RemoteDriveImage.RefreshRateFeedback	c02.c02.c04.c02.a201
+F	HdmiDmLiteOutputs[2].BackgroundImage.RemoteDriveImage.RemotePathFeedback	c02.c02.c04.c02.s101
+F	HdmiDmLiteOutputs[2].BackgroundImage.RetrievalModeFeedback	c02.c02.c04.a101
+F	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.AutomaticPowerSettingsDisabledFeedback	c02.c02.c01.d19
+F	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.AutomaticPowerSettingsEnabledFeedback	c02.c02.c01.d18
+F	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.ConnectedDevice.Manufacturer	c02.c02.c01.s1
+F	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.ConnectedDevice.Name	c02.c02.c01.s2
+F	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.ConnectedDevice.PreferredTiming	c02.c02.c01.s3
+F	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.ConnectedDevice.SerialNumber	c02.c02.c01.s4
+F	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.DisabledByHdcpFeedback	c02.c02.c01.d2
+F	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.DmLiteModeFeedback	c02.c02.c01.a2
+F	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.HdcpTransmitterModeFeedback	c02.c02.c01.a12
+F	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.HotPlugDetectedFeedback	c02.c02.c01.d1
+F	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.OutputDisabledFeedback	c02.c02.c01.d14
+F	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.OutputEnabledFeedback	c02.c02.c01.d13
+F	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.RemoteReceiverDetectedFeedback	c02.c02.c01.d17
+F	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.SinkHdcpCapabilityFeedback	c02.c02.c01.a26
+F	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.StreamCec.ErrorFeedback	c02.c02.c01.d3
+F	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.StreamCec.Received	c02.c02.c01.s12
+F	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.TransmittingFeedback	c02.c02.c01.d4
+F	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.VideoAttributes.HdcpStateFeedback	c02.c02.c01.a25
+F	HdmiDmLiteOutputs[2].DmLiteOutput.NameFeedback	s27
+F	HdmiDmLiteOutputs[2].HdmiOutput.HdmiOutputPort.AutomaticPowerSettingsDisabledFeedback	c02.c02.c02.d19
+F	HdmiDmLiteOutputs[2].HdmiOutput.HdmiOutputPort.AutomaticPowerSettingsEnabledFeedback	c02.c02.c02.d18
+F	HdmiDmLiteOutputs[2].HdmiOutput.HdmiOutputPort.ConnectedDevice.Manufacturer	c02.c02.c02.s1
+F	HdmiDmLiteOutputs[2].HdmiOutput.HdmiOutputPort.ConnectedDevice.Name	c02.c02.c02.s2
+F	HdmiDmLiteOutputs[2].HdmiOutput.HdmiOutputPort.ConnectedDevice.PreferredTiming	c02.c02.c02.s3
+F	HdmiDmLiteOutputs[2].HdmiOutput.HdmiOutputPort.ConnectedDevice.SerialNumber	c02.c02.c02.s4
+F	HdmiDmLiteOutputs[2].HdmiOutput.HdmiOutputPort.DisabledByHdcpFeedback	c02.c02.c02.d2
+F	HdmiDmLiteOutputs[2].HdmiOutput.HdmiOutputPort.HdcpTransmitterModeFeedback	c02.c02.c02.a12
+F	HdmiDmLiteOutputs[2].HdmiOutput.HdmiOutputPort.HotPlugDetectedFeedback	c02.c02.c02.d1
+F	HdmiDmLiteOutputs[2].HdmiOutput.HdmiOutputPort.OutputDisabledFeedback	c02.c02.c02.d14
+F	HdmiDmLiteOutputs[2].HdmiOutput.HdmiOutputPort.OutputEnabledFeedback	c02.c02.c02.d13
+F	HdmiDmLiteOutputs[2].HdmiOutput.HdmiOutputPort.SinkHdcpCapabilityFeedback	c02.c02.c02.a26
+F	HdmiDmLiteOutputs[2].HdmiOutput.HdmiOutputPort.StreamCec.ErrorFeedback	c02.c02.c02.d3
+F	HdmiDmLiteOutputs[2].HdmiOutput.HdmiOutputPort.StreamCec.Received	c02.c02.c02.s12
+F	HdmiDmLiteOutputs[2].HdmiOutput.HdmiOutputPort.TransmittingFeedback	c02.c02.c02.d4
+F	HdmiDmLiteOutputs[2].HdmiOutput.HdmiOutputPort.VideoAttributes.HdcpStateFeedback	c02.c02.c02.a25
+F	HdmiDmLiteOutputs[2].HdmiOutput.NameFeedback	s28
+F	HdmiDmLiteOutputs[2].ImageOverlay.DisableFeedback	c02.c02.c05.d102
+F	HdmiDmLiteOutputs[2].ImageOverlay.EnableFeedback	c02.c02.c05.d101
+F	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.ErrorCodeFeedback	c02.c02.c05.c01.a201
+F	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.ErrorTextFeedback	c02.c02.c05.c01.s201
+F	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[10]	c02.c02.c05.c01.d110
+F	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[11]	c02.c02.c05.c01.d111
+F	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[12]	c02.c02.c05.c01.d112
+F	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[13]	c02.c02.c05.c01.d113
+F	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[14]	c02.c02.c05.c01.d114
+F	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[15]	c02.c02.c05.c01.d115
+F	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[16]	c02.c02.c05.c01.d116
+F	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[17]	c02.c02.c05.c01.d117
+F	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[18]	c02.c02.c05.c01.d118
+F	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[19]	c02.c02.c05.c01.d119
+F	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[1]	c02.c02.c05.c01.d101
+F	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[20]	c02.c02.c05.c01.d120
+F	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[2]	c02.c02.c05.c01.d102
+F	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[3]	c02.c02.c05.c01.d103
+F	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[4]	c02.c02.c05.c01.d104
+F	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[5]	c02.c02.c05.c01.d105
+F	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[6]	c02.c02.c05.c01.d106
+F	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[7]	c02.c02.c05.c01.d107
+F	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[8]	c02.c02.c05.c01.d108
+F	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[9]	c02.c02.c05.c01.d109
+F	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.SelectImageByIndexFeedback	c02.c02.c05.c01.a101
+F	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.SelectImageByNameFeedback	c02.c02.c05.c01.s101
+F	HdmiDmLiteOutputs[2].ImageOverlay.LocationFeedback	c02.c02.c05.a201
+F	HdmiDmLiteOutputs[2].ImageOverlay.RemoteDriveImage.ErrorCodeFeedback	c02.c02.c05.c02.a101
+F	HdmiDmLiteOutputs[2].ImageOverlay.RemoteDriveImage.ErrorDetailFeedback	c02.c02.c05.c02.s301
+F	HdmiDmLiteOutputs[2].ImageOverlay.RemoteDriveImage.ErrorTextFeedback	c02.c02.c05.c02.s201
+F	HdmiDmLiteOutputs[2].ImageOverlay.RemoteDriveImage.RefreshImageDisabledFeedback	c02.c02.c05.c02.d202
+F	HdmiDmLiteOutputs[2].ImageOverlay.RemoteDriveImage.RefreshImageEnabledFeedback	c02.c02.c05.c02.d201
+F	HdmiDmLiteOutputs[2].ImageOverlay.RemoteDriveImage.RefreshRateFeedback	c02.c02.c05.c02.a201
+F	HdmiDmLiteOutputs[2].ImageOverlay.RemoteDriveImage.RemotePathFeedback	c02.c02.c05.c02.s101
+F	HdmiDmLiteOutputs[2].ImageOverlay.RetrievalModeFeedback	c02.c02.c05.a101
+F	HdmiDmLiteOutputs[2].ImageOverlay.TransparencyFeedback	c02.c02.c05.a301
+F	HdmiDmLiteOutputs[2].ImageOverlay.XPositionFeedback	c02.c02.c05.a202
+F	HdmiDmLiteOutputs[2].ImageOverlay.YPositionFeedback	c02.c02.c05.a203
+F	HdmiDmLiteOutputs[2].Mixer.ClippingEnabledFeedback	c02.c02.c06.d51
+F	HdmiDmLiteOutputs[2].Mixer.DelayFeedback	c02.c02.c06.a12
+F	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[1].MuteOffFeedback	c02.c02.c06.d32
+F	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[1].MuteOnFeedback	c02.c02.c06.d31
+F	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[1].VolumeFeedback	c02.c02.c06.a1
+F	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[2].MuteOffFeedback	c02.c02.c06.d34
+F	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[2].MuteOnFeedback	c02.c02.c06.d33
+F	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[2].VolumeFeedback	c02.c02.c06.a2
+F	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[3].MuteOffFeedback	c02.c02.c06.d36
+F	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[3].MuteOnFeedback	c02.c02.c06.d35
+F	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[3].VolumeFeedback	c02.c02.c06.a3
+F	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[4].MuteOffFeedback	c02.c02.c06.d38
+F	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[4].MuteOnFeedback	c02.c02.c06.d37
+F	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[4].VolumeFeedback	c02.c02.c06.a4
+F	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[5].MuteOffFeedback	c02.c02.c06.d40
+F	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[5].MuteOnFeedback	c02.c02.c06.d39
+F	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[5].VolumeFeedback	c02.c02.c06.a5
+F	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[6].MuteOffFeedback	c02.c02.c06.d42
+F	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[6].MuteOnFeedback	c02.c02.c06.d41
+F	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[6].VolumeFeedback	c02.c02.c06.a6
+F	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[7].MuteOffFeedback	c02.c02.c06.d44
+F	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[7].MuteOnFeedback	c02.c02.c06.d43
+F	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[7].VolumeFeedback	c02.c02.c06.a7
+F	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[8].MuteOffFeedback	c02.c02.c06.d46
+F	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[8].MuteOnFeedback	c02.c02.c06.d45
+F	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[8].VolumeFeedback	c02.c02.c06.a8
+F	HdmiDmLiteOutputs[2].Mixer.MonoFeedback	c02.c02.c06.d12
+F	HdmiDmLiteOutputs[2].Mixer.SourceMuteVolumeContorl[1].MuteOffFeedback	c02.c02.c06.d48
+F	HdmiDmLiteOutputs[2].Mixer.SourceMuteVolumeContorl[1].MuteOnFeedback	c02.c02.c06.d47
+F	HdmiDmLiteOutputs[2].Mixer.SourceMuteVolumeContorl[1].VolumeFeedback	c02.c02.c06.a9
+F	HdmiDmLiteOutputs[2].Mixer.StereoFeedback	c02.c02.c06.d11
+F	HdmiDmLiteOutputs[2].Mixer.VolumeFeedback	c02.c02.c06.a11
+F	HdmiDmLiteOutputs[2].NameFeedback	s12
+F	HdmiDmLiteOutputs[2].OutputPort.AudioMixingOffFeedback	c02.c02.d22
+F	HdmiDmLiteOutputs[2].OutputPort.AudioMixingOnFeedback	c02.c02.d21
+F	HdmiDmLiteOutputs[2].OutputPort.AudioOutput.AudioChannelsFeedback	c02.c02.a28
+F	HdmiDmLiteOutputs[2].OutputPort.AudioOutput.AudioFormatFeedback	c02.c02.a27
+F	HdmiDmLiteOutputs[2].OutputPort.MuteOffFeedback	c02.c02.d24
+F	HdmiDmLiteOutputs[2].OutputPort.MuteOnFeedback	c02.c02.d23
+F	HdmiDmLiteOutputs[2].OutputPort.OccupancyDetectedFeedback	c02.c02.d20
+F	HdmiDmLiteOutputs[2].OutputPort.Resolution	c02.c01.c04.a18
+F	HdmiDmLiteOutputs[2].OutputPort.ResolutionFeedback	c02.c02.a3
+F	HdmiDmLiteOutputs[2].OutputPort.ScalerScalingModeFeedback	c02.c02.a34
+F	HdmiDmLiteOutputs[2].OutputPort.UnderScanFeedback	c02.c02.a5
+F	HdmiDmLiteOutputs[2].OutputPort.VacancyDetectedFeedback	c02.c02.d19
+F	HdmiDmLiteOutputs[2].OutputPort.VideoAttributes.AspectRatioFeedback	c02.c02.a24
+F	HdmiDmLiteOutputs[2].OutputPort.VideoAttributes.AspectRatioModeFeedback	c02.c02.a4
+F	HdmiDmLiteOutputs[2].OutputPort.VideoAttributes.ColorSpaceFeedback	c02.c02.a31
+F	HdmiDmLiteOutputs[2].OutputPort.VideoAttributes.ColorSpaceModeFeedback	c02.c02.a33
+F	HdmiDmLiteOutputs[2].OutputPort.VideoAttributes.DeepColorFeedback	c02.c02.a29
+F	HdmiDmLiteOutputs[2].OutputPort.VideoAttributes.FramesPerSecondFeedback	c02.c02.a23
+F	HdmiDmLiteOutputs[2].OutputPort.VideoAttributes.HorizontalResolutionFeedback	c02.c02.a21
+F	HdmiDmLiteOutputs[2].OutputPort.VideoAttributes.InterlacedFeedback	c02.c02.d5
+F	HdmiDmLiteOutputs[2].OutputPort.VideoAttributes.MaximumColorDepthFeedback	c02.c02.a30
+F	HdmiDmLiteOutputs[2].OutputPort.VideoAttributes.VerticalResolutionFeedback	c02.c02.a22
+F	HdmiDmLiteOutputs[2].OutputPort.VideoBlankDisabledFeedback	c02.c02.d16
+F	HdmiDmLiteOutputs[2].OutputPort.VideoBlankEnabledFeedback	c02.c02.d15
+F	HdmiDmLiteOutputs[2].TextOverlay.EnableFeedback	c02.c02.c03.d1
+F	HdmiDmLiteOutputs[2].TextOverlay.LocationFeedback	c02.c02.c03.a1
+F	HdmiDmLiteOutputs[2].TextOverlay.TextFeedback	c02.c02.c03.s1
+F	HdmiDmLiteOutputs[2].TextOverlay.TransparencyFeedback	c02.c02.c03.a4
+F	HdmiDmLiteOutputs[2].TextOverlay.XPositionFeedback	c02.c02.c03.a2
+F	HdmiDmLiteOutputs[2].TextOverlay.YPositionFeedback	c02.c02.c03.a3
+F	HdmiDmLiteOutputs[2].VideoOutFeedback	a2
+F	HdmiInputs[1].InputPort.Audio.AudioChannelsFeedback	c01.c01.a32
+F	HdmiInputs[1].InputPort.Audio.AudioFormatFeedback	c01.c01.a31
+F	HdmiInputs[1].InputPort.ContentStreamTypeFeedback	c01.c01.a23
+F	HdmiInputs[1].InputPort.EdidNameFeedback	c01.c01.s1
+F	HdmiInputs[1].InputPort.HdcpReceiveCapability	c01.c01.a1
+F	HdmiInputs[1].InputPort.HdcpSupportedLevelFeedback	c01.c01.a22
+F	HdmiInputs[1].InputPort.Priority	c01.c01.a3
+F	HdmiInputs[1].InputPort.StreamCec.ErrorFeedback	c01.c01.d5
+F	HdmiInputs[1].InputPort.StreamCec.Received	c01.c01.s12
+F	HdmiInputs[1].InputPort.SyncDetectedFeedback	c01.c01.d2
+F	HdmiInputs[1].InputPort.VideoAttributes.AspectRatioFeedback	c01.c01.a14
+F	HdmiInputs[1].InputPort.VideoAttributes.ColorSpaceFeedback	c01.c01.a34
+F	HdmiInputs[1].InputPort.VideoAttributes.DeepColorFeedback	c01.c01.a33
+F	HdmiInputs[1].InputPort.VideoAttributes.FramesPerSecondFeedback	c01.c01.a13
+F	HdmiInputs[1].InputPort.VideoAttributes.HdcpStateFeedback	c01.c01.a21
+F	HdmiInputs[1].InputPort.VideoAttributes.HorizontalResolutionFeedback	c01.c01.a11
+F	HdmiInputs[1].InputPort.VideoAttributes.InterlacedFeedback	c01.c01.d3
+F	HdmiInputs[1].InputPort.VideoAttributes.VerticalResolutionFeedback	c01.c01.a12
+F	HdmiInputs[1].NameFeedback	s1
+F	HdmiInputs[2].InputPort.Audio.AudioChannelsFeedback	c01.c02.a32
+F	HdmiInputs[2].InputPort.Audio.AudioFormatFeedback	c01.c02.a31
+F	HdmiInputs[2].InputPort.ContentStreamTypeFeedback	c01.c02.a23
+F	HdmiInputs[2].InputPort.EdidNameFeedback	c01.c02.s1
+F	HdmiInputs[2].InputPort.HdcpReceiveCapability	c01.c02.a1
+F	HdmiInputs[2].InputPort.HdcpSupportedLevelFeedback	c01.c02.a22
+F	HdmiInputs[2].InputPort.Priority	c01.c02.a3
+F	HdmiInputs[2].InputPort.StreamCec.ErrorFeedback	c01.c02.d5
+F	HdmiInputs[2].InputPort.StreamCec.Received	c01.c02.s12
+F	HdmiInputs[2].InputPort.SyncDetectedFeedback	c01.c02.d2
+F	HdmiInputs[2].InputPort.VideoAttributes.AspectRatioFeedback	c01.c02.a14
+F	HdmiInputs[2].InputPort.VideoAttributes.ColorSpaceFeedback	c01.c02.a34
+F	HdmiInputs[2].InputPort.VideoAttributes.DeepColorFeedback	c01.c02.a33
+F	HdmiInputs[2].InputPort.VideoAttributes.FramesPerSecondFeedback	c01.c02.a13
+F	HdmiInputs[2].InputPort.VideoAttributes.HdcpStateFeedback	c01.c02.a21
+F	HdmiInputs[2].InputPort.VideoAttributes.HorizontalResolutionFeedback	c01.c02.a11
+F	HdmiInputs[2].InputPort.VideoAttributes.InterlacedFeedback	c01.c02.d3
+F	HdmiInputs[2].InputPort.VideoAttributes.VerticalResolutionFeedback	c01.c02.a12
+F	HdmiInputs[2].NameFeedback	s2
+F	HdmiInputs[3].InputPort.Audio.AudioChannelsFeedback	c01.c03.a32
+F	HdmiInputs[3].InputPort.Audio.AudioFormatFeedback	c01.c03.a31
+F	HdmiInputs[3].InputPort.ContentStreamTypeFeedback	c01.c03.a23
+F	HdmiInputs[3].InputPort.EdidNameFeedback	c01.c03.s1
+F	HdmiInputs[3].InputPort.HdcpReceiveCapability	c01.c03.a1
+F	HdmiInputs[3].InputPort.HdcpSupportedLevelFeedback	c01.c03.a22
+F	HdmiInputs[3].InputPort.Priority	c01.c03.a3
+F	HdmiInputs[3].InputPort.StreamCec.ErrorFeedback	c01.c03.d5
+F	HdmiInputs[3].InputPort.StreamCec.Received	c01.c03.s12
+F	HdmiInputs[3].InputPort.SyncDetectedFeedback	c01.c03.d2
+F	HdmiInputs[3].InputPort.VideoAttributes.AspectRatioFeedback	c01.c03.a14
+F	HdmiInputs[3].InputPort.VideoAttributes.ColorSpaceFeedback	c01.c03.a34
+F	HdmiInputs[3].InputPort.VideoAttributes.DeepColorFeedback	c01.c03.a33
+F	HdmiInputs[3].InputPort.VideoAttributes.FramesPerSecondFeedback	c01.c03.a13
+F	HdmiInputs[3].InputPort.VideoAttributes.HdcpStateFeedback	c01.c03.a21
+F	HdmiInputs[3].InputPort.VideoAttributes.HorizontalResolutionFeedback	c01.c03.a11
+F	HdmiInputs[3].InputPort.VideoAttributes.InterlacedFeedback	c01.c03.d3
+F	HdmiInputs[3].InputPort.VideoAttributes.VerticalResolutionFeedback	c01.c03.a12
+F	HdmiInputs[3].NameFeedback	s3
+F	HdmiInputs[4].InputPort.Audio.AudioChannelsFeedback	c01.c04.a32
+F	HdmiInputs[4].InputPort.Audio.AudioFormatFeedback	c01.c04.a31
+F	HdmiInputs[4].InputPort.ContentStreamTypeFeedback	c01.c04.a23
+F	HdmiInputs[4].InputPort.EdidNameFeedback	c01.c04.s1
+F	HdmiInputs[4].InputPort.HdcpReceiveCapability	c01.c04.a1
+F	HdmiInputs[4].InputPort.HdcpSupportedLevelFeedback	c01.c04.a22
+F	HdmiInputs[4].InputPort.Priority	c01.c04.a3
+F	HdmiInputs[4].InputPort.StreamCec.ErrorFeedback	c01.c04.d5
+F	HdmiInputs[4].InputPort.StreamCec.Received	c01.c04.s12
+F	HdmiInputs[4].InputPort.SyncDetectedFeedback	c01.c04.d2
+F	HdmiInputs[4].InputPort.VideoAttributes.AspectRatioFeedback	c01.c04.a14
+F	HdmiInputs[4].InputPort.VideoAttributes.ColorSpaceFeedback	c01.c04.a34
+F	HdmiInputs[4].InputPort.VideoAttributes.DeepColorFeedback	c01.c04.a33
+F	HdmiInputs[4].InputPort.VideoAttributes.FramesPerSecondFeedback	c01.c04.a13
+F	HdmiInputs[4].InputPort.VideoAttributes.HdcpStateFeedback	c01.c04.a21
+F	HdmiInputs[4].InputPort.VideoAttributes.HorizontalResolutionFeedback	c01.c04.a11
+F	HdmiInputs[4].InputPort.VideoAttributes.InterlacedFeedback	c01.c04.d3
+F	HdmiInputs[4].InputPort.VideoAttributes.VerticalResolutionFeedback	c01.c04.a12
+F	HdmiInputs[4].NameFeedback	s4
+F	HdmiInputs[5].InputPort.Audio.AudioChannelsFeedback	c01.c05.a32
+F	HdmiInputs[5].InputPort.Audio.AudioFormatFeedback	c01.c05.a31
+F	HdmiInputs[5].InputPort.ContentStreamTypeFeedback	c01.c05.a23
+F	HdmiInputs[5].InputPort.EdidNameFeedback	c01.c05.s1
+F	HdmiInputs[5].InputPort.HdcpReceiveCapability	c01.c05.a1
+F	HdmiInputs[5].InputPort.HdcpSupportedLevelFeedback	c01.c05.a22
+F	HdmiInputs[5].InputPort.Priority	c01.c05.a3
+F	HdmiInputs[5].InputPort.StreamCec.ErrorFeedback	c01.c05.d5
+F	HdmiInputs[5].InputPort.StreamCec.Received	c01.c05.s12
+F	HdmiInputs[5].InputPort.SyncDetectedFeedback	c01.c05.d2
+F	HdmiInputs[5].InputPort.VideoAttributes.AspectRatioFeedback	c01.c05.a14
+F	HdmiInputs[5].InputPort.VideoAttributes.ColorSpaceFeedback	c01.c05.a34
+F	HdmiInputs[5].InputPort.VideoAttributes.DeepColorFeedback	c01.c05.a33
+F	HdmiInputs[5].InputPort.VideoAttributes.FramesPerSecondFeedback	c01.c05.a13
+F	HdmiInputs[5].InputPort.VideoAttributes.HdcpStateFeedback	c01.c05.a21
+F	HdmiInputs[5].InputPort.VideoAttributes.HorizontalResolutionFeedback	c01.c05.a11
+F	HdmiInputs[5].InputPort.VideoAttributes.InterlacedFeedback	c01.c05.d3
+F	HdmiInputs[5].InputPort.VideoAttributes.VerticalResolutionFeedback	c01.c05.a12
+F	HdmiInputs[5].NameFeedback	s5
+F	HdmiInputs[6].InputPort.Audio.AudioChannelsFeedback	c01.c06.a32
+F	HdmiInputs[6].InputPort.Audio.AudioFormatFeedback	c01.c06.a31
+F	HdmiInputs[6].InputPort.ContentStreamTypeFeedback	c01.c06.a23
+F	HdmiInputs[6].InputPort.EdidNameFeedback	c01.c06.s1
+F	HdmiInputs[6].InputPort.HdcpReceiveCapability	c01.c06.a1
+F	HdmiInputs[6].InputPort.HdcpSupportedLevelFeedback	c01.c06.a22
+F	HdmiInputs[6].InputPort.Priority	c01.c06.a3
+F	HdmiInputs[6].InputPort.StreamCec.ErrorFeedback	c01.c06.d5
+F	HdmiInputs[6].InputPort.StreamCec.Received	c01.c06.s12
+F	HdmiInputs[6].InputPort.SyncDetectedFeedback	c01.c06.d2
+F	HdmiInputs[6].InputPort.VideoAttributes.AspectRatioFeedback	c01.c06.a14
+F	HdmiInputs[6].InputPort.VideoAttributes.ColorSpaceFeedback	c01.c06.a34
+F	HdmiInputs[6].InputPort.VideoAttributes.DeepColorFeedback	c01.c06.a33
+F	HdmiInputs[6].InputPort.VideoAttributes.FramesPerSecondFeedback	c01.c06.a13
+F	HdmiInputs[6].InputPort.VideoAttributes.HdcpStateFeedback	c01.c06.a21
+F	HdmiInputs[6].InputPort.VideoAttributes.HorizontalResolutionFeedback	c01.c06.a11
+F	HdmiInputs[6].InputPort.VideoAttributes.InterlacedFeedback	c01.c06.d3
+F	HdmiInputs[6].InputPort.VideoAttributes.VerticalResolutionFeedback	c01.c06.a12
+F	HdmiInputs[6].NameFeedback	s6
+F	IsolateNetworkDisabledFeedback	d3
+F	IsolateNetworkEnabledFeedback	d2
+F	ModelNameFeedback	s21
+F	Network.DefaultRouterFeedback	c03.s4
+F	Network.DisableDhcpFeedback	c03.d2
+F	Network.DomainNameFeedback	c03.s5
+F	Network.DomainNameServerFeedback[1]	c03.s6
+F	Network.DomainNameServerFeedback[2]	c03.s7
+F	Network.EnableDhcpFeedback	c03.d1
+F	Network.HostNameFeedback	c03.s1
+F	Network.IpAddressFeedback	c03.s2
+F	Network.SubnetMaskFeedback	c03.s3
+F	PriorityRouteOffFeedback	d14
+F	PriorityRouteOnFeedback	d13
+F	SerialNumberFeedback	s22
+F	UploadConfigurationFeedback	d52
+F	UsbPortDisabledFeedback	d27
+F	UsbPortEnabledFeedback	d26
+I	HdmiInputs[1]	1
+I	HdmiInputs[2]	2
+I	HdmiInputs[3]	3
+I	HdmiInputs[4]	4
+I	HdmiInputs[5]	5
+I	HdmiInputs[6]	6
+I	DmLiteInputs[1]	7
+I	DmLiteInputs[2]	8
+O	HdmiDmLiteOutputs[1]	1
+O	HdmiDmLiteOutputs[2]	2
+E	AnalogAuxiliaryMixer[1].AuxiliaryMuteControl.MuteOffFeedback	AnalogAuxiliaryMixer[1].AuxiliaryMuteControl	MuteAndVolumeControlPropertyChange	2	0
+E	AnalogAuxiliaryMixer[1].AuxiliaryMuteControl.MuteOnFeedback	AnalogAuxiliaryMixer[1].AuxiliaryMuteControl	MuteAndVolumeControlPropertyChange	1	0
+E	AnalogAuxiliaryMixer[1].ClippingEnabledFeedback	AnalogAuxiliaryMixer[1]	AuxMixerPropertyChange	20	0
+E	AnalogAuxiliaryMixer[1].DelayFeedback	AnalogAuxiliaryMixer[1]	AuxMixerPropertyChange	19	0
+E	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[1].MuteOffFeedback	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[1]	MuteAndVolumeControlPropertyChange	2	0
+E	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[1].MuteOnFeedback	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[1]	MuteAndVolumeControlPropertyChange	1	0
+E	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[1].VolumeFeedback	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[1]	MuteAndVolumeControlPropertyChange	3	0
+E	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[2].MuteOffFeedback	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[2]	MuteAndVolumeControlPropertyChange	2	0
+E	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[2].MuteOnFeedback	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[2]	MuteAndVolumeControlPropertyChange	1	0
+E	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[2].VolumeFeedback	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[2]	MuteAndVolumeControlPropertyChange	3	0
+E	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[3].MuteOffFeedback	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[3]	MuteAndVolumeControlPropertyChange	2	0
+E	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[3].MuteOnFeedback	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[3]	MuteAndVolumeControlPropertyChange	1	0
+E	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[3].VolumeFeedback	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[3]	MuteAndVolumeControlPropertyChange	3	0
+E	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[4].MuteOffFeedback	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[4]	MuteAndVolumeControlPropertyChange	2	0
+E	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[4].MuteOnFeedback	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[4]	MuteAndVolumeControlPropertyChange	1	0
+E	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[4].VolumeFeedback	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[4]	MuteAndVolumeControlPropertyChange	3	0
+E	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[5].MuteOffFeedback	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[5]	MuteAndVolumeControlPropertyChange	2	0
+E	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[5].MuteOnFeedback	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[5]	MuteAndVolumeControlPropertyChange	1	0
+E	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[5].VolumeFeedback	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[5]	MuteAndVolumeControlPropertyChange	3	0
+E	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[6].MuteOffFeedback	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[6]	MuteAndVolumeControlPropertyChange	2	0
+E	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[6].MuteOnFeedback	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[6]	MuteAndVolumeControlPropertyChange	1	0
+E	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[6].VolumeFeedback	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[6]	MuteAndVolumeControlPropertyChange	3	0
+E	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[7].MuteOffFeedback	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[7]	MuteAndVolumeControlPropertyChange	2	0
+E	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[7].MuteOnFeedback	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[7]	MuteAndVolumeControlPropertyChange	1	0
+E	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[7].VolumeFeedback	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[7]	MuteAndVolumeControlPropertyChange	3	0
+E	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[8].MuteOffFeedback	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[8]	MuteAndVolumeControlPropertyChange	2	0
+E	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[8].MuteOnFeedback	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[8]	MuteAndVolumeControlPropertyChange	1	0
+E	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[8].VolumeFeedback	AnalogAuxiliaryMixer[1].LineMuteVolumeControl[8]	MuteAndVolumeControlPropertyChange	3	0
+E	AnalogAuxiliaryMixer[1].MonoFeedback	AnalogAuxiliaryMixer[1]	AuxMixerPropertyChange	2	0
+E	AnalogAuxiliaryMixer[1].SourceMuteVolumeControl[1].MuteOffFeedback	AnalogAuxiliaryMixer[1].SourceMuteVolumeControl[1]	MuteAndVolumeControlPropertyChange	2	0
+E	AnalogAuxiliaryMixer[1].SourceMuteVolumeControl[1].MuteOnFeedback	AnalogAuxiliaryMixer[1].SourceMuteVolumeControl[1]	MuteAndVolumeControlPropertyChange	1	0
+E	AnalogAuxiliaryMixer[1].SourceMuteVolumeControl[1].VolumeFeedback	AnalogAuxiliaryMixer[1].SourceMuteVolumeControl[1]	MuteAndVolumeControlPropertyChange	3	0
+E	AnalogAuxiliaryMixer[1].SourceMuteVolumeControl[2].MuteOffFeedback	AnalogAuxiliaryMixer[1].SourceMuteVolumeControl[2]	MuteAndVolumeControlPropertyChange	2	0
+E	AnalogAuxiliaryMixer[1].SourceMuteVolumeControl[2].MuteOnFeedback	AnalogAuxiliaryMixer[1].SourceMuteVolumeControl[2]	MuteAndVolumeControlPropertyChange	1	0
+E	AnalogAuxiliaryMixer[1].SourceMuteVolumeControl[2].VolumeFeedback	AnalogAuxiliaryMixer[1].SourceMuteVolumeControl[2]	MuteAndVolumeControlPropertyChange	3	0
+E	AnalogAuxiliaryMixer[1].StereoFeedback	AnalogAuxiliaryMixer[1]	AuxMixerPropertyChange	1	0
+E	AnalogAuxiliaryMixer[1].VolumeFeedback	AnalogAuxiliaryMixer[1]	AuxMixerPropertyChange	3	0
+E	AnalogAuxiliaryMixer[2].AuxiliaryMuteControl.MuteOffFeedback	AnalogAuxiliaryMixer[2].AuxiliaryMuteControl	MuteAndVolumeControlPropertyChange	2	0
+E	AnalogAuxiliaryMixer[2].AuxiliaryMuteControl.MuteOnFeedback	AnalogAuxiliaryMixer[2].AuxiliaryMuteControl	MuteAndVolumeControlPropertyChange	1	0
+E	AnalogAuxiliaryMixer[2].ClippingEnabledFeedback	AnalogAuxiliaryMixer[2]	AuxMixerPropertyChange	20	0
+E	AnalogAuxiliaryMixer[2].DelayFeedback	AnalogAuxiliaryMixer[2]	AuxMixerPropertyChange	19	0
+E	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[1].MuteOffFeedback	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[1]	MuteAndVolumeControlPropertyChange	2	0
+E	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[1].MuteOnFeedback	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[1]	MuteAndVolumeControlPropertyChange	1	0
+E	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[1].VolumeFeedback	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[1]	MuteAndVolumeControlPropertyChange	3	0
+E	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[2].MuteOffFeedback	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[2]	MuteAndVolumeControlPropertyChange	2	0
+E	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[2].MuteOnFeedback	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[2]	MuteAndVolumeControlPropertyChange	1	0
+E	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[2].VolumeFeedback	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[2]	MuteAndVolumeControlPropertyChange	3	0
+E	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[3].MuteOffFeedback	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[3]	MuteAndVolumeControlPropertyChange	2	0
+E	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[3].MuteOnFeedback	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[3]	MuteAndVolumeControlPropertyChange	1	0
+E	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[3].VolumeFeedback	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[3]	MuteAndVolumeControlPropertyChange	3	0
+E	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[4].MuteOffFeedback	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[4]	MuteAndVolumeControlPropertyChange	2	0
+E	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[4].MuteOnFeedback	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[4]	MuteAndVolumeControlPropertyChange	1	0
+E	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[4].VolumeFeedback	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[4]	MuteAndVolumeControlPropertyChange	3	0
+E	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[5].MuteOffFeedback	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[5]	MuteAndVolumeControlPropertyChange	2	0
+E	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[5].MuteOnFeedback	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[5]	MuteAndVolumeControlPropertyChange	1	0
+E	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[5].VolumeFeedback	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[5]	MuteAndVolumeControlPropertyChange	3	0
+E	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[6].MuteOffFeedback	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[6]	MuteAndVolumeControlPropertyChange	2	0
+E	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[6].MuteOnFeedback	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[6]	MuteAndVolumeControlPropertyChange	1	0
+E	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[6].VolumeFeedback	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[6]	MuteAndVolumeControlPropertyChange	3	0
+E	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[7].MuteOffFeedback	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[7]	MuteAndVolumeControlPropertyChange	2	0
+E	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[7].MuteOnFeedback	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[7]	MuteAndVolumeControlPropertyChange	1	0
+E	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[7].VolumeFeedback	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[7]	MuteAndVolumeControlPropertyChange	3	0
+E	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[8].MuteOffFeedback	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[8]	MuteAndVolumeControlPropertyChange	2	0
+E	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[8].MuteOnFeedback	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[8]	MuteAndVolumeControlPropertyChange	1	0
+E	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[8].VolumeFeedback	AnalogAuxiliaryMixer[2].LineMuteVolumeControl[8]	MuteAndVolumeControlPropertyChange	3	0
+E	AnalogAuxiliaryMixer[2].MonoFeedback	AnalogAuxiliaryMixer[2]	AuxMixerPropertyChange	2	0
+E	AnalogAuxiliaryMixer[2].SourceMuteVolumeControl[1].MuteOffFeedback	AnalogAuxiliaryMixer[2].SourceMuteVolumeControl[1]	MuteAndVolumeControlPropertyChange	2	0
+E	AnalogAuxiliaryMixer[2].SourceMuteVolumeControl[1].MuteOnFeedback	AnalogAuxiliaryMixer[2].SourceMuteVolumeControl[1]	MuteAndVolumeControlPropertyChange	1	0
+E	AnalogAuxiliaryMixer[2].SourceMuteVolumeControl[1].VolumeFeedback	AnalogAuxiliaryMixer[2].SourceMuteVolumeControl[1]	MuteAndVolumeControlPropertyChange	3	0
+E	AnalogAuxiliaryMixer[2].SourceMuteVolumeControl[2].MuteOffFeedback	AnalogAuxiliaryMixer[2].SourceMuteVolumeControl[2]	MuteAndVolumeControlPropertyChange	2	0
+E	AnalogAuxiliaryMixer[2].SourceMuteVolumeControl[2].MuteOnFeedback	AnalogAuxiliaryMixer[2].SourceMuteVolumeControl[2]	MuteAndVolumeControlPropertyChange	1	0
+E	AnalogAuxiliaryMixer[2].SourceMuteVolumeControl[2].VolumeFeedback	AnalogAuxiliaryMixer[2].SourceMuteVolumeControl[2]	MuteAndVolumeControlPropertyChange	3	0
+E	AnalogAuxiliaryMixer[2].StereoFeedback	AnalogAuxiliaryMixer[2]	AuxMixerPropertyChange	1	0
+E	AnalogAuxiliaryMixer[2].VolumeFeedback	AnalogAuxiliaryMixer[2]	AuxMixerPropertyChange	3	0
+E	Audio.MicrophoneLineChannels[1].GainFeedBack	Audio	AudioChange	840	0
+E	Audio.MicrophoneLineChannels[1].MicrophoneGainFeedback	Audio	AudioChange	861	0
+E	Audio.MicrophoneLineChannels[1].MicrophoneLineClippingFeedback	Audio	AudioChange	863	0
+E	Audio.MicrophoneLineChannels[1].MicrophoneLineModeFeedback	Audio	AudioChange	862	0
+E	Audio.MicrophoneLineChannels[1].MuteOffFeedBack	Audio	AudioChange	825	0
+E	Audio.MicrophoneLineChannels[1].MuteOnFeedBack	Audio	AudioChange	824	0
+E	Audio.MicrophoneLineChannels[1].PhantomPowerDisabledFeedback	Audio	AudioChange	830	0
+E	Audio.MicrophoneLineChannels[1].PhantomPowerEnabledFeedback	Audio	AudioChange	829	0
+E	Audio.MicrophoneLineChannels[2].GainFeedBack	Audio	AudioChange	840	0
+E	Audio.MicrophoneLineChannels[2].MicrophoneGainFeedback	Audio	AudioChange	861	0
+E	Audio.MicrophoneLineChannels[2].MicrophoneLineClippingFeedback	Audio	AudioChange	863	0
+E	Audio.MicrophoneLineChannels[2].MicrophoneLineModeFeedback	Audio	AudioChange	862	0
+E	Audio.MicrophoneLineChannels[2].MuteOffFeedBack	Audio	AudioChange	825	0
+E	Audio.MicrophoneLineChannels[2].MuteOnFeedBack	Audio	AudioChange	824	0
+E	Audio.MicrophoneLineChannels[2].PhantomPowerDisabledFeedback	Audio	AudioChange	830	0
+E	Audio.MicrophoneLineChannels[2].PhantomPowerEnabledFeedback	Audio	AudioChange	829	0
+E	Audio.MicrophoneLineChannels[3].GainFeedBack	Audio	AudioChange	840	0
+E	Audio.MicrophoneLineChannels[3].MicrophoneLineClippingFeedback	Audio	AudioChange	863	0
+E	Audio.MicrophoneLineChannels[3].MuteOffFeedBack	Audio	AudioChange	825	0
+E	Audio.MicrophoneLineChannels[3].MuteOnFeedBack	Audio	AudioChange	824	0
+E	Audio.MicrophoneLineChannels[4].GainFeedBack	Audio	AudioChange	840	0
+E	Audio.MicrophoneLineChannels[4].MicrophoneLineClippingFeedback	Audio	AudioChange	863	0
+E	Audio.MicrophoneLineChannels[4].MuteOffFeedBack	Audio	AudioChange	825	0
+E	Audio.MicrophoneLineChannels[4].MuteOnFeedBack	Audio	AudioChange	824	0
+E	Audio.MicrophoneLineChannels[5].GainFeedBack	Audio	AudioChange	840	0
+E	Audio.MicrophoneLineChannels[5].MicrophoneLineClippingFeedback	Audio	AudioChange	863	0
+E	Audio.MicrophoneLineChannels[5].MuteOnFeedBack	Audio	AudioChange	824	0
+E	Audio.MicrophoneLineChannels[6].GainFeedBack	Audio	AudioChange	840	0
+E	Audio.MicrophoneLineChannels[6].MicrophoneLineClippingFeedback	Audio	AudioChange	863	0
+E	Audio.MicrophoneLineChannels[6].MuteOnFeedBack	Audio	AudioChange	824	0
+E	Audio.MicrophoneLineChannels[7].GainFeedBack	Audio	AudioChange	840	0
+E	Audio.MicrophoneLineChannels[7].MicrophoneLineClippingFeedback	Audio	AudioChange	863	0
+E	Audio.MicrophoneLineChannels[7].MuteOffFeedBack	Audio	AudioChange	825	0
+E	Audio.MicrophoneLineChannels[7].MuteOnFeedBack	Audio	AudioChange	824	0
+E	Audio.MicrophoneLineChannels[8].GainFeedBack	Audio	AudioChange	840	0
+E	Audio.MicrophoneLineChannels[8].MicrophoneLineClippingFeedback	Audio	AudioChange	863	0
+E	Audio.MicrophoneLineChannels[8].MuteOnFeedBack	Audio	AudioChange	824	0
+E	AutoRouteOffFeedback	Device	DMSystemChange	185	0
+E	AutoRouteOnFeedback	Device	DMSystemChange	184	0
+E	ConfigurationErrorFeedback	Device	DMSystemChange	206	0
+E	DmLiteInputs[1].InputPort.Audio.AudioChannelsFeedback	Device	DMInputChange	89	0
+E	DmLiteInputs[1].InputPort.Audio.AudioFormatFeedback	Device	DMInputChange	88	0
+E	DmLiteInputs[1].InputPort.ContentStreamTypeFeedback	Device	DMInputChange	334	0
+E	DmLiteInputs[1].InputPort.EdidNameFeedback	Device	DMInputChange	236	0
+E	DmLiteInputs[1].InputPort.HdcpReceiveCapability	Device	DMInputChange	238	0
+E	DmLiteInputs[1].InputPort.HdcpSupportedLevelFeedback	Device	DMInputChange	233	0
+E	DmLiteInputs[1].InputPort.Priority	Device	DMInputChange	255	0
+E	DmLiteInputs[1].InputPort.RemoteTransmitterDetectedFeedback	Device	DMInputChange	303	0
+E	DmLiteInputs[1].InputPort.RemoteTransmitterFirmwareVersionFeedback	Device	DMInputChange	306	0
+E	DmLiteInputs[1].InputPort.RemoteTransmitterModelFeedback	Device	DMInputChange	304	0
+E	DmLiteInputs[1].InputPort.RemoteTransmitterSerialNumberFeedback	Device	DMInputChange	305	0
+E	DmLiteInputs[1].InputPort.StreamCec.Received	DmLiteInputs[1].InputPort.StreamCec	CecChange	2	0
+E	DmLiteInputs[1].InputPort.SyncDetectedFeedback	Device	DMInputChange	14	0
+E	DmLiteInputs[1].InputPort.VideoAttributes.AspectRatioFeedback	DmLiteInputs[1].InputPort.VideoAttributes	AttributeChange	5	7
+E	DmLiteInputs[1].InputPort.VideoAttributes.ColorSpaceFeedback	DmLiteInputs[1].InputPort.VideoAttributes	AttributeChange	13	7
+E	DmLiteInputs[1].InputPort.VideoAttributes.DeepColorFeedback	DmLiteInputs[1].InputPort.VideoAttributes	AttributeChange	7	8
+E	DmLiteInputs[1].InputPort.VideoAttributes.FramesPerSecondFeedback	DmLiteInputs[1].InputPort.VideoAttributes	AttributeChange	4	8
+E	DmLiteInputs[1].InputPort.VideoAttributes.HdcpStateFeedback	DmLiteInputs[1].InputPort.VideoAttributes	AttributeChange	6	7
+E	DmLiteInputs[1].InputPort.VideoAttributes.HorizontalResolutionFeedback	DmLiteInputs[1].InputPort.VideoAttributes	AttributeChange	2	7
+E	DmLiteInputs[1].InputPort.VideoAttributes.InterlacedFeedback	DmLiteInputs[1].InputPort.VideoAttributes	AttributeChange	1	7
+E	DmLiteInputs[1].InputPort.VideoAttributes.VerticalResolutionFeedback	DmLiteInputs[1].InputPort.VideoAttributes	AttributeChange	3	8
+E	DmLiteInputs[1].NameFeedback	Device	DMSystemChange	187	7
+E	DmLiteInputs[2].InputPort.Audio.AudioChannelsFeedback	Device	DMInputChange	89	0
+E	DmLiteInputs[2].InputPort.Audio.AudioFormatFeedback	Device	DMInputChange	88	0
+E	DmLiteInputs[2].InputPort.ContentStreamTypeFeedback	Device	DMInputChange	334	0
+E	DmLiteInputs[2].InputPort.EdidNameFeedback	Device	DMInputChange	236	0
+E	DmLiteInputs[2].InputPort.HdcpReceiveCapability	Device	DMInputChange	238	0
+E	DmLiteInputs[2].InputPort.HdcpSupportedLevelFeedback	Device	DMInputChange	233	0
+E	DmLiteInputs[2].InputPort.Priority	Device	DMInputChange	255	0
+E	DmLiteInputs[2].InputPort.RemoteTransmitterDetectedFeedback	Device	DMInputChange	303	0
+E	DmLiteInputs[2].InputPort.RemoteTransmitterFirmwareVersionFeedback	Device	DMInputChange	306	0
+E	DmLiteInputs[2].InputPort.RemoteTransmitterModelFeedback	Device	DMInputChange	304	0
+E	DmLiteInputs[2].InputPort.RemoteTransmitterSerialNumberFeedback	Device	DMInputChange	305	0
+E	DmLiteInputs[2].InputPort.StreamCec.Received	DmLiteInputs[2].InputPort.StreamCec	CecChange	2	0
+E	DmLiteInputs[2].InputPort.SyncDetectedFeedback	Device	DMInputChange	14	0
+E	DmLiteInputs[2].InputPort.VideoAttributes.AspectRatioFeedback	DmLiteInputs[2].InputPort.VideoAttributes	AttributeChange	5	7
+E	DmLiteInputs[2].InputPort.VideoAttributes.ColorSpaceFeedback	DmLiteInputs[2].InputPort.VideoAttributes	AttributeChange	13	7
+E	DmLiteInputs[2].InputPort.VideoAttributes.DeepColorFeedback	DmLiteInputs[2].InputPort.VideoAttributes	AttributeChange	7	8
+E	DmLiteInputs[2].InputPort.VideoAttributes.FramesPerSecondFeedback	DmLiteInputs[2].InputPort.VideoAttributes	AttributeChange	4	8
+E	DmLiteInputs[2].InputPort.VideoAttributes.HdcpStateFeedback	DmLiteInputs[2].InputPort.VideoAttributes	AttributeChange	6	7
+E	DmLiteInputs[2].InputPort.VideoAttributes.HorizontalResolutionFeedback	DmLiteInputs[2].InputPort.VideoAttributes	AttributeChange	2	7
+E	DmLiteInputs[2].InputPort.VideoAttributes.InterlacedFeedback	DmLiteInputs[2].InputPort.VideoAttributes	AttributeChange	1	7
+E	DmLiteInputs[2].InputPort.VideoAttributes.VerticalResolutionFeedback	DmLiteInputs[2].InputPort.VideoAttributes	AttributeChange	3	8
+E	DmLiteInputs[2].NameFeedback	Device	DMSystemChange	187	7
+E	DownloadConfigurationFeedback	Device	DMSystemChange	204	0
+E	FirmwareVersionFeedback	Device	DMSystemChange	193	0
+E	FollowOutputOffFeedback	Device	DMSystemChange	199	0
+E	FollowOutputOnFeedback	Device	DMSystemChange	198	0
+E	FrontPanelLedDisabledFeedback	Device	DMSystemChange	203	0
+E	FrontPanelLedEnabledFeedback	Device	DMSystemChange	202	0
+E	FrontPanelLockDisabledFeedback	Device	DMSystemChange	201	0
+E	FrontPanelLockEnabledFeedback	Device	DMSystemChange	200	0
+E	HdmiDmLiteOutputs[1].BackgroundImage.DisabledFeedback	HdmiDmLiteOutputs[1].BackgroundImage	BackgroundImagePropertyChange	1716	0
+E	HdmiDmLiteOutputs[1].BackgroundImage.EnabledFeedback	HdmiDmLiteOutputs[1].BackgroundImage	BackgroundImagePropertyChange	1715	0
+E	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.ErrorCodeFeedback	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1720	0
+E	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.ErrorTextFeedback	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1713	0
+E	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[10]	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	10
+E	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[11]	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	11
+E	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[12]	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	12
+E	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[13]	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	13
+E	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[14]	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	14
+E	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[15]	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	15
+E	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[16]	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	16
+E	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[17]	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	17
+E	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[18]	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	18
+E	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[19]	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	19
+E	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[1]	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	1
+E	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[20]	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	20
+E	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[2]	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	2
+E	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[3]	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	3
+E	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[4]	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	4
+E	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[5]	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	5
+E	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[6]	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	6
+E	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[7]	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	7
+E	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[8]	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	8
+E	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[9]	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	9
+E	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.SelectImageByIndexFeedback	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1707	0
+E	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage.SelectImageByNameFeedback	HdmiDmLiteOutputs[1].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1708	0
+E	HdmiDmLiteOutputs[1].BackgroundImage.NoVideoTimeoutFeedback	HdmiDmLiteOutputs[1].BackgroundImage	BackgroundImagePropertyChange	1718	0
+E	HdmiDmLiteOutputs[1].BackgroundImage.RemoteDriveImage.ErrorCodeFeedback	HdmiDmLiteOutputs[1].BackgroundImage.RemoteDriveImage	ImageFromRemoteDrivePropertyChange	1720	0
+E	HdmiDmLiteOutputs[1].BackgroundImage.RemoteDriveImage.ErrorDetailFeedback	HdmiDmLiteOutputs[1].BackgroundImage.RemoteDriveImage	ImageFromRemoteDrivePropertyChange	1714	0
+E	HdmiDmLiteOutputs[1].BackgroundImage.RemoteDriveImage.ErrorTextFeedback	HdmiDmLiteOutputs[1].BackgroundImage.RemoteDriveImage	ImageFromRemoteDrivePropertyChange	1713	0
+E	HdmiDmLiteOutputs[1].BackgroundImage.RemoteDriveImage.RefreshImageDisabledFeedback	HdmiDmLiteOutputs[1].BackgroundImage.RemoteDriveImage	ImageFromRemoteDrivePropertyChange	1710	0
+E	HdmiDmLiteOutputs[1].BackgroundImage.RemoteDriveImage.RefreshImageEnabledFeedback	HdmiDmLiteOutputs[1].BackgroundImage.RemoteDriveImage	ImageFromRemoteDrivePropertyChange	1709	0
+E	HdmiDmLiteOutputs[1].BackgroundImage.RemoteDriveImage.RefreshRateFeedback	HdmiDmLiteOutputs[1].BackgroundImage.RemoteDriveImage	ImageFromRemoteDrivePropertyChange	1711	0
+E	HdmiDmLiteOutputs[1].BackgroundImage.RemoteDriveImage.RemotePathFeedback	HdmiDmLiteOutputs[1].BackgroundImage.RemoteDriveImage	ImageFromRemoteDrivePropertyChange	1712	0
+E	HdmiDmLiteOutputs[1].BackgroundImage.RetrievalModeFeedback	HdmiDmLiteOutputs[1].BackgroundImage	BackgroundImagePropertyChange	1717	0
+E	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.AutomaticPowerSettingsDisabledFeedback	Device	DMOutputChange	162	0
+E	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.AutomaticPowerSettingsEnabledFeedback	Device	DMOutputChange	161	0
+E	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.ConnectedDevice.Manufacturer	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.ConnectedDevice	DeviceInformationChange	1	0
+E	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.ConnectedDevice.Name	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.ConnectedDevice	DeviceInformationChange	2	0
+E	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.ConnectedDevice.PreferredTiming	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.ConnectedDevice	DeviceInformationChange	3	0
+E	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.ConnectedDevice.SerialNumber	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.ConnectedDevice	DeviceInformationChange	4	0
+E	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.DisabledByHdcpFeedback	Device	DMOutputChange	4	0
+E	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.DmLiteModeFeedback	Device	DMOutputChange	172	0
+E	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.HdcpTransmitterModeFeedback	Device	DMOutputChange	125	0
+E	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.HotPlugDetectedFeedback	Device	DMOutputChange	91	0
+E	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.OutputDisabledFeedback	Device	DMOutputChange	21	0
+E	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.OutputEnabledFeedback	Device	DMOutputChange	22	0
+E	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.RemoteReceiverDetectedFeedback	Device	DMOutputChange	169	0
+E	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.SinkHdcpCapabilityFeedback	Device	DMOutputChange	154	0
+E	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.StreamCec.ErrorFeedback	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.StreamCec	CecChange	1	0
+E	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.StreamCec.Received	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.StreamCec	CecChange	2	0
+E	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.TransmittingFeedback	Device	DMOutputChange	97	0
+E	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.VideoAttributes.HdcpStateFeedback	HdmiDmLiteOutputs[1].DmLiteOutput.DmLiteOutputPort.VideoAttributes	AttributeChange	6	0
+E	HdmiDmLiteOutputs[1].DmLiteOutput.NameFeedback	Device	DMSystemChange	214	1
+E	HdmiDmLiteOutputs[1].HdmiOutput.HdmiOutputPort.AutomaticPowerSettingsDisabledFeedback	Device	DMOutputChange	162	0
+E	HdmiDmLiteOutputs[1].HdmiOutput.HdmiOutputPort.AutomaticPowerSettingsEnabledFeedback	Device	DMOutputChange	161	0
+E	HdmiDmLiteOutputs[1].HdmiOutput.HdmiOutputPort.ConnectedDevice.Manufacturer	HdmiDmLiteOutputs[1].HdmiOutput.HdmiOutputPort.ConnectedDevice	DeviceInformationChange	1	0
+E	HdmiDmLiteOutputs[1].HdmiOutput.HdmiOutputPort.ConnectedDevice.Name	HdmiDmLiteOutputs[1].HdmiOutput.HdmiOutputPort.ConnectedDevice	DeviceInformationChange	2	0
+E	HdmiDmLiteOutputs[1].HdmiOutput.HdmiOutputPort.ConnectedDevice.PreferredTiming	HdmiDmLiteOutputs[1].HdmiOutput.HdmiOutputPort.ConnectedDevice	DeviceInformationChange	3	0
+E	HdmiDmLiteOutputs[1].HdmiOutput.HdmiOutputPort.ConnectedDevice.SerialNumber	HdmiDmLiteOutputs[1].HdmiOutput.HdmiOutputPort.ConnectedDevice	DeviceInformationChange	4	0
+E	HdmiDmLiteOutputs[1].HdmiOutput.HdmiOutputPort.DisabledByHdcpFeedback	Device	DMOutputChange	4	0
+E	HdmiDmLiteOutputs[1].HdmiOutput.HdmiOutputPort.HdcpTransmitterModeFeedback	Device	DMOutputChange	125	0
+E	HdmiDmLiteOutputs[1].HdmiOutput.HdmiOutputPort.HotPlugDetectedFeedback	Device	DMOutputChange	91	0
+E	HdmiDmLiteOutputs[1].HdmiOutput.HdmiOutputPort.OutputDisabledFeedback	Device	DMOutputChange	21	0
+E	HdmiDmLiteOutputs[1].HdmiOutput.HdmiOutputPort.OutputEnabledFeedback	Device	DMOutputChange	22	0
+E	HdmiDmLiteOutputs[1].HdmiOutput.HdmiOutputPort.SinkHdcpCapabilityFeedback	Device	DMOutputChange	154	0
+E	HdmiDmLiteOutputs[1].HdmiOutput.HdmiOutputPort.StreamCec.ErrorFeedback	HdmiDmLiteOutputs[1].HdmiOutput.HdmiOutputPort.StreamCec	CecChange	1	0
+E	HdmiDmLiteOutputs[1].HdmiOutput.HdmiOutputPort.StreamCec.Received	HdmiDmLiteOutputs[1].HdmiOutput.HdmiOutputPort.StreamCec	CecChange	2	0
+E	HdmiDmLiteOutputs[1].HdmiOutput.HdmiOutputPort.TransmittingFeedback	Device	DMOutputChange	97	0
+E	HdmiDmLiteOutputs[1].HdmiOutput.HdmiOutputPort.VideoAttributes.HdcpStateFeedback	HdmiDmLiteOutputs[1].HdmiOutput.HdmiOutputPort.VideoAttributes	AttributeChange	6	0
+E	HdmiDmLiteOutputs[1].HdmiOutput.NameFeedback	Device	DMSystemChange	190	1
+E	HdmiDmLiteOutputs[1].ImageOverlay.DisableFeedback	HdmiDmLiteOutputs[1].ImageOverlay	OverlayPropertiesChange	2	0
+E	HdmiDmLiteOutputs[1].ImageOverlay.EnableFeedback	HdmiDmLiteOutputs[1].ImageOverlay	OverlayPropertiesChange	1	0
+E	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.ErrorCodeFeedback	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1720	0
+E	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.ErrorTextFeedback	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1713	0
+E	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[10]	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	10
+E	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[11]	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	11
+E	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[12]	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	12
+E	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[13]	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	13
+E	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[14]	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	14
+E	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[15]	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	15
+E	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[16]	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	16
+E	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[17]	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	17
+E	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[18]	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	18
+E	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[19]	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	19
+E	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[1]	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	1
+E	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[20]	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	20
+E	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[2]	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	2
+E	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[3]	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	3
+E	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[4]	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	4
+E	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[5]	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	5
+E	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[6]	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	6
+E	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[7]	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	7
+E	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[8]	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	8
+E	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[9]	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	9
+E	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.SelectImageByIndexFeedback	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1707	0
+E	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage.SelectImageByNameFeedback	HdmiDmLiteOutputs[1].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1708	0
+E	HdmiDmLiteOutputs[1].ImageOverlay.LocationFeedback	HdmiDmLiteOutputs[1].ImageOverlay	OverlayPropertiesChange	7	0
+E	HdmiDmLiteOutputs[1].ImageOverlay.RemoteDriveImage.ErrorCodeFeedback	HdmiDmLiteOutputs[1].ImageOverlay.RemoteDriveImage	ImageFromRemoteDrivePropertyChange	1720	0
+E	HdmiDmLiteOutputs[1].ImageOverlay.RemoteDriveImage.ErrorDetailFeedback	HdmiDmLiteOutputs[1].ImageOverlay.RemoteDriveImage	ImageFromRemoteDrivePropertyChange	1714	0
+E	HdmiDmLiteOutputs[1].ImageOverlay.RemoteDriveImage.ErrorTextFeedback	HdmiDmLiteOutputs[1].ImageOverlay.RemoteDriveImage	ImageFromRemoteDrivePropertyChange	1713	0
+E	HdmiDmLiteOutputs[1].ImageOverlay.RemoteDriveImage.RefreshImageDisabledFeedback	HdmiDmLiteOutputs[1].ImageOverlay.RemoteDriveImage	ImageFromRemoteDrivePropertyChange	1710	0
+E	HdmiDmLiteOutputs[1].ImageOverlay.RemoteDriveImage.RefreshImageEnabledFeedback	HdmiDmLiteOutputs[1].ImageOverlay.RemoteDriveImage	ImageFromRemoteDrivePropertyChange	1709	0
+E	HdmiDmLiteOutputs[1].ImageOverlay.RemoteDriveImage.RefreshRateFeedback	HdmiDmLiteOutputs[1].ImageOverlay.RemoteDriveImage	ImageFromRemoteDrivePropertyChange	1711	0
+E	HdmiDmLiteOutputs[1].ImageOverlay.RemoteDriveImage.RemotePathFeedback	HdmiDmLiteOutputs[1].ImageOverlay.RemoteDriveImage	ImageFromRemoteDrivePropertyChange	1712	0
+E	HdmiDmLiteOutputs[1].ImageOverlay.RetrievalModeFeedback	HdmiDmLiteOutputs[1].ImageOverlay	OverlayPropertiesChange	21	0
+E	HdmiDmLiteOutputs[1].ImageOverlay.TransparencyFeedback	HdmiDmLiteOutputs[1].ImageOverlay	OverlayPropertiesChange	11	0
+E	HdmiDmLiteOutputs[1].ImageOverlay.XPositionFeedback	HdmiDmLiteOutputs[1].ImageOverlay	OverlayPropertiesChange	8	0
+E	HdmiDmLiteOutputs[1].ImageOverlay.YPositionFeedback	HdmiDmLiteOutputs[1].ImageOverlay	OverlayPropertiesChange	9	0
+E	HdmiDmLiteOutputs[1].Mixer.ClippingEnabledFeedback	Device	DMOutputChange	198	0
+E	HdmiDmLiteOutputs[1].Mixer.DelayFeedback	Device	DMOutputChange	196	0
+E	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[1].MuteOffFeedback	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[1]	MuteAndVolumeControlPropertyChange	2	0
+E	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[1].MuteOnFeedback	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[1]	MuteAndVolumeControlPropertyChange	1	0
+E	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[1].VolumeFeedback	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[1]	MuteAndVolumeControlPropertyChange	3	0
+E	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[2].MuteOffFeedback	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[2]	MuteAndVolumeControlPropertyChange	2	0
+E	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[2].MuteOnFeedback	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[2]	MuteAndVolumeControlPropertyChange	1	0
+E	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[2].VolumeFeedback	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[2]	MuteAndVolumeControlPropertyChange	3	0
+E	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[3].MuteOffFeedback	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[3]	MuteAndVolumeControlPropertyChange	2	0
+E	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[3].MuteOnFeedback	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[3]	MuteAndVolumeControlPropertyChange	1	0
+E	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[3].VolumeFeedback	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[3]	MuteAndVolumeControlPropertyChange	3	0
+E	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[4].MuteOffFeedback	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[4]	MuteAndVolumeControlPropertyChange	2	0
+E	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[4].MuteOnFeedback	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[4]	MuteAndVolumeControlPropertyChange	1	0
+E	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[4].VolumeFeedback	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[4]	MuteAndVolumeControlPropertyChange	3	0
+E	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[5].MuteOffFeedback	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[5]	MuteAndVolumeControlPropertyChange	2	0
+E	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[5].MuteOnFeedback	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[5]	MuteAndVolumeControlPropertyChange	1	0
+E	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[5].VolumeFeedback	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[5]	MuteAndVolumeControlPropertyChange	3	0
+E	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[6].MuteOffFeedback	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[6]	MuteAndVolumeControlPropertyChange	2	0
+E	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[6].MuteOnFeedback	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[6]	MuteAndVolumeControlPropertyChange	1	0
+E	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[6].VolumeFeedback	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[6]	MuteAndVolumeControlPropertyChange	3	0
+E	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[7].MuteOffFeedback	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[7]	MuteAndVolumeControlPropertyChange	2	0
+E	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[7].MuteOnFeedback	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[7]	MuteAndVolumeControlPropertyChange	1	0
+E	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[7].VolumeFeedback	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[7]	MuteAndVolumeControlPropertyChange	3	0
+E	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[8].MuteOffFeedback	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[8]	MuteAndVolumeControlPropertyChange	2	0
+E	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[8].MuteOnFeedback	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[8]	MuteAndVolumeControlPropertyChange	1	0
+E	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[8].VolumeFeedback	HdmiDmLiteOutputs[1].Mixer.LineMuteVolumeControl[8]	MuteAndVolumeControlPropertyChange	3	0
+E	HdmiDmLiteOutputs[1].Mixer.MonoFeedback	Device	DMOutputChange	1494	0
+E	HdmiDmLiteOutputs[1].Mixer.SourceMuteVolumeContorl[1].MuteOffFeedback	HdmiDmLiteOutputs[1].Mixer.SourceMuteVolumeContorl[1]	MuteAndVolumeControlPropertyChange	2	0
+E	HdmiDmLiteOutputs[1].Mixer.SourceMuteVolumeContorl[1].VolumeFeedback	HdmiDmLiteOutputs[1].Mixer.SourceMuteVolumeContorl[1]	MuteAndVolumeControlPropertyChange	3	0
+E	HdmiDmLiteOutputs[1].Mixer.StereoFeedback	Device	DMOutputChange	1495	0
+E	HdmiDmLiteOutputs[1].Mixer.VolumeFeedback	Device	DMOutputChange	41	0
+E	HdmiDmLiteOutputs[1].NameFeedback	Device	DMSystemChange	213	1
+E	HdmiDmLiteOutputs[1].OutputPort.AudioMixingOffFeedback	Device	DMOutputChange	195	0
+E	HdmiDmLiteOutputs[1].OutputPort.AudioMixingOnFeedback	Device	DMOutputChange	194	0
+E	HdmiDmLiteOutputs[1].OutputPort.AudioOutput.AudioChannelsFeedback	Device	DMOutputChange	8	0
+E	HdmiDmLiteOutputs[1].OutputPort.AudioOutput.AudioFormatFeedback	Device	DMOutputChange	9	0
+E	HdmiDmLiteOutputs[1].OutputPort.MuteOffFeedback	Device	DMOutputChange	167	0
+E	HdmiDmLiteOutputs[1].OutputPort.MuteOnFeedback	Device	DMOutputChange	166	0
+E	HdmiDmLiteOutputs[1].OutputPort.OccupancyDetectedFeedback	Device	DMOutputChange	171	0
+E	HdmiDmLiteOutputs[1].OutputPort.ResolutionFeedback	Device	DMOutputChange	92	0
+E	HdmiDmLiteOutputs[1].OutputPort.ScalerScalingModeFeedback	Device	DMOutputChange	199	0
+E	HdmiDmLiteOutputs[1].OutputPort.UnderScanFeedback	Device	DMOutputChange	100	0
+E	HdmiDmLiteOutputs[1].OutputPort.VacancyDetectedFeedback	Device	DMOutputChange	170	0
+E	HdmiDmLiteOutputs[1].OutputPort.VideoAttributes.AspectRatioFeedback	HdmiDmLiteOutputs[1].OutputPort.VideoAttributes	AttributeChange	5	0
+E	HdmiDmLiteOutputs[1].OutputPort.VideoAttributes.AspectRatioModeFeedback	HdmiDmLiteOutputs[1].OutputPort.VideoAttributes	AttributeChange	14	0
+E	HdmiDmLiteOutputs[1].OutputPort.VideoAttributes.ColorSpaceFeedback	HdmiDmLiteOutputs[1].OutputPort.VideoAttributes	AttributeChange	13	0
+E	HdmiDmLiteOutputs[1].OutputPort.VideoAttributes.ColorSpaceModeFeedback	HdmiDmLiteOutputs[1].OutputPort.VideoAttributes	AttributeChange	11	0
+E	HdmiDmLiteOutputs[1].OutputPort.VideoAttributes.DeepColorFeedback	HdmiDmLiteOutputs[1].OutputPort.VideoAttributes	AttributeChange	7	0
+E	HdmiDmLiteOutputs[1].OutputPort.VideoAttributes.FramesPerSecondFeedback	HdmiDmLiteOutputs[1].OutputPort.VideoAttributes	AttributeChange	4	0
+E	HdmiDmLiteOutputs[1].OutputPort.VideoAttributes.HorizontalResolutionFeedback	HdmiDmLiteOutputs[1].OutputPort.VideoAttributes	AttributeChange	2	0
+E	HdmiDmLiteOutputs[1].OutputPort.VideoAttributes.InterlacedFeedback	HdmiDmLiteOutputs[1].OutputPort.VideoAttributes	AttributeChange	1	0
+E	HdmiDmLiteOutputs[1].OutputPort.VideoAttributes.MaximumColorDepthFeedback	HdmiDmLiteOutputs[1].OutputPort.VideoAttributes	AttributeChange	15	0
+E	HdmiDmLiteOutputs[1].OutputPort.VideoAttributes.VerticalResolutionFeedback	HdmiDmLiteOutputs[1].OutputPort.VideoAttributes	AttributeChange	3	0
+E	HdmiDmLiteOutputs[1].OutputPort.VideoBlankDisabledFeedback	Device	DMOutputChange	94	0
+E	HdmiDmLiteOutputs[1].OutputPort.VideoBlankEnabledFeedback	Device	DMOutputChange	93	0
+E	HdmiDmLiteOutputs[1].TextOverlay.LocationFeedback	HdmiDmLiteOutputs[1].TextOverlay	OverlayPropertiesChange	7	0
+E	HdmiDmLiteOutputs[1].TextOverlay.TextFeedback	HdmiDmLiteOutputs[1].TextOverlay	OverlayPropertiesChange	16	0
+E	HdmiDmLiteOutputs[1].TextOverlay.TransparencyFeedback	HdmiDmLiteOutputs[1].TextOverlay	OverlayPropertiesChange	11	0
+E	HdmiDmLiteOutputs[1].TextOverlay.XPositionFeedback	HdmiDmLiteOutputs[1].TextOverlay	OverlayPropertiesChange	8	0
+E	HdmiDmLiteOutputs[1].TextOverlay.YPositionFeedback	HdmiDmLiteOutputs[1].TextOverlay	OverlayPropertiesChange	9	0
+E	HdmiDmLiteOutputs[1].VideoOutFeedback	Device	DMSystemChange	186	1
+E	HdmiDmLiteOutputs[2].BackgroundImage.DisabledFeedback	HdmiDmLiteOutputs[2].BackgroundImage	BackgroundImagePropertyChange	1716	0
+E	HdmiDmLiteOutputs[2].BackgroundImage.EnabledFeedback	HdmiDmLiteOutputs[2].BackgroundImage	BackgroundImagePropertyChange	1715	0
+E	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.ErrorCodeFeedback	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1720	0
+E	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.ErrorTextFeedback	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1713	0
+E	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[10]	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	10
+E	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[11]	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	11
+E	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[12]	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	12
+E	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[13]	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	13
+E	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[14]	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	14
+E	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[15]	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	15
+E	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[16]	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	16
+E	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[17]	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	17
+E	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[18]	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	18
+E	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[19]	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	19
+E	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[1]	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	1
+E	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[20]	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	20
+E	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[2]	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	2
+E	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[3]	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	3
+E	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[4]	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	4
+E	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[5]	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	5
+E	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[6]	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	6
+E	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[7]	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	7
+E	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[8]	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	8
+E	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.ImageSelectedFeedback[9]	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	9
+E	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.SelectImageByIndexFeedback	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1707	0
+E	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage.SelectImageByNameFeedback	HdmiDmLiteOutputs[2].BackgroundImage.LocalDriveImage	ImageFromLocalDrivePropertyChange	1708	0
+E	HdmiDmLiteOutputs[2].BackgroundImage.NoVideoTimeoutFeedback	HdmiDmLiteOutputs[2].BackgroundImage	BackgroundImagePropertyChange	1718	0
+E	HdmiDmLiteOutputs[2].BackgroundImage.RemoteDriveImage.ErrorCodeFeedback	HdmiDmLiteOutputs[2].BackgroundImage.RemoteDriveImage	ImageFromRemoteDrivePropertyChange	1720	0
+E	HdmiDmLiteOutputs[2].BackgroundImage.RemoteDriveImage.ErrorDetailFeedback	HdmiDmLiteOutputs[2].BackgroundImage.RemoteDriveImage	ImageFromRemoteDrivePropertyChange	1714	0
+E	HdmiDmLiteOutputs[2].BackgroundImage.RemoteDriveImage.ErrorTextFeedback	HdmiDmLiteOutputs[2].BackgroundImage.RemoteDriveImage	ImageFromRemoteDrivePropertyChange	1713	0
+E	HdmiDmLiteOutputs[2].BackgroundImage.RemoteDriveImage.RefreshImageDisabledFeedback	HdmiDmLiteOutputs[2].BackgroundImage.RemoteDriveImage	ImageFromRemoteDrivePropertyChange	1710	0
+E	HdmiDmLiteOutputs[2].BackgroundImage.RemoteDriveImage.RefreshImageEnabledFeedback	HdmiDmLiteOutputs[2].BackgroundImage.RemoteDriveImage	ImageFromRemoteDrivePropertyChange	1709	0
+E	HdmiDmLiteOutputs[2].BackgroundImage.RemoteDriveImage.RefreshRateFeedback	HdmiDmLiteOutputs[2].BackgroundImage.RemoteDriveImage	ImageFromRemoteDrivePropertyChange	1711	0
+E	HdmiDmLiteOutputs[2].BackgroundImage.RemoteDriveImage.RemotePathFeedback	HdmiDmLiteOutputs[2].BackgroundImage.RemoteDriveImage	ImageFromRemoteDrivePropertyChange	1712	0
+E	HdmiDmLiteOutputs[2].BackgroundImage.RetrievalModeFeedback	HdmiDmLiteOutputs[2].BackgroundImage	BackgroundImagePropertyChange	1717	0
+E	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.AutomaticPowerSettingsDisabledFeedback	Device	DMOutputChange	162	0
+E	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.AutomaticPowerSettingsEnabledFeedback	Device	DMOutputChange	161	0
+E	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.ConnectedDevice.Manufacturer	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.ConnectedDevice	DeviceInformationChange	1	0
+E	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.ConnectedDevice.Name	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.ConnectedDevice	DeviceInformationChange	2	0
+E	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.ConnectedDevice.PreferredTiming	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.ConnectedDevice	DeviceInformationChange	3	0
+E	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.ConnectedDevice.SerialNumber	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.ConnectedDevice	DeviceInformationChange	4	0
+E	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.DisabledByHdcpFeedback	Device	DMOutputChange	4	0
+E	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.DmLiteModeFeedback	Device	DMOutputChange	172	0
+E	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.HdcpTransmitterModeFeedback	Device	DMOutputChange	125	0
+E	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.HotPlugDetectedFeedback	Device	DMOutputChange	91	0
+E	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.OutputDisabledFeedback	Device	DMOutputChange	21	0
+E	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.OutputEnabledFeedback	Device	DMOutputChange	22	0
+E	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.RemoteReceiverDetectedFeedback	Device	DMOutputChange	169	0
+E	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.SinkHdcpCapabilityFeedback	Device	DMOutputChange	154	0
+E	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.StreamCec.ErrorFeedback	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.StreamCec	CecChange	1	0
+E	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.StreamCec.Received	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.StreamCec	CecChange	2	0
+E	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.TransmittingFeedback	Device	DMOutputChange	97	0
+E	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.VideoAttributes.HdcpStateFeedback	HdmiDmLiteOutputs[2].DmLiteOutput.DmLiteOutputPort.VideoAttributes	AttributeChange	6	0
+E	HdmiDmLiteOutputs[2].DmLiteOutput.NameFeedback	Device	DMSystemChange	214	2
+E	HdmiDmLiteOutputs[2].HdmiOutput.HdmiOutputPort.AutomaticPowerSettingsDisabledFeedback	Device	DMOutputChange	162	0
+E	HdmiDmLiteOutputs[2].HdmiOutput.HdmiOutputPort.AutomaticPowerSettingsEnabledFeedback	Device	DMOutputChange	161	0
+E	HdmiDmLiteOutputs[2].HdmiOutput.HdmiOutputPort.ConnectedDevice.Manufacturer	HdmiDmLiteOutputs[2].HdmiOutput.HdmiOutputPort.ConnectedDevice	DeviceInformationChange	1	0
+E	HdmiDmLiteOutputs[2].HdmiOutput.HdmiOutputPort.ConnectedDevice.Name	HdmiDmLiteOutputs[2].HdmiOutput.HdmiOutputPort.ConnectedDevice	DeviceInformationChange	2	0
+E	HdmiDmLiteOutputs[2].HdmiOutput.HdmiOutputPort.ConnectedDevice.PreferredTiming	HdmiDmLiteOutputs[2].HdmiOutput.HdmiOutputPort.ConnectedDevice	DeviceInformationChange	3	0
+E	HdmiDmLiteOutputs[2].HdmiOutput.HdmiOutputPort.ConnectedDevice.SerialNumber	HdmiDmLiteOutputs[2].HdmiOutput.HdmiOutputPort.ConnectedDevice	DeviceInformationChange	4	0
+E	HdmiDmLiteOutputs[2].HdmiOutput.HdmiOutputPort.DisabledByHdcpFeedback	Device	DMOutputChange	4	0
+E	HdmiDmLiteOutputs[2].HdmiOutput.HdmiOutputPort.HdcpTransmitterModeFeedback	Device	DMOutputChange	125	0
+E	HdmiDmLiteOutputs[2].HdmiOutput.HdmiOutputPort.HotPlugDetectedFeedback	Device	DMOutputChange	91	0
+E	HdmiDmLiteOutputs[2].HdmiOutput.HdmiOutputPort.OutputDisabledFeedback	Device	DMOutputChange	21	0
+E	HdmiDmLiteOutputs[2].HdmiOutput.HdmiOutputPort.OutputEnabledFeedback	Device	DMOutputChange	22	0
+E	HdmiDmLiteOutputs[2].HdmiOutput.HdmiOutputPort.SinkHdcpCapabilityFeedback	Device	DMOutputChange	154	0
+E	HdmiDmLiteOutputs[2].HdmiOutput.HdmiOutputPort.StreamCec.ErrorFeedback	HdmiDmLiteOutputs[2].HdmiOutput.HdmiOutputPort.StreamCec	CecChange	1	0
+E	HdmiDmLiteOutputs[2].HdmiOutput.HdmiOutputPort.StreamCec.Received	HdmiDmLiteOutputs[2].HdmiOutput.HdmiOutputPort.StreamCec	CecChange	2	0
+E	HdmiDmLiteOutputs[2].HdmiOutput.HdmiOutputPort.TransmittingFeedback	Device	DMOutputChange	97	0
+E	HdmiDmLiteOutputs[2].HdmiOutput.HdmiOutputPort.VideoAttributes.HdcpStateFeedback	HdmiDmLiteOutputs[2].HdmiOutput.HdmiOutputPort.VideoAttributes	AttributeChange	6	0
+E	HdmiDmLiteOutputs[2].HdmiOutput.NameFeedback	Device	DMSystemChange	190	2
+E	HdmiDmLiteOutputs[2].ImageOverlay.DisableFeedback	HdmiDmLiteOutputs[2].ImageOverlay	OverlayPropertiesChange	2	0
+E	HdmiDmLiteOutputs[2].ImageOverlay.EnableFeedback	HdmiDmLiteOutputs[2].ImageOverlay	OverlayPropertiesChange	1	0
+E	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.ErrorCodeFeedback	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1720	0
+E	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.ErrorTextFeedback	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1713	0
+E	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[10]	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	10
+E	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[11]	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	11
+E	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[12]	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	12
+E	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[13]	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	13
+E	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[14]	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	14
+E	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[15]	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	15
+E	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[16]	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	16
+E	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[17]	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	17
+E	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[18]	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	18
+E	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[19]	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	19
+E	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[1]	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	1
+E	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[20]	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	20
+E	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[2]	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	2
+E	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[3]	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	3
+E	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[4]	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	4
+E	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[5]	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	5
+E	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[6]	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	6
+E	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[7]	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	7
+E	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[8]	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	8
+E	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.ImageSelectedFeedback[9]	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1706	9
+E	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.SelectImageByIndexFeedback	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1707	0
+E	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage.SelectImageByNameFeedback	HdmiDmLiteOutputs[2].ImageOverlay.LocalDriveImage	ImageFromLocalDrivePropertyChange	1708	0
+E	HdmiDmLiteOutputs[2].ImageOverlay.LocationFeedback	HdmiDmLiteOutputs[2].ImageOverlay	OverlayPropertiesChange	7	0
+E	HdmiDmLiteOutputs[2].ImageOverlay.RemoteDriveImage.ErrorCodeFeedback	HdmiDmLiteOutputs[2].ImageOverlay.RemoteDriveImage	ImageFromRemoteDrivePropertyChange	1720	0
+E	HdmiDmLiteOutputs[2].ImageOverlay.RemoteDriveImage.ErrorDetailFeedback	HdmiDmLiteOutputs[2].ImageOverlay.RemoteDriveImage	ImageFromRemoteDrivePropertyChange	1714	0
+E	HdmiDmLiteOutputs[2].ImageOverlay.RemoteDriveImage.ErrorTextFeedback	HdmiDmLiteOutputs[2].ImageOverlay.RemoteDriveImage	ImageFromRemoteDrivePropertyChange	1713	0
+E	HdmiDmLiteOutputs[2].ImageOverlay.RemoteDriveImage.RefreshImageDisabledFeedback	HdmiDmLiteOutputs[2].ImageOverlay.RemoteDriveImage	ImageFromRemoteDrivePropertyChange	1710	0
+E	HdmiDmLiteOutputs[2].ImageOverlay.RemoteDriveImage.RefreshImageEnabledFeedback	HdmiDmLiteOutputs[2].ImageOverlay.RemoteDriveImage	ImageFromRemoteDrivePropertyChange	1709	0
+E	HdmiDmLiteOutputs[2].ImageOverlay.RemoteDriveImage.RefreshRateFeedback	HdmiDmLiteOutputs[2].ImageOverlay.RemoteDriveImage	ImageFromRemoteDrivePropertyChange	1711	0
+E	HdmiDmLiteOutputs[2].ImageOverlay.RemoteDriveImage.RemotePathFeedback	HdmiDmLiteOutputs[2].ImageOverlay.RemoteDriveImage	ImageFromRemoteDrivePropertyChange	1712	0
+E	HdmiDmLiteOutputs[2].ImageOverlay.RetrievalModeFeedback	HdmiDmLiteOutputs[2].ImageOverlay	OverlayPropertiesChange	21	0
+E	HdmiDmLiteOutputs[2].ImageOverlay.TransparencyFeedback	HdmiDmLiteOutputs[2].ImageOverlay	OverlayPropertiesChange	11	0
+E	HdmiDmLiteOutputs[2].ImageOverlay.XPositionFeedback	HdmiDmLiteOutputs[2].ImageOverlay	OverlayPropertiesChange	8	0
+E	HdmiDmLiteOutputs[2].ImageOverlay.YPositionFeedback	HdmiDmLiteOutputs[2].ImageOverlay	OverlayPropertiesChange	9	0
+E	HdmiDmLiteOutputs[2].Mixer.ClippingEnabledFeedback	Device	DMOutputChange	198	0
+E	HdmiDmLiteOutputs[2].Mixer.DelayFeedback	Device	DMOutputChange	196	0
+E	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[1].MuteOffFeedback	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[1]	MuteAndVolumeControlPropertyChange	2	0
+E	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[1].MuteOnFeedback	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[1]	MuteAndVolumeControlPropertyChange	1	0
+E	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[1].VolumeFeedback	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[1]	MuteAndVolumeControlPropertyChange	3	0
+E	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[2].MuteOffFeedback	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[2]	MuteAndVolumeControlPropertyChange	2	0
+E	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[2].MuteOnFeedback	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[2]	MuteAndVolumeControlPropertyChange	1	0
+E	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[2].VolumeFeedback	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[2]	MuteAndVolumeControlPropertyChange	3	0
+E	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[3].MuteOffFeedback	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[3]	MuteAndVolumeControlPropertyChange	2	0
+E	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[3].MuteOnFeedback	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[3]	MuteAndVolumeControlPropertyChange	1	0
+E	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[3].VolumeFeedback	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[3]	MuteAndVolumeControlPropertyChange	3	0
+E	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[4].MuteOffFeedback	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[4]	MuteAndVolumeControlPropertyChange	2	0
+E	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[4].MuteOnFeedback	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[4]	MuteAndVolumeControlPropertyChange	1	0
+E	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[4].VolumeFeedback	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[4]	MuteAndVolumeControlPropertyChange	3	0
+E	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[5].MuteOffFeedback	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[5]	MuteAndVolumeControlPropertyChange	2	0
+E	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[5].MuteOnFeedback	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[5]	MuteAndVolumeControlPropertyChange	1	0
+E	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[5].VolumeFeedback	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[5]	MuteAndVolumeControlPropertyChange	3	0
+E	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[6].MuteOffFeedback	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[6]	MuteAndVolumeControlPropertyChange	2	0
+E	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[6].MuteOnFeedback	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[6]	MuteAndVolumeControlPropertyChange	1	0
+E	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[6].VolumeFeedback	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[6]	MuteAndVolumeControlPropertyChange	3	0
+E	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[7].MuteOffFeedback	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[7]	MuteAndVolumeControlPropertyChange	2	0
+E	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[7].MuteOnFeedback	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[7]	MuteAndVolumeControlPropertyChange	1	0
+E	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[7].VolumeFeedback	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[7]	MuteAndVolumeControlPropertyChange	3	0
+E	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[8].MuteOffFeedback	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[8]	MuteAndVolumeControlPropertyChange	2	0
+E	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[8].MuteOnFeedback	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[8]	MuteAndVolumeControlPropertyChange	1	0
+E	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[8].VolumeFeedback	HdmiDmLiteOutputs[2].Mixer.LineMuteVolumeControl[8]	MuteAndVolumeControlPropertyChange	3	0
+E	HdmiDmLiteOutputs[2].Mixer.MonoFeedback	Device	DMOutputChange	1494	0
+E	HdmiDmLiteOutputs[2].Mixer.SourceMuteVolumeContorl[1].MuteOffFeedback	HdmiDmLiteOutputs[2].Mixer.SourceMuteVolumeContorl[1]	MuteAndVolumeControlPropertyChange	2	0
+E	HdmiDmLiteOutputs[2].Mixer.SourceMuteVolumeContorl[1].VolumeFeedback	HdmiDmLiteOutputs[2].Mixer.SourceMuteVolumeContorl[1]	MuteAndVolumeControlPropertyChange	3	0
+E	HdmiDmLiteOutputs[2].Mixer.StereoFeedback	Device	DMOutputChange	1495	0
+E	HdmiDmLiteOutputs[2].Mixer.VolumeFeedback	Device	DMOutputChange	41	0
+E	HdmiDmLiteOutputs[2].NameFeedback	Device	DMSystemChange	213	2
+E	HdmiDmLiteOutputs[2].OutputPort.AudioMixingOffFeedback	Device	DMOutputChange	195	0
+E	HdmiDmLiteOutputs[2].OutputPort.AudioMixingOnFeedback	Device	DMOutputChange	194	0
+E	HdmiDmLiteOutputs[2].OutputPort.AudioOutput.AudioChannelsFeedback	Device	DMOutputChange	8	0
+E	HdmiDmLiteOutputs[2].OutputPort.AudioOutput.AudioFormatFeedback	Device	DMOutputChange	9	0
+E	HdmiDmLiteOutputs[2].OutputPort.MuteOffFeedback	Device	DMOutputChange	167	0
+E	HdmiDmLiteOutputs[2].OutputPort.MuteOnFeedback	Device	DMOutputChange	166	0
+E	HdmiDmLiteOutputs[2].OutputPort.OccupancyDetectedFeedback	Device	DMOutputChange	171	0
+E	HdmiDmLiteOutputs[2].OutputPort.ResolutionFeedback	Device	DMOutputChange	92	0
+E	HdmiDmLiteOutputs[2].OutputPort.ScalerScalingModeFeedback	Device	DMOutputChange	199	0
+E	HdmiDmLiteOutputs[2].OutputPort.UnderScanFeedback	Device	DMOutputChange	100	0
+E	HdmiDmLiteOutputs[2].OutputPort.VacancyDetectedFeedback	Device	DMOutputChange	170	0
+E	HdmiDmLiteOutputs[2].OutputPort.VideoAttributes.AspectRatioFeedback	HdmiDmLiteOutputs[2].OutputPort.VideoAttributes	AttributeChange	5	0
+E	HdmiDmLiteOutputs[2].OutputPort.VideoAttributes.AspectRatioModeFeedback	HdmiDmLiteOutputs[2].OutputPort.VideoAttributes	AttributeChange	14	0
+E	HdmiDmLiteOutputs[2].OutputPort.VideoAttributes.ColorSpaceFeedback	HdmiDmLiteOutputs[2].OutputPort.VideoAttributes	AttributeChange	13	0
+E	HdmiDmLiteOutputs[2].OutputPort.VideoAttributes.ColorSpaceModeFeedback	HdmiDmLiteOutputs[2].OutputPort.VideoAttributes	AttributeChange	11	0
+E	HdmiDmLiteOutputs[2].OutputPort.VideoAttributes.DeepColorFeedback	HdmiDmLiteOutputs[2].OutputPort.VideoAttributes	AttributeChange	7	0
+E	HdmiDmLiteOutputs[2].OutputPort.VideoAttributes.FramesPerSecondFeedback	HdmiDmLiteOutputs[2].OutputPort.VideoAttributes	AttributeChange	4	0
+E	HdmiDmLiteOutputs[2].OutputPort.VideoAttributes.HorizontalResolutionFeedback	HdmiDmLiteOutputs[2].OutputPort.VideoAttributes	AttributeChange	2	0
+E	HdmiDmLiteOutputs[2].OutputPort.VideoAttributes.InterlacedFeedback	HdmiDmLiteOutputs[2].OutputPort.VideoAttributes	AttributeChange	1	0
+E	HdmiDmLiteOutputs[2].OutputPort.VideoAttributes.MaximumColorDepthFeedback	HdmiDmLiteOutputs[2].OutputPort.VideoAttributes	AttributeChange	15	0
+E	HdmiDmLiteOutputs[2].OutputPort.VideoAttributes.VerticalResolutionFeedback	HdmiDmLiteOutputs[2].OutputPort.VideoAttributes	AttributeChange	3	0
+E	HdmiDmLiteOutputs[2].OutputPort.VideoBlankDisabledFeedback	Device	DMOutputChange	94	0
+E	HdmiDmLiteOutputs[2].OutputPort.VideoBlankEnabledFeedback	Device	DMOutputChange	93	0
+E	HdmiDmLiteOutputs[2].TextOverlay.EnableFeedback	HdmiDmLiteOutputs[2].TextOverlay	OverlayPropertiesChange	1	0
+E	HdmiDmLiteOutputs[2].TextOverlay.LocationFeedback	HdmiDmLiteOutputs[2].TextOverlay	OverlayPropertiesChange	7	0
+E	HdmiDmLiteOutputs[2].TextOverlay.TextFeedback	HdmiDmLiteOutputs[2].TextOverlay	OverlayPropertiesChange	16	0
+E	HdmiDmLiteOutputs[2].TextOverlay.TransparencyFeedback	HdmiDmLiteOutputs[2].TextOverlay	OverlayPropertiesChange	11	0
+E	HdmiDmLiteOutputs[2].TextOverlay.XPositionFeedback	HdmiDmLiteOutputs[2].TextOverlay	OverlayPropertiesChange	8	0
+E	HdmiDmLiteOutputs[2].TextOverlay.YPositionFeedback	HdmiDmLiteOutputs[2].TextOverlay	OverlayPropertiesChange	9	0
+E	HdmiDmLiteOutputs[2].VideoOutFeedback	Device	DMSystemChange	186	2
+E	HdmiInputs[1].InputPort.Audio.AudioChannelsFeedback	Device	DMInputChange	89	0
+E	HdmiInputs[1].InputPort.Audio.AudioFormatFeedback	Device	DMInputChange	88	0
+E	HdmiInputs[1].InputPort.ContentStreamTypeFeedback	Device	DMInputChange	334	0
+E	HdmiInputs[1].InputPort.EdidNameFeedback	Device	DMInputChange	236	0
+E	HdmiInputs[1].InputPort.HdcpReceiveCapability	Device	DMInputChange	238	0
+E	HdmiInputs[1].InputPort.HdcpSupportedLevelFeedback	Device	DMInputChange	233	0
+E	HdmiInputs[1].InputPort.Priority	Device	DMInputChange	255	0
+E	HdmiInputs[1].InputPort.StreamCec.ErrorFeedback	HdmiInputs[1].InputPort.StreamCec	CecChange	1	0
+E	HdmiInputs[1].InputPort.StreamCec.Received	HdmiInputs[1].InputPort.StreamCec	CecChange	2	0
+E	HdmiInputs[1].InputPort.SyncDetectedFeedback	Device	DMInputChange	14	0
+E	HdmiInputs[1].InputPort.VideoAttributes.AspectRatioFeedback	HdmiInputs[1].InputPort.VideoAttributes	AttributeChange	5	1
+E	HdmiInputs[1].InputPort.VideoAttributes.ColorSpaceFeedback	HdmiInputs[1].InputPort.VideoAttributes	AttributeChange	13	1
+E	HdmiInputs[1].InputPort.VideoAttributes.DeepColorFeedback	HdmiInputs[1].InputPort.VideoAttributes	AttributeChange	7	1
+E	HdmiInputs[1].InputPort.VideoAttributes.FramesPerSecondFeedback	HdmiInputs[1].InputPort.VideoAttributes	AttributeChange	4	1
+E	HdmiInputs[1].InputPort.VideoAttributes.HdcpStateFeedback	HdmiInputs[1].InputPort.VideoAttributes	AttributeChange	6	1
+E	HdmiInputs[1].InputPort.VideoAttributes.HorizontalResolutionFeedback	HdmiInputs[1].InputPort.VideoAttributes	AttributeChange	2	1
+E	HdmiInputs[1].InputPort.VideoAttributes.InterlacedFeedback	HdmiInputs[1].InputPort.VideoAttributes	AttributeChange	1	1
+E	HdmiInputs[1].InputPort.VideoAttributes.VerticalResolutionFeedback	HdmiInputs[1].InputPort.VideoAttributes	AttributeChange	3	1
+E	HdmiInputs[1].NameFeedback	Device	DMSystemChange	187	1
+E	HdmiInputs[2].InputPort.Audio.AudioChannelsFeedback	Device	DMInputChange	89	0
+E	HdmiInputs[2].InputPort.Audio.AudioFormatFeedback	Device	DMInputChange	88	0
+E	HdmiInputs[2].InputPort.ContentStreamTypeFeedback	Device	DMInputChange	334	0
+E	HdmiInputs[2].InputPort.EdidNameFeedback	Device	DMInputChange	236	0
+E	HdmiInputs[2].InputPort.HdcpReceiveCapability	Device	DMInputChange	238	0
+E	HdmiInputs[2].InputPort.HdcpSupportedLevelFeedback	Device	DMInputChange	233	0
+E	HdmiInputs[2].InputPort.Priority	Device	DMInputChange	255	0
+E	HdmiInputs[2].InputPort.StreamCec.ErrorFeedback	HdmiInputs[2].InputPort.StreamCec	CecChange	1	0
+E	HdmiInputs[2].InputPort.StreamCec.Received	HdmiInputs[2].InputPort.StreamCec	CecChange	2	0
+E	HdmiInputs[2].InputPort.SyncDetectedFeedback	Device	DMInputChange	14	0
+E	HdmiInputs[2].InputPort.VideoAttributes.AspectRatioFeedback	HdmiInputs[2].InputPort.VideoAttributes	AttributeChange	5	2
+E	HdmiInputs[2].InputPort.VideoAttributes.ColorSpaceFeedback	HdmiInputs[2].InputPort.VideoAttributes	AttributeChange	13	2
+E	HdmiInputs[2].InputPort.VideoAttributes.DeepColorFeedback	HdmiInputs[2].InputPort.VideoAttributes	AttributeChange	7	2
+E	HdmiInputs[2].InputPort.VideoAttributes.FramesPerSecondFeedback	HdmiInputs[2].InputPort.VideoAttributes	AttributeChange	4	2
+E	HdmiInputs[2].InputPort.VideoAttributes.HdcpStateFeedback	HdmiInputs[2].InputPort.VideoAttributes	AttributeChange	6	2
+E	HdmiInputs[2].InputPort.VideoAttributes.HorizontalResolutionFeedback	HdmiInputs[2].InputPort.VideoAttributes	AttributeChange	2	2
+E	HdmiInputs[2].InputPort.VideoAttributes.InterlacedFeedback	HdmiInputs[2].InputPort.VideoAttributes	AttributeChange	1	2
+E	HdmiInputs[2].InputPort.VideoAttributes.VerticalResolutionFeedback	HdmiInputs[2].InputPort.VideoAttributes	AttributeChange	3	2
+E	HdmiInputs[2].NameFeedback	Device	DMSystemChange	187	2
+E	HdmiInputs[3].InputPort.Audio.AudioChannelsFeedback	Device	DMInputChange	89	0
+E	HdmiInputs[3].InputPort.Audio.AudioFormatFeedback	Device	DMInputChange	88	0
+E	HdmiInputs[3].InputPort.ContentStreamTypeFeedback	Device	DMInputChange	334	0
+E	HdmiInputs[3].InputPort.EdidNameFeedback	Device	DMInputChange	236	0
+E	HdmiInputs[3].InputPort.HdcpReceiveCapability	Device	DMInputChange	238	0
+E	HdmiInputs[3].InputPort.HdcpSupportedLevelFeedback	Device	DMInputChange	233	0
+E	HdmiInputs[3].InputPort.Priority	Device	DMInputChange	255	0
+E	HdmiInputs[3].InputPort.StreamCec.ErrorFeedback	HdmiInputs[3].InputPort.StreamCec	CecChange	1	0
+E	HdmiInputs[3].InputPort.StreamCec.Received	HdmiInputs[3].InputPort.StreamCec	CecChange	2	0
+E	HdmiInputs[3].InputPort.SyncDetectedFeedback	Device	DMInputChange	14	0
+E	HdmiInputs[3].InputPort.VideoAttributes.AspectRatioFeedback	HdmiInputs[3].InputPort.VideoAttributes	AttributeChange	5	3
+E	HdmiInputs[3].InputPort.VideoAttributes.ColorSpaceFeedback	HdmiInputs[3].InputPort.VideoAttributes	AttributeChange	13	3
+E	HdmiInputs[3].InputPort.VideoAttributes.DeepColorFeedback	HdmiInputs[3].InputPort.VideoAttributes	AttributeChange	7	3
+E	HdmiInputs[3].InputPort.VideoAttributes.FramesPerSecondFeedback	HdmiInputs[3].InputPort.VideoAttributes	AttributeChange	4	3
+E	HdmiInputs[3].InputPort.VideoAttributes.HdcpStateFeedback	HdmiInputs[3].InputPort.VideoAttributes	AttributeChange	6	3
+E	HdmiInputs[3].InputPort.VideoAttributes.HorizontalResolutionFeedback	HdmiInputs[3].InputPort.VideoAttributes	AttributeChange	2	3
+E	HdmiInputs[3].InputPort.VideoAttributes.InterlacedFeedback	HdmiInputs[3].InputPort.VideoAttributes	AttributeChange	1	3
+E	HdmiInputs[3].InputPort.VideoAttributes.VerticalResolutionFeedback	HdmiInputs[3].InputPort.VideoAttributes	AttributeChange	3	3
+E	HdmiInputs[3].NameFeedback	Device	DMSystemChange	187	3
+E	HdmiInputs[4].InputPort.Audio.AudioChannelsFeedback	Device	DMInputChange	89	0
+E	HdmiInputs[4].InputPort.Audio.AudioFormatFeedback	Device	DMInputChange	88	0
+E	HdmiInputs[4].InputPort.ContentStreamTypeFeedback	Device	DMInputChange	334	0
+E	HdmiInputs[4].InputPort.EdidNameFeedback	Device	DMInputChange	236	0
+E	HdmiInputs[4].InputPort.HdcpReceiveCapability	Device	DMInputChange	238	0
+E	HdmiInputs[4].InputPort.HdcpSupportedLevelFeedback	Device	DMInputChange	233	0
+E	HdmiInputs[4].InputPort.Priority	Device	DMInputChange	255	0
+E	HdmiInputs[4].InputPort.StreamCec.ErrorFeedback	HdmiInputs[4].InputPort.StreamCec	CecChange	1	0
+E	HdmiInputs[4].InputPort.StreamCec.Received	HdmiInputs[4].InputPort.StreamCec	CecChange	2	0
+E	HdmiInputs[4].InputPort.SyncDetectedFeedback	Device	DMInputChange	14	0
+E	HdmiInputs[4].InputPort.VideoAttributes.AspectRatioFeedback	HdmiInputs[4].InputPort.VideoAttributes	AttributeChange	5	4
+E	HdmiInputs[4].InputPort.VideoAttributes.ColorSpaceFeedback	HdmiInputs[4].InputPort.VideoAttributes	AttributeChange	13	4
+E	HdmiInputs[4].InputPort.VideoAttributes.DeepColorFeedback	HdmiInputs[4].InputPort.VideoAttributes	AttributeChange	7	4
+E	HdmiInputs[4].InputPort.VideoAttributes.FramesPerSecondFeedback	HdmiInputs[4].InputPort.VideoAttributes	AttributeChange	4	4
+E	HdmiInputs[4].InputPort.VideoAttributes.HdcpStateFeedback	HdmiInputs[4].InputPort.VideoAttributes	AttributeChange	6	4
+E	HdmiInputs[4].InputPort.VideoAttributes.HorizontalResolutionFeedback	HdmiInputs[4].InputPort.VideoAttributes	AttributeChange	2	4
+E	HdmiInputs[4].InputPort.VideoAttributes.InterlacedFeedback	HdmiInputs[4].InputPort.VideoAttributes	AttributeChange	1	4
+E	HdmiInputs[4].InputPort.VideoAttributes.VerticalResolutionFeedback	HdmiInputs[4].InputPort.VideoAttributes	AttributeChange	3	4
+E	HdmiInputs[4].NameFeedback	Device	DMSystemChange	187	4
+E	HdmiInputs[5].InputPort.Audio.AudioChannelsFeedback	Device	DMInputChange	89	0
+E	HdmiInputs[5].InputPort.Audio.AudioFormatFeedback	Device	DMInputChange	88	0
+E	HdmiInputs[5].InputPort.ContentStreamTypeFeedback	Device	DMInputChange	334	0
+E	HdmiInputs[5].InputPort.EdidNameFeedback	Device	DMInputChange	236	0
+E	HdmiInputs[5].InputPort.HdcpReceiveCapability	Device	DMInputChange	238	0
+E	HdmiInputs[5].InputPort.HdcpSupportedLevelFeedback	Device	DMInputChange	233	0
+E	HdmiInputs[5].InputPort.Priority	Device	DMInputChange	255	0
+E	HdmiInputs[5].InputPort.StreamCec.ErrorFeedback	HdmiInputs[5].InputPort.StreamCec	CecChange	1	0
+E	HdmiInputs[5].InputPort.StreamCec.Received	HdmiInputs[5].InputPort.StreamCec	CecChange	2	0
+E	HdmiInputs[5].InputPort.SyncDetectedFeedback	Device	DMInputChange	14	0
+E	HdmiInputs[5].InputPort.VideoAttributes.AspectRatioFeedback	HdmiInputs[5].InputPort.VideoAttributes	AttributeChange	5	5
+E	HdmiInputs[5].InputPort.VideoAttributes.ColorSpaceFeedback	HdmiInputs[5].InputPort.VideoAttributes	AttributeChange	13	5
+E	HdmiInputs[5].InputPort.VideoAttributes.DeepColorFeedback	HdmiInputs[5].InputPort.VideoAttributes	AttributeChange	7	5
+E	HdmiInputs[5].InputPort.VideoAttributes.FramesPerSecondFeedback	HdmiInputs[5].InputPort.VideoAttributes	AttributeChange	4	5
+E	HdmiInputs[5].InputPort.VideoAttributes.HdcpStateFeedback	HdmiInputs[5].InputPort.VideoAttributes	AttributeChange	6	5
+E	HdmiInputs[5].InputPort.VideoAttributes.HorizontalResolutionFeedback	HdmiInputs[5].InputPort.VideoAttributes	AttributeChange	2	5
+E	HdmiInputs[5].InputPort.VideoAttributes.InterlacedFeedback	HdmiInputs[5].InputPort.VideoAttributes	AttributeChange	1	5
+E	HdmiInputs[5].InputPort.VideoAttributes.VerticalResolutionFeedback	HdmiInputs[5].InputPort.VideoAttributes	AttributeChange	3	5
+E	HdmiInputs[5].NameFeedback	Device	DMSystemChange	187	5
+E	HdmiInputs[6].InputPort.Audio.AudioChannelsFeedback	Device	DMInputChange	89	0
+E	HdmiInputs[6].InputPort.Audio.AudioFormatFeedback	Device	DMInputChange	88	0
+E	HdmiInputs[6].InputPort.ContentStreamTypeFeedback	Device	DMInputChange	334	0
+E	HdmiInputs[6].InputPort.EdidNameFeedback	Device	DMInputChange	236	0
+E	HdmiInputs[6].InputPort.HdcpReceiveCapability	Device	DMInputChange	238	0
+E	HdmiInputs[6].InputPort.HdcpSupportedLevelFeedback	Device	DMInputChange	233	0
+E	HdmiInputs[6].InputPort.Priority	Device	DMInputChange	255	0
+E	HdmiInputs[6].InputPort.StreamCec.ErrorFeedback	HdmiInputs[6].InputPort.StreamCec	CecChange	1	0
+E	HdmiInputs[6].InputPort.StreamCec.Received	HdmiInputs[6].InputPort.StreamCec	CecChange	2	0
+E	HdmiInputs[6].InputPort.SyncDetectedFeedback	Device	DMInputChange	14	0
+E	HdmiInputs[6].InputPort.VideoAttributes.AspectRatioFeedback	HdmiInputs[6].InputPort.VideoAttributes	AttributeChange	5	6
+E	HdmiInputs[6].InputPort.VideoAttributes.ColorSpaceFeedback	HdmiInputs[6].InputPort.VideoAttributes	AttributeChange	13	6
+E	HdmiInputs[6].InputPort.VideoAttributes.DeepColorFeedback	HdmiInputs[6].InputPort.VideoAttributes	AttributeChange	7	6
+E	HdmiInputs[6].InputPort.VideoAttributes.FramesPerSecondFeedback	HdmiInputs[6].InputPort.VideoAttributes	AttributeChange	4	6
+E	HdmiInputs[6].InputPort.VideoAttributes.HdcpStateFeedback	HdmiInputs[6].InputPort.VideoAttributes	AttributeChange	6	6
+E	HdmiInputs[6].InputPort.VideoAttributes.HorizontalResolutionFeedback	HdmiInputs[6].InputPort.VideoAttributes	AttributeChange	2	6
+E	HdmiInputs[6].InputPort.VideoAttributes.InterlacedFeedback	HdmiInputs[6].InputPort.VideoAttributes	AttributeChange	1	6
+E	HdmiInputs[6].InputPort.VideoAttributes.VerticalResolutionFeedback	HdmiInputs[6].InputPort.VideoAttributes	AttributeChange	3	6
+E	HdmiInputs[6].NameFeedback	Device	DMSystemChange	187	6
+E	IsolateNetworkDisabledFeedback	Device	DMSystemChange	212	0
+E	ModelNameFeedback	Device	DMSystemChange	191	0
+E	Network.DefaultRouterFeedback	Network	NetworkChange	143	0
+E	Network.DisableDhcpFeedback	Network	NetworkChange	127	0
+E	Network.DomainNameFeedback	Network	NetworkChange	145	0
+E	Network.DomainNameServerFeedback[1]	Network	NetworkChange	149	1
+E	Network.DomainNameServerFeedback[2]	Network	NetworkChange	149	2
+E	Network.EnableDhcpFeedback	Network	NetworkChange	126	0
+E	Network.HostNameFeedback	Network	NetworkChange	144	0
+E	Network.IpAddressFeedback	Network	NetworkChange	141	0
+E	Network.SubnetMaskFeedback	Network	NetworkChange	142	0
+E	PriorityRouteOffFeedback	Device	DMSystemChange	177	0
+E	PriorityRouteOnFeedback	Device	DMSystemChange	176	0
+E	SerialNumberFeedback	Device	DMSystemChange	192	0
+E	UploadConfigurationFeedback	Device	DMSystemChange	205	0
+E	UsbPortDisabledFeedback	Device	DMSystemChange	210	0
+E	UsbPortEnabledFeedback	Device	DMSystemChange	209	0

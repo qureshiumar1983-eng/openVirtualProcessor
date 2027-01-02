@@ -22,7 +22,11 @@ L "Generated $($m.generated) from ``joinmap.json``. Observed on the wire by Open
 L
 L '| | |'; L '|---|---|'
 L "| Device class | ``$($m.device.class)`` at IP ID $($m.device.ipId), slot $($m.device.slot) |"
-L "| Processor | $($m.processor.address): $($m.processor.version) |"
+if (@($m.device.cards | Where-Object { $_ }).Count) { L "| Cards | $(@($m.device.cards) -join ', ') |" }
+if ($m.device.sample) { L "| Tested | The first $($m.device.sample) and the last of each set of inputs, outputs or ports |" }
+# The model and firmware only: the full text has the processor's serial number and MAC address.
+$pv = [regex]::Match([string]$m.processor.version, '^(\S+).*?\[(v[\d.]+)')
+L "| Processor | $($pv.Groups[1].Value), $($pv.Groups[2].Value) |"
 L "| Sign-on | $($m.signOn.used) ($($m.signOn.connectResult)); tried: $((@($m.signOn.tried) | ForEach-Object { "$($_.form) = $($_.state)" }) -join ', ') |"
 L "| Tests | $($m.tested.commands) commands, $($m.tested.feedback) feedback observations |"
 L
@@ -59,6 +63,15 @@ L "| Join | Type | Property that changed in the program |"; L '|---|---|---|'
 $tick = [string][char]96
 foreach ($f in @($m.fromDevice)) { $props = (@($f.properties) | ForEach-Object { $tick + $_ + $tick }) -join ', '; L "| $($f.join) | $($f.kind) | $props |" }
 L
+if (@($m.fromDeviceRoutes | Where-Object { $_ }).Count) {
+  L '### Routes'
+  L
+  L 'An input number sent on the join, and the input the output then read.'
+  L
+  L '| Join | Sent, then what the program read |'; L '|---|---|'
+  foreach ($f in @($m.fromDeviceRoutes)) { L "| $($f.join) | $((@($f.values) | ForEach-Object { "$($_.sent): $tick$($_.property)$tick = $($_.reads)" }) -join '; ') |" }
+  L
+}
 L 'Sent with no property change in the program:'
 L
 foreach ($n in @($m.fromDeviceNone)) {

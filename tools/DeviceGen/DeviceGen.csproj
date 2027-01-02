@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Writes src/OpenVP.SimplSharp/MappedDevices.g.cs: the public classes of the devices that have a map in DeviceMaps, so a compiled
+    program that uses them binds to OpenVP. It reads only the SDK's public names, types and enum numbers (reflection metadata, from
+    the reference build of ProbeTestProgram); what each property does comes from the map. See regen.sh.
+  -->
+  <PropertyGroup><OutputType>Exe</OutputType><Nullable>disable</Nullable></PropertyGroup>
+  <ItemGroup><PackageReference Include="System.Reflection.MetadataLoadContext" Version="8.0.0" /></ItemGroup>
+</Project>

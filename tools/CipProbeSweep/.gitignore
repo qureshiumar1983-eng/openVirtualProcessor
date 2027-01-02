@@ -1,2 +1,5 @@
 # Raw recordings stay local; joinmap.json and report.md can be committed.
 runs/*/raw/
+runs/*/*/raw/
+runs/batch-*/batch.log
+runs/batch-*/build.txt

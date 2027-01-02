@@ -1,0 +1,174 @@
+# DmRmc4kzScalerC: joins as a processor uses them. Made by tools/DeviceGen/make-map.py from DmRmc4kzScalerC-20270101-222242.
+T	AudioOutput.AudioOutState	d118	set
+T	AudioOutput.Volume	a589	set
+T	AudioVideoSource	a3	set	NoSource=0|Auto=0|DM=1|HDMI=2
+T	DmInput.HdcpCapability	c04.a468	set	HdcpSupportOff=0|HdcpVersionUnknown=0|Hdcp2xSupport=1|HdcpAutoSupport=1|Hdcp1xSupport=2|Hdcp2_2Support=3
+T	DmInput.SourcePriority	a311	set	Off=0|High=1|Low=2|NA=10
+T	DmInput.StreamCec.Send	c04.s281	set
+T	DmInput.VideoControls.OverscanMode	c04.a429	set	None=0|ModeOne=1|ModeTwo=2|ModeThree=3
+T	HdmiIn.HdcpCapability	c06.a468	set	HdcpSupportOff=0|HdcpVersionUnknown=0|Hdcp2xSupport=1|HdcpAutoSupport=1|Hdcp1xSupport=2|Hdcp2_2Support=3
+T	HdmiIn.SourcePriority	c06.a312	set	Off=0|High=1|Low=2|NA=10
+T	HdmiIn.StreamCec.Send	c06.s281	set
+T	HdmiOutput.AudioMute	d552	set
+T	HdmiOutput.BlankDisabled	d485	call
+T	HdmiOutput.BlankEnabled	d484	call
+T	HdmiOutput.ColorSpaceMode	a519	set	Unknown=0|Auto=0|RGB=1|YCbCr=2|Y444=2|Y422=3|Y420=4|ForceRGBFullRange=5|ForceRGBLimitedRange=6
+T	HdmiOutput.Disabled	d483	set
+T	HdmiOutput.Enabled	d482	set
+T	HdmiOutput.HdcpTransmitterMode	a529	set	FollowInput=1|ForceHighest=2|NeverAuthenticate=3
+T	HdmiOutput.StreamCec.Send	s284	set
+T	RelayPorts[1].Close	d110	on
+T	RelayPorts[1].Open	d110	off
+T	RelayPorts[1].State	d110	set
+T	RelayPorts[2].Close	d160	on
+T	RelayPorts[2].Open	d160	off
+T	RelayPorts[2].State	d160	set
+T	Scaler.ColorSpaceMode	c03.a577	set	Unknown=0|Auto=0|RGB=1|YCbCr=2|Y444=2|Y422=3|Y420=4|ForceRGBFullRange=5|ForceRGBLimitedRange=6
+T	Scaler.DisplayMode	c03.a495	set	Maintain=0|Stretch=1|OneToOne=2|Zoom=3|None=10000
+T	Scaler.HorizontalBezelCompensation	c03.a522	set
+T	Scaler.MaximumColorDepth	c03.a578	set	Undetermined=0|EightBitMode=8|TenBitMode=10|TwelveBitMode=12
+T	Scaler.Resolution	c03.a500	set	EDIDPreferred=0|EDIDPreferredDmLite=0|EDIDPreferredDmEssentials=0|EDIDPreferredHdmi=1|Res640x480PC=1|Res720x480iNTSC=2|Res1920x1080pAt30HzNTSC=65|Res1920x1080pAt25HzPAL=66|None=10000
+T	Scaler.ScalingMode	c03.a502	set	Disable=0|Enable=1|MatchContent=2
+T	Scaler.StandbyTimeout	c03.a520	set	AlwaysOn=0|FiveSeconds=1|TenSeconds=2|FifteenSeconds=3|ThirtySeconds=4|SixtySeconds=5|NinetySeconds=6|None=10000
+T	Scaler.UnderscanMode	c03.a494	set	None=0|ModeOne=1|ModeTwo=2|ModeThree=3
+T	Scaler.UserFreezeDisable	c03.d519	set
+T	Scaler.UserFreezeEnable	c03.d518	set
+T	Scaler.VerticalBezelCompensation	c03.a523	set
+T	Scaler.WallMode	c03.a496	set	Disabled=0|Mode11=11|Mode12=12|Mode13=13|Mode14=14|Mode21=21|Mode74=74|Mode75=75|Mode76=76
+T	Scaler.WallModeRaw	c03.a496	set
+F	AudioOutput.AudioOutStateFeedback	d118
+F	AudioOutput.VolumeFeedback	a589
+F	AudioVideoSourceFeedback	a3
+F	DmInput.AudioChannelsFeedback	c04.a531
+F	DmInput.EdidNameFeedback	s43
+F	DmInput.HdcpCapabilityFeedback	c04.a468
+F	DmInput.StreamCec.ErrorFeedback	c04.d591
+F	DmInput.StreamCec.Received	c04.s282
+F	DmInput.SyncDetectedFeedback	c04.d404
+F	DmInput.VideoAttributes.AspectRatioFeedback	c04.a405
+F	DmInput.VideoAttributes.ColorSpaceModeFeedback	c04.a471
+F	DmInput.VideoAttributes.DeepColorFeedback	c04.a410
+F	DmInput.VideoAttributes.FramesPerSecondFeedback	c04.a404
+F	DmInput.VideoAttributes.HdcpActiveFeedback	c04.d406
+F	DmInput.VideoAttributes.HdcpStateFeedback	c04.a411
+F	DmInput.VideoAttributes.HorizontalResolutionFeedback	c04.a402
+F	DmInput.VideoAttributes.InterlacedFeedback	c04.d405
+F	DmInput.VideoAttributes.Stream3DStatusFeedback	c04.a430
+F	DmInput.VideoAttributes.VerticalResolutionFeedback	c04.a403
+F	DmInput.VideoControls.OverscanModeFeedback	c04.a429
+F	HdmiIn.EdidNameFeedback	s53
+F	HdmiIn.HdcpCapabilityFeedback	c06.a468
+F	HdmiIn.SourcePriorityFeedback	c06.a312
+F	HdmiIn.StreamCec.ErrorFeedback	c06.d591
+F	HdmiIn.StreamCec.Received	c06.s282
+F	HdmiIn.SyncDetectedFeedback	c06.d404
+F	HdmiIn.VideoAttributes.AspectRatioFeedback	c06.a405
+F	HdmiIn.VideoAttributes.ColorSpaceModeFeedback	c06.a471
+F	HdmiIn.VideoAttributes.DeepColorFeedback	c06.a410
+F	HdmiIn.VideoAttributes.FramesPerSecondFeedback	c06.a404
+F	HdmiIn.VideoAttributes.HdcpActiveFeedback	c06.d406
+F	HdmiIn.VideoAttributes.HorizontalResolutionFeedback	c06.a402
+F	HdmiIn.VideoAttributes.InterlacedFeedback	c06.d405
+F	HdmiIn.VideoAttributes.VerticalResolutionFeedback	c06.a403
+F	HdmiOutput.AudioMuteFeedback	d552
+F	HdmiOutput.BlankDisabledFeedback	d485
+F	HdmiOutput.BlankEnabledFeedback	d484
+F	HdmiOutput.BlankedByHdcp2xFeedback	d507
+F	HdmiOutput.ConnectedDevice.Manufacturer	s243
+F	HdmiOutput.ConnectedDevice.Name	s244
+F	HdmiOutput.ConnectedDevice.PreferredTiming	s245
+F	HdmiOutput.ConnectedDevice.SerialNumber	s246
+F	HdmiOutput.DisabledByHdcpFeedback	d481
+F	HdmiOutput.DisabledFeedback	d483
+F	HdmiOutput.EnabledFeedback	d482
+F	HdmiOutput.FramesPerSecondFeedback	a493
+F	HdmiOutput.HorizontalResolutionFeedback	a491
+F	HdmiOutput.HotplugDetectedFeedback	d478
+F	HdmiOutput.StreamCec.ErrorFeedback	d592
+F	HdmiOutput.StreamCec.Received	s285
+F	HdmiOutput.VerticalResolutionFeedback	a492
+F	RelayPorts[1].State	d110
+F	RelayPorts[2].State	d160
+F	Scaler.ColorDepthModeFeedback	c03.a576
+F	Scaler.ColorSpaceModeFeedback	c03.a577
+F	Scaler.DisplayModeFeedback	c03.a495
+F	Scaler.HorizontalBezelCompensationFeedback	c03.a522
+F	Scaler.MaximumColorDepthFeedback	c03.a578
+F	Scaler.ResolutionFeedback	c03.a500
+F	Scaler.ScalingModeFeedback	c03.a502
+F	Scaler.StandbyTimeoutFeedback	c03.a520
+F	Scaler.UnderscanModeFeedback	c03.a494
+F	Scaler.UserFreezeDisabledFeedback	c03.d519
+F	Scaler.UserFreezeEnabledFeedback	c03.d518
+F	Scaler.VerticalBezelCompensationFeedback	c03.a523
+F	Scaler.WallModeFeedback	c03.a496
+F	Scaler.WallModeRawFeedback	c03.a496
+F	SelectedSourceFeedback	a43
+C	ComPorts	1
+C	IROutputPorts	2
+E	AudioOutput.AudioOutStateFeedback	AudioOutput	OutputChange	4	0
+E	AudioOutput.VolumeFeedback	AudioOutput	OutputChange	3	0
+E	AudioVideoSourceFeedback	Device	BaseEvent	29	0
+E	DmInput.AudioChannelsFeedback	DmInput	InputStreamChange	9	0
+E	DmInput.EdidNameFeedback	DmInput	InputStreamChange	25	0
+E	DmInput.HdcpCapabilityFeedback	DmInput	InputStreamChange	26	0
+E	DmInput.StreamCec.ErrorFeedback	DmInput.StreamCec	CecChange	1	0
+E	DmInput.StreamCec.Received	DmInput.StreamCec	CecChange	2	0
+E	DmInput.SyncDetectedFeedback	DmInput	InputStreamChange	2	0
+E	DmInput.VideoAttributes.AspectRatioFeedback	DmInput.VideoAttributes	AttributeChange	5	0
+E	DmInput.VideoAttributes.ColorSpaceModeFeedback	DmInput.VideoAttributes	AttributeChange	11	0
+E	DmInput.VideoAttributes.DeepColorFeedback	DmInput.VideoAttributes	AttributeChange	7	0
+E	DmInput.VideoAttributes.FramesPerSecondFeedback	DmInput.VideoAttributes	AttributeChange	4	0
+E	DmInput.VideoAttributes.HdcpActiveFeedback	DmInput.VideoAttributes	AttributeChange	8	0
+E	DmInput.VideoAttributes.HdcpStateFeedback	DmInput.VideoAttributes	AttributeChange	6	0
+E	DmInput.VideoAttributes.HorizontalResolutionFeedback	DmInput.VideoAttributes	AttributeChange	2	0
+E	DmInput.VideoAttributes.InterlacedFeedback	DmInput.VideoAttributes	AttributeChange	1	0
+E	DmInput.VideoAttributes.Stream3DStatusFeedback	DmInput.VideoAttributes	AttributeChange	10	0
+E	DmInput.VideoAttributes.VerticalResolutionFeedback	DmInput.VideoAttributes	AttributeChange	3	0
+E	DmInput.VideoControls.OverscanModeFeedback	DmInput.VideoControls	ControlChange	8	0
+E	HdmiIn.EdidNameFeedback	HdmiIn	InputStreamChange	25	0
+E	HdmiIn.HdcpCapabilityFeedback	HdmiIn	InputStreamChange	26	0
+E	HdmiIn.SourcePriorityFeedback	HdmiIn	InputStreamChange	29	0
+E	HdmiIn.StreamCec.ErrorFeedback	HdmiIn.StreamCec	CecChange	1	0
+E	HdmiIn.StreamCec.Received	HdmiIn.StreamCec	CecChange	2	0
+E	HdmiIn.SyncDetectedFeedback	HdmiIn	InputStreamChange	2	0
+E	HdmiIn.VideoAttributes.AspectRatioFeedback	HdmiIn.VideoAttributes	AttributeChange	5	0
+E	HdmiIn.VideoAttributes.ColorSpaceModeFeedback	HdmiIn.VideoAttributes	AttributeChange	11	0
+E	HdmiIn.VideoAttributes.DeepColorFeedback	HdmiIn.VideoAttributes	AttributeChange	7	0
+E	HdmiIn.VideoAttributes.FramesPerSecondFeedback	HdmiIn.VideoAttributes	AttributeChange	4	0
+E	HdmiIn.VideoAttributes.HdcpActiveFeedback	HdmiIn.VideoAttributes	AttributeChange	8	0
+E	HdmiIn.VideoAttributes.HorizontalResolutionFeedback	HdmiIn.VideoAttributes	AttributeChange	2	0
+E	HdmiIn.VideoAttributes.InterlacedFeedback	HdmiIn.VideoAttributes	AttributeChange	1	0
+E	HdmiIn.VideoAttributes.VerticalResolutionFeedback	HdmiIn.VideoAttributes	AttributeChange	3	0
+E	HdmiOutput.AudioMuteFeedback	HdmiOutput	OutputStreamChange	25	0
+E	HdmiOutput.BlankDisabledFeedback	HdmiOutput	OutputStreamChange	4	0
+E	HdmiOutput.BlankEnabledFeedback	HdmiOutput	OutputStreamChange	5	0
+E	HdmiOutput.BlankedByHdcp2xFeedback	HdmiOutput	OutputStreamChange	26	0
+E	HdmiOutput.ConnectedDevice.Manufacturer	HdmiOutput.ConnectedDevice	DeviceInformationChange	1	0
+E	HdmiOutput.ConnectedDevice.Name	HdmiOutput.ConnectedDevice	DeviceInformationChange	2	0
+E	HdmiOutput.ConnectedDevice.PreferredTiming	HdmiOutput.ConnectedDevice	DeviceInformationChange	3	0
+E	HdmiOutput.ConnectedDevice.SerialNumber	HdmiOutput.ConnectedDevice	DeviceInformationChange	4	0
+E	HdmiOutput.DisabledByHdcpFeedback	HdmiOutput	OutputStreamChange	2	0
+E	HdmiOutput.DisabledFeedback	HdmiOutput	OutputStreamChange	32	0
+E	HdmiOutput.EnabledFeedback	HdmiOutput	OutputStreamChange	31	0
+E	HdmiOutput.FramesPerSecondFeedback	HdmiOutput	OutputStreamChange	8	0
+E	HdmiOutput.HorizontalResolutionFeedback	HdmiOutput	OutputStreamChange	6	0
+E	HdmiOutput.HotplugDetectedFeedback	HdmiOutput	OutputStreamChange	22	0
+E	HdmiOutput.StreamCec.ErrorFeedback	HdmiOutput.StreamCec	CecChange	1	0
+E	HdmiOutput.StreamCec.Received	HdmiOutput.StreamCec	CecChange	2	0
+E	HdmiOutput.VerticalResolutionFeedback	HdmiOutput	OutputStreamChange	7	0
+E	Scaler.ColorDepthModeFeedback	Scaler	OutputChange	13	0
+E	Scaler.ColorSpaceModeFeedback	Scaler	OutputChange	14	0
+E	Scaler.DisplayModeFeedback	Scaler	OutputChange	3	0
+E	Scaler.HorizontalBezelCompensationFeedback	Scaler	OutputChange	8	0
+E	Scaler.MaximumColorDepthFeedback	Scaler	OutputChange	15	0
+E	Scaler.ResolutionFeedback	Scaler	OutputChange	5	0
+E	Scaler.ScalingModeFeedback	Scaler	OutputChange	10	0
+E	Scaler.StandbyTimeoutFeedback	Scaler	OutputChange	7	0
+E	Scaler.UnderscanModeFeedback	Scaler	OutputChange	2	0
+E	Scaler.UserFreezeDisabledFeedback	Scaler	OutputChange	12	0
+E	Scaler.UserFreezeEnabledFeedback	Scaler	OutputChange	11	0
+E	Scaler.VerticalBezelCompensationFeedback	Scaler	OutputChange	9	0
+E	Scaler.WallModeFeedback	Scaler	OutputChange	4	0
+E	Scaler.WallModeRawFeedback	Scaler	OutputChange	4	0
+E	SelectedSourceFeedback	Device	BaseEvent	30	0

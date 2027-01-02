@@ -1,67 +1,69 @@
 using System;
-using Crestron.SimplSharpPro.DM.Endpoints.Receivers;
+using System.Collections.Generic;
+using System.Linq;
 using OpenVP.Core;
 using OpenVP.SimplSharp;
 
 namespace Crestron.SimplSharpPro.DM
 {
     /// <summary>
-    /// Event IDs of <see cref="Switch.DMInputChange"/>. These are OpenVP's own numbers: a program compiled against Crestron's SDK
-    /// has the SDK's numbers built in, so a handler that compares <see cref="DMInputEventArgs.EventId"/> with them may not match.
-    /// Reading the feedback (<see cref="DMInput.VideoDetectedFeedback"/> ...) always gives the current value.
+    /// Event IDs of <see cref="Switch.DMInputChange"/>: the SDK's numbers, which a program compiled against it has built in, so a
+    /// handler that compares <see cref="DMInputEventArgs.EventId"/> with them matches.
     /// </summary>
     public static class DMInputEventIds
     {
-        public const int VideoDetectedEventId = 1;
-        public const int InputNameEventId = 2;
-        public const int NameFeedbackEventId = 3;
-        public const int InputNameFeedbackEventId = 4;
-        public const int EndpointOnlineEventId = 5;
-        public const int OnlineFeedbackEventId = 6;
-        public const int SourceSyncEventId = 7;
+        public const int VideoDetectedEventId = 9;
+        public const int InputNameEventId = 3;
+        public const int NameFeedbackEventId = 176;
+        public const int InputNameFeedbackEventId = 346;
+        public const int EndpointOnlineEventId = 7;
+        public const int OnlineFeedbackEventId = 19;
+        public const int SourceSyncEventId = 14;
         public const int UsbRoutedToEventId = 8;
-        public const int ResolutionEventId = 9;
-        public const int HorizontalResolutionFeedbackEventId = 10;
-        public const int VerticalResolutionFeedbackEventId = 11;
-        public const int FramesPerSecondFeedbackEventId = 12;
-        public const int HdcpSupportOnEventId = 13;
-        public const int HdcpSupportOffEventId = 14;
-        public const int HdcpCapabilityFeedbackEventId = 15;
-        public const int StartEventId = 16;
-        public const int StopEventId = 17;
-        public const int PauseEventId = 18;
-        public const int ServerUrlEventId = 19;
-        public const int MulticastAddressEventId = 20;
+        public const int ResolutionEventId = 120;
+        public const int HorizontalResolutionFeedbackEventId = 268;
+        public const int VerticalResolutionFeedbackEventId = 267;
+        public const int FramesPerSecondFeedbackEventId = 266;
+        public const int HdcpSupportOnEventId = 10;
+        public const int HdcpSupportOffEventId = 11;
+        public const int HdcpCapabilityFeedbackEventId = 238;
+        public const int StartEventId = 93;
+        public const int StopEventId = 94;
+        public const int PauseEventId = 95;
+        public const int ServerUrlEventId = 97;
+        public const int MulticastAddressEventId = 101;
     }
 
-    /// <summary>Event IDs of <see cref="Switch.DMOutputChange"/> (OpenVP's own numbers; see <see cref="DMInputEventIds"/>).</summary>
+    /// <summary>Event IDs of <see cref="Switch.DMOutputChange"/> (the SDK's numbers; see <see cref="DMInputEventIds"/>).</summary>
     public static class DMOutputEventIds
     {
-        public const int VideoOutEventId = 1;
-        public const int AudioOutEventId = 2;
-        public const int UsbRoutedToEventId = 3;
-        public const int OutputNameEventId = 4;
-        public const int NameFeedbackEventId = 5;
-        public const int EndpointOnlineEventId = 6;
-        public const int OnlineFeedbackEventId = 7;
-        public const int VolumeEventId = 8;
-        public const int DisabledByHdcpEventId = 9;
-        public const int ResolutionEventId = 10;
-        public const int HdcpTransmitterModeFeedbackEventId = 11;
-        public const int StartEventId = 12;
-        public const int StopEventId = 13;
-        public const int PauseEventId = 14;
+        public const int VideoOutEventId = 12;
+        public const int AudioOutEventId = 10;
+        public const int UsbRoutedToEventId = 11;
+        public const int OutputNameEventId = 2;
+        public const int NameFeedbackEventId = 122;
+        public const int EndpointOnlineEventId = 7;
+        public const int OnlineFeedbackEventId = 17;
+        public const int VolumeEventId = 41;
+        public const int DisabledByHdcpEventId = 4;
+        public const int ResolutionEventId = 92;
+        public const int HdcpTransmitterModeFeedbackEventId = 125;
+        public const int StartEventId = 67;
+        public const int StopEventId = 68;
+        public const int PauseEventId = 69;
     }
 
-    /// <summary>Event IDs of <see cref="Switch.DMSystemChange"/> (OpenVP's own numbers; see <see cref="DMInputEventIds"/>).</summary>
+    /// <summary>Event IDs of <see cref="Switch.DMSystemChange"/> (the SDK's numbers; see <see cref="DMInputEventIds"/>).</summary>
     public static class DMSystemEventIds
     {
-        public const int AudioBreakawayEventId = 1;
-        public const int USBBreakawayEventId = 2;
-        public const int SystemIdEventId = 3;
-        public const int SystemIdBusyEventId = 4;
-        public const int FrontPanelLockOnEventId = 5;
-        public const int FrontPanelLockOffEventId = 6;
+        /// <summary>The route of the output in <see cref="DMSystemEventArgs.Index"/> changed (HD-MD and HD-PS switchers).</summary>
+        public const int VideoOutFeedbackEventId = 186;
+        public const int AudioBreakawayEventId = 4;
+        public const int USBBreakawayEventId = 6;
+        public const int SystemIdEventId = 8;
+        public const int SystemIdBusyEventId = 7;
+        public const int FrontPanelLockOnEventId = 11;
+        public const int FrontPanelLockOffEventId = 10;
     }
 
     /// <summary>Something about a switcher input changed: <see cref="Number"/> says which input, <see cref="EventId"/> what.</summary>
@@ -77,6 +79,8 @@ namespace Crestron.SimplSharpPro.DM
     public class DMOutputEventArgs : EventArgs
     {
         public DMOutputEventArgs(uint number, int eventId) { Number = number; EventId = eventId; }
+        internal DMOutputEventArgs(uint number, int eventId, int index) : this(number, eventId) { Index = (uint)index; }
+        public uint Index { get; }
         public uint Number { get; }
         public int EventId { get; }
         public override string ToString() => $"output {Number}, event {EventId}";
@@ -86,6 +90,9 @@ namespace Crestron.SimplSharpPro.DM
     public class DMSystemEventArgs : EventArgs
     {
         public DMSystemEventArgs(int eventId) { EventId = eventId; }
+        internal DMSystemEventArgs(int eventId, int index) : this(eventId) { Index = (uint)index; }
+        /// <summary>Which one, for an event about an input or output (the output whose route changed).</summary>
+        public uint Index { get; }
         public int EventId { get; }
     }
 
@@ -94,18 +101,33 @@ namespace Crestron.SimplSharpPro.DM
     public delegate void DMSystemEventHandler(Switch device, DMSystemEventArgs args);
 
     /// <summary>What switcher inputs and outputs have in common: a number, a name and whether an endpoint is connected.</summary>
-    public abstract class DMInputOutputBase
+    public abstract class DMInputOutputBase : DevicePart
     {
-        internal DMInputOutputBase(Switch device, uint number, JoinKey nameKey, JoinKey endpointKey)
+        private readonly BoolOutputSig _endpointOnline;
+
+        internal DMInputOutputBase(object parent, PartJoins joins) : base(parent, joins)
         {
-            Switch = device;
-            Number = number;
-            Name = new StringInputSig(device, nameKey.Join);
-            NameFeedback = new StringOutputSig(device, nameKey.Join);
-            EndpointOnlineFeedback = new BoolOutputSig(device, endpointKey.Join);
+            Switch = Nearest<Switch>();
+            Number = Switch?.NumberOf(joins.Path) is uint n && n > 0 ? n : (parent as DMInputOutputBase)?.Number ?? 0;
+            Name = joins.StringIn("Name");
+            NameFeedback = joins.StringOut("NameFeedback");
+            _endpointOnline = joins.BoolOut("EndpointOnlineFeedback");
         }
 
+        // Where a route goes; null on a switcher that has no join for it (the HD-PS622 and the HD-MD have none for audio).
+        private protected JoinKey? Key(string name) => J.Map.Sent(J.Full(name))?.Key;
+        private protected DMInputOutputBase Routed(string name, bool reported) =>
+            Key(name) is JoinKey k ? Switch.PortOrNull((ushort)(reported ? Switch.GetReported(k) : Switch.GetRequested(k))) : null;
+        private protected void Route(string name, DMInputOutputBase to) { if (Key(name) is JoinKey k) Switch.Route(this, to, k); else J.Note(name); }
+
+        /// <summary>The input or output this one's USB goes with; null for none.</summary>
+        public DMInputOutputBase USBRoutedTo { get => Routed(nameof(USBRoutedTo), false); set => Route(nameof(USBRoutedTo), value); }
+        public DMInputOutputBase USBRoutedToFeedback => Routed(nameof(USBRoutedTo), true);
+
         internal Switch Switch { get; }
+
+        /// <summary>The switcher this belongs to.</summary>
+        public Switch BaseDevice => Switch;
 
         /// <summary>The input or output number, from 1.</summary>
         public uint Number { get; }
@@ -115,113 +137,78 @@ namespace Crestron.SimplSharpPro.DM
         public StringOutputSig NameFeedback { get; }
 
         /// <summary>True while a DM endpoint on this port is online.</summary>
-        public BoolOutputSig EndpointOnlineFeedback { get; }
+        public bool EndpointOnlineFeedback => _endpointOnline.BoolValue;
 
         public object UserSpecifiedObject { get; set; }
 
         public override string ToString() => $"{GetType().Name} {Number}";
     }
 
-    /// <summary>A switcher input. <see cref="VideoDetectedFeedback"/> is false until you plug in a source: set the input's digital join in the
-    /// IP table (digital 1 for input 1 ...).</summary>
+    /// <summary>A switcher input. <see cref="VideoDetectedFeedback"/> is false until you plug in a source: on a DM frame set the input's digital
+    /// join in the IP table (digital 1 for input 1 ...). The HD-MD and HD-PS report a source as sync on the input's port instead.</summary>
     public class DMInput : DMInputOutputBase
     {
-        internal DMInput(Switch device, uint number)
-            : base(device, number, Switch.InputNameJoin(number), Switch.InputEndpointJoin(number))
-        {
-            VideoDetectedFeedback = new BoolOutputSig(device, Switch.InputSyncJoin(number).Join);
-        }
+        internal DMInput(object parent, PartJoins joins) : base(parent, joins) => VideoDetectedFeedback = joins.BoolOut("VideoDetectedFeedback");
 
         public BoolOutputSig VideoDetectedFeedback { get; }
     }
 
     /// <summary>A switcher output. Set <see cref="VideoOut"/> to an input (null to clear it) to route; the switcher reports the route in
-    /// <see cref="VideoOutFeedback"/> and raises <see cref="Switch.DMOutputChange"/>. Audio follows video unless audio breakaway is on.</summary>
+    /// <see cref="VideoOutFeedback"/>. A DM frame then raises <see cref="Switch.DMOutputChange"/>, an HD-MD or HD-PS
+    /// <see cref="Switch.DMSystemChange"/>. On a DM frame audio follows video unless audio breakaway is on.</summary>
     public class DMOutput : DMInputOutputBase
     {
-        internal DMOutput(Switch device, uint number)
-            : base(device, number, Switch.OutputNameJoin(number), Switch.OutputEndpointJoin(number)) { }
+        internal DMOutput(object parent, PartJoins joins) : base(parent, joins) { }
 
-        public DMInput VideoOut
-        {
-            get => Switch.InputOrNull(Switch.GetRequested(Switch.VideoRouteJoin(Number)));
-            set => Switch.Route(this, value, Switch.VideoRouteJoin(Number));
-        }
-
-        public DMInput VideoOutFeedback => Switch.InputOrNull(Switch.GetReported(Switch.VideoRouteJoin(Number)));
-
-        public DMInput AudioOut
-        {
-            get => Switch.InputOrNull(Switch.GetRequested(Switch.AudioRouteJoin(Number)));
-            set => Switch.Route(this, value, Switch.AudioRouteJoin(Number));
-        }
-
-        public DMInput AudioOutFeedback => Switch.InputOrNull(Switch.GetReported(Switch.AudioRouteJoin(Number)));
-
-        /// <summary>The input this output's USB follows (only inputs are supported here).</summary>
-        public DMInputOutputBase USBRoutedTo
-        {
-            get => Switch.InputOrNull(Switch.GetRequested(Switch.UsbRouteJoin(Number)));
-            set => Switch.Route(this, value, Switch.UsbRouteJoin(Number));
-        }
-
-        public DMInputOutputBase USBRoutedToFeedback => Switch.InputOrNull(Switch.GetReported(Switch.UsbRouteJoin(Number)));
+        public DMInput VideoOut { get => Routed(nameof(VideoOut), false) as DMInput; set => Route(nameof(VideoOut), value); }
+        public DMInput VideoOutFeedback => Routed(nameof(VideoOut), true) as DMInput;
+        public DMInput AudioOut { get => Routed(nameof(AudioOut), false) as DMInput; set => Route(nameof(AudioOut), value); }
+        public DMInput AudioOutFeedback => Routed(nameof(AudioOut), true) as DMInput;
     }
 
     /// <summary>
-    /// Base of the DM and HD-MD matrix switchers. OpenVP simulates the switcher: once registered it is in the IP table at its IP ID and
-    /// comes online; a route the program makes is reported back at once, with <see cref="DMOutputChange"/>. Its joins in the IP table
-    /// (OpenVP's own numbers): analog n is output n's video route (the input number, 0 for none), analog 100+n its audio route,
-    /// analog 200+n its USB route; digital n is input n's video sync (set it to plug in a source); serial n is input n's name,
-    /// serial 100+n output n's name; digital 1001 audio breakaway, 1002 USB breakaway. Setting an output's route in the IP table
-    /// is a front-panel switch: the program gets <see cref="DMOutputChange"/> as from the hardware.
+    /// Base of the DM, HD-MD and HD-PS switchers. OpenVP simulates them: a route takes effect at once and is reported back with the
+    /// events the hardware raises. The joins in the IP table are those a processor uses for the real switcher, from its device map
+    /// (<see cref="DeviceMap"/>); setting an output's route there is a front-panel switch. A real switcher that signs on at the IP ID takes over.
     /// </summary>
-    public abstract class Switch : SimulatedDevice
+    public abstract class Switch : SimulatedDevice, IPartRegistry
     {
-        internal static JoinKey VideoRouteJoin(uint output) => new JoinKey(SigKind.Analog, output);
-        internal static JoinKey AudioRouteJoin(uint output) => new JoinKey(SigKind.Analog, 100 + output);
-        internal static JoinKey UsbRouteJoin(uint output) => new JoinKey(SigKind.Analog, 200 + output);
-        internal static JoinKey InputSyncJoin(uint input) => new JoinKey(SigKind.Digital, input);
-        internal static JoinKey InputEndpointJoin(uint input) => new JoinKey(SigKind.Digital, 100 + input);
-        internal static JoinKey OutputEndpointJoin(uint output) => new JoinKey(SigKind.Digital, 200 + output);
-        internal static JoinKey InputNameJoin(uint input) => new JoinKey(SigKind.Serial, input);
-        internal static JoinKey OutputNameJoin(uint output) => new JoinKey(SigKind.Serial, 100 + output);
-        internal static readonly JoinKey AudioBreakawayJoin = new JoinKey(SigKind.Digital, 1001);
-        internal static readonly JoinKey UsbBreakawayJoin = new JoinKey(SigKind.Digital, 1002);
-        internal static readonly JoinKey VideoEnterJoin = new JoinKey(SigKind.Digital, 1011);
-        internal static readonly JoinKey AudioEnterJoin = new JoinKey(SigKind.Digital, 1012);
-        internal static readonly JoinKey UsbEnterJoin = new JoinKey(SigKind.Digital, 1013);
+        private readonly PartEvents _parts = new PartEvents();
+        private readonly JoinKey? _audioBreakaway;
+        private CrestronCollection<DMInput> _inputs;
+        private CrestronCollection<DMOutput> _outputs;
 
-        internal Switch(uint ipId, CrestronControlSystem cs, string model, uint inputs, uint outputs) : base(ipId, model, cs)
+        internal Switch(uint ipId, string map, string model, CrestronControlSystem cs) : this(ipId, DeviceMap.Load(map), model, cs) { }
+
+        internal Switch(uint ipId, DeviceMap map, string model, CrestronControlSystem cs) : base(ipId, model, cs)
         {
-            InputCount = inputs;
-            OutputCount = outputs;
-            Inputs = new CrestronCollection<DMInput>();
-            Outputs = new CrestronCollection<DMOutput>();
-            for (uint i = 1; i <= inputs; i++)
-            {
-                Inputs.Add(i, CreateInput(i));
-                Seed(InputSyncJoin(i), false);
-            }
-            for (uint o = 1; o <= outputs; o++)
-            {
-                Outputs.Add(o, CreateOutput(o));
-                Seed(VideoRouteJoin(o), (ushort)0);
-                Seed(AudioRouteJoin(o), (ushort)0);
-            }
-            Seed(AudioBreakawayJoin, false);
-            Seed(UsbBreakawayJoin, false);
-            VideoEnter = new BoolInputSig(this, VideoEnterJoin.Join);
-            AudioEnter = new BoolInputSig(this, AudioEnterJoin.Join);
-            USBEnter = new BoolInputSig(this, UsbEnterJoin.Join);
-            EnableAudioBreakaway = new BoolInputSig(this, AudioBreakawayJoin.Join);
-            EnableAudioBreakawayFeedback = new BoolOutputSig(this, AudioBreakawayJoin.Join);
-            EnableUSBBreakaway = new BoolInputSig(this, UsbBreakawayJoin.Join);
-            EnableUSBBreakawayFeedback = new BoolOutputSig(this, UsbBreakawayJoin.Join);
+            J = new PartJoins(this, map, "");
+            foreach (var path in map.ReportedPaths) { var k = map.Reported(path).Value; Seed(k, SigValue.Default(k.Kind)); }
+            InputCount = (uint)map.Inputs.Count;
+            OutputCount = (uint)map.Outputs.Count;
+            VideoEnter = J.BoolIn("VideoEnter");
+            AudioEnter = J.BoolIn("AudioEnter");
+            USBEnter = J.BoolIn("USBEnter");
+            EnableAudioBreakaway = J.BoolIn("EnableAudioBreakaway");
+            EnableAudioBreakawayFeedback = J.BoolOut("EnableAudioBreakawayFeedback");
+            EnableUSBBreakaway = J.BoolIn("EnableUSBBreakaway");
+            EnableUSBBreakawayFeedback = J.BoolOut("EnableUSBBreakawayFeedback");
+            _audioBreakaway = map.Reported("EnableAudioBreakawayFeedback");
         }
 
-        internal virtual DMInput CreateInput(uint number) => new DMInput(this, number);
-        internal virtual DMOutput CreateOutput(uint number) => new DMOutput(this, number);
+        internal PartJoins J { get; }
+        internal override bool TakesRealDevice => true;
+        void IPartRegistry.AddPart(string path, DevicePart part) => _parts.Add(path, part);
+        internal uint NumberOf(string path) => J.Map.Inputs.TryGetValue(path, out var i) ? i : J.Map.Outputs.TryGetValue(path, out var o) ? o : 0;
+
+        // A model with its own collections (HdmiInputs) has the ports there; a DM frame's are plain.
+        private CrestronCollection<T> Ports<T>(Dictionary<string, uint> paths, string plain, Func<PartJoins, T> make) where T : DMInputOutputBase
+        {
+            var c = new CrestronCollection<T>();
+            foreach (var p in paths.OrderBy(p => p.Value))
+                if ((p.Key.StartsWith(plain, StringComparison.Ordinal) ? make(J.Child(p.Key)) : PartEvents.Make(this, p.Key) as T) is T port) c.Add(p.Value, port);
+            return c;
+        }
 
         internal uint InputCount { get; }
         internal uint OutputCount { get; }
@@ -230,10 +217,10 @@ namespace Crestron.SimplSharpPro.DM
         public int NumberOfOutputs => (int)OutputCount;
 
         /// <summary>The inputs, from 1.</summary>
-        public CrestronCollection<DMInput> Inputs { get; }
+        public CrestronCollection<DMInput> Inputs => _inputs ??= Ports(J.Map.Inputs, "Inputs[", j => new DMInput(this, j));
 
         /// <summary>The outputs, from 1.</summary>
-        public CrestronCollection<DMOutput> Outputs { get; }
+        public CrestronCollection<DMOutput> Outputs => _outputs ??= Ports(J.Map.Outputs, "Outputs[", j => new DMOutput(this, j));
 
         public event DMInputEventHandler DMInputChange;
         public event DMOutputEventHandler DMOutputChange;
@@ -244,167 +231,129 @@ namespace Crestron.SimplSharpPro.DM
         public BoolInputSig AudioEnter { get; }
         public BoolInputSig USBEnter { get; }
 
-        /// <summary>When off (the default), audio follows video: setting <see cref="DMOutput.VideoOut"/> routes the audio too.</summary>
+        /// <summary>DM frames: when off (the default), audio follows video.</summary>
         public BoolInputSig EnableAudioBreakaway { get; }
         public BoolOutputSig EnableAudioBreakawayFeedback { get; }
         public BoolInputSig EnableUSBBreakaway { get; }
         public BoolOutputSig EnableUSBBreakawayFeedback { get; }
 
-        internal override string Help => $"In the IP table: digital 1-{InputCount} plug a source into an input, analog 1-{OutputCount} route an output as from the front panel";
-
-        internal DMInput InputOrNull(object number)
+        internal override string Help
         {
-            var n = (ushort)number;
-            return n >= 1 && n <= InputCount ? Inputs[n] : null;
+            get
+            {
+                var routes = J.Map.Outputs.Keys.Select(o => J.Map.Sent(o + ".VideoOut")?.Key.Join ?? 0).Where(n => n > 0).ToList();
+                return routes.Count == 0 ? "" : $"In the IP table: analog {routes.Min()}-{routes.Max()} route an output as from the front panel; set its other joins as the unit would";
+            }
         }
 
-        /// <summary>A program set an output's VideoOut, AudioOut or USBRoutedTo.</summary>
-        internal void Route(DMOutput output, DMInputOutputBase input, JoinKey key)
+        /// <summary>How a USB route counts outputs: after the inputs of the biggest frame that shares the joins.</summary>
+        internal virtual uint OutputsFrom => 16;
+
+        internal DMInputOutputBase PortOrNull(ushort n) => n == 0 ? null : n <= InputCount ? Inputs[n] : n > OutputsFrom && n <= OutputsFrom + OutputCount ? Outputs[n - OutputsFrom] : (DMInputOutputBase)null;
+
+        /// <summary>A program set an output's VideoOut or AudioOut, or a port's USBRoutedTo.</summary>
+        internal void Route(DMInputOutputBase port, DMInputOutputBase to, JoinKey key)
         {
-            if (input != null && (input.Switch != this || !(input is DMInput)))
+            if (to != null && to.Switch != this)
             {
-                OpenVPBridge.Log("Warning", $"{Label}: output {output.Number} can't take {input} ({(input.Switch != this ? "it belongs to another switcher" : "not an input")}); route ignored");
+                OpenVPBridge.Log("Warning", $"{Label}: {port} can't take {to} (it belongs to another switcher); route ignored");
                 return;
             }
-            Request(key, (ushort)(input?.Number ?? 0));
+            Request(key, (ushort)(to == null ? 0 : to is DMOutput ? OutputsFrom + to.Number : to.Number));
         }
 
         internal override void Requested(JoinKey key, object value)
         {
-            if (key.Kind == SigKind.Analog && key.Join >= 1 && key.Join <= 200 + OutputCount)
+            if (RealDeviceConnected) return; // it answers for itself
+            foreach (var to in J.Map.SentOn(key))
             {
-                var kind = key.Join > 200 ? "USB" : key.Join > 100 ? "audio" : "video";
-                var output = key.Join > 200 ? key.Join - 200 : key.Join > 100 ? key.Join - 100 : key.Join;
-                if (output < 1 || output > OutputCount) return;
-                var input = (ushort)value;
-                if (input > InputCount)
+                if (to.Path.EndsWith(".VideoOut", StringComparison.Ordinal))
                 {
-                    OpenVPBridge.Log("Warning", $"{Label}: there is no input {input}; output {output} {kind} route ignored");
-                    return;
+                    var output = NumberOf(to.Path.Substring(0, to.Path.Length - 9));
+                    if (!(value is ushort n) || n > InputCount) { OpenVPBridge.Log("Warning", $"{Label}: there is no input {value}; output {output} route ignored"); continue; }
+                    var what = AudioWith(key) != null ? "video and audio" : "video";
+                    OpenVPBridge.Log("Info", n == 0 ? $"{Label}: output {output} {what} cleared" : $"{Label}: input {n} → output {output} ({what})");
                 }
-                var follow = kind == "video" && !(bool)GetReported(AudioBreakawayJoin);
-                OpenVPBridge.Log("Info", input == 0
-                    ? $"{Label}: output {output} {(follow ? "video and audio" : kind)} cleared"
-                    : $"{Label}: input {input} → output {output} ({(follow ? "video and audio" : kind)})");
-                Report(key, value);
-                if (follow) Report(AudioRouteJoin(output), value);
-                return;
+                foreach (var answer in J.Map.Echo(to, value)) Report(answer.Key, answer.Value);
             }
-            if (key == AudioBreakawayJoin || key == UsbBreakawayJoin)
+        }
+
+        /// <summary>The audio route that goes along with a video route: on a DM frame, unless audio breakaway is on.</summary>
+        private JoinKey? AudioWith(JoinKey video)
+        {
+            if (!(_audioBreakaway is JoinKey b) || (bool)GetReported(b)) return null;
+            foreach (var path in J.Map.ReportedOn(video))
+                if (path.EndsWith(".VideoOutFeedback", StringComparison.Ordinal)) return J.Map.Reported(path.Substring(0, path.Length - 16) + "AudioOutFeedback");
+            return null;
+        }
+
+        /// <summary>Raise one of the switcher's own events by name.</summary>
+        internal virtual void RaiseOnDevice(string name, int id, int index, DevicePart source)
+        {
+            switch (name)
             {
-                Report(key, value);
-                return;
+                case "DMInputChange": DMInputChange?.Invoke(this, new DMInputEventArgs(source?.Nearest<DMInput>()?.Number ?? 0, id)); return;
+                case "DMOutputChange": DMOutputChange?.Invoke(this, new DMOutputEventArgs(source?.Nearest<DMOutput>()?.Number ?? 0, id, index)); return;
+                case "DMSystemChange": DMSystemChange?.Invoke(this, new DMSystemEventArgs(id, index)); return;
+                default: RaiseBaseEvent(id, index); return;
             }
-            if (key.Kind == SigKind.Serial && (key.Join is >= 1 && key.Join <= InputCount || key.Join > 100 && key.Join <= 100 + OutputCount))
-                Report(key, value); // names are kept and reported back
-            // VideoEnter, AudioEnter, USBEnter: routes already took effect.
         }
 
         internal override void Reported(JoinKey key, object value)
         {
-            if (key.Kind == SigKind.Analog)
-            {
-                if (key.Join >= 1 && key.Join <= OutputCount)
-                {
-                    // A route set from the IP table (a front-panel switch) takes the audio along too, unless breakaway is on.
-                    if (!(bool)GetReported(AudioBreakawayJoin)) Report(AudioRouteJoin(key.Join), value);
-                    RaiseOutput(key.Join, DMOutputEventIds.VideoOutEventId);
-                }
-                else if (key.Join > 100 && key.Join <= 100 + OutputCount) RaiseOutput(key.Join - 100, DMOutputEventIds.AudioOutEventId);
-                else if (key.Join > 200 && key.Join <= 200 + OutputCount) RaiseOutput(key.Join - 200, DMOutputEventIds.UsbRoutedToEventId);
-            }
-            else if (key.Kind == SigKind.Digital)
-            {
-                if (key == AudioBreakawayJoin) DMSystemChange?.Invoke(this, new DMSystemEventArgs(DMSystemEventIds.AudioBreakawayEventId));
-                else if (key == UsbBreakawayJoin) DMSystemChange?.Invoke(this, new DMSystemEventArgs(DMSystemEventIds.USBBreakawayEventId));
-                else if (key.Join >= 1 && key.Join <= InputCount)
-                {
-                    OpenVPBridge.Log("Info", $"{Label}: input {key.Join} {((bool)value ? "has a source (video detected)" : "lost its source")}");
-                    RaiseInput(key.Join, DMInputEventIds.VideoDetectedEventId);
-                }
-                else if (key.Join > 100 && key.Join <= 100 + InputCount) RaiseInput(key.Join - 100, DMInputEventIds.EndpointOnlineEventId);
-                else if (key.Join > 200 && key.Join <= 200 + OutputCount) RaiseOutput(key.Join - 200, DMOutputEventIds.EndpointOnlineEventId);
-            }
-            else
-            {
-                if (key.Join >= 1 && key.Join <= InputCount) RaiseInput(key.Join, DMInputEventIds.NameFeedbackEventId);
-                else if (key.Join > 100 && key.Join <= 100 + OutputCount) RaiseOutput(key.Join - 100, DMOutputEventIds.NameFeedbackEventId);
-            }
+            if (!RealDeviceConnected && AudioWith(key) is JoinKey audio) Report(audio, value);
+            _parts.Raise(this, J.Map, key, RaiseOnDevice);
         }
 
-        private void RaiseInput(uint number, int eventId) => DMInputChange?.Invoke(this, new DMInputEventArgs(number, eventId));
-        private void RaiseOutput(uint number, int eventId) => DMOutputChange?.Invoke(this, new DMOutputEventArgs(number, eventId));
-
-        /// <summary>A DM endpoint on an output came online or went offline.</summary>
-        internal void OutputEndpointOnline(uint output, bool online)
+        /// <summary>A DM endpoint on an input or output came online or went offline.</summary>
+        internal void EndpointOnline(DMInputOutputBase port, bool online)
         {
-            if (output >= 1 && output <= OutputCount) Report(OutputEndpointJoin(output), online);
+            if (!RealDeviceConnected && J.Map.Reported(port.J.Full("EndpointOnlineFeedback")) is JoinKey k) Report(k, online);
         }
-    }
-
-    // ------------------------------------------------------------------ HD-MD 4KZ-E (HDMI matrix switchers on Ethernet)
-
-    /// <summary>An HDMI input of an HD-MD-4KZ-E switcher.</summary>
-    public class HdMdNxM4kzEHdmiInput : DMInput
-    {
-        internal HdMdNxM4kzEHdmiInput(Switch device, uint number) : base(device, number) { }
-    }
-
-    /// <summary>An HDMI output of an HD-MD-4KZ-E switcher.</summary>
-    public class HdMdNxM4kzEHdmiOutput : DMOutput
-    {
-        internal HdMdNxM4kzEHdmiOutput(Switch device, uint number) : base(device, number) { }
-    }
-
-    /// <summary>Base of the HD-MD-4KZ-E HDMI matrix switchers (4x4, 8x4, 8x8). See <see cref="Switch"/> for how the simulation works.</summary>
-    public abstract class HdMdNxM4kzE : Switch
-    {
-        internal HdMdNxM4kzE(uint ipId, CrestronControlSystem cs, string model, uint inputs, uint outputs) : base(ipId, cs, model, inputs, outputs)
-        {
-            HdmiInputs = new CrestronCollection<HdMdNxM4kzEHdmiInput>();
-            HdmiOutputs = new CrestronCollection<HdMdNxM4kzEHdmiOutput>();
-            foreach (var i in Inputs) HdmiInputs.Add(i.Number, (HdMdNxM4kzEHdmiInput)i);
-            foreach (var o in Outputs) HdmiOutputs.Add(o.Number, (HdMdNxM4kzEHdmiOutput)o);
-        }
-
-        internal override DMInput CreateInput(uint number) => new HdMdNxM4kzEHdmiInput(this, number);
-        internal override DMOutput CreateOutput(uint number) => new HdMdNxM4kzEHdmiOutput(this, number);
-
-        /// <summary>The same inputs as <see cref="Switch.Inputs"/>, as HDMI inputs.</summary>
-        public CrestronCollection<HdMdNxM4kzEHdmiInput> HdmiInputs { get; }
-
-        /// <summary>The same outputs as <see cref="Switch.Outputs"/>, as HDMI outputs.</summary>
-        public CrestronCollection<HdMdNxM4kzEHdmiOutput> HdmiOutputs { get; }
-    }
-
-    /// <summary>HD-MD4X4-4KZ-E: 4 HDMI inputs, 4 outputs.</summary>
-    public class HdMd4x44kzE : HdMdNxM4kzE
-    {
-        public HdMd4x44kzE(uint ipId, CrestronControlSystem cs) : base(ipId, cs, "HD-MD4X4-4KZ-E", 4, 4) { }
-        public HdMd4x44kzE(uint ipId, string hostname, CrestronControlSystem cs) : this(ipId, cs) { }
-    }
-
-    /// <summary>HD-MD8X4-4KZ-E: 8 HDMI inputs, 4 outputs.</summary>
-    public class HdMd8x44kzE : HdMdNxM4kzE
-    {
-        public HdMd8x44kzE(uint ipId, CrestronControlSystem cs) : base(ipId, cs, "HD-MD8X4-4KZ-E", 8, 4) { }
-        public HdMd8x44kzE(uint ipId, string hostname, CrestronControlSystem cs) : this(ipId, cs) { }
-    }
-
-    /// <summary>HD-MD8X8-4KZ-E: 8 HDMI inputs, 8 outputs.</summary>
-    public class HdMd8x84kzE : HdMdNxM4kzE
-    {
-        public HdMd8x84kzE(uint ipId, CrestronControlSystem cs) : base(ipId, cs, "HD-MD8X8-4KZ-E", 8, 8) { }
-        public HdMd8x84kzE(uint ipId, string hostname, CrestronControlSystem cs) : this(ipId, cs) { }
     }
 
     // ------------------------------------------------------------------ DM-MD card frames
 
-    /// <summary>Base of the DM-MD card-frame switchers. OpenVP has no cards: every input and output is there and works like an HDMI port.
-    /// See <see cref="Switch"/> for how the simulation works.</summary>
+    /// <summary>
+    /// Base of the DM-MD card-frame switchers. OpenVP has no cards: every input and output is there and works like an HDMI port.
+    /// The joins of a frame are those of a DM-MD8X8-CPU3 in the sweep of January 2027 (docs/devices/dm-md8x8-cpu3-joins.md): analog 10+n is output
+    /// n's video route, 30+n its audio route, 50+n its USB route, 67+n input n's USB route, digital n input n's video, 200+n output n's endpoint,
+    /// serial n input n's name, 20+n output n's. They leave room for 16, so the DM-MD16X16 is taken to use the same. The DM-MD32X32
+    /// was not swept: its joins here are OpenVP's own (100, 200, 300, 400+n ...), so a real one can't take over.
+    /// </summary>
     public abstract class DmMDMnxn : Switch
     {
-        internal DmMDMnxn(uint ipId, CrestronControlSystem cs, string model, uint size) : base(ipId, cs, model, size, size) { }
+        private readonly bool _real;
+
+        internal DmMDMnxn(uint ipId, CrestronControlSystem cs, string model, uint size) : base(ipId, FrameMap(size), model, cs) { _real = size <= 16; }
+
+        internal override bool TakesRealDevice => _real;
+        internal override uint OutputsFrom => _real ? 16u : 32u;
+
+        private static DeviceMap FrameMap(uint size)
+        {
+            var (video, audio, usb, inUsb, outName) = size <= 16 ? (10u, 30u, 50u, 67u, 20u) : (100u, 200u, 300u, 400u, 100u);
+            var t = new System.Text.StringBuilder();
+            void Both(string path, string join, string ev, int id) => t.Append($"T\t{path}\t{join}\tset\nF\t{path}Feedback\t{join}\nE\t{path}Feedback\tDevice\t{ev}\t{id}\t0\n");
+            void From(string path, string join, string ev, int id) => t.Append($"F\t{path}\t{join}\nE\t{path}\tDevice\t{ev}\t{id}\t0\n");
+            for (uint n = 1; n <= size; n++)
+            {
+                t.Append($"I\tInputs[{n}]\t{n}\nO\tOutputs[{n}]\t{n}\n");
+                Both($"Inputs[{n}].Name", $"s{n}", "DMInputChange", DMInputEventIds.NameFeedbackEventId);
+                Both($"Inputs[{n}].USBRoutedTo", $"a{inUsb + n}", "DMInputChange", 8);
+                From($"Inputs[{n}].VideoDetectedFeedback", $"d{n}", "DMInputChange", DMInputEventIds.VideoDetectedEventId);
+                Both($"Outputs[{n}].Name", $"s{outName + n}", "DMOutputChange", DMOutputEventIds.NameFeedbackEventId);
+                Both($"Outputs[{n}].VideoOut", $"a{video + n}", "DMOutputChange", DMOutputEventIds.VideoOutEventId);
+                Both($"Outputs[{n}].AudioOut", $"a{audio + n}", "DMOutputChange", DMOutputEventIds.AudioOutEventId);
+                Both($"Outputs[{n}].USBRoutedTo", $"a{usb + n}", "DMOutputChange", DMOutputEventIds.UsbRoutedToEventId);
+                From($"Outputs[{n}].EndpointOnlineFeedback", $"d{200 + n}", "DMOutputChange", DMOutputEventIds.EndpointOnlineEventId);
+            }
+            var d = size <= 16 ? 0 : 1000;
+            foreach (var (name, join) in new[] { ("VideoEnter", 20), ("AudioEnter", 40), ("USBEnter", 60) }) t.Append($"T\t{name}\td{d + join}\tset\n");
+            Both("EnableAudioBreakaway", $"d{d + 41}", "DMSystemChange", DMSystemEventIds.AudioBreakawayEventId);
+            Both("EnableUSBBreakaway", $"d{d + 61}", "DMSystemChange", DMSystemEventIds.USBBreakawayEventId);
+            return DeviceMap.Parse(t.ToString());
+        }
     }
 
     /// <summary>DM-MD8X8: 8 inputs, 8 outputs.</summary>
@@ -413,10 +362,34 @@ namespace Crestron.SimplSharpPro.DM
         public DmMd8x8(uint ipId, CrestronControlSystem cs) : base(ipId, cs, "DM-MD8X8", 8) { }
     }
 
+    /// <summary>DM-MD8X8-CPU3: 8 inputs, 8 outputs.</summary>
+    public class DmMd8x8Cpu3 : DmMDMnxn
+    {
+        public DmMd8x8Cpu3(uint ipId, CrestronControlSystem cs) : base(ipId, cs, "DM-MD8X8-CPU3", 8) { }
+    }
+
+    /// <summary>DM-MD8X8-CPU3RPS: 8 inputs, 8 outputs.</summary>
+    public class DmMd8x8Cpu3rps : DmMDMnxn
+    {
+        public DmMd8x8Cpu3rps(uint ipId, CrestronControlSystem cs) : base(ipId, cs, "DM-MD8X8-CPU3RPS", 8) { }
+    }
+
     /// <summary>DM-MD16X16: 16 inputs, 16 outputs.</summary>
     public class DmMd16x16 : DmMDMnxn
     {
         public DmMd16x16(uint ipId, CrestronControlSystem cs) : base(ipId, cs, "DM-MD16X16", 16) { }
+    }
+
+    /// <summary>DM-MD16X16-CPU3: 16 inputs, 16 outputs.</summary>
+    public class DmMd16x16Cpu3 : DmMDMnxn
+    {
+        public DmMd16x16Cpu3(uint ipId, CrestronControlSystem cs) : base(ipId, cs, "DM-MD16X16-CPU3", 16) { }
+    }
+
+    /// <summary>DM-MD16X16-CPU3RPS: 16 inputs, 16 outputs.</summary>
+    public class DmMd16x16Cpu3rps : DmMDMnxn
+    {
+        public DmMd16x16Cpu3rps(uint ipId, CrestronControlSystem cs) : base(ipId, cs, "DM-MD16X16-CPU3RPS", 16) { }
     }
 
     /// <summary>DM-MD32X32: 32 inputs, 32 outputs.</summary>
@@ -424,102 +397,17 @@ namespace Crestron.SimplSharpPro.DM
     {
         public DmMd32x32(uint ipId, CrestronControlSystem cs) : base(ipId, cs, "DM-MD32X32", 32) { }
     }
-}
 
-namespace Crestron.SimplSharpPro.DM.Endpoints.Receivers
-{
-    /// <summary>
-    /// DM-RMC-SCALER-C receiver. OpenVP simulates it: standalone (an IP ID) it is in the IP table; on a switcher output it shows as that
-    /// output's endpoint (<see cref="DMInputOutputBase.EndpointOnlineFeedback"/>). Its COM port is a virtual port named
-    /// <c>IP-ID-xx/COM-01</c> standalone, or <c>DM-xx-OUT-nn/COM-01</c> on output nn of the switcher at IP ID xx; a device simulator
-    /// can be attached to it like any COM port. Its IR port logs what it would send.
-    /// </summary>
-    public class DmRmcScalerC : SimulatedDevice
+    /// <summary>DM-MD32X32-CPU3: 32 inputs, 32 outputs.</summary>
+    public class DmMd32x32Cpu3 : DmMDMnxn
     {
-        private const string ModelName = "DM-RMC-SCALER-C";
-        private readonly DMOutput _output;
-        private CrestronCollection<ComPort> _comPorts;
-        private CrestronCollection<IROutputPort> _irPorts;
+        public DmMd32x32Cpu3(uint ipId, CrestronControlSystem cs) : base(ipId, cs, "DM-MD32X32-CPU3", 32) { }
+    }
 
-        /// <summary>A standalone receiver at an IP ID.</summary>
-        public DmRmcScalerC(uint ipId, CrestronControlSystem cs) : base(ipId, ModelName, cs) { }
-
-        /// <summary>A receiver on a switcher output, with an IP ID of its own (it is in the IP table there).</summary>
-        public DmRmcScalerC(uint ipId, DMOutput output) : base(ipId, ModelName, output?.Switch.ControlSystem)
-        {
-            _output = output ?? throw new ArgumentNullException(nameof(output));
-        }
-
-        /// <summary>A receiver on a switcher output, without an IP ID of its own.</summary>
-        public DmRmcScalerC(DMOutput output) : base(output?.Number ?? 0, ModelName, output?.Switch.ControlSystem)
-        {
-            _output = output ?? throw new ArgumentNullException(nameof(output));
-            OnOutputOnly = true;
-        }
-
-        private bool OnOutputOnly { get; }
-
-        /// <summary>The switcher output this receiver is on (null when standalone).</summary>
-        public DMOutput DMOutput => _output;
-
-        internal override bool NotInIpTable => OnOutputOnly;
-
-        internal override string Label => OnOutputOnly ? $"{Model} on output {_output.Number} of {_output.Switch.Label}" : base.Label;
-
-        private string PortPrefix => OnOutputOnly ? $"DM-{_output.Switch.ID:X2}-OUT-{_output.Number:00}" : $"IP-ID-{ID:X2}";
-
-        public int NumberOfComPorts => 1;
-        public int NumberOfIROutputPorts => 1;
-
-        /// <summary>The receiver's COM port, registered with the receiver. See the class summary for its name.</summary>
-        public CrestronCollection<ComPort> ComPorts
-        {
-            get
-            {
-                if (_comPorts == null)
-                {
-                    var c = new CrestronCollection<ComPort>();
-                    c.Add(1, new ComPort(1, PortPrefix + "/COM-01", $"COM port 1 of {Label}"));
-                    _comPorts = c;
-                }
-                return _comPorts;
-            }
-        }
-
-        /// <summary>The receiver's IR port, registered with the receiver. Commands are logged, not sent.</summary>
-        public CrestronCollection<IROutputPort> IROutputPorts
-        {
-            get
-            {
-                if (_irPorts == null)
-                {
-                    var c = new CrestronCollection<IROutputPort>();
-                    c.Add(1, new IROutputPort(1));
-                    _irPorts = c;
-                }
-                return _irPorts;
-            }
-        }
-
-        internal override void AfterRegister()
-        {
-            foreach (var port in ComPorts) port.Register();
-            foreach (var port in IROutputPorts) port.Register();
-            OnlineStatusChange += TellSwitch;
-        }
-
-        internal override void BeforeUnregister()
-        {
-            OnlineStatusChange -= TellSwitch;
-            if (_comPorts != null) foreach (var port in _comPorts) port.UnRegister();
-            if (_irPorts != null) foreach (var port in _irPorts) port.UnRegister();
-            _output?.Switch.OutputEndpointOnline(_output.Number, false);
-        }
-
-        private void TellSwitch(GenericBase device, OnlineOfflineEventArgs args) => _output?.Switch.OutputEndpointOnline(_output.Number, args.DeviceOnLine);
-
-        internal override void Requested(JoinKey key, object value) => Report(key, value);
-        internal override void Reported(JoinKey key, object value) { }
+    /// <summary>DM-MD32X32-CPU3RPS: 32 inputs, 32 outputs.</summary>
+    public class DmMd32x32Cpu3rps : DmMDMnxn
+    {
+        public DmMd32x32Cpu3rps(uint ipId, CrestronControlSystem cs) : base(ipId, cs, "DM-MD32X32-CPU3RPS", 32) { }
     }
 }
 
@@ -601,7 +489,7 @@ namespace Crestron.SimplSharpPro.GeneralIO
 namespace Crestron.SimplSharpPro.DeviceSupport
 {
     /// <summary>An HDMI port of a device. <see cref="SyncDetectedFeedback"/> is true while a source is connected.</summary>
-    public class Hdmi
+    public partial class Hdmi
     {
         internal Hdmi(ISigOwner owner, uint number, JoinKey syncKey)
         {
